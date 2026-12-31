@@ -24,7 +24,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.testclient import TestClient
 from starlette.concurrency import run_in_threadpool
 
-from api import chat_requests
+from api import chat_requests, paid_plans
 from api.models import UsageIncrementResponse
 from api.sse import queue_sse_events
 
@@ -169,8 +169,12 @@ def test_generic_game_reservation_contract_is_idempotent(db):
 
 
 @pytest.fixture
-def endpoint(db):
+def endpoint(db, monkeypatch):
+    monkeypatch.setattr(paid_plans, '_answers', {})
     app = FastAPI()
+    clerk = app.state.clerk = Mock()
+    clerk.users.get.return_value = SimpleNamespace(public_metadata={})
+    clerk.users.get_billing_subscription.return_value = SimpleNamespace(subscription_items=[])
     app.state.uploads = Mock()
     generator = Mock(return_value=iter([{'type': 'chunk', 'content': 'Local fixture'}, {'type': 'done', 'saved': True}]))
     tracker = Mock()
@@ -185,7 +189,7 @@ def endpoint(db):
         UploadFile=UploadFile, HTTPException=HTTPException, JSONResponse=JSONResponse,
         StreamingResponse=StreamingResponse, UsageIncrementResponse=UsageIncrementResponse,
         verify_user=verify, run_in_threadpool=run_in_threadpool,
-        tutor_reservations=reservations, conversations=SimpleNamespace(
+        tutor_reservations=reservations, paid_plans=paid_plans, clerk=clerk, conversations=SimpleNamespace(
             conversation_belongs_to_user=lambda conversation, owner: conversation == 'conv-a',
             get_db_connection_with_retry=db),
         chat_requests=SimpleNamespace(valid_pending_id=chat_requests.valid_pending_id,
@@ -300,3 +304,27 @@ def test_api_only_successfully_claimed_multipart_dispatch_can_persist_attachment
     assert client.app.state.uploads.call_args.kwargs['files_to_upload'][0]['data'] == b'accepted attachment'
     assert generator.call_count == 1
     assert count(db) == 1
+
+
+@pytest.mark.parametrize('kind', ['chat', 'game', 'quiz'])
+@pytest.mark.parametrize('keyed', [True, False])
+def test_api_a_paid_plan_passes_the_free_limit_and_a_free_member_does_not(endpoint, db, kind, keyed):
+    client, _ = endpoint
+    clerk = client.app.state.clerk
+
+    def use(number):
+        query = f'?logical_send_id=send_number_{number}' if keyed else ''
+        response = client.post(f'/api/usage/increment/{kind}{query}', headers=AUTH)
+        assert response.status_code == 200
+        return response.json()['success']
+
+    assert all(use(number) for number in range(10))
+    clerk.users.get.assert_not_called()
+    assert use(10) is False
+    assert count(db, kind=kind) == 10
+
+    paid_plans._answers.clear()
+    clerk.users.get.return_value = SimpleNamespace(public_metadata={'is_premium': True, 'is_whitelisted': True})
+    assert use(10) is True and use(11) is True
+    assert count(db, kind=kind) == 12
+    assert clerk.users.get.call_count == 2  # One no and one yes, each remembered
