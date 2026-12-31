@@ -45,9 +45,9 @@ export const conversationScenarios: ConversationScenario[] = [
     ],
     usefulPhrases: [
       { chamorro: 'Håfa Adai!', english: 'Hello!', pronunciation: 'HAH-fah ah-DYE' },
-      { chamorro: 'I na\'ån-hu si...', english: 'My name is...', pronunciation: 'ee NAH-an-hoo see' },
+      { chamorro: 'I na\'ån-hu si...', english: 'My name is...', pronunciation: 'ee nah-AHN-hoo see' },
       { chamorro: 'Kao maolek hao?', english: 'How are you?', pronunciation: 'kow mow-LECK how' },
-      { chamorro: 'Maolek yu\'', english: 'I am fine', pronunciation: 'mow-LECK dzoo' },
+      { chamorro: 'Maolek yu\'', english: 'I am fine', pronunciation: 'MOW-lek dzoo' },
       { chamorro: 'Ginen manu hao?', english: 'Where are you from?', pronunciation: 'GEE-nen MAH-noo how' },
     ],
     openingLine: {
@@ -76,7 +76,7 @@ export const conversationScenarios: ConversationScenario[] = [
     usefulPhrases: [
       { chamorro: 'Kao guaha?', english: 'Is there? / Do you have?' },
       { chamorro: 'Malago\' yu\'...', english: 'I want...', pronunciation: 'mah-LAH-go dzoo' },
-      { chamorro: 'kelaguen', english: 'kelaguen (meat dish)', pronunciation: 'keh-lah-GWEN' },
+      { chamorro: 'kelaguen', english: 'kelaguen (meat dish)', pronunciation: 'KEH-lah-gwen' },
       { chamorro: 'hineksa\' agaga\'', english: 'red rice', pronunciation: 'hee-NECK-sah ah-GAH-gah' },
       { chamorro: 'hånom', english: 'water', pronunciation: 'HAH-nom' },
       { chamorro: 'Si Yu\'os Ma\'åse\'', english: 'Thank you', pronunciation: 'see DZOOS mah-AH-seh' },
@@ -172,7 +172,7 @@ export const conversationScenarios: ConversationScenario[] = [
       { chamorro: 'Manu nai gaigi...?', english: 'Where is...?', pronunciation: 'MAH-noo nai GYE-gee' },
       { chamorro: 'i guma\' Yu\'os', english: 'the church', pronunciation: 'ee GOO-mah DZOOS' },
       { chamorro: 'agapa\'', english: 'right' },
-      { chamorro: 'akague\'', english: 'left', pronunciation: 'ah-kah-GWAY' },
+      { chamorro: 'akague\'', english: 'left', pronunciation: 'ah-KAH-gweh' },
     ],
     openingLine: {
       chamorro: 'Håfa Adai! Kao siña hu ayuda hao?',
@@ -202,7 +202,7 @@ export const conversationScenarios: ConversationScenario[] = [
     usefulPhrases: [
       { chamorro: 'Bunitu i gipot', english: 'The fiesta is beautiful', pronunciation: 'boo-NEE-too ee GEE-pot' },
       { chamorro: 'Håfa i kustumbren Chamorro?', english: 'What is the Chamorro custom?', pronunciation: 'HAH-fah ee koos-TOOM-bren chah-MOH-roh' },
-      { chamorro: 'Hu tungo\' didide\'', english: 'I know a little', pronunciation: 'hoo TOONG-oh dee-DEE-deh' },
+      { chamorro: 'Hu tungo\' didide\'', english: 'I know a little', pronunciation: 'hoo TOONG-oh DEE-dee-deh' },
       { chamorro: 'Fa\'nå\'gue yu\'', english: 'Teach me', pronunciation: 'fah-NAH-gweh dzoo' },
       { chamorro: 'Gof interesånte', english: 'Very interesting', pronunciation: 'gof een-teh-reh-SAHN-teh' },
     ],

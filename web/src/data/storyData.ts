@@ -73,7 +73,7 @@ const beginnerStories: Story[] = [
           { chamorro: 'Håfa', english: 'what', pronunciation: 'HAH-fah' },
           { chamorro: 'Adai', english: 'hey/hi (greeting particle)', pronunciation: 'ah-DYE' },
           { chamorro: 'Kao', english: 'question marker (are/is)', pronunciation: 'kow' },
-          { chamorro: 'maolek', english: 'good, well', pronunciation: 'mow-LEK' },
+          { chamorro: 'maolek', english: 'good, well', pronunciation: 'MOW-lek' },
           { chamorro: 'hao', english: 'you', pronunciation: 'how' },
         ]
       },
@@ -85,7 +85,7 @@ const beginnerStories: Story[] = [
           { chamorro: 'Håfa', english: 'what', pronunciation: 'HAH-fah' },
           { chamorro: 'Adai', english: 'hey/hi', pronunciation: 'ah-DYE' },
           { chamorro: 'Hunggan', english: 'yes', pronunciation: 'HOONG-gahn' },
-          { chamorro: 'maolek', english: 'good, well', pronunciation: 'mow-LEK' },
+          { chamorro: 'maolek', english: 'good, well', pronunciation: 'MOW-lek' },
           { chamorro: 'yu\'', english: 'I/me', pronunciation: 'dzoo' },
           { chamorro: 'Hågu', english: 'you (and you?)', pronunciation: 'HAH-goo' },
         ]
@@ -95,9 +95,9 @@ const beginnerStories: Story[] = [
         chamorro: 'Maolek yu\' lokkue\'. Si Yu\'us ma\'åse\'!',
         english: 'I\'m well too. Thank you!',
         words: [
-          { chamorro: 'Maolek', english: 'good, well', pronunciation: 'mow-LEK' },
+          { chamorro: 'Maolek', english: 'good, well', pronunciation: 'MOW-lek' },
           { chamorro: 'yu\'', english: 'I/me', pronunciation: 'dzoo' },
-          { chamorro: 'lokkue\'', english: 'also, too', pronunciation: 'lok-KWAY' },
+          { chamorro: 'lokkue\'', english: 'also, too', pronunciation: 'LOHK-kweh' },
           { chamorro: 'Si', english: '(name marker)', pronunciation: 'see' },
           { chamorro: 'Yu\'us', english: 'God', pronunciation: 'DZOO-us' },
           { chamorro: 'ma\'åse\'', english: 'have mercy (thank you)', pronunciation: 'mah-AH-say' },
@@ -158,10 +158,10 @@ const beginnerStories: Story[] = [
         english: 'My father is Pedro. My mother is Rosa.',
         words: [
           { chamorro: 'I', english: 'the', pronunciation: 'ee' },
-          { chamorro: 'tåta-hu', english: 'my father', pronunciation: 'TAH-tah-hoo' },
+          { chamorro: 'tåta-hu', english: 'my father', pronunciation: 'tah-TAH-hoo' },
           { chamorro: 'si', english: '(name marker)', pronunciation: 'see' },
           { chamorro: 'Pedro', english: 'Pedro (name)', pronunciation: 'PEH-droh' },
-          { chamorro: 'nåna-hu', english: 'my mother', pronunciation: 'NAH-nah-hoo' },
+          { chamorro: 'nåna-hu', english: 'my mother', pronunciation: 'nah-NAH-hoo' },
           { chamorro: 'Rosa', english: 'Rosa (name)', pronunciation: 'ROH-sah' },
         ]
       },
@@ -172,8 +172,8 @@ const beginnerStories: Story[] = [
         words: [
           { chamorro: 'Guaha', english: 'there is/I have', pronunciation: 'GWAH-hah' },
           { chamorro: 'un', english: 'one/a', pronunciation: 'oon' },
-          { chamorro: 'che\'lu-hu', english: 'my sibling', pronunciation: 'CHEH-loo-hoo' },
-          { chamorro: 'palao\'an', english: 'woman/female', pronunciation: 'pah-lah-OH-ahn' },
+          { chamorro: 'che\'lu-hu', english: 'my sibling', pronunciation: 'cheh-LOO-hoo' },
+          { chamorro: 'palao\'an', english: 'woman/female', pronunciation: 'pah-LOW-ahn' },
           { chamorro: 'yan', english: 'and', pronunciation: 'dzahn' },
           { chamorro: 'låhi', english: 'man/male', pronunciation: 'LAH-hee' },
         ]
@@ -186,7 +186,7 @@ const beginnerStories: Story[] = [
           { chamorro: 'Hu', english: 'I (subject)', pronunciation: 'hoo' },
           { chamorro: 'guaiya', english: 'love', pronunciation: 'GWAI-dzah' },
           { chamorro: 'i', english: 'the', pronunciation: 'ee' },
-          { chamorro: 'familia-hu', english: 'my family', pronunciation: 'fah-MEE-lee-ah-hoo' },
+          { chamorro: 'familia-hu', english: 'my family', pronunciation: 'fah-mee-lee-AH-hoo' },
         ]
       },
     ],
@@ -231,7 +231,7 @@ const beginnerStories: Story[] = [
         words: [
           { chamorro: 'Este', english: 'this', pronunciation: 'ES-teh' },
           { chamorro: 'i', english: 'the', pronunciation: 'ee' },
-          { chamorro: 'gima\'-hu', english: 'my house', pronunciation: 'GEE-mah-hoo' },
+          { chamorro: 'gima\'-hu', english: 'my house', pronunciation: 'gee-MAH-hoo' },
           { chamorro: 'Dånkolo', english: 'big', pronunciation: 'DAHN-koh-loh' },
         ]
       },
@@ -254,10 +254,10 @@ const beginnerStories: Story[] = [
         chamorro: 'I kuåtto-hu dikike\'. Lila i kulot-ña.',
         english: 'My room is small. Its color is purple.',
         words: [
-          { chamorro: 'kuåtto-hu', english: 'my room', pronunciation: 'KWAH-toh-hoo' },
-          { chamorro: 'dikike\'', english: 'small', pronunciation: 'dee-KEE-kay' },
+          { chamorro: 'kuåtto-hu', english: 'my room', pronunciation: 'kwah-TOH-hoo' },
+          { chamorro: 'dikike\'', english: 'small', pronunciation: 'DEE-kee-keh' },
           { chamorro: 'Lila', english: 'purple', pronunciation: 'LEE-lah' },
-          { chamorro: 'kulot-ña', english: 'its color', pronunciation: 'KOO-loht-nyah' },
+          { chamorro: 'kulot-ña', english: 'its color', pronunciation: 'koo-LOHT-nyah' },
         ]
       },
     ],
@@ -308,7 +308,7 @@ const intermediateStories: Story[] = [
         english: 'The Taotao Mo\'na are our ancestors who live in the jungle.',
         words: [
           { chamorro: 'I', english: 'the', pronunciation: 'ee' },
-          { chamorro: 'Taotao', english: 'people/person', pronunciation: 'tow-TOW' },
+          { chamorro: 'Taotao', english: 'people/person', pronunciation: 'TOW-tow' },
           { chamorro: 'Mo\'na', english: 'before/ancient', pronunciation: 'MOH-nah' },
           { chamorro: 'siha', english: 'they (plural)', pronunciation: 'SEE-hah' },
           { chamorro: 'mañainå-ta', english: 'our parents/ancestors', pronunciation: 'mah-nyai-NAH-tah' },
@@ -424,8 +424,8 @@ const intermediateStories: Story[] = [
           { chamorro: 'Kada', english: 'every/each', pronunciation: 'KAH-dah' },
           { chamorro: 'songsong', english: 'village', pronunciation: 'SONG-song' },
           { chamorro: 'gai', english: 'has/have', pronunciation: 'gai' },
-          { chamorro: 'patron', english: 'patron', pronunciation: 'PAH-trohn' },
-          { chamorro: 'santos-ña', english: 'its saint', pronunciation: 'SAHN-tohs-nyah' },
+          { chamorro: 'patron', english: 'patron', pronunciation: 'pah-TROHN' },
+          { chamorro: 'santos-ña', english: 'its saint', pronunciation: 'sahn-TOHS-nyah' },
           { chamorro: 'såkkan', english: 'year', pronunciation: 'SAHK-kahn' },
           { chamorro: 'ma', english: 'they' },
           { chamorro: 'silebra', english: 'celebrate' },
@@ -441,8 +441,8 @@ const intermediateStories: Story[] = [
           { chamorro: 'guaha', english: 'there is', pronunciation: 'GWAH-hah' },
           { chamorro: 'meggai', english: 'many/a lot', pronunciation: 'MEG-gai' },
           { chamorro: 'na', english: '(linking)', pronunciation: 'nah' },
-          { chamorro: 'nengkanno\'', english: 'food', pronunciation: 'neng-KAHN-noh' },
-          { chamorro: 'kelaguen', english: 'kelaguen (citrus-cured meat)', pronunciation: 'keh-lah-GWEN' },
+          { chamorro: 'nengkanno\'', english: 'food', pronunciation: 'NENG-kahn-noh' },
+          { chamorro: 'kelaguen', english: 'kelaguen (citrus-cured meat)', pronunciation: 'KEH-lah-gwen' },
           { chamorro: 'hineksa\' agaga\'', english: 'red rice', pronunciation: 'hee-NEHK-sah ah-GAH-gah' },
           { chamorro: 'yan', english: 'and', pronunciation: 'dzahn' },
           { chamorro: 'kåddo', english: 'soup/stew', pronunciation: 'KAHD-doh' },
@@ -455,7 +455,7 @@ const intermediateStories: Story[] = [
         words: [
           { chamorro: 'siha', english: 'they (plural)', pronunciation: 'SEE-hah' },
           { chamorro: 'Magof', english: 'happy', pronunciation: 'MAH-gof' },
-          { chamorro: 'taotao', english: 'people', pronunciation: 'tow-TOW' },
+          { chamorro: 'taotao', english: 'people', pronunciation: 'TOW-tow' },
         ]
       },
     ],
@@ -550,7 +550,7 @@ const advancedStories: Story[] = [
         chamorro: 'I Latte un simbolo para i Chamorro siha. Ta rispeta i kutturå-ta.',
         english: 'The Latte is a symbol for the Chamorro people. We respect our culture.',
         words: [
-          { chamorro: 'simbolo', english: 'symbol', pronunciation: 'seem-BOH-loh' },
+          { chamorro: 'simbolo', english: 'symbol', pronunciation: 'SEEM-boh-loh' },
           { chamorro: 'para', english: 'for', pronunciation: 'PAH-rah' },
           { chamorro: 'Chamorro', english: 'Chamorro', pronunciation: 'chah-MOH-roh' },
           { chamorro: 'Ta', english: 'we (all of us)' },
