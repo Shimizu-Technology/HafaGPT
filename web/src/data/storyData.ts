@@ -158,10 +158,10 @@ const beginnerStories: Story[] = [
         english: 'My father is Pedro. My mother is Rosa.',
         words: [
           { chamorro: 'I', english: 'the', pronunciation: 'ee' },
-          { chamorro: 'tåta-hu', english: 'my father', pronunciation: 'TAW-tah-hoo' },
+          { chamorro: 'tåta-hu', english: 'my father', pronunciation: 'TAH-tah-hoo' },
           { chamorro: 'si', english: '(name marker)', pronunciation: 'see' },
           { chamorro: 'Pedro', english: 'Pedro (name)', pronunciation: 'PEH-droh' },
-          { chamorro: 'nåna-hu', english: 'my mother', pronunciation: 'NAW-nah-hoo' },
+          { chamorro: 'nåna-hu', english: 'my mother', pronunciation: 'NAH-nah-hoo' },
           { chamorro: 'Rosa', english: 'Rosa (name)', pronunciation: 'ROH-sah' },
         ]
       },

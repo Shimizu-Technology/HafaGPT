@@ -250,9 +250,9 @@
       "review_status": "source_backed",
       "confidence": "high",
       "pronunciation": {
-        "guide": "Awt-tee-loong",
+        "guide": "Aht-tee-loong",
         "status": "needs_native_review",
-        "notes": "Guide follows the project pronunciation rule that Å sounds like aw in saw; verify stress/vowel quality with reviewer."
+        "notes": "Å is the ah in father in the Guam Kumision orthography (2020 letter chart); verify stress/vowel quality with reviewer."
       },
       "variants": [
         {
@@ -1190,7 +1190,7 @@
       "review_status": "source_backed",
       "confidence": "medium",
       "pronunciation": {
-        "guide": "HAW-fah tah-taht-MAW-noo how",
+        "guide": "HAH-fah tah-taht-MAH-noo how",
         "status": "needs_native_review"
       },
       "variants": [
@@ -1235,7 +1235,7 @@
       "review_status": "source_backed",
       "confidence": "medium",
       "pronunciation": {
-        "guide": "see DZOO-ohs mah-AW-seh",
+        "guide": "see DZOO-ohs mah-AH-seh",
         "status": "needs_native_review"
       },
       "variants": [
@@ -1667,7 +1667,7 @@
       "review_status": "source_backed",
       "confidence": "medium",
       "pronunciation": {
-        "guide": "NAW-nah",
+        "guide": "NAH-nah",
         "status": "needs_native_review"
       },
       "variants": [
@@ -1720,7 +1720,7 @@
       "review_status": "source_backed",
       "confidence": "high",
       "pronunciation": {
-        "guide": "TAW-tah",
+        "guide": "TAH-tah",
         "status": "needs_native_review"
       },
       "variants": [
@@ -1809,7 +1809,7 @@
       "review_status": "source_backed",
       "confidence": "high",
       "pronunciation": {
-        "guide": "LAW-hee",
+        "guide": "LAH-hee",
         "status": "needs_native_review"
       },
       "variants": [
@@ -1854,7 +1854,7 @@
       "review_status": "source_backed",
       "confidence": "high",
       "pronunciation": {
-        "guide": "HAW-gah",
+        "guide": "HAH-gah",
         "status": "needs_native_review"
       },
       "variants": [
@@ -2089,7 +2089,7 @@
       "review_status": "source_backed",
       "confidence": "high",
       "pronunciation": {
-        "guide": "PAWT-gohn",
+        "guide": "PAHT-gohn",
         "status": "needs_native_review"
       },
       "variants": [
@@ -2452,7 +2452,7 @@
       "review_status": "source_backed",
       "confidence": "medium",
       "pronunciation": {
-        "guide": "AW-tah-dok",
+        "guide": "AH-tah-dok",
         "status": "needs_native_review"
       },
       "variants": [
@@ -2708,7 +2708,7 @@
       "review_status": "source_backed",
       "confidence": "high",
       "pronunciation": {
-        "guide": "BRAW-soo",
+        "guide": "BRAH-soo",
         "status": "needs_native_review"
       },
       "variants": [
@@ -3202,7 +3202,7 @@
       "review_status": "source_backed",
       "confidence": "high",
       "pronunciation": {
-        "guide": "MAWN-hah",
+        "guide": "MAHN-hah",
         "status": "needs_native_review"
       },
       "variants": [
@@ -3367,7 +3367,7 @@
       "review_status": "source_backed",
       "confidence": "high",
       "pronunciation": {
-        "guide": "HAW-nom",
+        "guide": "HAH-nom",
         "status": "needs_native_review"
       },
       "variants": [
@@ -3718,7 +3718,7 @@
       "review_status": "source_backed",
       "confidence": "high",
       "pronunciation": {
-        "guide": "TSAW-dah",
+        "guide": "TSAH-dah",
         "status": "needs_native_review"
       },
       "variants": [
@@ -3923,7 +3923,7 @@
       "review_status": "needs_review",
       "confidence": "low",
       "pronunciation": {
-        "guide": "hoo HAW-now",
+        "guide": "hoo HAH-now",
         "status": "needs_native_review"
       },
       "variants": [
@@ -4162,7 +4162,7 @@
       "review_status": "source_backed",
       "confidence": "high",
       "pronunciation": {
-        "guide": "hoo SAW-ngan",
+        "guide": "hoo SAH-ngan",
         "status": "needs_native_review"
       },
       "variants": [
@@ -4215,7 +4215,7 @@
       "review_status": "source_backed",
       "confidence": "high",
       "pronunciation": {
-        "guide": "hoo FAW-hahn",
+        "guide": "hoo FAH-hahn",
         "status": "needs_native_review"
       },
       "variants": [
@@ -4826,7 +4826,7 @@
       "review_status": "source_backed",
       "confidence": "high",
       "pronunciation": {
-        "guide": "AHT-goon soo-MAW-ngan en-NOW",
+        "guide": "AHT-goon soo-MAH-ngan en-NOW",
         "status": "needs_native_review"
       },
       "variants": [],
@@ -4867,7 +4867,7 @@
       "review_status": "source_backed",
       "confidence": "high",
       "pronunciation": {
-        "guide": "NEE-hee tah HAW-now",
+        "guide": "NEE-hee tah HAH-now",
         "status": "needs_native_review"
       },
       "variants": [],
@@ -4966,7 +4966,7 @@
       "review_status": "source_backed",
       "confidence": "high",
       "pronunciation": {
-        "guide": "HAW-fah bee-DAW-dah-moo",
+        "guide": "HAH-fah bee-DAH-dah-moo",
         "status": "needs_native_review"
       },
       "variants": [],

@@ -48,4 +48,4 @@ The local and S3 static audio manifests now map those corrected beginner color t
 
 No correction is currently required for the story's bare `Lila` color vocabulary because RUCD and LearningCHamoru support `lila` as purple. A later story/style review may still decide whether the sentence should use `kulot lila` for pedagogy, but it should not be treated as an accuracy defect.
 
-Pronunciation guides and phonetic hints remain provisional and should be reviewed by a fluent speaker/teacher. The `Åttilung` guide is aligned to the project pronunciation note that `Å` sounds like `aw` in `saw`, while still marked as needing native-speaker review.
+Pronunciation guides and phonetic hints remain provisional and should be reviewed by a fluent speaker/teacher. Every guide writes `Å` as `ah`, the example sound (`father`) in the letter chart of the Kumisión's *Utugrafihan CHamoru, Guåhan* (2020), which takes it from Topping and Dungca's *Chamorro Reference Grammar*. The guides are still marked as needing native-speaker review.
