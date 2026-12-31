@@ -111,6 +111,17 @@ describe('dashboard independent panel truth', () => {
     expect(screen.queryByText('Nothing here yet')).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
+  it('says the chats are unavailable while their request waits for a connection', () => {
+    mocks.chats = { ...mocks.chats, data: undefined, isSuccess: false, isPaused: true };
+    view(<Dashboard />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Chat history is unavailable');
+    expect(screen.queryByText('Nothing here yet')).not.toBeInTheDocument();
+  });
+  it('shows that the days in a row are being read again, also when older ones are on the page', () => {
+    mocks.streak = { ...mocks.streak, error: new Error('offline'), isFetching: true };
+    view(<Dashboard />);
+    expect(screen.getByRole('button', { name: 'Trying again…' })).toBeDisabled();
+  });
   it('does not trust an old empty run of days when it could not be read again', () => {
     mocks.streak = { ...mocks.streak, error: new Error('offline') };
     view(<Dashboard />);

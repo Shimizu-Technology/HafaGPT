@@ -46,7 +46,7 @@ export function Dashboard() {
   const chats = useInitUserData(null, isLoaded && !!user?.id);
   const quizzes = useQuizStats();
   const games = useGameStats();
-  const { streak, error: streakError, refetch: readStreak, isLoading: streakLoading } = useStreak();
+  const { streak, error: streakError, refetch: readStreak, isLoading: streakLoading, isFetching: readingStreak } = useStreak();
   const { data: due } = useDueCards(undefined, 20);
   const deckRecord = useDeckRecord();
   const decks = deckRecord.data;
@@ -104,8 +104,9 @@ export function Dashboard() {
         </section>
 
         {([
-          ['Your days in a row are unavailable', { isError: !!streakError, data: streak, isFetching: streakLoading, refetch: readStreak }],
-          ['Chat history is unavailable', chats],
+          ['Your days in a row are unavailable', { isError: !!streakError, data: streak, isFetching: readingStreak, refetch: readStreak }],
+          // The tutor shares this request, and there it waits for the connection. Here that is said.
+          ['Chat history is unavailable', { ...chats, isError: chats.isError || (chats.isPaused && !chats.data) }],
         ] as const).map(([title, query]) => query.isError && (
           <RecordsError key={title} title={title} hasData={Boolean(query.data)} retrying={query.isFetching} onRetry={() => void query.refetch()} />
         ))}

@@ -19,7 +19,7 @@ export interface StreakData {
 export function useStreak() {
   const { getToken, isSignedIn, userId } = useAuth();
 
-  const { data, isLoading, error, refetch } = useQuery<StreakData>({
+  const { data, isLoading, isFetching, error, refetch } = useQuery<StreakData>({
     queryKey: ['streak', userId], // One member's streak never stands in for another's
     queryFn: async () => {
       const token = await getToken();
@@ -44,6 +44,7 @@ export function useStreak() {
   return {
     streak: data,
     isLoading,
+    isFetching,
     error,
     refetch,
   };

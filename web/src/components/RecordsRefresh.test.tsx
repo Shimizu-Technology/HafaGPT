@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -52,4 +52,14 @@ it('keeps real cached dashboard data and healthy panels when one refetch fails',
   expect(screen.getByText(/^7 quizzes so far/)).toBeInTheDocument();
   expect(screen.getByText(/^3 games so far/)).toBeInTheDocument();
   expect(screen.queryByText('Nothing here yet')).not.toBeInTheDocument();
+});
+it('opened offline, says the quizzes, games and chats could not be read, and never that there are none', async () => {
+  onlineManager.setOnline(false);
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
+  try {
+    renderPage(<Dashboard />);
+    for (const title of ['Quiz progress is unavailable', 'Game progress is unavailable', 'Chat history is unavailable']) expect(await screen.findByText(title)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(3);
+    expect(screen.queryByText(/Nothing here yet|No quizzes|No games|not asked the tutor/)).not.toBeInTheDocument();
+  } finally { onlineManager.setOnline(true); }
 });

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@clerk/clerk-react';
+import { failsWhenOffline } from '../lib/readState';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
@@ -56,6 +57,7 @@ export function useGameResultRecord(resultId?: string) {
       getToken,
     ),
     enabled: isSignedIn && !!userId && !!resultId,
+    ...failsWhenOffline,
     staleTime: 1000 * 60 * 5,
   });
 }
