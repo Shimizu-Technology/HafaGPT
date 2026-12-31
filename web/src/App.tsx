@@ -75,6 +75,8 @@ const AdminAudioReview = lazyNamed(() => import('./components/admin/AdminAudioRe
 const AdminSettings = lazyNamed(() => import('./components/admin/AdminSettings'), 'AdminSettings');
 const PrivacyPolicy = lazy(() => loadRoute(() => import('./components/PrivacyPolicy')));
 const SupportPage = lazy(() => loadRoute(() => import('./components/SupportPage')));
+// Unlinked design preview, reachable only by its address.
+const DayPreview = lazyNamed(() => import('./components/preview/DayPreview'), 'DayPreview');
 const NotFoundPage = lazyNamed(() => import('./components/NotFoundPage'), 'NotFoundPage');
 
 function RouteLoadingFallback() {
@@ -261,6 +263,9 @@ function AppRoutes() {
         <Route path="/admin/analytics" element={<AdminRoute><AdminAnalytics /></AdminRoute>} />
         <Route path="/admin/audio" element={<AdminRoute><AdminAudioReview /></AdminRoute>} />
         <Route path="/admin/settings" element={<AdminRoute><AdminSettings /></AdminRoute>} />
+
+        {/* Design preview: one day in Chamorro. Not linked from anywhere. */}
+        <Route path="/preview/day/:momentId?/:step?" element={<DayPreview />} />
 
         {/* Anything else: say so plainly and offer a way back. */}
         <Route path="*" element={<NotFoundPage />} />
