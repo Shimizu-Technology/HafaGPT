@@ -12,6 +12,7 @@ import { StoryWordSheet } from './story/StoryWordSheet';
 import { VoiceNote } from './study/VoiceNote';
 
 const SITE = 'https://lengguahita.com/resources/';
+const LIST = '/stories?source=lengguahita';
 const outside = 'inline-flex min-h-11 items-center gap-1.5 font-semibold text-coral-700 underline underline-offset-4';
 
 /** A story from Lengguahi-ta, read like our own. Its words are looked up in the dictionary, one at a time. */
@@ -25,7 +26,7 @@ export function LengguahitaStoryViewer() {
   if (isLoading) return <LearnerPageShell><PageLoading label="Loading story…" className="min-h-[80vh]" /></LearnerPageShell>;
   if (error || !story?.paragraphs.length) {
     return (
-      <StoryMissing title="We can't open this story">
+      <StoryMissing title="We can't open this story" backTo={LIST}>
         <p>{error?.message && /permission/i.test(error.message) ? 'HåfaGPT can only link to Lengguahi-ta for now. The story is on their own site.' : 'It may be the connection. You can also look for it on Lengguahi-ta’s own site.'}</p>
         <div className="flex flex-wrap items-center gap-3">
           <Button size="large" onClick={() => void refetch()} disabled={isFetching}>{isFetching ? 'Trying…' : 'Try again'}</Button>
@@ -51,7 +52,7 @@ export function LengguahitaStoryViewer() {
   return (
     <>
       <StoryPage
-        title={story.title} subtitle={story.titleEnglish !== story.title ? story.titleEnglish : undefined} backTo="/stories?source=lengguahita" backLabel="Back to stories"
+        title={story.title} chamorroTitle={!!story.titleChamorro} subtitle={story.titleEnglish !== story.title ? story.titleEnglish : undefined} backTo={LIST} backLabel="Back to stories"
         page={page} pages={story.paragraphs.length} onPage={goToPage}
         chamorro={paragraph.chamorro} words={words} english={paragraph.english}
         notices={<>
@@ -63,7 +64,7 @@ export function LengguahitaStoryViewer() {
           <VoiceNote className=""><p>The meanings come from the dictionary, not from {story.sourceName}. A word in a story can have a form the dictionary doesn't list.</p></VoiceNote>
         </>}
         meaning={<p className="flex min-h-11 items-center text-base text-muted lg:mt-6">Tap a word to look it up in the dictionary.</p>}
-        finish={{ label: 'More stories', go: () => navigate('/stories?source=lengguahita', { replace: true }) }}
+        finish={{ label: 'More stories', go: () => navigate(LIST, { replace: true }) }}
       />
       <StoryWordSheet word={word} english={paragraph.english} onClose={() => setWord(null)} onAsk={ask} />
     </>

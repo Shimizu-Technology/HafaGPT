@@ -7,8 +7,10 @@ import { LessonDock } from '../LessonDock';
 import { PronunciationButton } from '../PronunciationButton';
 
 /** One page of a story at a time: the picture, the Chamorro, then the English if asked for. */
-export function StoryPage({ title, chamorroTitle = true, subtitle, page, pages, onPage, backTo, backLabel, picture, chamorro, words, near, english, doubt, culture, notices, meaning, finish }: {
+export function StoryPage({ title, chamorroTitle = true, subtitle, focus = false, page, pages, onPage, backTo, backLabel, picture, chamorro, words, near, english, doubt, culture, notices, meaning, finish }: {
   title: string; chamorroTitle?: boolean; subtitle?: string;
+  /** Move to the page line on opening, because it took the place of something else. */
+  focus?: boolean;
   /** Counted from 0. */
   page: number; pages: number;
   onPage: (page: number) => void;
@@ -33,11 +35,11 @@ export function StoryPage({ title, chamorroTitle = true, subtitle, page, pages, 
   const [englishFor, setEnglishFor] = useState(-1);
   const [note, setNote] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const shown = useRef(page);
+  const shown = useRef(focus ? -1 : page);
   const turnedAt = useRef(-Infinity);
   const showsEnglish = englishFor === page;
 
-  // On another page, start at its top, for the eye and for a screen reader.
+  // On another page, or back from the questions, start at its top, for the eye and for a screen reader.
   useEffect(() => {
     if (shown.current === page) return;
     shown.current = page;
@@ -59,7 +61,7 @@ export function StoryPage({ title, chamorroTitle = true, subtitle, page, pages, 
           <p lang="ch" className="mt-1 font-chamorro text-[1.625rem] font-medium leading-[1.6] [overflow-wrap:anywhere] small:mt-0 sm:text-3xl sm:leading-[1.6] bigtext:text-[min(1.625rem,9vw)]">{words}</p>
           {near}
           <div className="mt-2 flex flex-wrap items-center gap-2 sm:mt-3">
-            <PronunciationButton text={chamorro} label="Hear it" showLabel className="!rounded-full bg-coral-100 !px-4 !text-coral-800 hover:!bg-coral-200" />
+            <PronunciationButton key={page} text={chamorro} label="Hear it" showLabel className="!rounded-full bg-coral-100 !px-4 !text-coral-800 hover:!bg-coral-200" />
             <Button variant="quiet" aria-expanded={showsEnglish} aria-controls="story-english" onClick={() => setEnglishFor(showsEnglish ? -1 : page)}>{showsEnglish ? 'Hide English' : 'Show English'}</Button>
           </div>
           <p id="story-english" hidden={!showsEnglish} className="mt-2 text-lg">{english}</p>

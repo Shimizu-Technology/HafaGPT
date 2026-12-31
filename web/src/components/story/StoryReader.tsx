@@ -28,8 +28,10 @@ function Meaning({ word }: { word: StoryWord }) {
 }
 
 /** One of our own stories, with its drawing and the meaning of every word. */
-export function StoryReader({ story, page, onPage, onQuestions, backTo, backLabel }: {
+export function StoryReader({ story, focus, page, onPage, onQuestions, backTo, backLabel }: {
   story: Story;
+  /** Back from the questions. */
+  focus: boolean;
   /** Counted from 0. */
   page: number;
   onPage: (page: number) => void;
@@ -56,7 +58,7 @@ export function StoryReader({ story, page, onPage, onQuestions, backTo, backLabe
 
   return (
     <StoryPage
-      title={story.title} subtitle={story.titleEnglish} backTo={backTo} backLabel={backLabel}
+      title={story.title} subtitle={story.titleEnglish} backTo={backTo} backLabel={backLabel} focus={focus}
       page={page} pages={story.paragraphs.length} onPage={next => { setWord(null); onPage(next); }}
       picture={hasDrawing(story.id) && <StoryScene id={story.id} page={page} className="-mx-4 flex-none sm:mx-0 sm:mt-5 sm:rounded-3xl lg:mt-0 lg:self-start short:!hidden [grid-area:picture]" />}
       chamorro={paragraph.chamorro} words={words} english={paragraph.english}

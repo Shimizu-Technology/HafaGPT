@@ -15,6 +15,7 @@ export function StoryViewer() {
   const story = getStoryById(storyId);
   const [page, goToPage] = useStoryPage(story?.paragraphs.length ?? 1);
   const [asking, setAsking] = useState(false);
+  const [asked, setAsked] = useState(false);
 
   if (!story) return <StoryMissing title="We don't have this story" />;
 
@@ -24,5 +25,5 @@ export function StoryViewer() {
 
   return asking
     ? <StoryQuestions story={story} onStory={() => setAsking(false)} onReadAgain={() => { goToPage(0); setAsking(false); }} {...back} />
-    : <StoryReader story={story} page={page} onPage={goToPage} onQuestions={() => setAsking(true)} {...back} />;
+    : <StoryReader story={story} focus={asked} page={page} onPage={goToPage} onQuestions={() => { setAsking(true); setAsked(true); }} {...back} />;
 }

@@ -21,6 +21,7 @@ describe('story list rows', () => {
       expect(link).toHaveAttribute('href', `/stories/${story.id}`);
       expect(link).toHaveTextContent(story.title);
       expect(link).toHaveTextContent(story.titleEnglish);
+      expect(link).toHaveTextContent(story.description);
       expect(link).toHaveTextContent(`${story.paragraphs.length} pages, about ${story.readingTime} minutes`);
       expect(link.querySelectorAll('.story-art')).toHaveLength(story.id === 'i-taotaomona' ? 0 : 1);
       expect(link.querySelector('svg')).not.toBeNull();

@@ -58,10 +58,10 @@ describe('the questions after a story', () => {
   it('goes back to the page of the story, and reads again from the start', () => {
     ask();
     fireEvent.click(screen.getByRole('button', { name: 'Back to the story' }));
-    expect(screen.getByRole('heading', { name: 'Page 3 of 3' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Page 3 of 3' })).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Answer 3 questions' }));
     for (const { options } of story.questions) { choose(options[0]); next(); }
     fireEvent.click(screen.getByRole('button', { name: 'Read it again' }));
-    expect(screen.getByRole('heading', { name: 'Page 1 of 3' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Page 1 of 3' })).toHaveFocus();
   });
 });

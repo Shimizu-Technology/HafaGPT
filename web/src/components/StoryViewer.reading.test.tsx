@@ -22,12 +22,39 @@ describe('reading a story', () => {
       expect(text()).toBe(paragraph.chamorro);
       expect(screen.getByText(paragraph.english)).not.toBeVisible();
       expect(screen.queryAllByRole('img')).toHaveLength(id === 'i-taotaomona' ? 0 : 1);
-      expect(!!screen.queryByText(/A fluent speaker still needs to check it/)).toBe(!!paragraph.needsCheck);
+      const doubt = screen.queryByText(/A fluent speaker still needs to check it/);
+      expect(doubt?.textContent).toBe(paragraph.needsCheck && `Not sure about this wording: ${paragraph.needsCheck.join(', ')}. A fluent speaker still needs to check it.`);
+      const note = screen.queryByRole('region', { name: 'Cultural note' });
+      expect(note?.querySelector('p')?.textContent).toBe(story.culturalNote);
       if (index < story.paragraphs.length - 1) fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     });
     fireEvent.click(screen.getByRole('button', { name: 'Answer 3 questions' }));
     const unquoted = (words: string | null) => words!.replace(/"/g, '');
     expect(unquoted(screen.getByRole('heading', { level: 2 }).textContent)).toBe(unquoted(story.questions[0].question));
+    expect(speak).not.toHaveBeenCalled();
+  });
+
+  it.each(getAllStories().map(story => [story.id, story] as const))('%s: gives every word its own meaning and pronunciation', (id, story) => {
+    open(`/stories/${id}`);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(story.title);
+    expect(screen.getByText(story.titleEnglish)).toBeInTheDocument();
+    for (const [index, { words }] of story.paragraphs.entries()) {
+      const buttons = screen.getAllByRole('button', { name: /^Meaning of / });
+      const same = (button: HTMLElement, chamorro: string) => button.textContent!.toLowerCase() === chamorro.toLowerCase();
+      expect(buttons.filter(button => !words.some(word => same(button, word.chamorro)))).toEqual([]);
+      for (const { chamorro, english, pronunciation } of words) {
+        const mine = buttons.filter(button => same(button, chamorro));
+        expect(mine, chamorro).not.toEqual([]);
+        for (const button of mine) {
+          fireEvent.click(button);
+          expect(screen.getByRole('status').textContent).toBe(`${chamorro}: ${english}`);
+          const shown = document.querySelector('.lesson-dock .story-word-popover p')!;
+          expect(shown.textContent).toBe(`${chamorro}${english}${pronunciation ? `/${pronunciation}/` : ''}`);
+          fireEvent.click(button);
+        }
+      }
+      if (index < story.paragraphs.length - 1) fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    }
     expect(speak).not.toHaveBeenCalled();
   });
 
