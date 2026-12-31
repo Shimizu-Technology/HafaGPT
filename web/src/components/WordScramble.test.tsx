@@ -6,7 +6,7 @@ import { WordScramble } from './WordScramble';
 const mocks = vi.hoisted(() => ({ save: vi.fn() }));
 // Synthetic spelling fixtures exercise game mechanics, not language acceptance.
 vi.mock('../data/defaultFlashcards', () => ({
-  DEFAULT_FLASHCARD_DECKS: { greetings: { displayName: 'Test topic', cards: ['AB CD', 'EFG', 'HIJ', 'KLM', 'NOP', 'A PHRASE FAR TOO LONG'].map(front => ({ front, back: `Fixture ${front}` })) },
+  DEFAULT_FLASHCARD_DECKS: { greetings: { displayName: 'Test topic', cards: ["AB C'", 'EFG', 'HIJ', 'KLM', 'NOP', 'A PHRASE FAR TOO LONG'].map(front => ({ front, back: `Fixture ${front}` })) },
     colors: { displayName: 'Colors', cards: ['AB', 'CDE', 'FGH', 'IJK', 'LMN', 'OPQ'].map(front => ({ front, back: 'Orange' })) } },
 }));
 vi.mock('../data/conceptEvidence', () => ({ getCuratedConceptId: () => undefined }));
@@ -23,7 +23,7 @@ afterEach(() => { vi.useRealTimers(); });
 
 const answerNow = () => screen.getAllByRole('heading', { level: 2 })[0].textContent!.replace('Fixture ', '');
 const tapLetters = (letters: string) => {
-  for (const letter of letters) fireEvent.click(within(screen.getByRole('group', { name: 'Letters' })).getAllByRole('button', { name: letter, pressed: false })[0]);
+  for (const letter of letters) fireEvent.click(within(screen.getByRole('group', { name: 'Letters' })).getAllByRole('button', { name: letter === "'" ? /^Glottal stop/ : letter, pressed: false })[0]);
 };
 
 it.each([[0, 0, 1], [2, 225, 1], [5, 750, 3]])('saves %i right words as %i points, once', async (right, score, stars) => {
@@ -63,7 +63,7 @@ it('takes a keyboard, and gives a letter back', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Play' }));
   await screen.findByText('Word 1 of 5');
   const letters = answerNow().replace(' ', '');
-  for (const letter of letters.toLowerCase()) fireEvent.keyDown(window, { key: letter });
+  for (const letter of letters.toLowerCase().replace("'", '’')) fireEvent.keyDown(window, { key: letter });
   fireEvent.click(screen.getByRole('button', { name: `Take back ${letters[0]}` }));
   fireEvent.keyDown(window, { key: 'Enter' }); // Not full: nothing is checked
   expect(screen.getByRole('button', { name: 'Skip' })).toBeVisible();

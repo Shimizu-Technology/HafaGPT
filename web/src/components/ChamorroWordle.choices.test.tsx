@@ -102,4 +102,25 @@ describe('every Wordle choice', () => {
     expect(screen.getByText(/no words to play for this topic/)).toBeInTheDocument();
     expect(start()).toBeDisabled();
   });
+
+  it('goes back to the start, which says why, when a kept round ends before its words are here', async () => {
+    query.fail = true;
+    storage.get.mockImplementation(((key: string) => (key.includes('resume') ? JSON.stringify({
+      targetWord: { word: 'TASI', meaning: 'meaning' }, guesses: [], currentGuess: 'TASI',
+      gameMode: 'practice', difficulty: 'easy', wordMode: 'challenge', category: 'greetings',
+    }) : null)) as never);
+    render(<MemoryRouter initialEntries={['/games/wordle']}><ChamorroWordle /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Submit guess' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Finish' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play again' }));
+    expect(screen.getByText(/no words to play for this topic/)).toBeInTheDocument();
+    storage.get.mockImplementation(() => null);
+  });
+
+  it('has a list of topics only for dictionary words', () => {
+    open('Everyday words');
+    expect(screen.queryByRole('list', { name: 'Topics' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Dictionary words' }));
+    expect(screen.getByRole('list', { name: 'Topics' })).toBeInTheDocument();
+  });
 });

@@ -7,7 +7,7 @@ import { useGameRun } from '../hooks/useGameRun';
 import { useVocabularyCategories } from '../hooks/useVocabularyQuery';
 import { browserStorage } from '../lib/browserStorage';
 import { petalsFor } from '../lib/deckRatings';
-import { wordleWords } from '../lib/gameLetters';
+import { typedLetters, wordleWords } from '../lib/gameLetters';
 import { LEVELS, LEVEL_LETTERS, TRIES, check, isWon, keptRound, letterMarks, shareText, today, wordleScore, wordleStars, type Level, type WordleRound } from '../lib/wordle';
 import { LearnerProgress } from './LearnerProgress';
 import { WIDE } from './LearnerPage';
@@ -76,6 +76,13 @@ function Wordle({ resumeKey }: { resumeKey: string }) {
     setStage('playing');
   };
 
+  // A round that goes on after a break can end before its topic's words are here. The start page says so.
+  const again = () => {
+    setDaily(false);
+    if (playable) void start('practice');
+    else setStage('setup');
+  };
+
   // An unfinished round waits on this device.
   useEffect(() => {
     if (stage !== 'playing' || !round) return;
@@ -85,7 +92,7 @@ function Wordle({ resumeKey }: { resumeKey: string }) {
 
   const type = (text: string) => {
     setNote('');
-    setRound(now => now && { ...now, currentGuess: text.toUpperCase().replace(/[^A-ZÅÑ']/g, '').slice(0, letters) });
+    setRound(now => now && { ...now, currentGuess: typedLetters(text).replace(/[^A-ZÅÑ']/g, '').slice(0, letters) });
   };
 
   const enter = () => {
@@ -118,7 +125,7 @@ function Wordle({ resumeKey }: { resumeKey: string }) {
         if (event.repeat || (target instanceof HTMLElement && target.closest('button, a, [role="button"]'))) return;
         enter();
       } else if (event.key === 'Backspace') type(round!.currentGuess.slice(0, -1));
-      else if (event.key.length === 1 && /[a-zåñ']/i.test(event.key)) type(round!.currentGuess + event.key);
+      else if (event.key.length === 1 && /[A-ZÅÑ']/.test(typedLetters(event.key))) type(round!.currentGuess + event.key);
       else return;
       event.preventDefault();
     };
@@ -187,7 +194,7 @@ function Wordle({ resumeKey }: { resumeKey: string }) {
 
       {stage === 'complete' && round && (
         <GameEnd title={won ? `Found in ${guesses.length} ${guesses.length === 1 ? 'try' : 'tries'}` : 'Not found this time'} detail={`${wordleScore(won, guesses.length)} points`} petals={petalsFor(won ? TRIES - guesses.length + 1 : 0, TRIES)}
-          words={[{ chamorro: target!, english: round.targetWord.meaning }]} run={run} again={playedDaily ? 'Practice another word' : undefined} onAgain={() => void start('practice')}>
+          words={[{ chamorro: target!, english: round.targetWord.meaning }]} run={run} again={playedDaily ? 'Practice another word' : undefined} onAgain={again}>
           <button type="button" onClick={() => void share()} className={secondAction}><Share2 className="h-5 w-5" aria-hidden="true" /> Share your result</button>
           <p role="status" className="min-h-6 text-base text-muted">{shared}</p>
           <button type="button" disabled={run.unresolved} onClick={() => setStage('setup')} className={secondAction}>Choose another word</button>

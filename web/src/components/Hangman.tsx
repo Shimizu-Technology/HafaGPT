@@ -3,7 +3,7 @@ import { Lightbulb, Target } from 'lucide-react';
 import { useGameRun } from '../hooks/useGameRun';
 import { TOPIC_NAMES, useGameWords, type PlayWord } from '../hooks/useGameWords';
 import { petalsFor } from '../lib/deckRatings';
-import { canSpell } from '../lib/gameLetters';
+import { canSpell, typedLetters } from '../lib/gameLetters';
 import { shuffle } from '../lib/listenRounds';
 import { GUESS_LETTERS, NO_GUESSES, guess, guessStars, hidden, isOver, spelled, triesLeft } from '../lib/wordGuess';
 import { Bloom } from './day/DayScenes';
@@ -44,7 +44,7 @@ export function Hangman() {
   useEffect(() => {
     if (!typing) return;
     const onKey = (event: KeyboardEvent) => {
-      const letter = event.key.toUpperCase();
+      const letter = typedLetters(event.key);
       if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.repeat || !GUESS_LETTERS.includes(letter)) return;
       event.preventDefault();
       play({ letter });
