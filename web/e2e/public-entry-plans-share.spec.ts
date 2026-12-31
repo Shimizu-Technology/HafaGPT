@@ -77,8 +77,9 @@ test('Home discloses the account step and links Translate, Support and Plans', a
     await expect(page.getByRole('main').getByRole('link', { name })).toContainText('Free account');
   }
   await expect(page.getByRole('main').getByRole('link', { name: /^Stories/ })).toContainText('Free, no account');
-  const translate = page.getByRole('link', { name: 'Translate', exact: true });
-  await expect(translate.locator('..')).toContainText('Free account');
+  // Each of these needs an account, and says so in its own name for a screen reader.
+  await expect(page.getByRole('link', { name: 'Explain a phrase (free account)', exact: true })).toBeVisible();
+  const translate = page.getByRole('link', { name: 'Translate (free account)', exact: true });
   await translate.click();
   await expect(page).toHaveURL(/\/chat\?intent=translate$/);
   await expect(page.getByPlaceholder('Paste a phrase, message, or notice…')).toBeVisible();

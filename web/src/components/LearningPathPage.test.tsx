@@ -4,20 +4,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ALL_TOPICS } from '../data/learningPath';
 import { LearningPathPage } from './LearningPathPage';
 
-const mocks = vi.hoisted(() => ({ user: null as { id: string } | null, progress: {} as Record<string, unknown> }));
+const mocks = vi.hoisted(() => ({ user: null as { id: string } | null, progress: {} as Record<string, unknown>, streak: undefined as { current_streak: number } | undefined }));
 vi.mock('@clerk/clerk-react', () => ({
   useUser: () => ({ user: mocks.user }),
   SignUpButton: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock('../hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }) }));
 vi.mock('../hooks/useLearningPath', () => ({ useAllProgress: () => mocks.progress }));
-vi.mock('../hooks/useStreak', () => ({ useStreak: () => ({ streak: undefined }) }));
+vi.mock('../hooks/useStreak', () => ({ useStreak: () => ({ streak: mocks.streak }) }));
 
 const show = () => render(<MemoryRouter><LearningPathPage /></MemoryRouter>);
 const row = (title: string) => screen.getAllByRole('link').find(link => link.getAttribute('href') === `/learning/${ALL_TOPICS.find(topic => topic.title === title)!.id}`)!;
 const blank = { started_at: null, completed_at: null, best_quiz_score: null, flashcards_viewed: 0, last_activity_at: null };
 
-beforeEach(() => { mocks.user = null; mocks.progress = { data: undefined, isError: false, isFetching: false, refetch: vi.fn() }; });
+beforeEach(() => { mocks.user = null; mocks.streak = undefined; mocks.progress = { data: undefined, isError: false, isFetching: false, refetch: vi.fn() }; });
 
 describe('LearningPathPage', () => {
   it('lists all 21 lessons for a visitor and says which one needs no account', () => {
@@ -54,5 +54,27 @@ describe('LearningPathPage', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Your lesson progress is unavailable');
     expect(row('Colors')).toBeInTheDocument();
     expect(screen.queryByText(/0 of 21/)).not.toBeInTheDocument();
+  });
+
+  it('shows a streak only when the server returned one, a real zero included', () => {
+    mocks.user = { id: 'learner' };
+    const topics = ALL_TOPICS.map(topic => ({ topic, progress: { ...blank, topic_id: topic.id } }));
+    mocks.progress = { ...mocks.progress, data: { completed_topics: 0, total_topics: 21, topics } };
+    const streak = () => screen.getByText('Day streak').parentElement!;
+    const { rerender } = show();
+    expect(streak()).toHaveTextContent('Not available');
+    expect(streak()).not.toHaveTextContent(/\d/);
+    for (const current_streak of [0, 4]) {
+      mocks.streak = { current_streak };
+      rerender(<MemoryRouter><LearningPathPage /></MemoryRouter>);
+      expect(streak()).toHaveTextContent(String(current_streak));
+    }
+  });
+
+  it('promises stars only for scores the server counts as finished', () => {
+    mocks.user = { id: 'learner' };
+    show();
+    expect(screen.getByText('Two stars for a quiz score of 70% or more, three for 90% or more.')).toBeInTheDocument();
+    expect(screen.queryByText(/one star/i)).not.toBeInTheDocument();
   });
 });

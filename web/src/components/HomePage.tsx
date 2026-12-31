@@ -169,9 +169,10 @@ function AskLinks({ guest = false }: { guest?: boolean }) {
       ].map(({ to, label, icon: Icon }) => (
         <Link key={to} to={to} className="inline-flex min-h-11 items-center gap-2 text-base font-semibold text-coral-700 underline decoration-1 underline-offset-4">
           <Icon className="h-5 w-5" aria-hidden="true" />{label}
+          {guest && <span className="sr-only">(free account)</span>}
         </Link>
       ))}
-      {guest && <span className="text-base text-muted">Free account</span>}
+      {guest && <span className="text-base text-muted" aria-hidden="true">Free account</span>}
     </div>
   );
 }

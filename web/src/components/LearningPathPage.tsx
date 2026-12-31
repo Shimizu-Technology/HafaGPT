@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ArrowRight, Check, Star } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { SignUpButton, useUser } from '@clerk/clerk-react';
@@ -97,7 +98,7 @@ export function LearningPathPage() {
               </section>
             );
           })}
-          {!guest && <p className="text-base text-muted">One star for a finished quiz, two for 70% or more, three for 90% or more.</p>}
+          {!guest && <p className="text-base text-muted">Two stars for a quiz score of 70% or more, three for 90% or more.</p>}
         </div>
 
         <aside className="space-y-10">
@@ -105,12 +106,12 @@ export function LearningPathPage() {
             <section aria-labelledby="stats-heading">
               <h2 id="stats-heading" className={heading}>Your progress</h2>
               <dl className="mt-3 grid grid-cols-2 gap-2">
-                {[
+                {([
                   ['Stars', `${progress.topics.reduce((sum, item) => sum + (item.progress.completed_at ? starsFor(item.progress.best_quiz_score) : 0), 0)}/${progress.topics.length * 3}`],
                   ['Average score', averageScore(progress.topics.map(item => item.progress))],
                   ['Cards viewed', progress.topics.reduce((sum, item) => sum + (item.progress.flashcards_viewed || 0), 0)],
-                  ['Day streak', streak?.current_streak ?? 0],
-                ].map(([label, value]) => (
+                  ['Day streak', streak ? streak.current_streak : <><span aria-hidden="true">—</span><span className="sr-only">Not available</span></>],
+                ] as [string, ReactNode][]).map(([label, value]) => (
                   <div key={label} className="flex flex-col-reverse justify-end rounded-2xl bg-surface-subtle px-4 py-3">
                     <dt className="text-base text-muted">{label}</dt>
                     <dd className="text-2xl font-bold tabular-nums">{value}</dd>

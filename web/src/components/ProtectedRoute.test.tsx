@@ -1,17 +1,20 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProtectedRoute } from './ProtectedRoute';
+import { LearningPathPage } from './LearningPathPage';
 import { games } from '../data/gameCatalog';
 
 const auth = vi.hoisted(() => ({ isLoaded: true, isSignedIn: false }));
 
-// Only the hooks and buttons a signed-out gate may use exist here, so reaching for a
-// session token (`useAuth`) or any other account API throws and fails the test.
+// Only the hooks and buttons a signed-out page may use exist here, so reaching for a
+// session token or any other account API throws and fails the test.
 vi.mock('@clerk/clerk-react', () => ({
   useUser: () => ({ isLoaded: auth.isLoaded, isSignedIn: auth.isSignedIn }),
+  // The public lesson list shares hooks with the member's page, so it may read who is signed in, but never a token.
+  useAuth: () => ({ isLoaded: auth.isLoaded, isSignedIn: auth.isSignedIn, userId: null, getToken: () => { throw new Error('a guest page asked for a session token'); } }),
   SignUpButton: ({ children, forceRedirectUrl, signInForceRedirectUrl }: { children: ReactNode; forceRedirectUrl?: string; signInForceRedirectUrl?: string }) => (
     <span data-testid="sign-up" data-return-to={forceRedirectUrl} data-switch-return-to={signInForceRedirectUrl}>{children}</span>
   ),
@@ -161,6 +164,18 @@ describe('ProtectedRoute sign-in gate', () => {
     expect(within(main).getByRole('button', { name: 'Create a free account' })).toBeInTheDocument();
     expect(within(main).getByRole('link', { name: /Explore free content/ })).toHaveAttribute('href', '/vocabulary');
     expect(within(main).queryAllByRole('listitem')).toHaveLength(0);
+  });
+
+  it('shows a guest the lesson list without asking the server for anything about an account', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/learning']}><LearningPathPage /></MemoryRouter></QueryClientProvider>);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lessons' })).toBeInTheDocument();
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+    for (const [url, init] of fetchMock.mock.calls) {
+      expect(String(url)).toMatch(/\/api\/promo\/status$|\/api\/audio\/manifest$|audio_manifest\.json/);
+      expect(JSON.stringify(init ?? {})).not.toMatch(/authorization/i);
+    }
   });
 
   it('leaves signed-in learners on the real page', () => {
