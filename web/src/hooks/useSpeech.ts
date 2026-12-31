@@ -554,6 +554,7 @@ export function useSpeech() {
       
       audio.onerror = () => {
         if (!isCurrent()) return;
+        if (audio === openedRef.current && !audio.error) return; // The last sound's late error, as in waitForAudioReady
         setIsSpeaking(false);
         stopCurrentAudio();
         // Remove invalid cache entry

@@ -46,3 +46,26 @@ it('asks for nothing ahead of time when the list never arrives', async () => {
   expect(await ready).toEqual([false, false]);
   expect(asked).toEqual([]);
 });
+
+it('keeps a clip that was paid for when the word before it reports a late error', async () => {
+  class Player {
+    static last: Player;
+    error: { code: number } | null = null;
+    onerror: (() => void) | null = null;
+    constructor() { Player.last = this; }
+    load() { /* nothing to load */ }
+    pause() { /* nothing to pause */ }
+    removeAttribute() { /* no source */ }
+    play() { return Promise.resolve(); }
+  }
+  vi.stubGlobal('Audio', Player);
+  URL.revokeObjectURL = () => undefined;
+  const { view, ready } = await tapEarly('gapotulu');
+  await act(async () => { sendList(Response.json({ words: {} })); await ready; });
+  act(() => view.result.current.openPlayer());
+  await act(async () => { await view.result.current.speak('gapotulu'); });
+  act(() => Player.last.onerror?.());
+  expect(view.result.current.isSpeaking).toBe(true);
+  await act(async () => { await view.result.current.speak('gapotulu'); });
+  expect(asked).toEqual(['gapotulu']);
+});
