@@ -3,10 +3,15 @@
 
     python scripts/copy_members.py                                   a dry run: reads both, writes nothing
     python scripts/copy_members.py --write --database NAME           writes, compares everyone, then keeps it
+    python scripts/copy_members.py --list-to-check                   the people someone has to look at first
     python scripts/copy_members.py --list-changes                    edits made here since the copy
 
 NAME is the database name that the dry run prints. It prints counts, never a name, an email or
-a member ID, except for --list-changes, which exists to redo those edits by hand.
+a member ID, except for the two lists: one to look people up, one to redo edits by hand.
+
+Someone with both Premium from an admin and a plan on record stops the write, since the grant
+could be a guess an older page wrote down. Once each of them has been looked at, add
+--given-with-plan N, with the exact number the dry run printed.
 
 Before anything is kept, everyone is read from Clerk a second time, every check is made again
 and people are compared one by one. Any problem or difference undoes the whole copy.
@@ -67,9 +72,18 @@ def _is_friend(record: dict[str, Any]) -> bool:
 
 
 def giver_is_unclear(record: dict[str, Any]) -> bool:
-    """Premium that isn't Friends & Family, and the record doesn't say whether an admin or billing gave it."""
-    return bool(record.get('is_premium')) and not _is_friend(record) and record.get('premium_source') not in (
-        paid_plans.ADMIN, paid_plans.BILLING)
+    """Premium that isn't Friends & Family, and the record doesn't say whether an admin or billing gave it.
+
+    Billing always writes a status with Premium. "Billing" without one can be a grant made by hand after a plan ended.
+    """
+    given_by = record.get('premium_source')
+    return bool(record.get('is_premium')) and not _is_friend(record) and given_by != paid_plans.ADMIN and not (
+        given_by == paid_plans.BILLING and record.get('subscription_status'))
+
+
+def given_with_plan(record: dict[str, Any]) -> bool:
+    """Premium from an admin, and a plan on record as well."""
+    return wanted(record).given_premium and bool(record.get('subscription_status'))
 
 
 def wanted(record: dict[str, Any]) -> accounts.Member:
@@ -110,10 +124,10 @@ def report(records: dict[str, dict[str, Any]], rows: dict[str, accounts.Member],
     say(f'Admins:                        {totals["is_admin"]}')
     say(f'Friends & Family:              {totals["friends_family"]}')
     say(f'Given Premium:                 {totals["given_premium"]}')
-    both = sum(person.given_premium and bool(record.get('subscription_status')) for person, record in zip(people, records.values()))
-    say(f'  of these, also a plan on record: {both}')
+    say(f'  of these, also a plan on record: {sum(map(given_with_plan, records.values()))}')
     say(f'Premium, giver unclear:        {sum(map(giver_is_unclear, records.values()))}')
-    say(f'Banned (will be stopped):      {totals["banned"]}')
+    stopped = sum(person.banned for name, person in zip(records, people) if name not in owners)  # A ban never stops an owner
+    say(f'Banned (will be stopped):      {stopped}')
     say(f'Unclear:                       {sum(map(is_unclear, records.values()))}')
     say(f'Owner IDs set:                 {len(owners)}, real accounts: {len(owners & records.keys())}')
     say(f'Rows in our table now:         {len(rows)}, people that differ: {differences(records, rows)}')
@@ -133,7 +147,7 @@ def copy(cursor: Any, records: dict[str, dict[str, Any]], rows: dict[str, accoun
     return changed
 
 
-def check_ready(cursor: Any, records: dict[str, dict[str, Any]]) -> None:
+def check_ready(cursor: Any, records: dict[str, dict[str, Any]], confirmed: int) -> None:
     owners = accounts.owners()
     if accounts.ours():
         raise Stop('ACCOUNTS_SOURCE is already "ours". A copy would undo what admins have changed since.')
@@ -145,6 +159,10 @@ def check_ready(cursor: Any, records: dict[str, dict[str, Any]]) -> None:
         raise Stop('Some records are unclear. Someone has to look at them first.')
     if any(map(giver_is_unclear, records.values())):
         raise Stop("Some records don't say who gave Premium. Someone has to look at them first.")
+    both = sum(map(given_with_plan, records.values()))
+    if both != confirmed:
+        raise Stop(f'{both} people have both Premium from an admin and a plan on record, and {confirmed} were confirmed. '
+            'Someone has to look at them first, then add --given-with-plan with the exact number.')
     cursor.execute('SELECT count(*) FROM member_changes WHERE changed_by <> %s', (COPY,))
     if cursor.fetchone()[0]:
         raise Stop('Admins have made changes in our table. A copy would undo them, so someone has to look first.')
@@ -163,6 +181,13 @@ def run(options: argparse.Namespace, clerk: Any, connection: Any, say: Any = pri
         if options.write and options.database != name:
             raise Stop(f'To write, add --database {name}')
         records = everyone(clerk)
+        if options.list_to_check:
+            for member, record in records.items():
+                for look, why in ((is_unclear, 'unclear'), (giver_is_unclear, 'Premium, giver unclear'),
+                        (given_with_plan, 'Premium from an admin, and a plan on record')):
+                    if look(record):
+                        say(f'{member} {why}')
+            return 0
         report(records, in_table(cursor), say)
         if not options.write:
             say('Dry run: nothing was written.')
@@ -170,10 +195,10 @@ def run(options: argparse.Namespace, clerk: Any, connection: Any, say: Any = pri
         # Others can read meanwhile. An account's deletion waits, or is sent again by Clerk.
         cursor.execute("SET LOCAL lock_timeout = '10s'")
         cursor.execute('LOCK TABLE members, member_changes IN EXCLUSIVE MODE')
-        check_ready(cursor, records)
+        check_ready(cursor, records, options.given_with_plan)
         changed = copy(cursor, records, in_table(cursor))
         again = everyone(clerk)
-        check_ready(cursor, again)  # The owner could have gone meanwhile, or a record become unclear
+        check_ready(cursor, again, options.given_with_plan)  # The owner could have gone meanwhile, or a record become unclear
         left = differences(again, in_table(cursor))
         if left:
             raise Stop(f'{left} people differ after the copy. All of it was undone.')
@@ -186,6 +211,9 @@ def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--write', action='store_true', help='write, instead of a dry run')
     parser.add_argument('--database', help='the database name the dry run printed; needed to write')
+    parser.add_argument('--given-with-plan', type=int, default=0, metavar='N',
+        help='how many people with both Premium from an admin and a plan on record someone has looked at')
+    parser.add_argument('--list-to-check', action='store_true', help='list the people someone has to look at first')
     parser.add_argument('--list-changes', action='store_true', help='list edits made here since the copy')
     options = parser.parse_args(arguments)
     if not os.getenv('DATABASE_URL') or not (options.list_changes or os.getenv('CLERK_SECRET_KEY')):
