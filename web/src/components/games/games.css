@@ -75,3 +75,26 @@
   .wordle-round .word-keys { align-content: center; }
 }
 @media (min-width: 1024px) { .wordle-round { flex: none; min-height: min(560px, calc(100svh - 190px)); margin-top: 2rem; column-gap: 3rem; } }
+
+/* Falling Words: the sky a word comes down through, four meanings, and the way on. On a computer or a phone turned
+   sideways the meanings stand beside the sky. */
+.fall-round {
+  display: grid; flex: 1; gap: .75rem; padding-top: .75rem; padding-bottom: max(.75rem, env(safe-area-inset-bottom));
+  grid-template: 'scene' minmax(8.5rem, 1fr) 'choices' auto 'next' auto / minmax(0, 1fr);
+}
+/* Its height comes from the room there is, never from what it says, so the choices stay where they are. */
+.fall-scene { grid-area: scene; height: 0; min-height: 100%; }
+.fall-ground { background: #F3D9B6; }
+.dark .fall-ground { background: #4A3A28; }
+.fall-sky { position: absolute; inset: 0; height: 100%; width: 100%; fill: #fff; opacity: .75; }
+.fall-shore { position: absolute; inset: auto 0 -1px; height: .75rem; width: 100%; fill: #F3D9B6; }
+.dark .fall-sky { opacity: .06; }
+.dark .fall-shore { fill: #4A3A28; }
+.fall-choices { grid-area: choices; display: grid; gap: .5rem; align-content: center; }
+.fall-next { grid-area: next; }
+[data-large-text] .fall-round { grid-template-rows: minmax(13rem, 1fr) auto auto; }
+@media (max-width: 499px) and (max-height: 600px) { .fall-round { row-gap: .5rem; padding-top: .5rem; } .fall-choices { gap: .375rem; } }
+@media (min-width: 1024px), (min-width: 500px) and (max-height: 500px) {
+  .fall-round { grid-template: 'scene choices' minmax(min-content, 1fr) 'scene next' auto / minmax(0, 1fr) minmax(0, 1.1fr); column-gap: 1rem; }
+}
+@media (min-width: 1024px) { .fall-round { flex: none; min-height: min(560px, calc(100svh - 190px)); margin-top: 2rem; column-gap: 3rem; } .fall-choices { gap: .75rem; } }

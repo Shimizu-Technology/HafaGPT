@@ -27,7 +27,7 @@ describe('calm games', () => {
     vi.useFakeTimers();
     vi.spyOn(Math, 'random').mockReturnValue(0);
     render(<StrictMode><MemoryRouter><WordCatch /></MemoryRouter></StrictMode>);
-    fireEvent.click(screen.getByRole('button', { name: 'Challenge' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Fast/ }));
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Start Game' }));
       await Promise.resolve();
@@ -45,7 +45,7 @@ describe('calm games', () => {
     vi.useFakeTimers();
     vi.spyOn(Math, 'random').mockReturnValue(0);
     render(<MemoryRouter><WordCatch /></MemoryRouter>);
-    fireEvent.click(screen.getByRole('button', { name: 'Challenge' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Fast/ }));
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Start Game' })); await Promise.resolve(); });
     for (let tick = 0; tick < 3; tick += 1) act(() => vi.advanceTimersByTime(500));
     expect(screen.getAllByRole('button', { name: /Håfa Adai.*Hello/ })).toHaveLength(1);
@@ -57,7 +57,7 @@ describe('calm games', () => {
     vi.useFakeTimers();
     vi.spyOn(Math, 'random').mockReturnValue(0);
     render(<StrictMode><MemoryRouter><WordCatch /></MemoryRouter></StrictMode>);
-    fireEvent.click(screen.getByRole('button', { name: 'Challenge' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Fast/ }));
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Start Game' })); await Promise.resolve(); });
     for (let tick = 0; tick < 7; tick += 1) act(() => vi.advanceTimersByTime(500));
     const pairs = screen.getAllByRole('button', { name: /Håfa Adai.*Hello/ });
@@ -70,7 +70,7 @@ describe('calm games', () => {
     vi.useFakeTimers();
     const random = vi.spyOn(Math, 'random').mockReturnValue(0);
     render(<StrictMode><MemoryRouter><WordCatch /></MemoryRouter></StrictMode>);
-    fireEvent.click(screen.getByRole('button', { name: 'Challenge' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Fast/ }));
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Start Game' })); await Promise.resolve(); });
     act(() => vi.advanceTimersByTime(500));
     fireEvent.click(screen.getByRole('button', { name: /Håfa Adai.*Hello/ }));
@@ -88,18 +88,13 @@ describe('calm games', () => {
   it('Falling Words keeps keyboard focus on the new answer choices after Next word', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0);
     render(<MemoryRouter><FallingWords /></MemoryRouter>);
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Start Game' }));
-      await Promise.resolve();
-    });
-    await screen.findByRole('button', { name: 'Pause game' });
-    const isAnswerChoice = (el: Element | null) => Boolean(el?.parentElement?.className.includes('grid-cols-2'));
-    const choice = screen.getAllByRole('button').find(button => isAnswerChoice(button) && !button.hasAttribute('disabled'))!;
-    fireEvent.click(choice);
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    const choices = await screen.findByRole('group', { name: /^What does/ });
+    fireEvent.click(choices.querySelector('button')!);
     const next = await screen.findByRole('button', { name: 'Next word' });
-    next.focus();
+    expect(next).toHaveFocus();
     fireEvent.click(next);
-    await waitFor(() => expect(isAnswerChoice(document.activeElement)).toBe(true));
+    await waitFor(() => expect(screen.getByRole('group', { name: /^What does/ })).toContainElement(document.activeElement as HTMLElement));
   });
 });
 it('shows a failed save and retries the exact attempt payload', () => {

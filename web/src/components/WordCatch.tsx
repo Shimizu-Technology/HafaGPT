@@ -610,7 +610,7 @@ export function WordCatch() {
             </details>
 
             {/* Start Button */}
-            <GamePaceControl {...pace} />
+            <GamePaceControl {...pace} fast="Pairs fly past" />
             <button
               onClick={startGame}
               disabled={isLoading || !hasEnoughWords}
