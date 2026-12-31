@@ -33,7 +33,7 @@ export function TTSDisclaimer({ variant = 'tooltip', className = '' }: TTSDiscla
   }, [showTooltip]);
 
   const shortText = "Synthetic AI audio — native-speaker review pending";
-  const disclosure = "Most HåfaGPT pronunciation audio is generated with AI and has not yet been approved by a named native Chamorro reviewer. Use it as a listening aid, not as the pronunciation authority.";
+  const disclosure = "HåfaGPT pronunciation audio is generated with AI, and no fluent speaker has checked it yet. Use it as a listening aid, not as the pronunciation authority.";
   
   if (variant === 'banner') {
     return (
@@ -48,9 +48,6 @@ export function TTSDisclaimer({ variant = 'tooltip', className = '' }: TTSDiscla
             </h4>
             <p className="text-xs text-amber-700 dark:text-amber-400 leading-relaxed mb-2">
               {disclosure}
-            </p>
-            <p className="text-xs text-amber-700 dark:text-amber-400 font-medium">
-              Prefer reviewed native-speaker recordings whenever they are available.
             </p>
           </div>
         </div>
@@ -166,10 +163,6 @@ export function TTSDisclaimer({ variant = 'tooltip', className = '' }: TTSDiscla
               <div className="space-y-3">
                 <p className="text-xs text-brown-600 dark:text-brown-300 leading-relaxed">
                   {disclosure}
-                </p>
-                
-                <p className="text-xs text-amber-700 dark:text-amber-400 font-medium">
-                  Prefer reviewed native-speaker recordings whenever they are available.
                 </p>
               </div>
             </div>

@@ -9,12 +9,12 @@ const AUDIO_LOAD_TIMEOUT_MS = 8000;
 const TTS_REQUEST_TIMEOUT_MS = 15000;
 const playbackStillCurrent = () => true;
 
-export type SpeechPlaybackSource = 'reviewed' | 'generated' | 'device';
+export type SpeechPlaybackSource = 'recording' | 'generated' | 'device';
 
 // Pre-generated audio manifest (loaded from S3)
 // Maps Chamorro text to filename
 const STATIC_AUDIO_BASE_URL = 'https://hafagpt.s3.ap-southeast-2.amazonaws.com/audio/';
-let staticAudioManifest: Record<string, { file: string; url?: string; reviewed: boolean }> | null = null;
+let staticAudioManifest: Record<string, { file: string; url?: string; human: boolean }> | null = null;
 let manifestLoadedAt = 0;
 let manifestLoading: Promise<void> | null = null;
 
@@ -49,13 +49,14 @@ async function loadStaticAudioManifest(): Promise<void> {
   return manifestLoading;
 }
 
-function applyManifest(manifest: { words?: Record<string, { file: string; url?: string; review_status?: string; reviewed_by?: string; reviewed_at?: string; reviewer_name?: string; dialect?: string }> }) {
+function applyManifest(manifest: { words?: Record<string, { file: string; url?: string; audio_origin?: string }> }) {
   const next: NonNullable<typeof staticAudioManifest> = {};
   for (const [text, entry] of Object.entries(manifest.words || {})) {
     if (!entry.file) continue;
-    const reviewed = entry.review_status === 'approved' && Boolean(entry.reviewed_by && entry.reviewed_at && entry.reviewer_name && entry.dialect);
-    next[text] = { file: entry.file, url: entry.url, reviewed };
-    next[text.toLowerCase()] = { file: entry.file, url: entry.url, reviewed };
+    // Only who made the sound. An approval in the library is not a fluent speaker's check, so it is never shown as one.
+    const human = entry.audio_origin === 'human_recording';
+    next[text] = { file: entry.file, url: entry.url, human };
+    next[text.toLowerCase()] = { file: entry.file, url: entry.url, human };
   }
   staticAudioManifest = next;
   manifestLoadedAt = Date.now();
@@ -538,7 +539,7 @@ export function useSpeech() {
       console.log(`🎯 Playing pre-generated audio: "${text}"`);
       setIsSpeaking(true);
       const entry = staticAudioManifest?.[text] || staticAudioManifest?.[text.toLowerCase()];
-      setPlaybackSource(entry?.reviewed ? 'reviewed' : 'generated');
+      setPlaybackSource(entry?.human ? 'recording' : 'generated');
       
       // Stop any currently playing audio
       if (audioRef.current) {
