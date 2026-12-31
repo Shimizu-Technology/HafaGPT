@@ -219,4 +219,16 @@ describe('stable vocabulary records', () => {
     expect(screen.getByText('hånum')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /hånum/ })).not.toBeInTheDocument();
   });
+
+  it('offers the next word of the topic you came from, and nothing when you came from elsewhere', () => {
+    mocks.wordById = { data: word, isLoading: false };
+    mocks.categoryWords = { words: [word, { ...word, word_id: 'next', chamorro: 'harina', definition: 'flour' }], total: 2 };
+    const at = (path: string) => render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/words/:wordId" element={<VocabularyWordPage />} /></Routes></MemoryRouter>);
+    const { unmount } = at('/words/revised-word-v1-stable?return_to=%2Fvocabulary%2Ffood');
+    expect(screen.getByRole('link', { name: /^Next word\s*harina\s*flour/ })).toHaveAttribute('href', '/words/next?return_to=%2Fvocabulary%2Ffood');
+    unmount();
+    mocks.categoryWords = { words: [], total: 0 };
+    at('/words/revised-word-v1-stable');
+    expect(screen.queryByText('Next word')).not.toBeInTheDocument();
+  });
 });

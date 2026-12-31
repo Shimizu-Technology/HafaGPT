@@ -1,8 +1,8 @@
 import { PageLoading } from './PageState';
-import { ExternalLink } from 'lucide-react';
+import { ArrowRight, ExternalLink } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { DICTIONARY_CONTENT_TRUST } from '../data/contentTrust';
-import { useVocabularyWordById } from '../hooks/useVocabularyQuery';
+import { useCategoryWordPages, useVocabularyWordById } from '../hooks/useVocabularyQuery';
 import { NotFoundError } from '../lib/readState';
 import { appRoutes, safeInternalReturnPath } from '../lib/routes';
 import { ContentTrustNote } from './ContentTrustNote';
@@ -21,6 +21,11 @@ export function VocabularyWordPage() {
   const requestedReturnTo = searchParams.get('return_to');
   const safeRequestedReturnTo = safeInternalReturnPath(requestedReturnTo, '');
   const returnTo = safeRequestedReturnTo || appRoutes.vocabulary;
+  const list = safeRequestedReturnTo.match(/^\/vocabulary\/([^/?#]+)(?:\?([^#]*))?/);
+  const { data: listPages } = useCategoryWordPages(list ? decodeURIComponent(list[1]) : undefined, new URLSearchParams(list?.[2]).get('q') ?? '');
+  const listWords = listPages?.pages.flatMap(page => page.words) ?? [];
+  const position = listWords.findIndex(entry => entry.word_id === wordId);
+  const next = position >= 0 ? listWords[position + 1] : undefined;
   const backLabel = !safeRequestedReturnTo ? 'Back to dictionary'
     : /^\/vocabulary\?(?:.*&)?q=/.test(safeRequestedReturnTo) ? 'Back to results'
     : safeRequestedReturnTo === '/' ? 'Back to My day'
@@ -63,7 +68,7 @@ export function VocabularyWordPage() {
         backLabel={backLabel}
         maxWidthClassName={WIDE}
         below={(
-          <div className="flex items-center justify-between gap-4 sm:justify-start sm:gap-8">
+          <div className="flex items-center justify-between gap-4 bigtext:flex-wrap sm:justify-start sm:gap-8">
             <p className="min-w-0 max-w-2xl break-words text-xl leading-snug sm:text-2xl">
               {word.part_of_speech && <span className="mr-2 text-lg italic">{word.part_of_speech}</span>}
               <span>{word.definition || 'We don’t have a meaning for this word yet.'}</span>
@@ -74,7 +79,7 @@ export function VocabularyWordPage() {
       />
 
       <main className={`mx-auto grid gap-x-16 gap-y-8 px-4 py-6 sm:py-8 lg:grid-cols-2 ${WIDE}`}>
-        <div className="space-y-6">
+        <div className="space-y-6 empty:hidden">
           {error && <RecordsError title="The dictionary is unavailable" hasData retrying={isFetching} onRetry={() => void refetch()} />}
           {!!word.other_meanings?.length && (
             <section>
@@ -92,6 +97,9 @@ export function VocabularyWordPage() {
           {word.source_doubt && <SourceDoubtNote doubt={word.source_doubt} />}
           {word.more_meanings_url && <MoreMeaningsNote url={word.more_meanings_url} hasMeaning={!!word.definition} />}
 
+        </div>
+
+        <div className="space-y-6 empty:hidden lg:col-start-2 lg:row-span-2 lg:row-start-1">
           {word.examples.length > 0 && (
             <section aria-labelledby="word-examples-heading">
               <h2 id="word-examples-heading" className="text-2xl font-bold tracking-tight">In a sentence</h2>
@@ -105,7 +113,19 @@ export function VocabularyWordPage() {
               </ul>
             </section>
           )}
+          {next?.word_id && (
+            <Link to={appRoutes.word(next.word_id, { returnTo })} replace className="pressable group flex items-center gap-4 rounded-2xl bg-surface-subtle p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role">
+              <span className="min-w-0 flex-1">
+                <span className="block text-base text-muted">Next word</span>
+                <span lang="ch" className="block break-words font-chamorro text-2xl font-semibold leading-tight">{next.chamorro}</span>
+                <span className="line-clamp-2 text-base text-muted">{next.definition}</span>
+              </span>
+              <ArrowRight className="h-5 w-5 flex-none text-coral-700 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+            </Link>
+          )}
+        </div>
 
+        <div>
           <div className="space-y-1">
             <TTSDisclaimer variant="inline" />
             <ContentTrustNote trust={word.trust ?? DICTIONARY_CONTENT_TRUST} />

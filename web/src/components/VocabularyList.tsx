@@ -64,16 +64,16 @@ export function VocabularyList() {
             <h2 id="phrases-heading" className={heading}>{phrases.length === 1 ? 'A phrase you can say' : 'Phrases you can say'}</h2>
             <ul className="mt-2 sm:max-w-2xl">
               {phrases.map(phrase => (
-                <li key={phrase.entryId} className="flex min-h-[4.5rem] items-center justify-between gap-3 border-b border-cream-300 py-2 dark:border-brown-700">
+                <li key={phrase.entryId} className="flex min-h-[4.5rem] items-center justify-between gap-3 bigtext:flex-wrap border-b border-cream-300 py-2 dark:border-brown-700">
                   <div className="min-w-0">
                     <p lang="ch" className="break-words font-chamorro text-[1.375rem] font-semibold leading-tight">{phrase.chamorro}</p>
                     <p className="text-base text-muted">{phrase.english}</p>
                   </div>
-                  <PronunciationButton text={phrase.soundKey} label="Hear it" />
+                  {phrase.soundKey ? <PronunciationButton text={phrase.soundKey} label="Hear it" /> : <span className="flex-none text-base text-muted">No recording yet</span>}
                 </li>
               ))}
             </ul>
-            <TTSDisclaimer variant="inline" className="mt-3" />
+            {phrases.some(phrase => phrase.soundKey) && <TTSDisclaimer variant="inline" className="mt-3" />}
           </section>
         )}
 
@@ -85,7 +85,7 @@ export function VocabularyList() {
             ) : displayedSearch ? (
               <>
                 <h2 id="search-heading" aria-live="polite" className="mb-3 text-base font-semibold text-muted">
-                  {searchUpdating ? 'Searching...' : <>{displayedSearch.query !== searchQuery ? `Last loaded results for “${displayedSearch.query}”: ` : ''}{searchResults.length >= 50 ? 'First 50 results' : `${searchResults.length} result${searchResults.length !== 1 ? 's' : ''} found`}</>}
+                  {!searchUpdating && !searchError && phrases.length > 0 && searchResults.length === 0 ? 'The rest of the dictionary has words, not sentences.' : searchUpdating ? 'Searching...' : <>{displayedSearch.query !== searchQuery ? `Last loaded results for “${displayedSearch.query}”: ` : ''}{searchResults.length >= 50 ? 'First 50 results' : `${searchResults.length} result${searchResults.length !== 1 ? 's' : ''} found`}</>}
                 </h2>
                 {searchUpdating && displayedSearch.query !== searchQuery && <p className="mb-3 text-base text-muted">Showing the last loaded results while this search finishes.</p>}
                 {searchResults.length > 0 ? (
@@ -101,7 +101,7 @@ export function VocabularyList() {
                   </DictionaryEntryList>
                 ) : !searchError ? (
                   <div className="min-h-28">
-                    {!searchUpdating && <NothingFound query={searchQuery} hasPhrase={phrases.length > 0} />}
+                    {!searchUpdating && phrases.length === 0 && <NothingFound query={searchQuery} />}
                   </div>
                 ) : null}
               </>
@@ -110,7 +110,7 @@ export function VocabularyList() {
         )}
 
         {!isSearching && (
-          <div className="grid gap-10 lg:grid-cols-[1fr_1.7fr] lg:gap-12">
+          <div className="grid gap-10 lg:grid-cols-[minmax(16rem,1fr)_1.7fr] lg:gap-12">
             <PublicWordCardBoundary><PublicWordOfTheDay /></PublicWordCardBoundary>
             <section aria-labelledby="topics-heading">
               <h2 id="topics-heading" className={heading}>Browse by topic</h2>
@@ -118,7 +118,7 @@ export function VocabularyList() {
               {categoriesLoading ? (
                 <PageLoading label="Loading the topics…" className="min-h-[40rem] lg:min-h-96" />
               ) : categoriesData ? (
-                <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+                <ul className="mt-3 grid grid-cols-2 gap-3 bigtext:grid-cols-1 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))] sm:gap-4">
                   {categoriesData.categories.map((category) => (
                     <li key={category.id}>
                       <Link to={appRoutes.vocabularyCategory(category.id)} className="pressable flex h-full min-h-36 flex-col items-start justify-between gap-2 rounded-2xl bg-surface-subtle p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role [@media(hover:hover)]:hover:bg-cream-200 dark:[@media(hover:hover)]:hover:bg-brown-700">
@@ -141,20 +141,20 @@ export function VocabularyList() {
 }
 
 /** Words only: a sentence comes back empty, so say that and point somewhere that can help. */
-function NothingFound({ query, hasPhrase }: { query: string; hasPhrase: boolean }) {
+function NothingFound({ query }: { query: string }) {
   const sentence = /\S\s+\S/.test(query.trim());
   return (
     <div className="max-w-xl space-y-3 text-lg">
       <p className="font-semibold">No words found matching "{query}"</p>
       <p className="text-base text-muted">
-        {sentence ? `The dictionary has words, not sentences.${hasPhrase ? '' : ' Try the most important word on its own.'}` : 'Check the spelling, or try the English word. You can leave out marks like å and \'.'}
+        {sentence ? 'The dictionary has words, not sentences. Try the most important word on its own.' : 'Check the spelling, or try the English word. You can leave out marks like å and \'.'}
       </p>
-      {sentence && !hasPhrase && (
+      {sentence && (
         <Link to="/chat?intent=translate" className="inline-flex min-h-11 items-center gap-2 text-base font-semibold text-coral-700 underline underline-offset-4">
           Ask the tutor to translate it <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       )}
-      {sentence && !hasPhrase && <p className="!mt-0 text-base text-muted">The tutor is AI and can be wrong. It needs a free account.</p>}
+      {sentence && <p className="!mt-0 text-base text-muted">The tutor is AI and can be wrong. It needs a free account.</p>}
     </div>
   );
 }

@@ -15,18 +15,24 @@ describe('meanings', () => {
 
 describe('phrases in dictionary search', () => {
   it.each([['good night', 'Buenas noches'], ['how do you say thank you', "Si Yu'os Ma'åse'"], ['buenas dias', 'Buenas dias'], ['mannge', "Månnge'"], ["let's go", 'Nihi ta hånåo'], ['lets go', 'Nihi ta hånåo'],
-    ['How would you say good night in Chamorro?', 'Buenas noches'], ['what does buenas noches mean', 'Buenas noches'], ['say that again', 'Atgun sumångan ennåo'], ['good nigh', 'Buenas noches']])('finds %s', (query, chamorro) => {
+    ['How would you say good night in Chamorro?', 'Buenas noches'], ['what does buenas noches mean', 'Buenas noches'], ['say that again', 'Atgun sumångan ennåo'], ['good nigh', 'Buenas noches'],
+    ['I love you', 'Hu guaiya hao'], ['how do you say I love you', 'Hu guaiya hao'], ['my name is', "I na'ån-hu si…"], ['how do you say my name is', "I na'ån-hu si…"], ['how are you', 'Håfa tatatmånu hao?'], ['hi', 'Håfa Adai']])('finds %s', (query, chamorro) => {
     expect(findPhrases(query).map(phrase => phrase.chamorro)).toContain(chamorro);
   });
   it.each(['no', 'no thank you', 'thank you no', 'not good night', 'noc', 'di', 'go od', 'is'])('does not answer "%s" with a phrase that only looks like it', query => {
     expect(findPhrases(query)).toEqual([]);
   });
   it('makes nothing up', () => {
-    expect(findPhrases('I love you')).toEqual([]);
+    // No source we have gives the whole question.
+    expect(findPhrases('where is the bathroom')).toEqual([]);
     expect(findPhrases('a')).toEqual([]);
     expect(findPhrases('')).toEqual([]);
   });
-  it('has a recording for every phrase', () => {
-    for (const { soundKey } of SAY_IT) expect(manifest.words).toHaveProperty([soundKey]);
+  it('answers "hello" with Håfa Adai first', () => {
+    expect(findPhrases('hello')[0].chamorro).toBe('Håfa Adai');
+  });
+  it('has a recording for every phrase that offers one', () => {
+    for (const { soundKey } of SAY_IT) if (soundKey) expect(manifest.words).toHaveProperty([soundKey]);
+    expect(SAY_IT.filter(({ soundKey }) => !soundKey).map(({ entryId }) => entryId)).toEqual(['greetings.my_name_is']);
   });
 });

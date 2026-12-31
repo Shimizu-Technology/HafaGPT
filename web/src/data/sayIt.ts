@@ -1,7 +1,15 @@
 import { DAY_MOMENTS, EVERYDAY_PHRASES, type DayWord } from './day';
 
-/** Short sourced phrases with a recording. The dictionary has words only, so its search looks here too. */
-export const SAY_IT: (DayWord & { soundKey: string })[] = [
+/**
+ * Short sourced phrases. The dictionary has words only, so its search looks here too.
+ * `soundKey` is the recording. A phrase without one says so instead of asking a live voice.
+ */
+export const SAY_IT: (DayWord & { soundKey?: string })[] = [
+  { entryId: 'greetings.hello', chamorro: 'Håfa Adai', english: 'Hello, hi', soundKey: 'Håfa Adai!' },
+  // Revised Chamorro-English Dictionary, under "hu": "Hu guaiya håo", I love you.
+  { entryId: 'verbs.love_i', chamorro: 'Hu guaiya hao', english: 'I love you', soundKey: 'Hu guaiya hao' },
+  // Revised Chamorro-English Dictionary, in the examples under Conchita and Pingki'.
+  { entryId: 'greetings.my_name_is', chamorro: "I na'ån-hu si…", english: 'My name is…' },
   ...DAY_MOMENTS.map(({ phrase }) => ({ ...phrase, soundKey: phrase.chamorro })),
   ...EVERYDAY_PHRASES,
 ];
@@ -16,10 +24,13 @@ const AFTER = / (?:in (?:chamorro|chamoru)|mean)$/;
 /** Shorter than this, a word has to match whole: "no" is not the start of "noches". */
 const PARTIAL_LENGTH = 4;
 
+/** On their own these say nothing about which phrase is wanted. */
+const SMALL = new Set(['is', 'my', 'you', 'are', 'si', 'hu']);
+
 /** Phrases that hold every word asked for, in order. The last word may be unfinished once it is long enough. */
 export function findPhrases(query: string) {
   const asked = plain(query).replace(BEFORE, '').replace(AFTER, '').split(' ');
-  if (asked.join('').length < 2) return [];
+  if (asked.join('').length < 2 || (asked.length === 1 && SMALL.has(asked[0]))) return [];
   const last = asked.length - 1;
   const matches = (word: string, index: number) => word === asked[index]
     || (index === last && asked[index].length >= PARTIAL_LENGTH && word.startsWith(asked[index]));
