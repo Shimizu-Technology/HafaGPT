@@ -2,6 +2,7 @@ import { isRetiredQuizQuestion } from '../data/historicalQuizQuestions';
 import { TRUST_LABELS, type ContentTrust } from '../data/contentTrust';
 import type { AnswerVerdict, QuizQuestion } from '../data/quizData';
 import { browserStorage } from './browserStorage';
+import { createClientAttemptId } from './clientAttemptId';
 export interface QuizResumeResult { question: QuizQuestion; userAnswer: string; isCorrect: boolean; isClose?: boolean }
 export interface StandaloneQuizResume {
   version: 1;
@@ -71,6 +72,30 @@ export function loadStandaloneQuiz(owner: string, category: string, count: numbe
 export function saveStandaloneQuiz(owner: string, category: string, count: number, saved: StandaloneQuizResume) {
   return browserStorage.set(key(owner, category, count), JSON.stringify({ ...saved, updatedAt: Date.now() }));
 }
-export function clearStandaloneQuiz(owner: string, category: string, count: number) {
-  browserStorage.remove(key(owner, category, count));
+/** Only this attempt: another tab may have saved a newer quiz in the same place. */
+export function clearStandaloneQuiz(owner: string, category: string, count: number, attemptId: string) {
+  try {
+    const saved = JSON.parse(browserStorage.get(key(owner, category, count)) ?? 'null') as StandaloneQuizResume | null;
+    if (saved?.attemptId === attemptId) browserStorage.remove(key(owner, category, count));
+  } catch { /* Not a quiz that could be resumed, so there is nothing to clear. */ }
+}
+
+/*
+ * One start, one ID, kept until its questions are on the screen. Asking again
+ * with the same ID counts as the same quiz, after a lost answer or a reload.
+ */
+const startKey = (owner: string, category: string, count: number) => `hafagpt_standalone_quiz_start_v1_${owner}_${category}_${count}`;
+/** The ID of a start that was sent and hasn't opened yet. */
+export function unopenedQuizStart(owner: string, category: string, count: number): string | null {
+  const id = browserStorage.get(startKey(owner, category, count));
+  return id && /^[\w.:-]{8,200}$/.test(id) ? id : null;
+}
+/** `stored` is false when the browser can't keep it, so only this page knows the ID. */
+export function newQuizStart(owner: string, category: string, count: number): { id: string; stored: boolean } {
+  const id = createClientAttemptId();
+  return { id, stored: browserStorage.set(startKey(owner, category, count), id) };
+}
+/** Another tab may have sent a newer start since, so only this one is forgotten. */
+export function forgetQuizStart(owner: string, category: string, count: number, id: string) {
+  if (unopenedQuizStart(owner, category, count) === id) browserStorage.remove(startKey(owner, category, count));
 }
