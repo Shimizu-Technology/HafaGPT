@@ -65,7 +65,7 @@ describe('PR5 lesson accessibility regressions', () => {
     expect(input).toHaveAccessibleDescription(/Type your answer/);
     await user.type(input, 'Hello');
     await user.click(screen.getByRole('button', { name: /I don't know/ }));
-    expect(screen.getByRole('status')).toHaveTextContent('Incorrect. Correct answer: Hello');
+    expect(screen.getByRole('status')).toHaveTextContent('Here is the answer: Hello');
   });
   it('keeps audio provenance and provides an adult-assisted fallback on failure', () => {
     mocks.error = 'Pronunciation audio could not play.';

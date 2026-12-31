@@ -571,16 +571,20 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
         maxWidthClassName={WIDE}
         below={<div className="short:hidden"><LearnerProgress value={progress} label="Quiz progress" /></div>}
       />
-      <main className={`mx-auto flex w-full flex-1 flex-col px-4 pt-5 short:!pt-2 lg:grid lg:flex-none lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:gap-x-14 lg:pb-12 lg:pt-12 ${WIDE}`}>
+      <main className={`mx-auto flex w-full flex-1 flex-col px-4 pt-5 short:!pt-2 md:max-lg:max-w-xl short:!max-w-none lg:grid lg:flex-none lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:gap-x-14 lg:pb-12 lg:pt-12 ${WIDE}`}>
         <QuestionPanel
           page focusFirst id="quiz" question={currentQuestion}
           answer={userAnswer} verdict={answerState === 'unanswered' ? null : answerState}
           onAnswer={setUserAnswer} onCheck={handleCheck}
           next={{ label: currentIndex < questions.length - 1 ? 'Next question' : 'See results', go: () => void handleNext() }}
-          above={<Spot name={quizSpot(categoryId ?? '')} className="mb-6 !h-28 !w-28 max-lg:!hidden" />}
+          above={<>
+            {/* The top says which question this is, so only a screen reader is told in words that it was left here. */}
+            <p role="status" className={storageAvailable ? 'sr-only' : 'mb-4 text-base font-semibold text-red-700 dark:text-red-300'}>{!storageAvailable ? 'Browser storage is unavailable. Keep this quiz open to retain your progress.' : isResumed ? 'Resumed your quiz on this browser.' : ''}</p>
+            <Spot name={quizSpot(categoryId ?? '')} className="mb-6 !h-28 !w-28 max-lg:!hidden" />
+          </>}
           notes={<>
-            <p className="mt-2 text-base text-muted">Ask a grown-up to read this with you if the sound does not play.</p>
-            <p role="status" className="mt-2 text-base text-muted">{!storageAvailable ? 'Browser storage is unavailable. Keep this quiz open to retain your progress.' : isResumed ? 'Resumed your quiz on this browser.' : 'Your quiz resumes on this browser if you leave.'}</p>
+            <p>Ask a grown-up to read this with you if the sound does not play.</p>
+            {storageAvailable && <p>If you leave, this browser keeps your place in the quiz.</p>}
             <ContentTrustNote trust={contentTrust} compact />
           </>}
           more={currentQuestion.wordId && (

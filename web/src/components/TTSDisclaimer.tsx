@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Info, X, Volume2 } from 'lucide-react';
+import { VOICE_NOTE } from '../lib/voiceNote';
 
 interface TTSDisclaimerProps {
   variant?: 'tooltip' | 'banner' | 'inline' | 'compact';
@@ -32,7 +33,6 @@ export function TTSDisclaimer({ variant = 'tooltip', className = '' }: TTSDiscla
     return () => document.removeEventListener('keydown', handleEscape);
   }, [showTooltip]);
 
-  const shortText = "The voice is made by AI. No fluent speaker has checked it yet.";
   const disclosure = "The sound on HåfaGPT is made by AI, and no fluent Chamorro speaker has checked it yet. Use it to get an idea, and trust a fluent speaker over the recording.";
   
   if (variant === 'banner') {
@@ -59,7 +59,7 @@ export function TTSDisclaimer({ variant = 'tooltip', className = '' }: TTSDiscla
     return (
       <div className={`flex items-start gap-2 text-base leading-snug text-muted ${className}`}>
         <Volume2 className="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />
-        <span>{shortText}</span>
+        <span>{VOICE_NOTE}</span>
       </div>
     );
   }
@@ -105,7 +105,7 @@ export function TTSDisclaimer({ variant = 'tooltip', className = '' }: TTSDiscla
                   </button>
                 </div>
                 <div className="text-xs text-brown-600 dark:text-brown-300 space-y-2">
-                  <p className="font-medium text-amber-700 dark:text-amber-400">{shortText}</p>
+                  <p className="font-medium text-amber-700 dark:text-amber-400">{VOICE_NOTE}</p>
                   <p>{disclosure}</p>
                 </div>
               </div>

@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react';
 import { Check, X } from 'lucide-react';
 import type { AnswerVerdict } from '../../data/quizData';
-import { answersInChamorro, DONT_KNOW, questionParts } from '../../lib/quizWords';
+import { answersInChamorro, DONT_KNOW, plainMeaning, plainQuotes, questionParts } from '../../lib/quizWords';
 
 export interface Answered { question: string; said: string; answer: string; verdict: AnswerVerdict; explanation?: string | null; action?: ReactNode }
 
 /** The question, with the Chamorro it quotes in the site's Chamorro type. */
 export function QuestionWords({ question }: { question: string }) {
-  return <>{questionParts(question).map((part, index) => part.chamorro ? <Chamorro key={index} className="text-[1.15em] font-semibold text-coral-700">{part.text}</Chamorro> : part.text)}</>;
+  return <>{questionParts(plainQuotes(question)).map((part, index) => part.chamorro ? <Chamorro key={index} className="text-[1.15em] font-semibold text-coral-700">{part.text}</Chamorro> : part.text)}</>;
 }
 
 const Chamorro = ({ children, className = '' }: { children: ReactNode; className?: string }) => <span lang="ch" className={`font-chamorro ${className}`}>{children}</span>;
@@ -43,7 +43,7 @@ function Group({ title, answers }: { title: string; answers: Answered[] }) {
       <ul className="mt-1">
         {answers.map(({ question, said, answer, verdict, explanation, action }, index) => {
           const chamorro = answersInChamorro(question);
-          const inType = (words: string) => chamorro ? <Chamorro>{words}</Chamorro> : words;
+          const inType = (words: string) => chamorro ? <Chamorro>{words}</Chamorro> : plainMeaning(words);
           return (
             <li key={index} className="flex gap-3 border-b border-cream-300 py-4 dark:border-brown-700">
               <VerdictMark verdict={verdict} />
@@ -51,7 +51,7 @@ function Group({ title, answers }: { title: string; answers: Answered[] }) {
                 <p className="text-muted"><QuestionWords question={question} /></p>
                 <p className="text-lg font-semibold">{inType(answer)}</p>
                 {verdict !== 'correct' && <p>You said: {!said || said === DONT_KNOW ? DONT_KNOW : inType(said)}{verdict === 'close' && ' (close, not scored)'}</p>}
-                {explanation && <p className="mt-1 text-muted">{explanation}</p>}
+                {explanation && <p className="mt-1 text-muted">{plainQuotes(explanation)}</p>}
                 {action}
               </div>
             </li>

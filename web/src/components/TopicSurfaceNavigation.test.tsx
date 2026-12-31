@@ -844,6 +844,9 @@ describe('topic surface navigation', () => {
       const quiz = renderSurface(<QuizViewer />, '/quiz/:categoryId', '/quiz/dict-numbers');
       fireEvent.click((await screen.findByText('One')).closest('button')!);
       check();
+      const more = () => fireEvent.click(screen.getByRole('button', { name: /^The voice is made by AI/ }));
+      expect(screen.queryByLabelText('Content source status')).not.toBeInTheDocument(); // One line, until it is asked for
+      more();
       expect(credit()).toHaveTextContent('From the Revised dictionary');
       fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
       expect(credit()).toHaveTextContent('From Chamoru.info');
@@ -851,6 +854,7 @@ describe('topic surface navigation', () => {
 
       renderSurface(<QuizViewer />, '/quiz/:categoryId', '/quiz/dict-numbers');
       expect(await screen.findByText('Second question')).toBeInTheDocument();
+      more();
       expect(credit()).toHaveTextContent('From Chamoru.info');
     } finally {
       Object.assign(mocks, { dictionaryFlashcards, dictionaryQuiz });

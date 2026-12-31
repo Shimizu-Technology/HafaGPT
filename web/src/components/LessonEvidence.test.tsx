@@ -115,7 +115,7 @@ describe('lesson concept evidence', () => {
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Adios' } });
     fireEvent.click(screen.getByRole('button', { name: /I don't know/ }));
     expect(screen.getByRole('textbox')).toHaveValue("I don't know");
-    expect(screen.getByText('Not quite.')).toBeInTheDocument();
+    expect(screen.getByText("Here's the answer:")).toBeInTheDocument();
     first.unmount();
     lesson();
     fireEvent.click(screen.getByRole('button', { name: /continue|resume/i }));

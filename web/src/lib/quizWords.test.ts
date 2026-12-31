@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { QUIZ_CATEGORIES } from '../data/quizData';
-import { answersInChamorro, questionParts } from './quizWords';
+import { answersInChamorro, plainMeaning, plainOptions, plainQuotes, questionParts } from './quizWords';
 
 const said = (question: string) => questionParts(question).filter(part => part.chamorro).map(part => part.text);
 
@@ -34,4 +34,20 @@ describe('quiz words', () => {
       .filter(item => /[åÅñÑ]/.test(item.correctAnswer) && !item.correctAnswer.includes('Hagåtña') && !answersInChamorro(item.question));
     expect(missed.map(item => item.question)).toEqual([]);
   });
+
+  it.each([
+    ['dance (Guam)', 'dance'], ['butterfly (generic)', 'butterfly'], ['move farther east (in Saipan, Rota, Guam)', 'move farther east'],
+    // The rest of the meaning needs these
+    ['call (someone)', 'call (someone)'], ['smoke (food)', 'smoke (food)'], ['move north (Saipan, Rota) or east (Guam)', 'move north (Saipan, Rota) or east (Guam)'], ['(Guam)', '(Guam)'],
+  ])('reads %s as %s', (meaning, plain) => expect(plainMeaning(meaning)).toBe(plain));
+
+  it('keeps the note where two choices would be the same without it', () => {
+    expect(plainOptions(['dance (Guam)', 'dance (Rota)', 'snail (generic)'])).toEqual(['dance (Guam)', 'dance (Rota)', 'snail']);
+  });
+
+  it.each([
+    ["'na'an' means 'name (Guam)'", '"na\'an" means "name (Guam)"'], ["'to eat' in Chamorro is 'kånnu''", '"to eat" in Chamorro is "kånnu\'"'],
+    ["What does 'na'an' mean?", 'What does "na\'an" mean?'], ["How do you say 'I don't know' in Chamorro?", 'How do you say "I don\'t know" in Chamorro?'],
+    ["Starts with ''", "Starts with ''"], ["Starts with 'n'", 'Starts with "n"'], ["It's the child's name", "It's the child's name"],
+  ])('writes %s as %s', (text, plain) => expect(plainQuotes(text)).toBe(plain));
 });
