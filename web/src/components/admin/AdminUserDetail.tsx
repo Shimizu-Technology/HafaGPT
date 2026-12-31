@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { 
-  ArrowLeft, Crown, Star, Shield, Ban, Loader2, AlertCircle,
-  MessageSquare, Gamepad2, GraduationCap, Calendar, Clock,
-  CheckCircle, XCircle, UserX, UserCheck, RotateCcw, Sliders, Activity
-} from 'lucide-react';
-import { useAdminUser, useUpdateUser, useResetOnboarding, useUpdateUserPreferences } from '../../hooks/useAdminQuery';
+import { ArrowLeft, Crown, Loader2, AlertCircle, MessageSquare, Gamepad2, GraduationCap, Calendar, Clock, Sliders, Activity } from 'lucide-react';
+import { useAdminUser, useResetOnboarding, useUpdateUserPreferences } from '../../hooks/useAdminQuery';
 import { AdminLayout } from './AdminLayout';
+import { ConfirmSheet, MemberAccess, ResultNote, type Note } from './MemberAccess';
+import { StatusBadges } from './StatusBadges';
+import { dayAndTime, fullName, paidPlan, type MemberAction } from '../../lib/memberWords';
 import { appRoutes, safeInternalReturnPath } from '../../lib/routes';
 
 export function AdminUserDetail() {
@@ -14,60 +13,24 @@ export function AdminUserDetail() {
   const [searchParams] = useSearchParams();
   const backTo = safeInternalReturnPath(searchParams.get('return_to'), appRoutes.adminUsers);
   const { data: user, isLoading, error } = useAdminUser(userId || '');
-  const updateUser = useUpdateUser();
   const resetOnboarding = useResetOnboarding();
   const updatePreferences = useUpdateUserPreferences();
-  const [showConfirm, setShowConfirm] = useState<string | null>(null);
+  const [note, setNote] = useState<Note | null>(null);
+  const [resetting, setResetting] = useState<MemberAction | null>(null);
   const [editingPreferences, setEditingPreferences] = useState(false);
   const [selectedSkillLevel, setSelectedSkillLevel] = useState<string>('');
   const [selectedLearningGoal, setSelectedLearningGoal] = useState<string>('');
   
-  const handleAction = async (action: string) => {
-    if (!userId) return;
-    
-    let data: { is_premium?: boolean; is_whitelisted?: boolean; is_banned?: boolean; role?: string } = {};
-    
-    switch (action) {
-      case 'grant_premium':
-        data = { is_premium: true };
-        break;
-      case 'revoke_premium':
-        data = { is_premium: false, is_whitelisted: false };
-        break;
-      case 'whitelist':
-        data = { is_whitelisted: true };
-        break;
-      case 'unwhitelist':
-        data = { is_whitelisted: false, is_premium: false };
-        break;
-      case 'ban':
-        data = { is_banned: true };
-        break;
-      case 'unban':
-        data = { is_banned: false };
-        break;
-      case 'grant_admin':
-        data = { role: 'admin', is_premium: true };
-        break;
-      case 'revoke_admin':
-        data = { role: '' };  // Empty string clears the role
-        break;
-      case 'reset_onboarding':
-        // Handle separately
-        try {
-          await resetOnboarding.mutateAsync(userId);
-          setShowConfirm(null);
-        } catch (error) {
-          console.error('Failed to reset onboarding:', error);
-        }
-        return;
-    }
-    
+  const resetSteps = async () => {
+    if (!userId || !resetting) return;
+    setNote(null);
     try {
-      await updateUser.mutateAsync({ userId, data });
-      setShowConfirm(null);
+      await resetOnboarding.mutateAsync(userId);
+      setNote({ text: resetting.done });
     } catch (error) {
-      console.error('Failed to update user:', error);
+      setNote({ text: (error as Error).message, problem: true });
+    } finally {
+      setResetting(null);
     }
   };
   
@@ -83,8 +46,9 @@ export function AdminUserDetail() {
         }
       });
       setEditingPreferences(false);
+      setNote({ text: 'Learning preferences saved.' });
     } catch (error) {
-      console.error('Failed to update preferences:', error);
+      setNote({ text: (error as Error).message, problem: true });
     }
   };
   
@@ -104,14 +68,14 @@ export function AdminUserDetail() {
     );
   }
   
-  if (error || !user) {
+  if (!user) {
     return (
       <AdminLayout>
         <div className="flex items-center justify-center min-h-[400px]">
           <div className="text-center">
             <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-            <h2 className="text-xl font-bold text-brown-800 dark:text-cream-100 mb-2">User not found</h2>
-            <p className="text-brown-600 dark:text-brown-300 mb-4">{error?.message || 'Unable to load user'}</p>
+            <h2 className="text-xl font-bold text-brown-800 dark:text-cream-100 mb-2">We couldn’t load this person</h2>
+            <p className="text-brown-600 dark:text-brown-300 mb-4">{error?.message || 'Please try again.'}</p>
             <Link to={backTo} className="text-coral-500 [@media(hover:hover)]:hover:underline">
               ← Back to Users
             </Link>
@@ -120,18 +84,6 @@ export function AdminUserDetail() {
       </AdminLayout>
     );
   }
-  
-  const formatDate = (timestamp: string | null, isISOString = false) => {
-    if (!timestamp) return '—';
-    try {
-      const date = isISOString ? new Date(timestamp) : new Date(parseInt(timestamp));
-      return date.toLocaleDateString('en-US', {
-        year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
-      });
-    } catch {
-      return timestamp;
-    }
-  };
   
   const getRelativeTime = (timestamp: string | null) => {
     if (!timestamp) return null;
@@ -166,9 +118,9 @@ export function AdminUserDetail() {
         <div className="bg-white dark:bg-brown-900 rounded-xl p-6 border border-cream-200 dark:border-brown-700">
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
             {user.image_url ? (
-              <img src={user.image_url} alt={user.first_name || 'User'} className="w-20 h-20 rounded-full" />
+              <img src={user.image_url} alt={user.first_name || 'User'} className="w-20 h-20 flex-none rounded-full" />
             ) : (
-              <div className="w-20 h-20 rounded-full bg-coral-100 flex items-center justify-center">
+              <div className="w-20 h-20 flex-none rounded-full bg-coral-100 flex items-center justify-center">
                 <span className="text-3xl font-bold text-coral-600">
                   {(user.first_name || user.email || 'U')[0].toUpperCase()}
                 </span>
@@ -176,46 +128,26 @@ export function AdminUserDetail() {
             )}
             <div className="min-w-0 w-full flex-1 break-words">
               <h1 className="text-2xl font-bold text-brown-800 dark:text-cream-100">
-                {[user.first_name, user.last_name].filter(Boolean).join(" ").trim() || user.email || "User details"}
+                {fullName(user)}
               </h1>
               <p className="text-brown-600 dark:text-brown-300">{user.email || 'No email'}</p>
-              <p className="text-sm text-brown-600 dark:text-brown-100 font-mono">{user.user_id}</p>
+              <p className="text-sm text-brown-600 dark:text-brown-100 font-mono [overflow-wrap:anywhere]">{user.user_id}</p>
               
               {/* Status Badges */}
               <div className="flex flex-wrap gap-2 mt-3">
-                {user.is_banned && (
-                  <span className="inline-flex items-center gap-1 px-3 py-1 bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 rounded-full text-sm font-medium">
-                    <Ban className="w-4 h-4" /> Banned
-                  </span>
-                )}
-                {user.role === 'admin' && (
-                  <span className="inline-flex items-center gap-1 px-3 py-1 bg-teal-100 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400 rounded-full text-sm font-medium">
-                    <Shield className="w-4 h-4" /> Admin
-                  </span>
-                )}
-                {user.is_whitelisted ? (
-                  <span className="inline-flex items-center gap-1 px-3 py-1 bg-cream-100 dark:bg-brown-700 text-brown-700 dark:text-cream-200 rounded-full text-sm font-medium">
-                    <Star className="w-4 h-4" /> Friends & Family
-                  </span>
-                ) : user.is_premium ? (
-                  <span className="inline-flex items-center gap-1 px-3 py-1 bg-cream-100 dark:bg-brown-700 text-brown-700 dark:text-cream-200 rounded-full text-sm font-medium">
-                    <Crown className="w-4 h-4" /> Premium
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 px-3 py-1 bg-gray-100 dark:bg-brown-900 text-gray-600 dark:text-brown-300 rounded-full text-sm font-medium">
-                    Free Tier
-                  </span>
-                )}
+                <StatusBadges user={user} />
               </div>
             </div>
           </div>
         </div>
         
+        <MemberAccess user={user} onNote={setNote} />
+        
         {/* Stats Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10.25rem),1fr))] gap-4">
           <div className="bg-white dark:bg-brown-900 rounded-xl p-4 border border-cream-200 dark:border-brown-700">
             <div className="flex items-center gap-3 mb-2">
-              <MessageSquare className="w-5 h-5 text-coral-500" />
+              <MessageSquare className="w-5 h-5 flex-none text-coral-500" />
               <span className="text-sm text-brown-600 dark:text-brown-100">Messages</span>
             </div>
             <p className="text-2xl font-bold text-brown-800 dark:text-cream-100">{user.total_messages}</p>
@@ -224,7 +156,7 @@ export function AdminUserDetail() {
           
           <div className="bg-white dark:bg-brown-900 rounded-xl p-4 border border-cream-200 dark:border-brown-700">
             <div className="flex items-center gap-3 mb-2">
-              <Gamepad2 className="w-5 h-5 text-teal-500" />
+              <Gamepad2 className="w-5 h-5 flex-none text-teal-500" />
               <span className="text-sm text-brown-600 dark:text-brown-100">Games</span>
             </div>
             <p className="text-2xl font-bold text-brown-800 dark:text-cream-100">{user.total_games}</p>
@@ -233,7 +165,7 @@ export function AdminUserDetail() {
           
           <div className="bg-white dark:bg-brown-900 rounded-xl p-4 border border-cream-200 dark:border-brown-700">
             <div className="flex items-center gap-3 mb-2">
-              <GraduationCap className="w-5 h-5 text-teal-500" />
+              <GraduationCap className="w-5 h-5 flex-none text-teal-500" />
               <span className="text-sm text-brown-600 dark:text-brown-100">Quizzes</span>
             </div>
             <p className="text-2xl font-bold text-brown-800 dark:text-cream-100">{user.total_quizzes}</p>
@@ -242,7 +174,7 @@ export function AdminUserDetail() {
           
           <div className="bg-white dark:bg-brown-900 rounded-xl p-4 border border-cream-200 dark:border-brown-700">
             <div className="flex items-center gap-3 mb-2">
-              <MessageSquare className="w-5 h-5 text-teal-500" />
+              <MessageSquare className="w-5 h-5 flex-none text-teal-500" />
               <span className="text-sm text-brown-600 dark:text-brown-100">Conversations</span>
             </div>
             <p className="text-2xl font-bold text-brown-800 dark:text-cream-100">{user.total_conversations}</p>
@@ -252,32 +184,32 @@ export function AdminUserDetail() {
         {/* Account Details */}
         <div className="bg-white dark:bg-brown-900 rounded-xl p-6 border border-cream-200 dark:border-brown-700">
           <h2 className="text-lg font-semibold text-brown-800 dark:text-cream-100 mb-4">Account details</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-4">
             <div className="flex items-center gap-3">
-              <Calendar className="w-5 h-5 text-brown-600 dark:text-brown-100" />
+              <Calendar className="w-5 h-5 flex-none text-brown-600 dark:text-brown-100" />
               <div>
                 <p className="text-sm text-brown-600 dark:text-brown-100">Joined</p>
-                <p className="font-medium text-brown-800 dark:text-cream-100">{formatDate(user.created_at)}</p>
+                <p className="font-medium text-brown-800 dark:text-cream-100">{dayAndTime(user.created_at)}</p>
               </div>
             </div>
             <div className="flex items-center gap-3">
-              <Clock className="w-5 h-5 text-brown-600 dark:text-brown-100" />
+              <Clock className="w-5 h-5 flex-none text-brown-600 dark:text-brown-100" />
               <div>
                 <p className="text-sm text-brown-600 dark:text-brown-100">Last sign-in</p>
-                <p className="font-medium text-brown-800 dark:text-cream-100">{formatDate(user.last_sign_in)}</p>
+                <p className="font-medium text-brown-800 dark:text-cream-100">{dayAndTime(user.last_sign_in)}</p>
               </div>
             </div>
             <div className="flex items-center gap-3">
-              <Activity className="w-5 h-5 text-green-500" />
+              <Activity className="w-5 h-5 flex-none text-green-500" />
               <div>
                 <p className="text-sm text-brown-600 dark:text-brown-100">Last activity</p>
                 <p className="font-medium text-brown-800 dark:text-cream-100">
                   {user.last_activity ? (
                     <>
-                      {getRelativeTime(user.last_activity) || formatDate(user.last_activity, true)}
+                      {getRelativeTime(user.last_activity) || dayAndTime(user.last_activity)}
                       {getRelativeTime(user.last_activity) && (
                         <span className="text-xs text-brown-600 dark:text-brown-100 ml-1">
-                          ({formatDate(user.last_activity, true)})
+                          ({dayAndTime(user.last_activity)})
                         </span>
                       )}
                     </>
@@ -288,23 +220,10 @@ export function AdminUserDetail() {
               </div>
             </div>
             <div className="flex items-center gap-3">
-              <Crown className="w-5 h-5 text-brown-600 dark:text-brown-100" />
+              <Crown className="w-5 h-5 flex-none text-brown-600 dark:text-brown-100" />
               <div>
-                <p className="text-sm text-brown-600 dark:text-brown-100">Plan</p>
-                <p className="font-medium text-brown-800 dark:text-cream-100">{user.plan_name || (user.is_premium ? 'Premium' : 'Free')}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3">
-              {user.subscription_status === 'active' ? (
-                <CheckCircle className="w-5 h-5 text-green-500" />
-              ) : (
-                <XCircle className="w-5 h-5 text-brown-600 dark:text-brown-100" />
-              )}
-              <div>
-                <p className="text-sm text-brown-600 dark:text-brown-100">Subscription status</p>
-                <p className="font-medium text-brown-800 dark:text-cream-100 capitalize">
-                  {user.subscription_status || (user.is_whitelisted ? 'Whitelisted' : 'None')}
-                </p>
+                <p className="text-sm text-brown-600 dark:text-brown-100">Plan they pay for</p>
+                <p className="font-medium text-brown-800 dark:text-cream-100">{paidPlan(user).text}</p>
               </div>
             </div>
           </div>
@@ -314,8 +233,8 @@ export function AdminUserDetail() {
         <div className="bg-white dark:bg-brown-900 rounded-xl p-6 border border-cream-200 dark:border-brown-700">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-brown-800 dark:text-cream-100 flex items-center gap-2">
-              <Sliders className="w-5 h-5 text-coral-500" />
-              Learning Preferences
+              <Sliders className="w-5 h-5 flex-none text-coral-500" />
+              Learning preferences
             </h2>
             {!editingPreferences && (
               <button
@@ -364,14 +283,14 @@ export function AdminUserDetail() {
               <div className="flex gap-3">
                 <button
                   onClick={() => setEditingPreferences(false)}
-                  className="flex-1 px-4 py-2 bg-cream-100 dark:bg-brown-700 text-brown-700 dark:text-brown-100 rounded-lg [@media(hover:hover)]:hover:bg-cream-200 dark:[@media(hover:hover)]:hover:bg-brown-600 transition-colors"
+                  className="min-h-11 flex-1 px-4 py-2 bg-cream-100 dark:bg-brown-700 text-brown-700 dark:text-brown-100 rounded-lg [@media(hover:hover)]:hover:bg-cream-200 dark:[@media(hover:hover)]:hover:bg-brown-600 transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleSavePreferences}
                   disabled={updatePreferences.isPending}
-                  className="flex-1 px-4 py-2 bg-action text-white rounded-lg [@media(hover:hover)]:hover:opacity-90 transition-colors flex items-center justify-center gap-2"
+                  className="min-h-11 flex-1 px-4 py-2 bg-action text-white rounded-lg [@media(hover:hover)]:hover:opacity-90 transition-colors flex items-center justify-center gap-2"
                 >
                   {updatePreferences.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
                   Save
@@ -379,7 +298,7 @@ export function AdminUserDetail() {
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-4">
               <div className="p-3 bg-cream-50 dark:bg-brown-700/50 rounded-lg">
                 <p className="text-xs text-brown-600 dark:text-brown-100 mb-1">Skill level</p>
                 <p className="font-medium text-brown-800 dark:text-cream-100">
@@ -401,7 +320,7 @@ export function AdminUserDetail() {
                 </p>
               </div>
               <div className="p-3 bg-cream-50 dark:bg-brown-700/50 rounded-lg">
-                <p className="text-xs text-brown-600 dark:text-brown-100 mb-1">Onboarding</p>
+                <p className="text-xs text-brown-600 dark:text-brown-100 mb-1">Welcome steps</p>
                 <p className="font-medium text-brown-800 dark:text-cream-100">
                   {user?.onboarding_completed ? (
                     <span className="text-emerald-700 dark:text-emerald-300">✓ Completed</span>
@@ -414,157 +333,18 @@ export function AdminUserDetail() {
           )}
         </div>
         
-        {/* Actions */}
-        <div className="bg-white dark:bg-brown-900 rounded-xl p-6 border border-cream-200 dark:border-brown-700">
-          <h2 className="text-lg font-semibold text-brown-800 dark:text-cream-100 mb-4">Actions</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {/* Premium Actions */}
-            {user.is_premium && !user.is_whitelisted ? (
-              <button
-                onClick={() => setShowConfirm('revoke_premium')}
-                disabled={updateUser.isPending}
-                className="flex items-center justify-center gap-2 px-4 py-3 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 rounded-xl [@media(hover:hover)]:hover:bg-red-100 dark:[@media(hover:hover)]:hover:bg-red-900/30 transition-colors"
-              >
-                <XCircle className="w-5 h-5" />
-                Revoke premium
-              </button>
-            ) : !user.is_premium ? (
-              <button
-                onClick={() => setShowConfirm('grant_premium')}
-                disabled={updateUser.isPending}
-                className="flex items-center justify-center gap-2 px-4 py-3 bg-coral-50 dark:bg-brown-700 text-coral-800 rounded-xl [@media(hover:hover)]:hover:bg-coral-100 dark:[@media(hover:hover)]:hover:bg-brown-600 transition-colors"
-              >
-                <Crown className="w-5 h-5" />
-                Grant premium
-              </button>
-            ) : null}
-            
-            {/* Whitelist Actions */}
-            {user.is_whitelisted ? (
-              <button
-                onClick={() => setShowConfirm('unwhitelist')}
-                disabled={updateUser.isPending}
-                className="flex items-center justify-center gap-2 px-4 py-3 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 rounded-xl [@media(hover:hover)]:hover:bg-red-100 dark:[@media(hover:hover)]:hover:bg-red-900/30 transition-colors"
-              >
-                <XCircle className="w-5 h-5" />
-                Remove from Whitelist
-              </button>
-            ) : (
-              <button
-                onClick={() => setShowConfirm('whitelist')}
-                disabled={updateUser.isPending}
-                className="flex items-center justify-center gap-2 px-4 py-3 bg-teal-50 dark:bg-teal-900/20 text-teal-800 dark:text-teal-300 rounded-xl [@media(hover:hover)]:hover:bg-teal-100 dark:[@media(hover:hover)]:hover:bg-teal-900/30 transition-colors"
-              >
-                <Star className="w-5 h-5" />
-                Add to Whitelist (F&F)
-              </button>
-            )}
-            
-            {/* Ban Actions */}
-            {user.is_banned ? (
-              <button
-                onClick={() => setShowConfirm('unban')}
-                disabled={updateUser.isPending}
-                className="flex items-center justify-center gap-2 px-4 py-3 bg-green-50 dark:bg-green-900/20 text-emerald-700 dark:text-emerald-300 rounded-xl [@media(hover:hover)]:hover:bg-green-100 dark:[@media(hover:hover)]:hover:bg-green-900/30 transition-colors"
-              >
-                <UserCheck className="w-5 h-5" />
-                Unban User
-              </button>
-            ) : (
-              <button
-                onClick={() => setShowConfirm('ban')}
-                disabled={updateUser.isPending}
-                className="flex items-center justify-center gap-2 px-4 py-3 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 rounded-xl [@media(hover:hover)]:hover:bg-red-100 dark:[@media(hover:hover)]:hover:bg-red-900/30 transition-colors"
-              >
-                <UserX className="w-5 h-5" />
-                Ban User
-              </button>
-            )}
-            
-            {/* Admin Role Actions */}
-            {user.role === 'admin' ? (
-              <button
-                onClick={() => setShowConfirm('revoke_admin')}
-                disabled={updateUser.isPending}
-                className="flex items-center justify-center gap-2 px-4 py-3 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 rounded-xl [@media(hover:hover)]:hover:bg-red-100 dark:[@media(hover:hover)]:hover:bg-red-900/30 transition-colors"
-              >
-                <Shield className="w-5 h-5" />
-                Revoke Admin
-              </button>
-            ) : (
-              <button
-                onClick={() => setShowConfirm('grant_admin')}
-                disabled={updateUser.isPending}
-                className="flex items-center justify-center gap-2 px-4 py-3 bg-teal-50 dark:bg-teal-900/20 text-teal-800 dark:text-teal-300 rounded-xl [@media(hover:hover)]:hover:bg-teal-100 dark:[@media(hover:hover)]:hover:bg-teal-900/30 transition-colors"
-              >
-                <Shield className="w-5 h-5" />
-                Grant Admin
-              </button>
-            )}
-            
-            {/* Reset Onboarding */}
-            <button
-              onClick={() => setShowConfirm('reset_onboarding')}
-              disabled={resetOnboarding.isPending}
-              className="flex items-center justify-center gap-2 px-4 py-3 bg-teal-50 dark:bg-teal-900/20 text-teal-800 dark:text-teal-300 rounded-xl [@media(hover:hover)]:hover:bg-teal-100 dark:[@media(hover:hover)]:hover:bg-teal-900/30 transition-colors"
-            >
-              <RotateCcw className="w-5 h-5" />
-              Reset Onboarding
-            </button>
+        <section aria-labelledby="welcome-steps" className="flex flex-col gap-3 rounded-xl border border-cream-200 bg-white p-4 dark:border-brown-700 dark:bg-brown-900 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div>
+            <h2 id="welcome-steps" className="text-lg font-semibold text-brown-800 dark:text-cream-100">Welcome steps</h2>
+            <p className="text-base text-muted">Ask this person the welcome questions again.</p>
           </div>
-        </div>
-        
-        {/* Confirmation Modal */}
-        {showConfirm && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white dark:bg-brown-900 rounded-xl p-6 max-w-md w-full shadow-xl">
-              <h3 className="text-lg font-semibold text-brown-800 dark:text-cream-100 mb-2">
-                Confirm Action
-              </h3>
-              <p className="text-brown-600 dark:text-brown-300 mb-6">
-                {showConfirm === 'grant_premium' && 'Grant premium access to this user?'}
-                {showConfirm === 'revoke_premium' && 'Revoke premium access from this user? This will also remove whitelist status.'}
-                {showConfirm === 'whitelist' && 'Add this user to the Friends & Family whitelist? They will get permanent free premium access.'}
-                {showConfirm === 'unwhitelist' && 'Remove this user from the whitelist? They will lose premium access.'}
-                {showConfirm === 'ban' && 'Ban this user? They will not be able to use the app.'}
-                {showConfirm === 'unban' && 'Unban this user? They will be able to use the app again.'}
-                {showConfirm === 'grant_admin' && 'Grant admin access to this user? They will be able to access the admin dashboard and manage other users.'}
-                {showConfirm === 'revoke_admin' && 'Revoke admin access from this user? They will no longer be able to access the admin dashboard.'}
-                {showConfirm === 'reset_onboarding' && 'Reset this user\'s onboarding? They will see the skill level selection modal on their next login.'}
-              </p>
-              <div className="flex gap-3">
-                <button
-                  onClick={() => setShowConfirm(null)}
-                  className="flex-1 px-4 py-2 bg-cream-100 dark:bg-brown-700 text-brown-700 dark:text-brown-100 rounded-lg [@media(hover:hover)]:hover:bg-cream-200 dark:[@media(hover:hover)]:hover:bg-brown-600 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={() => handleAction(showConfirm)}
-                  disabled={updateUser.isPending}
-                  className={`flex-1 px-4 py-2 rounded-lg transition-colors flex items-center justify-center gap-2 ${
-                    showConfirm.includes('ban') || showConfirm.includes('revoke') || showConfirm.includes('unwhitelist')
-                      ? 'bg-red-500 [@media(hover:hover)]:hover:bg-red-600 text-white'
-                      : 'bg-action [@media(hover:hover)]:hover:opacity-90 text-white'
-                  }`}
-                >
-                  {updateUser.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-                  Confirm
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-        
-        {/* Update loading overlay */}
-        {(updateUser.isPending || resetOnboarding.isPending || updatePreferences.isPending) && !showConfirm && (
-          <div className="fixed inset-0 bg-black/20 flex items-center justify-center z-50">
-            <div className="bg-white dark:bg-brown-900 rounded-xl p-4 shadow-xl flex items-center gap-3">
-              <Loader2 className="w-5 h-5 animate-spin text-coral-500" />
-              <span className="text-brown-800 dark:text-cream-100">Updating...</span>
-            </div>
-          </div>
-        )}
+          <button type="button" onClick={() => setResetting({
+            title: `Show ${fullName(user)} the welcome steps again?`, button: 'Show again', done: 'The welcome steps will show again.', changes: {},
+            says: ['They will be asked for their level and goal the next time they open HåfaGPT. Their progress stays.'],
+          })} className="action-button action-secondary min-h-11 w-full flex-none sm:w-40">Show again</button>
+        </section>
+        <ConfirmSheet action={resetting} pending={resetOnboarding.isPending} onCancel={() => setResetting(null)} onConfirm={() => void resetSteps()} />
+        <ResultNote note={note} onDismiss={() => setNote(null)} />
       </div>
     </AdminLayout>
   );

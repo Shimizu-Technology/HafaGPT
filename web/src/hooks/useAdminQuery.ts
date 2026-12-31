@@ -66,12 +66,18 @@ export interface AdminUser {
   first_name: string | null;
   last_name: string | null;
   image_url: string | null;
-  is_premium: boolean;
+  /** Given or paid. Null when the plan can't be told. */
+  is_premium: boolean | null;
+  given_premium?: boolean;
+  is_owner?: boolean;
   is_whitelisted: boolean;
   is_banned: boolean;
+  /** False until our own records decide, and always for an owner. */
+  can_change_ban?: boolean;
   role: string | null;
   plan_name: string | null;
   subscription_status: string | null;
+  paid_until?: string | null;
   created_at: string | null;
   last_sign_in: string | null;
   last_activity: string | null;
@@ -96,12 +102,22 @@ export interface AdminUsersResponse {
   total_pages: number;
 }
 
-export interface UserUpdateRequest {
-  is_premium?: boolean;
-  is_whitelisted?: boolean;
-  is_banned?: boolean;
-  role?: string;  // Use empty string '' to clear role
-  plan_name?: string;
+/** Only what is sent changes. */
+export interface MemberEdit {
+  is_admin?: boolean;
+  friends_family?: boolean;
+  given_premium?: boolean;
+  banned?: boolean;
+}
+
+export interface MemberChange {
+  changed_at: string;
+  changed_by: string;
+  changed_by_name: string | null;
+  member_id: string;
+  member_name: string | null;
+  field: string;
+  new_value: boolean;
 }
 
 export interface UserUpdateResponse {
@@ -121,6 +137,12 @@ export interface ActivityItem {
   timestamp: string;
 }
 
+/** The server's own words when it says why, and ours when it doesn't. */
+async function adminError(response: Response, fallback: string): Promise<Error> {
+  const said = response.status < 500 || response.status === 503 ? await response.json().catch(() => null) : null;
+  return new Error(typeof said?.error === 'string' ? said.error : fallback);
+}
+
 // Hooks
 export function useAdminActivity(limit: number = 15) {
   const { getToken } = useAuth();
@@ -136,8 +158,7 @@ export function useAdminActivity(limit: number = 15) {
       });
       
       if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.detail || 'Failed to fetch activity');
+        throw await adminError(response, 'Failed to fetch activity');
       }
       
       return response.json();
@@ -160,8 +181,7 @@ export function useAdminStats() {
       });
       
       if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.detail || 'Failed to fetch admin stats');
+        throw await adminError(response, 'Failed to fetch admin stats');
       }
       
       return response.json();
@@ -192,8 +212,7 @@ export function useAdminUsers(page: number = 1, perPage: number = 20, search?: s
       });
       
       if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.detail || 'Failed to fetch users');
+        throw await adminError(response, 'Failed to fetch users');
       }
       
       return response.json();
@@ -216,8 +235,7 @@ export function useAdminUser(userId: string) {
       });
       
       if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.detail || 'Failed to fetch user');
+        throw await adminError(response, 'Failed to fetch user');
       }
       
       return response.json();
@@ -226,35 +244,60 @@ export function useAdminUser(userId: string) {
   });
 }
 
-export function useUpdateUser() {
+const UNCONFIRMED = 'We couldn’t confirm whether this was saved.';
+
+/** Gives, takes away or stops something. Whatever the answer, the person is read again, so the page shows what is saved. */
+export function useEditMember() {
   const { getToken } = useAuth();
   const queryClient = useQueryClient();
-  
-  return useMutation<UserUpdateResponse, Error, { userId: string; data: UserUpdateRequest }>({
-    mutationFn: async ({ userId, data }) => {
-      const token = await getToken();
-      const response = await fetch(`${API_URL}/api/admin/users/${userId}`, {
-        method: 'PATCH',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(data),
-      });
-      
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.detail || 'Failed to update user');
+
+  const send = async (userId: string, changes: MemberEdit): Promise<UserUpdateResponse> => {
+    const token = await getToken();
+    const response = await fetch(`${API_URL}/api/admin/members/${encodeURIComponent(userId)}`, {
+      method: 'PATCH',
+      headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(changes),
+    }).catch(() => { throw new Error(UNCONFIRMED); });
+    if (!response.ok) throw await adminError(response, UNCONFIRMED);
+    return response.json().catch(() => { throw new Error(UNCONFIRMED); });
+  };
+
+  return useMutation<UserUpdateResponse, Error, { userId: string; changes: MemberEdit }>({
+    mutationFn: async ({ userId, changes }) => {
+      const person = ['admin', 'user', userId];
+      try {
+        const saved = await send(userId, changes);
+        queryClient.setQueryData(person, saved.user);
+        return saved;
+      } catch (error) {
+        let said = (error as Error).message;
+        await queryClient.invalidateQueries({ queryKey: person });
+        if (queryClient.getQueryState(person)?.status === 'success') {
+          // The page has just reloaded this person, so it doesn't ask for that.
+          said = said.replace(/ Reload this person to (check|see it)\.$/, '');
+          if (/confirm whether/.test(said)) said += ' This page shows what is saved now.';
+        }
+        throw new Error(said);
       }
-      
+    },
+    onSettled: () => {
+      for (const queryKey of [['admin', 'stats'], ['admin', 'users'], ['admin', 'changes'], ['me']]) void queryClient.invalidateQueries({ queryKey });
+    },
+  });
+}
+
+export function useMemberChanges() {
+  const { getToken } = useAuth();
+
+  return useQuery<MemberChange[], Error>({
+    queryKey: ['admin', 'changes'],
+    queryFn: async () => {
+      const token = await getToken();
+      const response = await fetch(`${API_URL}/api/admin/member-changes`, { headers: { 'Authorization': `Bearer ${token}` } });
+      if (!response.ok) throw await adminError(response, 'The changes can’t be read right now. Please try again.');
       return response.json();
     },
-    onSuccess: (_data, variables) => {
-      // Invalidate relevant queries
-      queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] });
-      queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
-      queryClient.invalidateQueries({ queryKey: ['admin', 'user', variables.userId] });
-    },
+    staleTime: 0,
   });
 }
 
@@ -273,8 +316,7 @@ export function useResetOnboarding() {
       });
       
       if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.detail || 'Failed to reset onboarding');
+        throw await adminError(response, 'Failed to reset onboarding');
       }
       
       return response.json();
@@ -303,8 +345,7 @@ export function useUpdateUserPreferences() {
       });
       
       if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.detail || 'Failed to update preferences');
+        throw await adminError(response, 'Failed to update preferences');
       }
       
       return response.json();
@@ -491,8 +532,7 @@ export function useAdminSettings() {
         headers: { 'Authorization': `Bearer ${token}` },
       });
       if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.detail || 'Failed to fetch settings');
+        throw await adminError(response, 'Failed to fetch settings');
       }
       return response.json();
     },
@@ -516,8 +556,7 @@ export function useUpdateAdminSettings() {
         body: JSON.stringify(updates),
       });
       if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.detail || 'Failed to update settings');
+        throw await adminError(response, 'Failed to update settings');
       }
       return response.json();
     },

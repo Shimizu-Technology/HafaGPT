@@ -13,12 +13,13 @@ const mocks = vi.hoisted(() => ({ user: {
 vi.mock('../../hooks/useAdminQuery', () => ({
   useAdminUsers: () => ({ data: { users: [mocks.user], total: 21, total_pages: 2 }, isLoading: false }),
   useAdminUser: () => ({ data: mocks.user, isLoading: false }),
-  useUpdateUser: () => ({ mutateAsync: mocks.mutate }),
+  useEditMember: () => ({ mutateAsync: mocks.mutate, isPending: false }),
   useResetOnboarding: () => ({ mutateAsync: mocks.mutate }),
   useUpdateUserPreferences: () => ({ mutateAsync: mocks.mutate }),
   useAdminSettings: () => ({ data: mocks.settings, isLoading: false }),
   useUpdateAdminSettings: () => ({ mutateAsync: mocks.mutate }),
 }));
+vi.mock('@clerk/clerk-react', () => ({ useAuth: () => ({ userId: 'admin-1' }) }));
 vi.mock('./AdminLayout', () => ({ AdminLayout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 function mount(view: React.ReactNode) {
   return render(<MemoryRouter initialEntries={['/admin/users?search=fixture&page=2#users']}>{view}</MemoryRouter>);
@@ -28,20 +29,10 @@ beforeEach(() => {
   mocks.mutate.mockReset();
 });
 describe('admin form accessibility', () => {
-  it('names both responsive action disclosures and exposes keyboard state without changing a user', async () => {
-    const user = userEvent.setup();
+  it('changes nobody from the list: each person opens on their own page', () => {
     mount(<AdminUsers />);
-    const toggles = screen.getAllByRole('button', { name: 'Actions for fixture@example.com' });
-    expect(toggles).toHaveLength(2);
-    for (const toggle of toggles) expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    toggles[0].focus();
-    await user.keyboard('{Enter}');
-    expect(toggles[0]).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getAllByRole('link', { name: 'View details' })[0]).toHaveAttribute('href',
-      '/admin/users/user%2Ffixture?return_to=%2Fadmin%2Fusers%3Fsearch%3Dfixture%26page%3D2%23users');
-    await user.click(screen.getAllByRole('button', { name: 'Cancel' })[0]);
-    expect(toggles[0]).toHaveAttribute('aria-expanded', 'false');
-    expect(mocks.mutate).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /^Actions for/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/Open someone to change what they have/)).toBeInTheDocument();
   });
   it('offers real named record links in the table and phone card', () => {
     mount(<AdminUsers />);

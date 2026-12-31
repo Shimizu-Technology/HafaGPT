@@ -48,6 +48,7 @@ export const appRoutes = {
     context,
   ),
   adminUsers: '/admin/users' as const,
+  adminChanges: '/admin/changes' as const,
   adminUser: (userId: string, context: ReturnContext = {}): string => withReturnContext(
     `/admin/users/${encodeURIComponent(userId)}`,
     context,

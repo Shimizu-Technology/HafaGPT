@@ -659,7 +659,6 @@ export function AdminDashboard() {
           </div>
         </div>
         
-        {/* Whitelisted Info */}
         {stats && stats.whitelisted_users > 0 && (
           <div className="bg-cream-50 dark:bg-brown-900 rounded-xl p-4 border border-teal-200 dark:border-teal-800">
             <div className="flex items-center gap-3">
@@ -668,10 +667,10 @@ export function AdminDashboard() {
               </div>
               <div>
                 <p className="font-semibold text-teal-800 dark:text-teal-300">
-                  {stats.whitelisted_users} Whitelisted User{stats.whitelisted_users > 1 ? 's' : ''}
+                  {stats.whitelisted_users} in Friends &amp; Family
                 </p>
                 <p className="text-sm text-teal-600 dark:text-teal-400">
-                  Friends & Family with free premium access
+                  They have Premium for free
                 </p>
               </div>
             </div>

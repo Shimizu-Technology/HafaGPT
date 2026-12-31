@@ -40,11 +40,12 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../hooks/useAdminQuery', () => ({
   useAdminUsers: (...args: unknown[]) => mocks.useAdminUsers(...args),
   useAdminUser: (...args: unknown[]) => mocks.useAdminUser(...args),
-  useUpdateUser: () => ({ mutateAsync: mocks.mutateAsync, isPending: false }),
+  useEditMember: () => ({ mutateAsync: mocks.mutateAsync, isPending: false }),
   useResetOnboarding: () => ({ mutateAsync: mocks.mutateAsync, isPending: false }),
   useUpdateUserPreferences: () => ({ mutateAsync: mocks.mutateAsync, isPending: false }),
 }));
 
+vi.mock('@clerk/clerk-react', () => ({ useAuth: () => ({ userId: 'admin-1' }) }));
 vi.mock('./AdminLayout', () => ({
   AdminLayout: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));

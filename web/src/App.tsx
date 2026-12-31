@@ -74,6 +74,7 @@ const SettingsPage = lazyNamed(() => import('./components/SettingsPage'), 'Setti
 const AdminDashboard = lazyNamed(() => import('./components/admin/AdminDashboard'), 'AdminDashboard');
 const AdminUsers = lazyNamed(() => import('./components/admin/AdminUsers'), 'AdminUsers');
 const AdminUserDetail = lazyNamed(() => import('./components/admin/AdminUserDetail'), 'AdminUserDetail');
+const AdminChanges = lazyNamed(() => import('./components/admin/AdminChanges'), 'AdminChanges');
 const AdminAnalytics = lazyNamed(() => import('./components/admin/AdminAnalytics'), 'AdminAnalytics');
 const AdminAudioReview = lazyNamed(() => import('./components/admin/AdminAudioReview'), 'AdminAudioReview');
 const AdminSettings = lazyNamed(() => import('./components/admin/AdminSettings'), 'AdminSettings');
@@ -247,6 +248,7 @@ function AppRoutes() {
         <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
         <Route path="/admin/users" element={<AdminRoute><AdminUsers /></AdminRoute>} />
         <Route path="/admin/users/:userId" element={<AdminRoute><AdminUserDetail /></AdminRoute>} />
+        <Route path="/admin/changes" element={<AdminRoute><AdminChanges /></AdminRoute>} />
         <Route path="/admin/analytics" element={<AdminRoute><AdminAnalytics /></AdminRoute>} />
         <Route path="/admin/audio" element={<AdminRoute><AdminAudioReview /></AdminRoute>} />
         <Route path="/admin/settings" element={<AdminRoute><AdminSettings /></AdminRoute>} />
