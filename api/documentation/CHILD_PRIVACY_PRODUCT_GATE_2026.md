@@ -27,6 +27,7 @@ notices, vendor terms, retention schedule, and deletion verification.
 | Uploaded images/documents and generated file references | answer an explicit request | S3, Render, selected AI providers | warn against sensitive child/school documents; no analytics content |
 | Flashcard, lesson, quiz, and game progress | scheduling and learner continuity | Neon | stable concept IDs; no answer text in the new attempt ledger |
 | `learning_attempts` | reproduce learning recommendations | Neon | concept ID, activity type, boolean success, coarse duration, source, timestamp only |
+| `speech_daily_usage` | keep live speech within its daily limits | Neon | account ID, Guam date and a character count only; never the text spoken |
 | Page views and allowlisted product events | understand feature use and reliability | PostHog | session replay and DOM autocapture disabled; no chat/form/upload text |
 | Error and operational logs | security and reliability | Render, Netlify, Sentry where configured | do not intentionally log message bodies or credentials |
 | Subscription records | access control and payment state | Clerk, Stripe | no child-specific billing identity |
@@ -56,7 +57,7 @@ to produce that account's plan.
 - Account and learning records currently remain while the account is active;
   HåfaGPT does not yet claim a fixed per-table retention schedule.
 - Deleting a Clerk account triggers database cleanup for conversations/logs,
-  results, usage, feedback, flashcard state/decks, XP, and topic progress.
+  results, usage, speech counts, feedback, flashcard state/decks, XP, and topic progress.
   `learning_attempts` are deleted by database cascade with their game results.
 - Individual conversation deletion removes the conversation from the user's
   active history; permanent account deletion is the full database cleanup path.

@@ -115,6 +115,8 @@ from .learning_attempts import (
     insert_learning_attempts,
     persist_game_result,
 )
+from .live_speech import create_live_speech_router
+from .speech_usage import forget_member
 from .learning_workspace import create_learning_workspace_router
 from .conversation_records import create_conversation_records_router
 from .activity_results import create_activity_results_router
@@ -865,11 +867,11 @@ def check_practice_rate_limit(user_id: str) -> bool:
     )
 
 
-def check_tts_rate_limit(client_ip: str) -> bool:
-    """Stricter public TTS limiter to protect the paid speech endpoint."""
+def check_tts_rate_limit(user_id: str) -> bool:
+    """Per-account burst limit on live speech; speech_usage holds the daily one."""
     return _check_window_rate_limit(
         tts_rate_limit_storage,
-        client_ip,
+        user_id,
         TTS_RATE_LIMIT_REQUESTS,
         TTS_RATE_LIMIT_WINDOW,
     )
@@ -2727,47 +2729,11 @@ def get_pronunciation(word: str) -> str:
     return chamorro_to_phonetic(word)
 
 
-@app.post("/api/tts", tags=["Speech"])
-async def text_to_speech(
-    request: Request,
-    text: str = Form(...),
-    voice: str = Form(default="shimmer"),  # Retained for older clients; ElevenLabs selects its configured voice.
-    phonetic: bool = Form(default=True),
-    provider: str = Form(default="elevenlabs"),
-):
-    """Generate live ElevenLabs audio; existing static audio remains independent."""
-    try:
-        client_ip = request.client.host if request.client else "unknown"
-        if not check_tts_rate_limit(client_ip):
-            raise HTTPException(
-                status_code=429,
-                detail=f"TTS rate limit exceeded. Maximum {TTS_RATE_LIMIT_REQUESTS} requests per {TTS_RATE_LIMIT_WINDOW} seconds.",
-            )
-        if provider != "elevenlabs":
-            raise HTTPException(status_code=422, detail="Choose ElevenLabs for generated speech.")
-        from .audio_synthesis import generate_speech, SpeechGenerationError
-
-        text_to_speak = text[:4096]
-        live_model = os.getenv("ELEVENLABS_LIVE_MODEL") or os.getenv("ELEVENLABS_MODEL") or "eleven_multilingual_v2"
-        if phonetic and live_model != "eleven_v4":
-            text_to_speak = get_pronunciation(text_to_speak)
-        try:
-            audio_bytes, _ = await asyncio.to_thread(
-                generate_speech, text_to_speak, provider="elevenlabs", model=live_model,
-                timeout=(3.0, 8.0),
-            )
-        except (SpeechGenerationError, ValueError):
-            logger.warning("Live speech unavailable; client may use device speech")
-            raise HTTPException(
-                status_code=503,
-                detail="Pronunciation audio is unavailable right now. Please try again shortly.",
-            ) from None
-        return {"audio": base64.b64encode(audio_bytes).decode("utf-8"), "format": "mp3"}
-    except HTTPException:
-        raise
-    except Exception as error:
-        logger.error("Live speech failed: %s", type(error).__name__)
-        raise HTTPException(status_code=503, detail="Pronunciation audio is unavailable right now. Please try again shortly.") from None
+app.include_router(create_live_speech_router(
+    verify_user=verify_user,
+    allow_request=check_tts_rate_limit,
+    pronounce=get_pronunciation,
+))
 
 
 # --- Flashcard Generation Endpoint ---
@@ -6024,6 +5990,10 @@ async def clerk_webhook(request: Request):
                 delete_optional_user_rows("lesson_concept_exposures", "lesson_concept_exposures")
                 delete_optional_user_rows("topic_progress", "topic_progress")
                 delete_optional_user_rows("user_topic_progress", "user_topic_progress")
+
+                # The site's daily totals keep the characters; nothing keeps the account ID.
+                if table_exists("speech_daily_usage"):
+                    deleted_counts["speech_usage"] = forget_member(cursor, user_id)
                 
                 conn.commit()
                 cursor.close()

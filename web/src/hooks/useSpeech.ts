@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { canUseLiveSpeech, liveSpeechToken } from '../lib/liveSpeech';
 import { speechPlaybackCoordinator } from '../lib/speechPlaybackCoordinator';
 
 // Global audio cache - persists across component instances
@@ -89,8 +90,8 @@ function getStaticAudioUrl(text: string): string | null {
  * 
  * Strategy:
  * 1. Check cache for preloaded audio (instant!)
- * 2. Try live ElevenLabs audio if not cached
- * 3. If fails (no internet, API error), fallback to Browser TTS
+ * 2. Try live ElevenLabs audio if not cached and a member is signed in
+ * 3. Otherwise (signed out, no internet, API error, daily limit), fallback to Browser TTS
  * 
  * Uses Spanish (es-ES) for browser TTS as closest approximation for Chamorro
  */
@@ -229,6 +230,9 @@ export function useSpeech() {
     isCurrent: () => boolean = playbackStillCurrent,
   ): Promise<boolean> => {
     let audioUrl: string | null = null;
+    const token = audioCache.has(text) ? null : await liveSpeechToken();
+    if (!isCurrent()) return false;
+    if (!token && !audioCache.has(text)) return false;
 
     try {
       // Stop any currently playing audio first
@@ -266,6 +270,7 @@ export function useSpeech() {
       const response = await fetchWithTimeout(`${API_URL}/api/tts`, {
         method: 'POST',
         headers: {
+          Authorization: `Bearer ${token}`,
           'Content-Type': 'application/x-www-form-urlencoded',
         },
         body: new URLSearchParams({ text, voice })
@@ -423,11 +428,15 @@ export function useSpeech() {
       return existingPromise;
     }
     
+    if (!canUseLiveSpeech()) return Promise.resolve(false);
+
     // Start new preload
     setIsPreloading(true);
     
     const preloadPromise = (async () => {
       try {
+        const token = await liveSpeechToken();
+        if (!token) return false;
         console.log(`📦 Preloading TTS for: "${text}"...`);
         
         const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
@@ -435,6 +444,7 @@ export function useSpeech() {
         const response = await fetchWithTimeout(`${API_URL}/api/tts`, {
           method: 'POST',
           headers: {
+            Authorization: `Bearer ${token}`,
             'Content-Type': 'application/x-www-form-urlencoded',
           },
           body: new URLSearchParams({ text, voice })

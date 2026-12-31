@@ -148,9 +148,13 @@ The `summarize_text` helper uses `openai/gpt-6-luna` with reasoning `none` and k
 its truncation fallback. Live chat doesn't call it; it compacts history by truncating. `gpt-4o` in token-manager defaults selects only
 a local tiktoken encoding; it makes no provider call.
 
-Live and newly generated admin speech use ElevenLabs only. If it is unavailable,
-`/api/tts` returns 503; the web hook clears its generated-audio state and attempts
-device speech (a Spanish approximation), or reports audio unavailable. Static
+Live and newly generated admin speech use ElevenLabs only. `/api/tts` is for
+signed-in members and accepts up to 4,096 characters. Each member has a daily
+allowance (`LIVE_SPEECH_MEMBER_DAILY_CHARACTERS`, default 40000), as does the
+whole site (`LIVE_SPEECH_SITE_DAILY_CHARACTERS`, default 100000; 0 turns live
+speech off). Days follow Guam time. Signed out (401), too long (413), over a
+member limit (429), or unavailable (503), the web hook clears its generated-audio
+state and attempts device speech (a Spanish approximation), or reports audio unavailable. Static
 MP3s and their manifests are unchanged. Historical OpenAI candidates remain
 reviewable/playable. `OPENAI_API_KEY` is still required for `text-embedding-3-small`.
 
