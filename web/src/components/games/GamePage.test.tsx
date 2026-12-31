@@ -4,7 +4,7 @@ import { Headphones } from 'lucide-react';
 import { describe, expect, it, vi } from 'vitest';
 import type { GameRun } from '../../hooks/useGameRun';
 import { GameEnd } from './GameEnd';
-import { GamePageHeader, GameProgress } from './GamePage';
+import { GamePageHeader } from './GamePage';
 
 vi.mock('../../hooks/useTheme', () => ({
   useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }),
@@ -31,14 +31,9 @@ describe('shared game page UI', () => {
     expect(screen.getByRole('button', { name: 'Audio note' })).toBeInTheDocument();
   });
 
-  it('announces progress and exposes the shared replay actions', () => {
+  it('exposes the shared replay actions', () => {
     const onReplay = vi.fn();
-    const { rerender } = render(<GameProgress current={3} total={10} score={250} streak={2} />);
-
-    expect(screen.getByRole('region', { name: 'Round 3 of 10. Score 250.' })).toBeInTheDocument();
-    expect(screen.getByText('2 in a row')).toBeInTheDocument();
-
-    rerender(
+    render(
       <MemoryRouter>
         {end(onReplay)}
       </MemoryRouter>,

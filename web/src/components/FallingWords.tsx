@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { ArrowDown, ArrowRight, Check, Pause, Play } from 'lucide-react';
+import { ArrowDown, ArrowRight, Check } from 'lucide-react';
 import { useGamePace } from '../hooks/useGamePace';
+import { useGamePause } from '../hooks/useGamePause';
 import { useGameRun } from '../hooks/useGameRun';
 import { useGameWords } from '../hooks/useGameWords';
 import { petalsFor } from '../lib/deckRatings';
 import { CHOICES, FALL_WORDS, HEARTS, NO_FALL, dealWord, fall, fallStars, isOver, levelOf, speedOf } from '../lib/fallingWords';
 import { frameDistance } from '../lib/gameRound';
 import { minutes } from '../lib/picturePairs';
+import { sentence } from '../lib/sentence';
 import { Button } from './Button';
 import { LearnerProgress } from './LearnerProgress';
 import { WIDE } from './LearnerPage';
@@ -17,7 +19,7 @@ import { GamePage, GamePageHeader } from './games/GamePage';
 import { GamePaceControl } from './games/GamePaceControl';
 import { GameSpot } from './games/GameSpot';
 import { GameStart } from './games/GameStart';
-import { Hearts } from './games/Hearts';
+import { FinishRoundButton, PauseButton, WordScene } from './games/WordScene';
 import { WordSourceChoice } from './games/WordSourceChoice';
 
 const DICTIONARY_WORDS = 50;
@@ -32,13 +34,12 @@ export function FallingWords() {
   const [stage, setStage] = useState<'setup' | 'playing' | 'complete'>('setup');
   const run = useGameRun({ playing: stage === 'playing', complete: stage === 'complete' });
   const [game, play] = useReducer(fall, NO_FALL);
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useGamePause(stage === 'playing' && falling);
   const seconds = useRef(0);
   const sky = useRef<HTMLDivElement>(null);
   const tile = useRef<HTMLDivElement>(null);
   const choices = useRef<HTMLDivElement>(null);
   const nextButton = useRef<HTMLButtonElement>(null);
-  const resume = useRef<HTMLButtonElement>(null);
   const fallen = useRef(0); // How far down the word is, from 0 to 100
   const landedAt = useRef(0);
 
@@ -74,16 +75,7 @@ export function FallingWords() {
     return () => clearInterval(clock);
   }, [moving]);
 
-  // Nobody can answer a falling word in another tab.
-  useEffect(() => {
-    if (stage !== 'playing' || !falling) return;
-    const pause = () => { if (document.hidden) setPaused(true); };
-    document.addEventListener('visibilitychange', pause);
-    return () => document.removeEventListener('visibilitychange', pause);
-  }, [stage, falling]);
-
   useEffect(() => { if (result) nextButton.current?.focus({ preventScroll: true }); }, [result]);
-  useEffect(() => { if (paused) resume.current?.focus({ preventScroll: true }); }, [paused]);
   const toChoices = useCallback(() => requestAnimationFrame(() => (choices.current?.querySelector('button') ?? nextButton.current)?.focus({ preventScroll: true })), []);
 
   const start = async () => {
@@ -116,42 +108,27 @@ export function FallingWords() {
 
   return (
     <GamePage guard={run.guard} startStatus={run.startStatus} stage={stage} fit={stage !== 'complete'}>
-      <GamePageHeader title="Falling Words" subtitle={stage === 'setup' ? topic.name : stage === 'playing' ? `${right} of ${FALL_WORDS}` : 'Done'} icon={ArrowDown} maxWidthClassName={WIDE}
+      <GamePageHeader title="Falling Words" subtitle={stage === 'setup' ? topic.name : stage === 'playing' ? `${right} right, goal ${FALL_WORDS}` : 'Done'} icon={ArrowDown} maxWidthClassName={WIDE}
         trailing={stage !== 'playing' || over ? undefined : falling
-          ? <button type="button" onClick={togglePause} aria-label={paused ? 'Resume game' : 'Pause game'} className="flex h-11 w-11 items-center justify-center rounded-full bg-surface">{paused ? <Play className="h-5 w-5" aria-hidden="true" /> : <Pause className="h-5 w-5" aria-hidden="true" />}</button>
-          : <button type="button" onClick={finish} aria-label="Finish round" className="min-h-11 rounded-full bg-surface px-4 text-base font-semibold">Finish</button>}
+          ? <PauseButton paused={paused} onToggle={togglePause} />
+          : <FinishRoundButton onFinish={finish} />}
         below={stage !== 'setup' && <LearnerProgress value={stage === 'complete' ? 100 : (right / FALL_WORDS) * 100} label="Game progress" />} />
 
       {stage === 'setup' && (
         <GameStart line={falling ? 'Choose the meaning before the word lands.' : 'Read the word. Choose what it means.'} art={<GameSpot to="/games/falling" />} topics={words.topics} topic={topic} onTopic={one => words.setTopicId(one.id)}
-          note={[source === 'challenge' && 'dictionary', falling && 'fast'].filter(Boolean).join(', ') || undefined}
+          note={`${source === 'challenge' ? 'dictionary, ' : ''}${falling ? 'fast' : 'relaxed'}`}
           more={<><WordSourceChoice words={words} /><GamePaceControl {...pace} fast="The words fall" /></>} waiting={words.waiting} run={run} onPlay={() => void start()} />
       )}
 
       {stage === 'playing' && round && (
         <main className={`fall-round mx-auto w-full px-4 ${WIDE}`}>
-          <p role="status" className="sr-only">{result ? `${result === 'right' ? 'Right.' : result === 'landed' ? 'It landed.' : 'Not quite.'} ${round.word.chamorro} means ${round.word.english}.` : ''}</p>
-          <div className="fall-scene relative flex min-w-0 flex-col overflow-hidden rounded-3xl bg-teal-100 dark:bg-teal-900/50">
-            <div ref={sky} className={`relative flex min-h-0 flex-1 justify-center px-3 ${falling ? 'items-start' : 'items-center'}`}>
-              <svg className="fall-sky" viewBox="0 0 400 240" preserveAspectRatio="xMidYMin" aria-hidden="true"><path d="M44 74 a18 18 0 0 1 32 -14 a24 24 0 0 1 44 6 a15 15 0 0 1 2 30 H52 a13 13 0 0 1 -8 -22 Z M284 44 a13 13 0 0 1 24 -10 a18 18 0 0 1 33 5 a11 11 0 0 1 1 22 H290 a10 10 0 0 1 -6 -17 Z" /></svg>
-              <svg className="fall-shore" viewBox="0 0 400 14" preserveAspectRatio="none" aria-hidden="true"><path d="M0 6 Q100 -2 200 5 T400 3 V14 H0 Z" /></svg>
-              <div ref={tile} key={said - (result ? 1 : 0)} className="fall-word relative min-w-0 max-w-full rounded-2xl border-2 border-brown-900 bg-white px-5 py-3 text-center text-brown-950 dark:border-cream-100 dark:bg-brown-900 dark:text-cream-100">
-                <h2 id="falling-word" lang="ch" className={`break-words font-chamorro font-semibold leading-tight ${round.word.chamorro.length > 14 ? 'text-2xl lg:text-4xl' : 'text-3xl lg:text-5xl'} bigtext:!text-[min(1.5rem,9vw)]`}>{round.word.chamorro}</h2>
-              </div>
+          <p role="status" className="sr-only">{result ? `${result === 'right' ? 'Right.' : result === 'landed' ? 'It landed.' : 'Not quite.'} ${sentence(`${round.word.chamorro} means ${round.word.english}`)}` : ''}</p>
+          <WordScene sky={sky} className={falling ? 'items-start' : 'items-center'} hearts={HEARTS - missed.length} of={HEARTS} paused={paused} onResume={togglePause}
+            line={result === 'right' ? 'Bunitu!' : result ? `${result === 'landed' ? 'It landed.' : 'Not quite.'} See the check.` : said === 0 ? 'Choose what it means' : ''}>
+            <div ref={tile} key={said - (result ? 1 : 0)} className="word-card">
+              <h2 lang="ch" className={`break-words font-chamorro font-semibold leading-tight bigtext:!text-[min(1.5rem,9vw)] ${round.word.chamorro.length > 14 ? 'text-2xl lg:text-4xl' : 'text-3xl lg:text-5xl'}`}>{round.word.chamorro}</h2>
             </div>
-            <div className="fall-ground flex min-h-14 flex-none items-center justify-between gap-3 px-4 py-2 text-brown-950 dark:text-cream-100">
-              <p aria-hidden={Boolean(result)} className="min-w-0 text-base font-semibold leading-snug">
-                {result === 'right' ? 'Bunitu!' : result ? `${result === 'landed' ? 'It landed.' : 'Not quite.'} See the check.` : said === 0 ? 'Choose what it means' : ''}
-              </p>
-              <Hearts left={HEARTS - missed.length} of={HEARTS} />
-            </div>
-            {paused && (
-              <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-teal-100 dark:bg-teal-950">
-                <p className="text-2xl font-bold">Paused</p>
-                <Button ref={resume} size="large" onClick={togglePause}>Resume</Button>
-              </div>
-            )}
-          </div>
+          </WordScene>
           <div ref={choices} role="group" aria-label={`What does ${round.word.chamorro} mean?`} className="fall-choices">
             {round.options.map(option => {
               const isRight = result && option === round.word.english;
@@ -172,7 +149,7 @@ export function FallingWords() {
       )}
 
       {stage === 'complete' && (
-        <GameEnd title={right >= FALL_WORDS ? `You got all ${FALL_WORDS} words` : said ? `${right} of ${said} right` : 'Round finished'} detail={`${score} points, level ${level}, ${minutes(seconds.current)}`}
+        <GameEnd title={right >= FALL_WORDS ? `You got all ${FALL_WORDS} words` : said ? `${right} of ${said} right` : 'Round finished'} detail={`${score} points, up to level ${level}, ${minutes(seconds.current)}`}
           petals={petalsFor(right, said)} words={missed} run={run} onAgain={() => void start()}>
           <button type="button" disabled={run.unresolved} onClick={() => setStage('setup')} className={secondAction}>Choose other words</button>
         </GameEnd>

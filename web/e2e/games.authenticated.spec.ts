@@ -67,9 +67,9 @@ test('a lost Start acknowledgement retries one keyed round and consumes one use'
 for (const game of ['falling', 'catch']) {
   test(`${game} defaults to stationary Relaxed play and records a completed zero-score round`, async ({ page }) => {
     await page.goto('/games/' + game);
-    if (game === 'falling') await page.getByRole('button', { name: /Change/ }).click();
+    await page.getByRole('button', { name: /Change/ }).click();
     await expect(page.getByRole('button', { name: /^Relaxed/ })).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: game === 'falling' ? 'Play' : 'Start Game', exact: true }).click();
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
     const saved = page.waitForResponse(response => response.url().endsWith('/api/games/results') && response.request().method() === 'POST');
     await page.getByRole('button', { name: 'Finish round' }).click();
     const response = await saved;

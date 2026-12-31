@@ -3,7 +3,7 @@ import { Check, X } from 'lucide-react';
 import type { AnswerVerdict } from '../../data/quizData';
 import { answersInChamorro, DONT_KNOW, plainMeaning, plainQuestions, plainQuotes, questionParts } from '../../lib/quizWords';
 
-export interface Answered { question: string; said: string; answer: string; verdict: AnswerVerdict; explanation?: string | null; action?: ReactNode }
+export interface Answered { question: string; said: string; answer: string; verdict: AnswerVerdict; explanation?: string | null; action?: ReactNode; /** Whether the answers are Chamorro, where the question doesn't tell. */ chamorro?: boolean }
 
 /** The question, with the Chamorro it quotes in the site's Chamorro type. */
 export function QuestionWords({ question }: { question: string }) {
@@ -43,8 +43,7 @@ function Group({ title, answers }: { title: string; answers: Answered[] }) {
     <section>
       <h3 className="text-xl font-bold tracking-tight">{title}</h3>
       <ul className="mt-1">
-        {answers.map(({ question, said, answer, verdict, explanation, action }, index) => {
-          const chamorro = answersInChamorro(question);
+        {answers.map(({ question, said, answer, verdict, explanation, action, chamorro = answersInChamorro(question) }, index) => {
           const inType = (words: string) => chamorro ? <Chamorro>{words}</Chamorro> : plainMeaning(words);
           return (
             <li key={index} className="flex gap-3 border-b border-cream-300 py-4 dark:border-brown-700">

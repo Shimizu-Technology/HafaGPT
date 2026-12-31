@@ -13,11 +13,13 @@ import { GameSaveStatus } from './GameSaveStatus';
 import { WordArt } from './WordArt';
 
 /** How a game went, what can be done next, and its words to hear once more. */
-export function GameEnd({ title, detail, petals, words, run, again = 'Play again', onAgain, children }: {
+export function GameEnd({ title, detail, petals, words = [], aside, run, again = 'Play again', onAgain, children }: {
   title: string;
   detail: ReactNode;
   petals: number;
-  words: HeardWord[];
+  words?: HeardWord[];
+  /** Beside the score, instead of words. */
+  aside?: ReactNode;
   run: GameRun;
   /** The main button, when it does something else than the same again. */
   again?: string;
@@ -29,7 +31,7 @@ export function GameEnd({ title, detail, petals, words, run, again = 'Play again
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
   return (
-    <main className={`mx-auto grid gap-8 px-4 py-6 short:!py-3 lg:py-10 ${words.length ? `lg:grid-cols-[1fr_1.1fr] lg:gap-16 ${WIDE}` : 'max-w-xl'}`}>
+    <main className={`mx-auto grid gap-8 px-4 py-6 short:!py-3 lg:py-10 ${words.length || aside ? `lg:grid-cols-[1fr_1.1fr] lg:gap-16 ${WIDE}` : 'max-w-xl'}`}>
       <div className="min-w-0 text-center">
         <div aria-hidden="true"><Bloom petals={petals} className="mx-auto !h-36 !w-36 bigtext:!h-24 bigtext:!w-24 short:!h-20 short:!w-20" /></div>
         <h2 ref={heading} tabIndex={-1} className="mt-2 text-3xl font-extrabold tracking-tight focus:outline-none">{title}</h2>
@@ -42,6 +44,7 @@ export function GameEnd({ title, detail, petals, words, run, again = 'Play again
           <p className="min-h-6 text-center text-base text-muted">{run.allowance}</p>
         </div>
       </div>
+      {aside && <div className="min-w-0">{aside}</div>}
       {words.length > 0 && (
         <section aria-labelledby="game-words" className="min-w-0">
           <h2 id="game-words" className="text-xl font-bold">Words to hear again</h2>

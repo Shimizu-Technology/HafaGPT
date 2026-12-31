@@ -90,6 +90,7 @@
 .fall-shore { position: absolute; inset: auto 0 -1px; height: .75rem; width: 100%; fill: #F3D9B6; }
 .dark .fall-sky { opacity: .06; }
 .dark .fall-shore { fill: #4A3A28; }
+.word-card { position: relative; min-width: 0; max-width: 100%; border: 2px solid rgb(var(--ink)); border-radius: 1rem; background: rgb(var(--surface)); padding: .75rem 1.25rem; text-align: center; }
 .fall-choices { grid-area: choices; display: grid; gap: .5rem; align-content: center; }
 .fall-next { grid-area: next; }
 [data-large-text] .fall-round { grid-template-rows: minmax(13rem, 1fr) auto auto; }
@@ -98,3 +99,7 @@
   .fall-round { grid-template: 'scene choices' minmax(min-content, 1fr) 'scene next' auto / minmax(0, 1fr) minmax(0, 1.1fr); column-gap: 1rem; }
 }
 @media (min-width: 1024px) { .fall-round { flex: none; min-height: min(560px, calc(100svh - 190px)); margin-top: 2rem; column-gap: 3rem; } .fall-choices { gap: .75rem; } }
+/* The pairs of Word Catch fly over all of it. */
+.fall-round.fall-round--open { grid-template: 'scene' minmax(13rem, 1fr) / minmax(0, 1fr); }
+/* At a large text size a word with two meanings needs more than its share of the screen. */
+[data-large-text] .fall-round--card .fall-scene { height: auto; }

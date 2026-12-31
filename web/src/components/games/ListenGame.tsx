@@ -6,6 +6,7 @@ import { useWordPrompt } from '../../hooks/useWordPrompt';
 import { tabStorage } from '../../lib/browserStorage';
 import { petalsFor } from '../../lib/deckRatings';
 import { askFor, dealRounds, type Round } from '../../lib/listenRounds';
+import { sentence } from '../../lib/sentence';
 import { Button } from '../Button';
 import { LearnerProgress } from '../LearnerProgress';
 import { WIDE } from '../LearnerPage';
@@ -127,11 +128,11 @@ export function ListenGame({ title, game, topics, thing = 'picture', picture = d
   if (stage === 'playing') {
     const { word, options } = round;
     const english = word.english.toLowerCase();
-    const line = picked ? `${right ? PRAISE : 'Not quite.'} ${word.said ? word.chamorro : 'It'} means ${english}.`
+    const line = picked ? sentence(`${right ? PRAISE : 'Not quite.'} ${word.said ? word.chamorro : 'It'} means ${english}`)
       : sound.silent ? 'No sound. Tap again, or read it out loud.' : sound.loading ? 'Getting the sound…' : 'Tap to hear it again';
     return page(practicing ? `Practice, ${rounds.length - at} to go` : `${at + 1} of ${rounds.length}`, (
       <main className={`listen-round mx-auto w-full px-4 ${WIDE}`}>
-        <p role="status" className="sr-only">{picked ? `${right ? 'Right.' : 'Not quite.'} ${word.chamorro} means ${english}.` : sound.silent ? line : ''}</p>
+        <p role="status" className="sr-only">{picked ? sentence(`${right ? 'Right.' : 'Not quite.'} ${word.chamorro} means ${english}`) : sound.silent ? line : ''}</p>
         <WordPanel ref={wordButton} word={heard(word)} line={line} sound={sound} onHear={() => void say(heard(word))} />
         <div role="group" aria-label="Pictures" className="listen-pictures">
           {options.map(option => {

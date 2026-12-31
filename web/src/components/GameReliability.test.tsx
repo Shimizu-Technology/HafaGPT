@@ -72,8 +72,8 @@ describe('game result and round reliability', () => {
     ['Number Tap', NumberTap, 'Play'], ['Simon Says', SimonSays, 'Play'],
     ['Picture Pairs', PicturePairs, 'Play'], ['Memory Match', MemoryMatch, 'Play'],
     ['Word Scramble', WordScramble, 'Play'], ['Falling Words', FallingWords, 'Play'],
-    ['Word Catch', WordCatch, 'Start Game'], ['Wordle', ChamorroWordle, 'Play'],
-    ['Hangman', Hangman, 'Play'], ['Cultural Trivia', CulturalTrivia, 'Start Trivia'],
+    ['Word Catch', WordCatch, 'Play'], ['Wordle', ChamorroWordle, 'Play'],
+    ['Hangman', Hangman, 'Play'], ['Cultural Trivia', CulturalTrivia, 'Play'],
   ] as const)('%s guards header, browser Back and close, then leaves once', async (name, Component, startLabel) => {
     const router = createMemoryRouter([{ path: '/play', element: <Component /> }, { path: '/games', element: <p>Games destination</p> }], { initialEntries: ['/games', '/play'] });
     render(<RouterProvider router={router} />);
@@ -166,8 +166,8 @@ describe('game result and round reliability', () => {
   it.each([
     [SoundMatch, 'Play'], [ColorTouch, 'Play'], [NumberTap, 'Play'],
     [SimonSays, 'Play'], [PicturePairs, 'Play'], [MemoryMatch, 'Play'],
-    [WordScramble, 'Play'], [FallingWords, 'Play'], [WordCatch, 'Start Game'],
-    [ChamorroWordle, 'Play'], [Hangman, 'Play'], [CulturalTrivia, 'Start Trivia'],
+    [WordScramble, 'Play'], [FallingWords, 'Play'], [WordCatch, 'Play'],
+    [ChamorroWordle, 'Play'], [Hangman, 'Play'], [CulturalTrivia, 'Play'],
   ] as const)('keeps a failed Start and its delayed retry out of payment UI (%s)', async (Component, label) => {
     mocks.reserve.mockRejectedValueOnce(new Error('offline'));
     let approve!: (allowed: boolean) => void;
@@ -205,7 +205,7 @@ describe('game result and round reliability', () => {
     expect(mocks.save.mock.calls[1][0]).toEqual(payload);
   });
 
-  it.each([['Word Catch', WordCatch, 'Start Game'], ['Falling Words', FallingWords, 'Play']] as const)('%s records an explicitly completed zero-score Relaxed round', async (_, Component, label) => {
+  it.each([['Word Catch', WordCatch, 'Play'], ['Falling Words', FallingWords, 'Play']] as const)('%s records an explicitly completed zero-score Relaxed round', async (_, Component, label) => {
     render(<GameTestRouter><Component /></GameTestRouter>);
     const change = screen.queryByRole('button', { name: /Change/ });
     if (change) fireEvent.click(change);
@@ -233,7 +233,7 @@ describe('game result and round reliability', () => {
     const change = screen.queryByRole('button', { name: /Change/ });
     if (change) fireEvent.click(change);
     fireEvent.click(screen.getByRole('button', { name: /^Fast/ }));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^(Play|Start Game)$/ })); await Promise.resolve(); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Play' })); await Promise.resolve(); });
     act(() => vi.advanceTimersByTime(500));
     const before = renderFrame.mock.calls.length;
     for (let index = 0; index <= hz; index++) act(() => frame(index * 1000 / hz));
@@ -246,16 +246,16 @@ describe('game result and round reliability', () => {
     expect(moved[0].style.transform).toBe(position);
     fireEvent.click(screen.getByRole('button', { name: 'Resume game' }));
     for (let index = 0; index <= hz; index++) act(() => frame(6000 + index * 1000 / hz));
-    const coordinates = moved[0].style.transform.match(/-?\d+(?:\.\d+)?(?=px)/g)?.map(Number) || [];
+    const coordinates = moved[0].style.transform.match(/-?\d+(?:\.\d+)?(?=px|%)/g)?.map(Number) || [];
     if (name === 'Falling Words') expect(coordinates[0]).toBeCloseTo(400 * 0.18 / 0.85, 5);
-    else expect(coordinates[0]).toBeCloseTo(101.76, 5);
+    else expect(coordinates[0]).toBeCloseTo(-15 + 130 * 0.36, 5);
     // Continue through expiration. One falling word costs exactly one life;
     // an ignored matching pair expires without awarding points or costing lives.
     for (let index = 1; index <= hz * 10; index++) act(() => frame(7000 + index * 1000 / hz));
     if (name === 'Falling Words') {
       expect(screen.getByRole('img', { name: '2 of 3 hearts left' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Next word' })).toBeInTheDocument();
-    } else expect(screen.getByRole('img', { name: '3 lives remaining' })).toBeInTheDocument();
+    } else expect(screen.getByRole('img', { name: '3 of 3 hearts left' })).toBeInTheDocument();
     expect(mocks.save).not.toHaveBeenCalled();
 
   });
@@ -266,26 +266,24 @@ describe('game result and round reliability', () => {
     const media = Object.assign(new EventTarget(), { matches: false });
     vi.stubGlobal('matchMedia', () => media);
     render(<GameTestRouter><WordCatch /></GameTestRouter>);
+    fireEvent.click(screen.getByRole('button', { name: /Change/ }));
     fireEvent.click(screen.getByRole('button', { name: /^Fast/ }));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Start Game' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Play' })); });
     await act(async () => { vi.advanceTimersByTime(5000); });
-    const pairs = () => screen.getAllByRole('button').filter(button => button.textContent?.includes('= '));
+    const pairs = () => screen.getAllByText(/^= /);
     expect(pairs().length).toBeGreaterThan(1);
     act(() => { media.matches = true; media.dispatchEvent(new Event('change')); });
     expect(pairs()).toHaveLength(1);
-    expect(pairs()[0].style.transform).toBe('translate(-50%, -50%)');
-    expect(screen.getByText('No timer')).toBeInTheDocument();
+    expect(pairs()[0].closest('main [style]')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Finish round' })).toBeInTheDocument();
   });
 
-  it('saves Relaxed Word Catch active time without counting pauses or departure dialogs', async () => {
+  it('saves Relaxed Word Catch active time without counting departure dialogs', async () => {
     vi.useFakeTimers();
     render(<GameTestRouter><WordCatch /></GameTestRouter>);
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Start Game' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Play' })); });
     act(() => vi.advanceTimersByTime(3000));
-    fireEvent.click(screen.getByRole('button', { name: 'Pause game' }));
-    act(() => vi.advanceTimersByTime(5000));
-    fireEvent.click(screen.getByRole('button', { name: 'Resume game' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Back to games' }));
+    fireEvent.click(screen.getByLabelText('Back to games'));
     act(() => vi.advanceTimersByTime(5000));
     fireEvent.click(screen.getByRole('button', { name: 'Keep playing' }));
     act(() => vi.advanceTimersByTime(2000));
@@ -301,7 +299,7 @@ describe('game result and round reliability', () => {
     const change = screen.queryByRole('button', { name: /Change/ });
     if (change) fireEvent.click(change);
     fireEvent.click(screen.getByRole('button', { name: /^Fast/ }));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^(Play|Start Game)$/ })); await Promise.resolve(); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Play' })); await Promise.resolve(); });
     for (let seconds = 0; seconds < 60; seconds++) await act(async () => { vi.advanceTimersByTime(1000); });
     expect(mocks.save).toHaveBeenCalledOnce();
     expect(mocks.save.mock.calls[0][0]).toMatchObject({ score: 0, moves: 0 });

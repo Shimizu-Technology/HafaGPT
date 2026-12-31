@@ -1,9 +1,8 @@
 import { GameTestRouter as MemoryRouter } from '../test/GameTestRouter';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChamorroWordle } from './ChamorroWordle';
-import { CulturalTrivia } from './CulturalTrivia';
 
 const saveResult = vi.fn();
 const auth = vi.hoisted(() => ({ id: undefined as string | undefined }));
@@ -147,44 +146,5 @@ describe('challenge game screens', () => {
     rerender(<MemoryRouter><ChamorroWordle /></MemoryRouter>);
     expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument();
     expect(storage.set.mock.calls.some(([key]) => key.endsWith('account-b'))).toBe(false);
-  });
-
-  it('starts trivia without a timer by default', async () => {
-    render(<MemoryRouter><CulturalTrivia /></MemoryRouter>);
-    expect(screen.getByRole('checkbox', { name: /Timed challenge/ })).not.toBeChecked();
-    expect(screen.queryByRole('button', { name: /Medium 20s/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Start Trivia' }));
-    expect(await screen.findByLabelText('No time limit')).toBeInTheDocument();
-  });
-
-  it('uses selected-state semantics and an in-app leave guard for Cultural Trivia', async () => {
-    render(
-      <MemoryRouter initialEntries={['/games/trivia']}>
-        <CulturalTrivia />
-        <CurrentPath />
-      </MemoryRouter>,
-    );
-
-    expect(screen.getByRole('heading', { name: 'Cultural Trivia' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('checkbox', { name: /Timed challenge/ }));
-    expect(screen.getByRole('button', { name: /Medium 20s/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: /All Categories/ })).toHaveAttribute('aria-pressed', 'true');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Start Trivia' }));
-    await screen.findByText('Question 1 of 10');
-    fireEvent.click(screen.getByRole('button', { name: 'Back to games' }));
-
-    expect(screen.getByRole('heading', { name: 'Leave this round?' })).toBeInTheDocument();
-    expect(screen.getByText('/games/trivia')).toBeInTheDocument();
-
-    const pausedTime = screen.getByLabelText(/seconds remaining/).textContent;
-    await new Promise(resolve => setTimeout(resolve, 1100));
-    expect(screen.getByLabelText(/seconds remaining/)).toHaveTextContent(pausedTime ?? '');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Keep playing' }));
-    await waitFor(
-      () => expect(screen.getByLabelText(/seconds remaining/).textContent).not.toBe(pausedTime),
-      { timeout: 1500 },
-    );
   });
 });

@@ -6,6 +6,7 @@ import { petalsFor } from '../lib/deckRatings';
 import { canSpell, typedLetters } from '../lib/gameLetters';
 import { shuffle } from '../lib/listenRounds';
 import { GUESS_LETTERS, NO_GUESSES, guess, guessStars, hidden, isOver, spelled, triesLeft } from '../lib/wordGuess';
+import { sentence } from '../lib/sentence';
 import { Bloom } from './day/DayScenes';
 import './day/day.css';
 import { LearnerProgress } from './LearnerProgress';
@@ -91,7 +92,7 @@ export function Hangman() {
       {stage === 'playing' && word && (
         <main className={`word-round mx-auto w-full px-4 ${WIDE}`}>
           <p role="status" className="sr-only">
-            {lost ? `No tries left. The word is ${word.chamorro}.` : over ? `You found it: ${word.chamorro}.`
+            {lost ? sentence(`No tries left. The word is ${word.chamorro}`) : over ? sentence(`You found it: ${word.chamorro}`)
               : tried && `${tried} is ${signs.includes(tried) ? '' : 'not '}in the word. ${signs.map(sign => (hidden(game).includes(sign) ? 'blank' : sign)).join(', ')}. ${tries}.`}
           </p>
           <div className="word-picture" aria-hidden="true"><Bloom petals={Math.max(0, left - 1)} className="" /></div>

@@ -6,6 +6,7 @@ import { useWordPrompt } from '../hooks/useWordPrompt';
 import { petalsFor } from '../lib/deckRatings';
 import { shuffle } from '../lib/listenRounds';
 import { NEW_BOARD, minutes, pairsScore, pairsStars, secondsSince, turnCard } from '../lib/picturePairs';
+import { sentence } from '../lib/sentence';
 import { BrandMark } from './BrandMark';
 import { Button } from './Button';
 import { LearnerProgress } from './LearnerProgress';
@@ -73,7 +74,7 @@ export function PicturePairs() {
   };
 
   const pair = shown !== null && !up.length && found.includes(shown);
-  const meaning = shown && `${pair ? 'Bunitu! ' : ''}It means ${shown.english.toLowerCase()}.`;
+  const meaning = shown && sentence(`${pair ? 'Bunitu! ' : ''}It means ${shown.english.toLowerCase()}`);
   const line = sound.silent ? 'No sound. Tap again, or read it out loud.' : meaning ?? '';
   const mixed = up.length === 2;
 
@@ -96,7 +97,7 @@ export function PicturePairs() {
 
       {stage === 'playing' && (
         <main className={`listen-round mx-auto w-full px-4 ${WIDE}`}>
-          <p role="status" className="sr-only">{shown && `${shown.chamorro} means ${shown.english.toLowerCase()}. ${pair ? 'A pair.' : mixed ? 'Not a pair.' : ''} ${sound.silent ? 'No sound.' : ''}`}</p>
+          <p role="status" className="sr-only">{shown && `${sentence(`${shown.chamorro} means ${shown.english.toLowerCase()}`)} ${pair ? 'A pair.' : mixed ? 'Not a pair.' : ''} ${sound.silent ? 'No sound.' : ''}`}</p>
           {shown
             ? <WordPanel word={shown.chamorro} line={line} sound={sound} onHear={() => void say(shown.chamorro)} />
             : <p className="listen-word flex min-h-[7.625rem] items-center justify-center rounded-3xl bg-teal-100 p-4 text-center text-xl font-semibold short:min-h-0 dark:bg-teal-900/50">Tap a card. Then find the same picture.</p>}
