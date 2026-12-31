@@ -86,7 +86,7 @@ export function SignInGate() {
         subtitle={choice?.meta ?? info.subtitle}
         backTo={choice?.backTo ?? '/'}
         backLabel={choice?.backLabel ?? 'Back to My day'}
-        spot={topic && topicSpot(topic.id)}
+        spot={topic ? topicSpot(topic.id) : path.startsWith('/quiz') ? 'quiz' : path.startsWith('/flashcards') ? 'cards' : undefined}
         maxWidthClassName="max-w-3xl"
       />
 

@@ -1,0 +1,60 @@
+import { useState } from 'react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { judgeAnswer, type AnswerVerdict, type QuizQuestion } from '../../data/quizData';
+import { QuestionPanel } from './QuestionPanel';
+
+vi.mock('../../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: vi.fn(), stop: vi.fn(), isSpeaking: false }) }));
+beforeEach(() => vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined));
+
+const chamorro: QuizQuestion = { id: 'a', type: 'multiple_choice', question: 'How do you say "Thank you" in Chamorro?', options: ["Si Yu'os Ma'åse'", 'Adios'], correctAnswer: "Si Yu'os Ma'åse'", hint: 'Two words', explanation: 'It thanks someone.' };
+const english: QuizQuestion = { id: 'b', type: 'multiple_choice', question: 'What does "Håfa Adai" mean?', options: ['Hello', 'Goodbye'], correctAnswer: 'Hello' };
+const typed: QuizQuestion = { id: 'c', type: 'fill_blank', question: 'Complete: "Buenas ___" (Good morning)', correctAnswer: 'dias', closeAnswers: ['dia'], hint: 'Like "days"' };
+
+const go = vi.fn();
+function Quiz({ question, page = true }: { question: QuizQuestion; page?: boolean }) {
+  const [answer, setAnswer] = useState('');
+  const [verdict, setVerdict] = useState<AnswerVerdict | null>(null);
+  return <QuestionPanel id="q" page={page} question={question} answer={answer} verdict={verdict} onAnswer={setAnswer} onCheck={skipped => setVerdict(skipped ? 'incorrect' : judgeAnswer(question, answer))} next={{ label: 'Next Question', go }} />;
+}
+const check = () => screen.getByRole('button', { name: 'Check Answer' });
+
+it('waits for Check, then says which answer is right in words and moves on to Next', () => {
+  render(<Quiz question={english} />);
+  expect(check()).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Hello' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Goodbye' }));
+  expect(screen.queryByText(/The answer is/)).not.toBeInTheDocument();
+  fireEvent.click(check());
+  expect(screen.getByText('Not quite.').parentElement).toHaveTextContent('Not quite. The answer is Hello.');
+  expect(screen.getByRole('status')).toHaveTextContent('Incorrect. Correct answer: Hello');
+  expect(screen.getByRole('button', { name: 'Next Question' })).toHaveFocus();
+});
+
+it('has a voice for Chamorro answers and none for English ones', () => {
+  const first = render(<Quiz question={chamorro} />);
+  const group = within(screen.getByRole('group'));
+  expect(group.getAllByRole('button', { name: /^Hear it/ })).toHaveLength(2);
+  expect(group.getByText('Adios')).toHaveAttribute('lang', 'ch');
+  first.unmount();
+  render(<Quiz question={english} />);
+  expect(within(screen.getByRole('group')).queryByRole('button', { name: /^Hear it/ })).not.toBeInTheDocument();
+  expect(screen.getByText('Håfa Adai')).toHaveAttribute('lang', 'ch');
+});
+
+it('says once on the page that an answer is close', () => {
+  render(<Quiz question={typed} />);
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'dia' } });
+  fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+  const shown = screen.getAllByText(/Close, so this one isn't scored/).filter(line => !line.closest('.sr-only'));
+  expect(shown).toHaveLength(1);
+  expect(shown[0]).toHaveTextContent("The answer here is dias.");
+});
+
+it('opens the hint of a typed question on its own page, and waits to be asked in a lesson', () => {
+  const page = render(<Quiz question={typed} />);
+  expect(screen.getByText('Like "days"')).toBeInTheDocument();
+  page.unmount();
+  render(<Quiz question={typed} page={false} />);
+  expect(screen.queryByText('Like "days"')).not.toBeInTheDocument();
+});

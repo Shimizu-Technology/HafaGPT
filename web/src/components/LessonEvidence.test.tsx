@@ -189,7 +189,7 @@ describe('lesson concept evidence', () => {
     render(<LessonQuiz topic={greetings} onComplete={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Continue Where I Left Off' }));
 
-    expect(screen.getByDisplayValue('Adio')).toHaveClass('border-emerald-500');
+    expect(screen.getByDisplayValue('Adio')).toHaveClass('!border-emerald-500');
     expect(screen.queryByText(/Correct answer:/)).not.toBeInTheDocument();
     expect(screen.getByText('3 correct')).toBeInTheDocument();
   });
@@ -204,7 +204,7 @@ describe('lesson concept evidence', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
     answerLessonQuestion('Adio', true);
     expect(screen.getByRole('status')).toHaveTextContent("Close, so this one isn't scored. The answer here is Adios");
-    expect(screen.getByDisplayValue('Adio')).toHaveClass('border-amber-500');
+    expect(screen.getByDisplayValue('Adio')).toHaveClass('!border-amber-500');
     expect(screen.queryByText(/Correct answer:/)).not.toBeInTheDocument();
     expect(screen.getByText('2 correct')).toBeInTheDocument();
 
@@ -212,7 +212,7 @@ describe('lesson concept evidence', () => {
     unmount();
     render(<LessonQuiz topic={greetings} onComplete={onComplete} />);
     fireEvent.click(screen.getByRole('button', { name: 'Continue Where I Left Off' }));
-    expect(screen.getByDisplayValue('Adio')).toHaveClass('border-amber-500');
+    expect(screen.getByDisplayValue('Adio')).toHaveClass('!border-amber-500');
 
     fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
     answerLessonQuestion('zzz', true);

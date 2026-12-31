@@ -11,6 +11,7 @@ import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
 import { PageLoading, PageNotice } from './PageState';
 import { DICTIONARY_SPOTS, topicSpot } from './SpotArt';
 import { DeckTile } from './study/DeckTile';
+import { SourceSwitch } from './study/SourceSwitch';
 
 const FLASHCARD_SOURCES = ['curated', 'dictionary'] as const;
 const SOURCE_NAMES = { curated: 'Guided decks', dictionary: 'Dictionary' };
@@ -56,12 +57,7 @@ export function FlashcardDeckList() {
       <main className={`mx-auto px-4 py-6 sm:py-8 ${WIDE}`}>
         <h2 className="sr-only">Choose a deck</h2>
         <div className="flex flex-col gap-x-6 gap-y-2 lg:flex-row lg:items-center">
-          <div role="group" aria-label="Flashcard source" className="grid w-full max-w-md flex-none grid-cols-2 gap-1 rounded-2xl bg-cream-200 p-1 dark:bg-brown-900 bigtext:grid-cols-1">
-            {FLASHCARD_SOURCES.map(option => (
-              <button key={option} type="button" aria-pressed={source === option} onClick={() => setSource(option)}
-                className={`min-h-11 rounded-xl px-3 text-base font-semibold ${source === option ? 'bg-surface text-ink shadow-sm dark:bg-brown-700' : 'text-muted'}`}>{SOURCE_NAMES[option]}</button>
-            ))}
-          </div>
+          <SourceSwitch label="Flashcard source" names={SOURCE_NAMES} value={source} onChange={setSource} />
           <p className="min-h-12 text-base text-muted sm:min-h-0">{dictionary ? `Up to 10 cards at a time, picked at random${words ? ` from ${words.toLocaleString()} words` : ''}.` : 'With each word’s sound written out.'}</p>
         </div>
 

@@ -3,6 +3,8 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { ConversationList } from './ConversationList';
 import { FlashcardDeckList } from './FlashcardDeckList';
+import { getQuizCategory } from '../data/quizData';
+import { saveStandaloneQuiz } from '../lib/standaloneQuizResume';
 import { QuizList } from './QuizList';
 import { StoryList } from './StoryList';
 
@@ -94,11 +96,21 @@ describe('practice entry pages', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/?level=Advanced');
   });
 
+  it('puts an unfinished quiz first, and says where it was left', () => {
+    const { questions } = getQuizCategory('family')!;
+    saveStandaloneQuiz('guest', 'family', 10, { version: 1, questions, currentIndex: 2, userAnswer: '', answerState: 'unanswered', attemptId: 'left-one', startedAt: 1, updatedAt: 1,
+      results: questions.slice(0, 2).map(question => ({ question, userAnswer: question.correctAnswer, isCorrect: true })) });
+    renderPage(<QuizList />, '/quiz');
+    expect(screen.getByRole('link', { name: 'Continue Family Members' })).toHaveAttribute('href', '/quiz/family');
+    expect(screen.getByRole('link', { name: /^Family Members Question 3 of/ })).toBeInTheDocument();
+    window.localStorage.clear();
+  });
+
   it('promises only the questions a dictionary topic can make', () => {
     renderPage(<QuizList />, '/quiz?source=dictionary');
 
-    expect(screen.getByText('Fresh questions drawn from 5 dictionary words.')).toBeInTheDocument();
-    expect(screen.getByText('Up to 5 questions • 5 words')).toBeInTheDocument();
+    expect(screen.getByText('New questions each time, from 5 dictionary words.')).toBeInTheDocument();
+    expect(screen.getByText('Up to 5 questions')).toBeInTheDocument();
   });
 
   it('restores quiz source and level together', () => {

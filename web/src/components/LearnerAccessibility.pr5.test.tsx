@@ -38,12 +38,12 @@ describe('PR5 lesson accessibility regressions', () => {
     await user.click(screen.getByRole('button', { name: 'Check Answer' }));
     expect(screen.getAllByRole('status').filter(e => e.textContent === 'Correct.')).toHaveLength(1);
   });
-  it('does not autoplay, and independently plays the prompt, options, hint and feedback', async () => {
+  it('does not autoplay, and independently plays the prompt, hint and feedback', async () => {
     const user = userEvent.setup(); quiz(); expect(mocks.speak).not.toHaveBeenCalled();
-    for (const text of ['Choose a greeting', 'Hello', 'Goodbye']) {
-      await user.click(screen.getByRole('button', { name: `Hear it: ${text}` }));
-      expect(mocks.speak).toHaveBeenLastCalledWith(text);
-    }
+    await user.click(screen.getByRole('button', { name: 'Hear it: Choose a greeting' }));
+    expect(mocks.speak).toHaveBeenLastCalledWith('Choose a greeting');
+    // The voice is for Chamorro. An English answer has no button.
+    expect(screen.queryByRole('button', { name: 'Hear it: Hello' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Show hint' }));
     await user.click(screen.getByRole('button', { name: 'Hear it: The first word' }));
     expect(mocks.speak).toHaveBeenLastCalledWith('The first word');

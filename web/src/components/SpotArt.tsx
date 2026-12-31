@@ -270,3 +270,14 @@ export const DICTIONARY_SPOTS: Record<string, SpotName> = {
   greetings: 'hand', family: 'family', numbers: 'numbers', colors: 'colors', food: 'rice', animals: 'fish',
   body: 'body', nature: 'weather', places: 'directions', time: 'calendar', verbs: 'run', phrases: 'speech',
 };
+
+/** The dictionary topic closest to a guided quiz's, by the quiz's id. Quizzes not here have none. */
+const QUIZ_DICTIONARY: Record<string, string> = {
+  greetings: 'greetings', family: 'family', numbers: 'numbers', colors: 'colors', food: 'food', animals: 'animals', verbs: 'verbs', places: 'places',
+  'common-phrases': 'phrases', 'body-parts': 'body', weather: 'nature', days: 'time', months: 'time',
+};
+export const dictionaryQuizFor = (quizId: string): string | undefined => QUIZ_DICTIONARY[quizId];
+
+/** The drawing for a quiz, guided or from the dictionary (`dict-…`). */
+export const quizSpot = (quizId: string): SpotName => quizId.startsWith('dict-') ? DICTIONARY_SPOTS[quizId.slice(5)] ?? 'dictionary'
+  : quizId === 'common-phrases' ? 'speech' : topicSpot(quizId);

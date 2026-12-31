@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { Bloom } from './day/DayScenes';
 import './day/day.css';
+import { petalsFor } from '../lib/deckRatings';
 import { LearningTopic, getNextTopic } from '../data/learningPath';
 import { getLessonPractice, readLearningGameContext } from '../lib/lessonPractice';
 import { withTodayStep } from '../lib/todaySession';
@@ -39,7 +40,7 @@ export function LessonComplete({ topic, totalTopics, completedTopics, quizScore,
   const second = 'action-button action-secondary min-h-12 w-full';
   return (
     <div className="mx-auto max-w-xl space-y-3 text-center">
-      <Bloom petals={Math.max(1, Math.round(quizScore / 20))} className="mx-auto h-32 w-32" />
+      <Bloom petals={petalsFor(quizScore, 100)} className="mx-auto h-32 w-32" />
       <h2 className="text-3xl bigtext:text-[min(1.875rem,10.7vw)] font-extrabold tracking-tight">{isPassing ? completionSaved ? 'Lesson complete' : 'Quiz finished' : 'Keep practicing'}</h2>
       <p className="text-lg">{topic.title} · {quizScore}% quiz score</p>
       <p className="min-h-12 text-base text-muted" role="status">{onSignUp ? 'Your result was not saved. A free account saves your progress and opens the other lessons.' : isSaving ? 'Saving your lesson…' : completionSaved ? isPassing ? 'Course progress saved. Recall improves with practice over time.' : 'Result saved. Score 70% to complete this topic.' : 'Course progress has not saved yet.'}</p>

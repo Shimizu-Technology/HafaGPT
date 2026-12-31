@@ -1,33 +1,13 @@
-import { PageLoading } from './PageState';
 import { useCallback, useEffect } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Brain, Calendar, ChevronLeft, ChevronRight, Clock, History, RefreshCw, Trophy } from 'lucide-react';
 import { useQuizHistory } from '../hooks/useQuizQuery';
+import { quizWhen } from '../lib/quizWhen';
 import { appRoutes, currentAppPath, positivePageFromSearch } from '../lib/routes';
-import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
-
-function formatDate(dateString: string) {
-  return new Date(dateString).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-}
-
-function formatTime(seconds: number | null) {
-  if (!seconds) return 'Time not recorded';
-  const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
-  return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
-}
-
-function scoreTone(percentage: number) {
-  if (percentage >= 80) return 'bg-green-100 text-green-700 dark:bg-green-950/50 dark:text-green-300';
-  if (percentage >= 60) return 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300';
-  return 'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300';
-}
+import { Button } from './Button';
+import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
+import { PageLoading, PageNotice } from './PageState';
+import { QuizRow } from './study/QuizRow';
 
 export function QuizHistory() {
   const location = useLocation();
@@ -64,131 +44,36 @@ export function QuizHistory() {
     if (page > lastPage) setPage(lastPage, true);
   }, [data, page, setPage]);
 
+  const results = data?.results ?? [];
   return (
     <LearnerPageShell>
-      <LearnerPageHeader
-        title="Quiz history"
-        subtitle={`${pagination.total_count} ${pagination.total_count === 1 ? 'quiz' : 'quizzes'} completed`}
-        icon={History}
-        backTo="/dashboard"
-        backLabel="Back to progress"
-        maxWidthClassName="max-w-4xl"
-      />
-
-      <main className="mx-auto max-w-4xl px-4 py-5 sm:py-8">
+      <LearnerPageHeader title="Quiz history" subtitle={data ? `${pagination.total_count} ${pagination.total_count === 1 ? 'quiz' : 'quizzes'} finished` : 'Your finished quizzes'} spot="quiz" backTo="/dashboard" backLabel="Back to progress" maxWidthClassName={WIDE} />
+      <main className={`mx-auto px-4 py-6 sm:py-8 ${WIDE}`}>
         {isLoading ? (
           <PageLoading label="Loading your quiz history…" className="min-h-64" />
         ) : error ? (
-          <section className="rounded-3xl border border-red-200 bg-white p-6 text-center dark:border-red-900 dark:bg-brown-900">
-            <h2 className="text-xl font-bold text-brown-950 dark:text-cream-100">Quiz history is unavailable</h2>
-            <p className="mx-auto mt-2 max-w-md text-brown-600 dark:text-brown-300">
-              Your results are still saved. Try loading this page again.
-            </p>
-            <button
-              type="button"
-              onClick={() => refetch()}
-              className="mt-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-action px-5 font-semibold text-white hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 focus-visible:ring-offset-2"
-            >
-              <RefreshCw className="h-4 w-4" aria-hidden="true" /> Try again
-            </button>
-          </section>
-        ) : !data || data.results.length === 0 ? (
-          <section className="rounded-3xl border border-teal-200 bg-white p-6 text-center dark:border-teal-900 dark:bg-brown-900">
-            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-100 text-teal-700 dark:bg-teal-950/50 dark:text-teal-300">
-              <Trophy className="h-7 w-7" aria-hidden="true" />
-            </span>
-            <h2 className="mt-4 text-xl font-bold text-brown-950 dark:text-cream-100">No quizzes yet</h2>
-            <p className="mx-auto mt-2 max-w-sm text-brown-600 dark:text-brown-300">
-              Take a short quiz and your results will appear here.
-            </p>
-            <Link
-              to="/quiz"
-              className="pressable mt-5 inline-flex min-h-12 items-center justify-center rounded-xl bg-action px-6 font-semibold text-white hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 focus-visible:ring-offset-2"
-            >
-              Choose a quiz
-            </Link>
-          </section>
+          <PageNotice alert title="Quiz history did not load" action={<Button size="large" onClick={() => refetch()}>Try again</Button>}>Your results are still saved. Try loading this page again.</PageNotice>
+        ) : !results.length ? (
+          <PageNotice title="No quizzes yet" action={<Link to="/quiz" className="action-button action-primary min-h-12">Choose a quiz</Link>}>Take a short quiz and your result will show here.</PageNotice>
         ) : (
           <>
-            <section aria-labelledby="quiz-results-title">
-              <h2 id="quiz-results-title" className="mb-4 text-xl font-bold text-brown-950 dark:text-cream-100">
-                Review your results
-              </h2>
-              <div className="divide-y divide-cream-100 overflow-hidden rounded-2xl border border-cream-200 bg-white dark:divide-brown-700 dark:border-brown-700 dark:bg-brown-900">
-                {data.results.map((result) => {
-                  const percentage = Math.round(result.percentage);
-                  const isDictionary = result.category_id.startsWith('dict-');
-
-                  return (
-                    <Link
-                      key={result.id}
-                      to={appRoutes.quizReview(result.id, { returnTo })}
-                      className="group flex min-h-24 items-center justify-between gap-3 p-4 hover:bg-cream-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-coral-500 dark:hover:bg-brown-700/50"
-                    >
-                      <span className="flex min-w-0 items-center gap-3">
-                        <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-teal-100 text-teal-700 dark:bg-teal-950/50 dark:text-teal-300">
-                          <Brain className="h-5 w-5" aria-hidden="true" />
-                        </span>
-                        <span className="min-w-0">
-                          <span className="flex items-center gap-2">
-                            <span className="truncate font-bold text-brown-950 dark:text-cream-100">
-                              {result.category_title || 'Quiz'}
-                            </span>
-                            {isDictionary && (
-                              <span className="rounded-full bg-teal-100 px-2 py-0.5 text-xs font-semibold text-teal-700 dark:bg-teal-950/50 dark:text-teal-300">
-                                Dictionary
-                              </span>
-                            )}
-                          </span>
-                          <span className="mt-1 flex flex-col gap-1 text-xs text-brown-500 dark:text-brown-300 sm:flex-row sm:gap-4">
-                            <time className="flex items-center gap-1" dateTime={result.created_at}>
-                              <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                              {formatDate(result.created_at)}
-                            </time>
-                            <span className="flex items-center gap-1">
-                              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                              {formatTime(result.time_spent_seconds)}
-                            </span>
-                          </span>
-                        </span>
-                      </span>
-                      <span className="flex flex-none items-center gap-2">
-                        <span className={`rounded-full px-3 py-1 text-sm font-bold ${scoreTone(percentage)}`}>
-                          {percentage}%
-                        </span>
-                        <ChevronRight
-                          className="h-5 w-5 text-brown-500 group-hover:text-coral-600 dark:text-brown-300"
-                          aria-hidden="true"
-                        />
-                      </span>
-                    </Link>
-                  );
-                })}
-              </div>
-            </section>
+            <h2 className="sr-only">Your results</h2>
+            <ul className="grid gap-x-10 lg:grid-cols-2">
+              {results.map(result => (
+                <QuizRow key={result.id} quiz={result.category_id} to={appRoutes.quizReview(result.id, { returnTo })} title={result.category_title || 'Quiz'}
+                  end={<span className="flex-none text-right text-base"><span className="block text-lg font-bold">{Math.round(result.percentage)}%</span><span className="block text-muted">{result.score} of {result.total}</span></span>}>
+                  {result.category_id.startsWith('dict-') && 'Dictionary quiz · '}
+                  <time dateTime={result.created_at}>{quizWhen(result.created_at)}</time>
+                </QuizRow>
+              ))}
+            </ul>
 
             {pagination.total_pages > 1 && (
-              <nav className="mt-6 flex items-center justify-between gap-3" aria-label="Quiz history pages">
-                <p className="text-sm text-brown-600 dark:text-brown-300">
-                  Page {pagination.page} of {pagination.total_pages}
-                </p>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setPage(Math.max(1, page - 1))}
-                    disabled={!pagination.has_prev}
-                    className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-cream-300 bg-white px-3 text-sm font-semibold text-brown-700 hover:bg-cream-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-brown-600 dark:bg-brown-900 dark:text-cream-200 dark:hover:bg-brown-700"
-                  >
-                    <ChevronLeft className="h-4 w-4" aria-hidden="true" /> Previous
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPage(page + 1)}
-                    disabled={!pagination.has_next}
-                    className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-cream-300 bg-white px-3 text-sm font-semibold text-brown-700 hover:bg-cream-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-brown-600 dark:bg-brown-900 dark:text-cream-200 dark:hover:bg-brown-700"
-                  >
-                    Next <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                  </button>
+              <nav className="mt-6 flex flex-wrap items-center justify-between gap-3" aria-label="Quiz history pages">
+                <p className="text-base text-muted">Page {pagination.page} of {pagination.total_pages}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button variant="secondary" onClick={() => setPage(Math.max(1, page - 1))} disabled={!pagination.has_prev}><ChevronLeft className="h-5 w-5" aria-hidden="true" /> Previous</Button>
+                  <Button variant="secondary" onClick={() => setPage(page + 1)} disabled={!pagination.has_next}>Next <ChevronRight className="h-5 w-5" aria-hidden="true" /></Button>
                 </div>
               </nav>
             )}
