@@ -717,9 +717,7 @@ def get_model_client(setting: str, alias: str) -> tuple[OpenAI, str]:
                   timeout=45.0, max_retries=0), config["model_id"]
 
 
-FLASHCARD_MODEL = os.getenv("FLASHCARD_MODEL", "gpt-6-luna")
 PRACTICE_MODEL = os.getenv("PRACTICE_MODEL", "gpt-6.1-terra")
-flashcard_llm, FLASHCARD_MODEL_ID = get_model_client("FLASHCARD_MODEL", FLASHCARD_MODEL)
 practice_llm, PRACTICE_MODEL_ID = get_model_client("PRACTICE_MODEL", PRACTICE_MODEL)
 
 

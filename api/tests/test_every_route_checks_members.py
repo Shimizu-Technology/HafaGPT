@@ -109,6 +109,16 @@ def test_every_route_is_public_or_asks_who_it_is(main):
     assert without == PUBLIC
 
 
+def test_no_route_writes_new_flashcards_and_saved_decks_stay(main):
+    cards = {name for name in routes(main) if 'flashcard' in name}
+    assert cards == {
+        'GET /api/vocabulary/flashcards/{category_id}',
+        'POST /api/flashcards/decks', 'GET /api/flashcards/decks', 'GET /api/flashcards/decks/{deck_id}/cards',
+        'POST /api/flashcards/decks/review', 'POST /api/flashcards/review',
+        'GET /api/flashcards/due', 'GET /api/flashcards/stats/summary',
+    }
+
+
 @pytest.mark.parametrize('source', ['clerk', 'ours'])
 def test_every_signed_in_route_refuses_a_banned_member_and_an_unread_table(main, site, monkeypatch, source):
     monkeypatch.setenv('ACCOUNTS_SOURCE', source)

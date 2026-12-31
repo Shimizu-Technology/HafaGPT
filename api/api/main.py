@@ -54,8 +54,6 @@ from .models import (
     MessagesResponse,
     SystemMessageCreate,
     InitResponse,
-    FlashcardResponse,
-    GenerateFlashcardsResponse,
     # Flashcard Progress Models
     SaveDeckRequest,
     SaveDeckResponse,
@@ -97,16 +95,14 @@ from .models import (
 from .chatbot_service import (
     get_chatbot_response, get_chatbot_response_stream, cancel_pending_message,
     is_message_cancelled, cleanup_cancelled_message, conversation_rows_to_history,
-    flashcard_llm, FLASHCARD_MODEL_ID, practice_llm, PRACTICE_MODEL_ID,
+    practice_llm, PRACTICE_MODEL_ID,
 )
 from .atomic_regeneration import atomic_regeneration_events
 from .provider_errors import TurnFailed, report_if_provider_error
-from .feature_generation import feature_json, strip_card_citations, strip_reply_citations
+from .feature_generation import feature_json, strip_reply_citations
 from . import chat_requests
 from . import tutor_reservations
 from .counted_sends import AnswerStream, CountedSend, give_back_unused
-from .earlier_cards import fits, read_earlier_cards
-from . import flashcard_day
 from . import conversations
 from .learning_concepts import RETIRED_CONCEPT_IDS
 from .spaced_repetition import (
@@ -192,7 +188,7 @@ else:
         logger.warning("⚠️  CLERK_SECRET_KEY not set. Running without authentication.")
 
 CLERK_JWKS_TTL_SECONDS = 60 * 60
-_clerk_jwks_cache = {"keys": [], "expires_at": 0.0, "read_at": 0.0, "failed_at": 0.0}
+_clerk_jwks_cache = {"keys": [], "expires_at": 0.0, "asked_at": 0.0, "read_at": 0.0, "failed_at": 0.0}
 CLERK_JWKS_PAUSE_SECONDS = 5  # Between two reads that a sign-in asks for, whether the last one failed or not
 _clerk_jwks_lock = threading.Lock()
 CLERK_AUTHORIZED_PARTIES = configured_authorized_parties()
@@ -264,35 +260,34 @@ def _get_clerk_jwks(force_refresh: bool = False):
         keys = jwks_response.keys if hasattr(jwks_response, "keys") else []
         _clerk_jwks_cache["keys"] = keys
         _clerk_jwks_cache["expires_at"] = now + CLERK_JWKS_TTL_SECONDS
+        _clerk_jwks_cache["asked_at"] = now
         _clerk_jwks_cache["read_at"] = time.time()
         return keys
 
 
-def _decode_clerk_token(token: str, force_jwks_refresh: bool = False) -> dict:
+def _signing_key(kid: str | None):
+    """Clerk's key of this name. Clerk is asked again for a name we don't know."""
+    started = time.time()
+    for force_refresh in (False, True):
+        for key in _get_clerk_jwks(force_refresh=force_refresh):
+            if (key.get("kid") if isinstance(key, dict) else getattr(key, "kid", None)) == kid:
+                return key
+    if _clerk_jwks_cache["asked_at"] < started:
+        # Clerk wasn't asked for this sign-in, because of the pause between two reads.
+        # Its keys may have changed since, so not "sign in again".
+        raise HTTPException(status_code=503, detail=accounts.CANNOT_CHECK)
+    logger.warning(f"⚠️  No matching key found for kid: {kid}")
+    raise HTTPException(status_code=401, detail="Invalid authentication token. Please sign in again.")
+
+
+def _decode_clerk_token(token: str) -> dict:
     from jose import jwt
     from jose.exceptions import JWTError
 
     unverified_header = jwt.get_unverified_header(token)
     if unverified_header.get("alg") != "RS256":
         raise JWTError("Only RS256 Clerk tokens are accepted")
-    kid = unverified_header.get("kid")
-
-    signing_key = None
-    for key in _get_clerk_jwks(force_refresh=force_jwks_refresh):
-        key_kid = key.get("kid") if isinstance(key, dict) else getattr(key, "kid", None)
-        if key_kid == kid:
-            signing_key = key
-            break
-
-    if not signing_key:
-        if not force_jwks_refresh:
-            return _decode_clerk_token(token, force_jwks_refresh=True)
-
-        logger.warning(f"⚠️  No matching key found for kid: {kid}")
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid authentication token. Please sign in again."
-        )
+    signing_key = _signing_key(unverified_header.get("kid"))
 
     decode_kwargs = {
         "algorithms": ["RS256"],
@@ -2526,298 +2521,6 @@ app.include_router(create_live_speech_router(
 ))
 
 
-# --- Flashcard Generation Endpoint ---
-
-@app.post("/api/generate-flashcards", response_model=GenerateFlashcardsResponse, tags=["Flashcards"])
-async def generate_flashcards(
-    topic: str = Form(...),
-    count: int = Form(default=20),
-    variety: str = Form(default="basic"),  # New parameter: basic, conversational, or advanced
-    previous_cards: str = Form(default="[]"),  # JSON string of previously generated cards
-    authorization: Optional[str] = Header(None),
-):
-    """
-    Generate Chamorro language flashcards using GPT + RAG knowledge.
-    
-    No database storage - generates fresh cards each time (stateless MVP).
-    
-    Available topics:
-    - greetings: Greetings & basic phrases
-    - family: Family members & relationships
-    - food: Food & cooking vocabulary
-    - numbers: Numbers 1-20
-    - verbs: Common action verbs
-    - common-phrases: Everyday phrases
-    
-    Args:
-        topic: Topic category for flashcards
-        count: Number of cards to generate (default: 20, max: 30)
-        variety: Card variety level (basic, conversational, advanced)
-    
-    Returns:
-        JSON with array of flashcards
-    """
-    import time
-    start_time = time.time()
-    logger.info("🎴 [FLASHCARDS] Request received - count: %s", count)
-    
-    counted_on = None  # The day to give the use back to, until a model is asked
-    try:
-        user_id = await verify_user(authorization)
-        previous_cards_list = read_earlier_cards(previous_cards)
-        
-        # Validate topic
-        valid_topics = ["greetings", "family", "food", "numbers", "verbs", "common-phrases"]
-        if topic not in valid_topics:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Invalid topic. Must be one of: {', '.join(valid_topics)}"
-            )
-        
-        # Limit count
-        count = min(count, 30)
-
-        day_limit = flashcard_day.daily_requests()
-        today = get_guam_date()
-        if not await run_in_threadpool(flashcard_day.count_request, user_id, today=today, limit=day_limit):
-            raise HTTPException(status_code=429,
-                detail=f"You've asked for new flashcards {day_limit} times today. You can ask again after midnight, Guam time.")
-        counted_on = today
-        
-        logger.info(f"🎴 [FLASHCARDS] Starting RAG search...")
-        rag_start = time.time()
-        
-        from src.rag.chamorro_rag import rag
-
-        # Use RAG to get relevant content for the topic
-        topic_queries = {
-            "greetings": "Chamorro greetings, hello, good morning, good night, how are you",
-            "family": "Chamorro family members, mother, father, brother, sister, relatives",
-            "food": "Chamorro food vocabulary, cooking, eating, meals, ingredients",
-            "numbers": "Chamorro numbers, counting, one through twenty",
-            "verbs": "Chamorro action verbs, common verbs, doing words",
-            "common-phrases": "Chamorro everyday phrases, useful expressions, conversations"
-        }
-        
-        # Map topics to card types for source prioritization
-        topic_to_card_type = {
-            "greetings": "phrases",         # Greetings are conversational
-            "family": "words",               # Family members are vocabulary
-            "food": "words",                 # Food items are vocabulary
-            "numbers": "numbers",            # Numbers get special treatment
-            "verbs": "words",                # Verbs are vocabulary
-            "common-phrases": "phrases"      # Phrases need conversational context
-        }
-        
-        query = topic_queries.get(topic, f"Chamorro {topic} vocabulary")
-        card_type = topic_to_card_type.get(topic, "words")  # Default to words
-        
-        logger.info(f"🎴 [FLASHCARDS] Card type: {card_type} (will prioritize appropriate sources)")
-        
-        # Search RAG database for relevant content with card-type specific prioritization
-        rag_context, rag_sources = rag.create_context(query, k=5, card_type=card_type)  # Pass card_type!
-        
-        rag_end = time.time()
-        logger.info(f"🎴 [FLASHCARDS] RAG search took: {(rag_end - rag_start):.2f}s")
-        logger.info(f"🎴 [FLASHCARDS] Retrieved {len(rag_sources)} sources")
-        
-        # Create GPT prompt with variety-specific instructions
-        logger.info(f"🎴 [FLASHCARDS] Building GPT prompt with variety: {variety}...")
-        
-        # Variety-specific instructions
-        variety_instructions = {
-            "basic": """- Focus on BASIC everyday usage and common expressions
-- Use simple, direct translations
-- Prefer the most frequently used words/phrases
-- Keep examples straightforward and practical""",
-            "conversational": """- Focus on CONVERSATIONAL variations and contextual usage
-- Include phrases you'd hear in daily conversations
-- Show how words are used in real-life situations
-- Add some colloquial or informal expressions""",
-            "advanced": """- Focus on ADVANCED expressions and nuanced meanings
-- Include less common variations or regional differences
-- Show more complex sentence structures
-- Include idiomatic or cultural expressions"""
-        }
-        
-        variety = variety if variety in variety_instructions else "basic"
-        variety_instruction = variety_instructions[variety]
-        
-        # Build previous cards section if any exist
-        previous_cards_section = ""
-        if previous_cards_list:
-            previous_cards_text = "\n".join([
-                f"  • {card.get('front', '')} = {card.get('back', '')}" 
-                for card in previous_cards_list
-            ])
-            previous_cards_section = f"""
-⚠️ CRITICAL - AVOID ALL DUPLICATES ⚠️
-
-You have ALREADY generated these {len(previous_cards_list)} cards:
-{previous_cards_text}
-
-DO NOT create cards that:
-1. Use the SAME Chamorro word/phrase (case-insensitive)
-2. Use the SAME English translation (case-insensitive)
-3. Have SIMILAR or OVERLAPPING meanings
-4. Are SYNONYMS or NEAR-SYNONYMS of previous cards
-
-MUST GENERATE: {count} COMPLETELY NEW, UNIQUE, DIFFERENT cards.
-- Choose DIFFERENT Chamorro words/phrases NOT in the list above
-- Choose DIFFERENT English meanings NOT in the list above
-- Explore DIFFERENT aspects of the topic
-"""
-        
-        prompt = f"""You are a Chamorro language teacher creating educational flashcards.
-
-Generate {count} HIGH-QUALITY, UNIQUE Chamorro language flashcards for the topic: {topic}
-
-IMPORTANT: Generate DIFFERENT content than what's typically found in basic dictionaries or common phrasebooks.
-Avoid the most obvious/common phrases like "Håfa Adai", "Si Yu'os Ma'åse'", "Maolek ha' yu'" unless specifically relevant.
-
-Use the reference materials provided below to create accurate flashcards with proper translations and pronunciation.
-
-REFERENCE MATERIALS:
-{rag_context}
-
-VARIETY LEVEL: {variety.upper()}
-{variety_instruction}
-
-{previous_cards_section}
-
-REQUIREMENTS:
-1. Each flashcard should have:
-   - front: Chamorro word or phrase
-   - back: Clear English translation
-   - pronunciation: Phonetic guide (e.g., "HAH-fah ah-DYE")
-   - example: A simple example sentence showing usage in Chamorro
-   - category: "{topic}"
-
-2. Focus on UNIQUE and INTERESTING content (not just the most basic phrases)
-3. Use proper Chamorro spelling (å, ñ characters)
-4. Provide accurate pronunciation guides
-5. Keep examples simple but authentic
-6. Ensure each card is DISTINCT and offers new learning value
-7. Do not cite sources in any card field. Do not include bracketed source names in card text.
-
-Return ONLY a valid JSON array with this exact structure:
-[
-  {{
-    "front": "Kao un gof guaiya este?",
-    "back": "Do you really like this?",
-    "pronunciation": "kah-oh oon goff gwah-EE-yah EH-steh",
-    "example": "Kao un gof guaiya este kandet? (Do you really like this candy?)",
-    "category": "{topic}"
-  }}
-]
-
-Generate exactly {count} flashcards. Return only the JSON array, no other text."""
-
-        logger.info("🎴 [FLASHCARDS] Calling %s...", FLASHCARD_MODEL_ID)
-        gpt_start = time.time()
-        counted_on = None
-        flashcards_data = await feature_json(
-            flashcard_llm, FLASHCARD_MODEL_ID,
-            messages=[
-                {
-                    "role": "system",
-                    "content": "You are a Chamorro language expert creating educational flashcards. Always respond with valid JSON arrays only."
-                },
-                {
-                    "role": "user",
-                    "content": prompt
-                }
-            ],
-            max_tokens=6000, source="flashcards",
-        )
-        gpt_end = time.time()
-        logger.info("🎴 [FLASHCARDS] Provider call took: %.2fs", gpt_end - gpt_start)
-        parse_start = time.time()
-        for card in flashcards_data:
-            for field in ("front", "back", "pronunciation", "example", "category"):
-                if field in card:
-                    card[field] = strip_card_citations(card[field], rag_sources)
-
-        # Deduplicate flashcards (safety net)
-        # Pre-populate with previous cards to check against ALL cards (not just current batch)
-        seen_fronts = set()
-        seen_backs = set()
-        
-        # Add previous cards to seen sets
-        for prev_card in previous_cards_list:
-            prev_front = strip_card_citations(prev_card.get('front', ''), rag_sources).lower().strip()
-            prev_back = strip_card_citations(prev_card.get('back', ''), rag_sources).lower().strip()
-            if prev_front:
-                seen_fronts.add(prev_front)
-            if prev_back:
-                seen_backs.add(prev_back)
-        
-        logger.info(f"🎴 [FLASHCARDS] Checking for duplicates against {len(seen_fronts)} previous fronts and {len(seen_backs)} previous backs")
-        
-        unique_flashcards_data = []
-        duplicates_found = 0
-        too_long = 0  # The page sends its cards back for the next batch, which would refuse these.
-        
-        for card_data in flashcards_data:
-            front_lower = (card_data.get('front') or '').lower().strip()
-            back_lower = (card_data.get('back') or '').lower().strip()
-
-            if not fits(card_data):
-                too_long += 1
-                continue
-
-            # Check if we've seen this card before (in previous batches OR current batch)
-            if front_lower and back_lower and front_lower not in seen_fronts and back_lower not in seen_backs:
-                seen_fronts.add(front_lower)
-                seen_backs.add(back_lower)
-                unique_flashcards_data.append(card_data)
-            else:
-                duplicates_found += 1
-                logger.warning(f"🎴 [FLASHCARDS] ❌ Skipping duplicate card: '{card_data.get('front', '')}' = '{card_data.get('back', '')}'")
-        
-        logger.info(f"🎴 [FLASHCARDS] ✅ Kept {len(unique_flashcards_data)} unique cards out of {len(flashcards_data)} generated ({duplicates_found} duplicates and {too_long} too long removed)")
-        
-        # Validate and convert to FlashcardResponse objects
-        flashcards = []
-        for card_data in unique_flashcards_data:
-            flashcard = FlashcardResponse(
-                front=card_data.get("front", ""),
-                back=card_data.get("back", ""),
-                pronunciation=card_data.get("pronunciation"),
-                example=card_data.get("example"),
-                category=card_data.get("category") or topic
-            )
-            flashcards.append(flashcard)
-        
-        parse_end = time.time()
-        logger.info(f"🎴 [FLASHCARDS] Parsing took: {(parse_end - parse_start):.2f}s")
-        
-        total_time = time.time() - start_time
-        logger.info(f"🎴 [FLASHCARDS] ✅ Total request time: {total_time:.2f}s")
-        logger.info(f"🎴 [FLASHCARDS] Breakdown: RAG={rag_end-rag_start:.1f}s, GPT={gpt_end-gpt_start:.1f}s, Parse={parse_end-parse_start:.1f}s")
-        
-        return GenerateFlashcardsResponse(
-            flashcards=flashcards,
-            topic=topic,
-            count=len(flashcards)
-        )
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        provider_failure = report_if_provider_error(e, source="flashcards")
-        if provider_failure is not None:
-            raise HTTPException(status_code=503, detail=provider_failure.message)
-        logger.error("❌ Flashcard generation failed: %s", type(e).__name__, exc_info=True)
-        raise HTTPException(
-            status_code=500,
-            detail="Flashcard generation failed. Please try again."
-        )
-    finally:
-        if counted_on is not None:
-            await run_in_threadpool(flashcard_day.give_back, user_id, counted_on=counted_on)
-
-
 # ===========================
 # Flashcard Progress Endpoints
 # ===========================
@@ -4168,14 +3871,33 @@ async def get_today_usage(
         )
 
 
+def reserve_use(user_id: str, usage_type: str, logical_id: str, paid: bool = False, **options) -> dict:
+    """Count one use, against the free limit unless a plan or the promotion lifts it. Never asks Clerk."""
+    premium = paid or (is_promo_active_from_db() if get_site_setting("promo_enabled") else is_promo_active())
+    return tutor_reservations.reserve_usage(user_id, usage_type, logical_id, is_premium=premium,
+        today=get_guam_date(), limit=FREE_TIER_LIMITS[usage_type], **options)
+
+
+def only_free_limit_said_no(result: dict) -> bool:
+    return not result["success"] and result["status"] == "retryable"
+
+
 def reserve_member_use(user_id: str, usage_type: str, logical_id: str, **options) -> dict:
-    """Count one use for a member, against the free limit unless a plan or the promotion lifts it."""
-    options.update(today=get_guam_date(), limit=FREE_TIER_LIMITS[usage_type])
-    promo = is_promo_active_from_db() if get_site_setting("promo_enabled") else is_promo_active()
-    result = tutor_reservations.reserve_usage(user_id, usage_type, logical_id, is_premium=promo, **options)
-    # 'retryable' here means only the free limit said no.
-    if not result["success"] and result["status"] == "retryable" and paid_plans.has_paid_plan(user_id, clerk):
-        result = tutor_reservations.reserve_usage(user_id, usage_type, logical_id, is_premium=True, **options)
+    """Count one use for a member, whose plan is checked once the free limit says no.
+
+    Waits for Clerk where it runs, so only for a send, which has a thread of its own.
+    """
+    result = reserve_use(user_id, usage_type, logical_id, **options)
+    if only_free_limit_said_no(result) and paid_plans.has_paid_plan(user_id, clerk):
+        result = reserve_use(user_id, usage_type, logical_id, paid=True, **options)
+    return result
+
+
+async def reserve_member_use_for_page(user_id: str, usage_type: str, logical_id: str) -> dict:
+    """The same for a request: the count in the shared threads, the question to Clerk in its own."""
+    result = await run_in_threadpool(reserve_use, user_id, usage_type, logical_id)
+    if only_free_limit_said_no(result) and await own_threads.ask_clerk(paid_plans.has_paid_plan, user_id, clerk):
+        result = await run_in_threadpool(reserve_use, user_id, usage_type, logical_id, paid=True)
     return result
 
 
@@ -4212,14 +3934,14 @@ async def increment_usage(
         if logical_send_id is not None:
             if not tutor_reservations.from_page(logical_send_id):
                 raise HTTPException(status_code=400, detail="Invalid logical send ID")
-            result = await run_in_threadpool(reserve_member_use, user_id, usage_type, logical_send_id)
+            result = await reserve_member_use_for_page(user_id, usage_type, logical_send_id)
             # Explicit response preserves additive fields; legacy response_model
             # intentionally describes the unchanged unkeyed contract.
             return JSONResponse(result)
 
         if usage_type == "chat":
             # The page sends its message next; that send uses up this count instead of adding one.
-            result = await run_in_threadpool(reserve_member_use, user_id, usage_type, tutor_reservations.prepaid_id())
+            result = await reserve_member_use_for_page(user_id, usage_type, tutor_reservations.prepaid_id())
             return UsageIncrementResponse(**{name: result[name] for name in UsageIncrementResponse.model_fields})
         
         # The promotion counts for everyone. A paid plan is checked below, once the free limit says no.
@@ -6101,9 +5823,10 @@ def member_facts(users: list) -> dict[str, dict[str, Any]]:
                 is_premium=bool(record.get('is_premium')),
                 is_whitelisted=bool(record.get('whitelisted') or record.get('is_whitelisted')),
                 given_premium=paid_plans.recorded_standing(record).why == 'given', role=record.get('role'),
-                is_banned=(row.banned and user.id not in owners) if our_bans else bool(record.get('is_banned')),
+                is_banned=user.id not in owners and (row.banned if our_bans else bool(record.get('is_banned'))),
                 is_owner=user.id in owners,
                 plan_name=record.get('plan_name'), subscription_status=record.get('subscription_status'))
+        facts[user.id]['can_change_ban'] = accounts.ours() and user.id not in owners
     return facts
 
 
@@ -7040,8 +6763,8 @@ async def get_member_changes(authorization: Optional[str] = Header(None)):
 
 async def update_clerk_record(user_id: str, request: AdminUserUpdateRequest, admin_user_id: str) -> AdminUserUpdateResponse:
     """The same change in the member's record in Clerk, while that is what decides."""
-    if request.is_banned is not None and await run_in_threadpool(accounts.any_rows):
-        # Once our table has been filled, it alone holds the bans.
+    if request.is_banned is not None:
+        # Only our table stops anyone, so a ban written in Clerk would say something that isn't so.
         raise HTTPException(status_code=409, detail="Bans can't be changed right now.")
     try:
         if not clerk:
@@ -7083,13 +6806,6 @@ async def update_clerk_record(user_id: str, request: AdminUserUpdateRequest, adm
             else:
                 new_metadata['role'] = request.role
         
-        if request.is_banned is not None:
-            new_metadata['is_banned'] = request.is_banned
-            if request.is_banned:
-                new_metadata['banned_at'] = datetime.utcnow().isoformat()
-                new_metadata['banned_by'] = admin_user_id
-                new_metadata['banned_by_name'] = admin_name
-        
         if request.plan_name is not None:
             new_metadata['plan_name'] = request.plan_name
         elif request.is_whitelisted:
@@ -7110,8 +6826,10 @@ async def update_clerk_record(user_id: str, request: AdminUserUpdateRequest, adm
         
         logger.info("✅ [ADMIN] User updated")
         
-        # Get updated user info
-        updated_user = await admin_user_info(user_id)
+        try:
+            updated_user = await admin_user_info(user_id)
+        except HTTPException:
+            raise HTTPException(status_code=503, detail="Saved. Reload this person to see it.")
         
         return AdminUserUpdateResponse(
             success=True,
