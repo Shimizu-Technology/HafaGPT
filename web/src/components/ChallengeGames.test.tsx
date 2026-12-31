@@ -81,6 +81,20 @@ describe('challenge game screens', () => {
     expect(screen.getByRole('heading', { name: 'Found in 1 try' })).toBeInTheDocument();
   });
 
+  it.each(['the field', 'a keyboard'])('takes the curly apostrophe of a phone from %s as the glottal stop', async from => {
+    storage.get.mockImplementation(key => key.includes('resume') ? JSON.stringify({
+      targetWord: { word: "CHE'LU", meaning: 'sibling' }, guesses: [], currentGuess: '',
+      gameMode: 'practice', difficulty: 'hard', wordMode: 'beginner', category: 'greetings',
+    }) : null);
+    render(<MemoryRouter><ChamorroWordle /></MemoryRouter>);
+    const field = screen.getByLabelText('Type your guess');
+    if (from === 'the field') fireEvent.change(field, { target: { value: 'che’lu' } });
+    else for (const key of 'che’lu') fireEvent.keyDown(window, { key });
+    expect(field).toHaveValue("CHE'LU");
+    if (from === 'the field') fireEvent.submit(field); else fireEvent.keyDown(window, { key: 'Enter' });
+    expect(await screen.findByText('Bunitu! You found it.')).toBeInTheDocument();
+  });
+
   it('offers practice once the word of the day is done', () => {
     storage.get.mockImplementation(key => (key.startsWith('wordle-daily-') ? 'true' : null));
     render(<MemoryRouter><ChamorroWordle /></MemoryRouter>);

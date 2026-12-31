@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom';
 import { useGameRun } from '../hooks/useGameRun';
 import { useGameWords, type PlayWord } from '../hooks/useGameWords';
 import { petalsFor } from '../lib/deckRatings';
+import { typedLetters } from '../lib/gameLetters';
 import { readLearningGameContext } from '../lib/lessonPractice';
 import { shuffle } from '../lib/listenRounds';
 import { minutes, secondsSince } from '../lib/picturePairs';
@@ -50,7 +51,7 @@ export function WordScramble() {
       const onButton = event.target instanceof HTMLElement && event.target.closest('button, a');
       if (event.key === 'Backspace') play('undo');
       else if (event.key === 'Enter' && !onButton) play('check');
-      else if (event.key.length === 1 && isTile(event.key)) play({ letter: event.key.toUpperCase() });
+      else if (event.key.length === 1 && isTile(typedLetters(event.key))) play({ letter: typedLetters(event.key) });
       else return;
       event.preventDefault();
     };

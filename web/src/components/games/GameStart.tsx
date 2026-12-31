@@ -55,7 +55,7 @@ export function GameStart<T extends { id: string; name: string }>({ line, pictur
             <span className="text-coral-700">{choosing ? 'Close' : 'Change'}</span>
           </button>
           {choosing && more}
-          {choosing && (
+          {choosing && topics.length > 0 && (
             <ul className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-2" aria-label="Topics">
               {topics.map(one => (
                 <li key={one.id}>

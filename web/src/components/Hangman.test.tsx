@@ -62,3 +62,11 @@ it('says why a topic can’t start', () => {
   expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
   expect(screen.getByText('This topic has too few words for this game.')).toBeInTheDocument();
 });
+
+it('takes the curly apostrophe of a phone keyboard as the glottal stop', async () => {
+  render(<GameTestRouter><Hangman /></GameTestRouter>);
+  fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+  await screen.findByText(/^Word 1 of/);
+  key('’');
+  expect(screen.getByRole('button', { name: /^Glottal stop.*in the word/ })).toHaveAttribute('aria-disabled', 'true');
+});

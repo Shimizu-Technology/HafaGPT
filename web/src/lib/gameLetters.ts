@@ -7,6 +7,9 @@ export const WORDLE_KEYBOARD_ROWS = [
 
 const WORDLE_KEYS = WORDLE_KEYBOARD_ROWS.flat();
 
+/** A phone's keyboard writes the glottal stop as a curly quote. In the games it is always the straight one. */
+export const typedLetters = (text: string) => text.toUpperCase().replace(/[‘’ʼʻ`´]/g, "'");
+
 export function canSpell(word: string, letters: readonly string[]): boolean {
   return word.length > 0 && [...word.toUpperCase()].every(letter => letters.includes(letter));
 }
