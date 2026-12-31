@@ -31,7 +31,8 @@ export function useGameRun({ playing, complete }: { playing: boolean; complete: 
     } finally { starting.current = false; }
   };
 
-  const finish = (result: Omit<GameResultCreate, 'client_attempt_id'>) => {
+  /** A round that goes on after a break brings the number it was started with. */
+  const finish = (result: Omit<GameResultCreate, 'client_attempt_id'> & { client_attempt_id?: string }) => {
     if (!isSignedIn || saved.current) return;
     saved.current = true;
     save.mutate({ client_attempt_id: getRoundAttemptId(), ...result });
@@ -40,7 +41,7 @@ export function useGameRun({ playing, complete }: { playing: boolean; complete: 
   const limit = usage ? getLimit('game') ?? -1 : -1; // Nothing until the server has said how many are used
   const left = Math.max(0, limit - getCount('game'));
   return {
-    begin, finish, guard, startStatus, unresolved,
+    begin, finish, attemptId: getRoundAttemptId, guard, startStatus, unresolved,
     save: isSignedIn ? save : null,
     allowance: limit < 0 ? '' : left ? `You have ${left} free ${left === 1 ? 'game' : 'games'} left today.` : `You have used today’s ${limit} free games.`,
     limitReached: refused && !startStatus.error && !startStatus.pending,

@@ -76,7 +76,7 @@ describe('game result and round reliability', () => {
     ['Number Tap', NumberTap, 'Play'], ['Simon Says', SimonSays, 'Play'],
     ['Picture Pairs', PicturePairs, 'Play'], ['Memory Match', MemoryMatch, 'Play'],
     ['Word Scramble', WordScramble, 'Play'], ['Falling Words', FallingWords, 'Start Game'],
-    ['Word Catch', WordCatch, 'Start Game'], ['Wordle', ChamorroWordle, 'Start Practice'],
+    ['Word Catch', WordCatch, 'Start Game'], ['Wordle', ChamorroWordle, 'Play'],
     ['Hangman', Hangman, 'Play'], ['Cultural Trivia', CulturalTrivia, 'Start Trivia'],
   ] as const)('%s guards header, browser Back and close, then leaves once', async (name, Component, startLabel) => {
     const router = createMemoryRouter([{ path: '/play', element: <Component /> }, { path: '/games', element: <p>Games destination</p> }], { initialEntries: ['/games', '/play'] });
@@ -135,9 +135,9 @@ describe('game result and round reliability', () => {
 
   it('leaves focused Wordle controls to native keyboard activation', async () => {
     render(<GameTestRouter><ChamorroWordle /></GameTestRouter>);
-    fireEvent.click(screen.getByRole('button', { name: 'Start Practice' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
     await screen.findByRole('textbox', { name: 'Type your guess' });
-    const back = screen.getByRole('button', { name: 'Back to games' });
+    const back = screen.getByRole('link', { name: 'Back to games' });
     back.focus();
     const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
     back.dispatchEvent(enter);
@@ -149,7 +149,7 @@ describe('game result and round reliability', () => {
 
   it('keeps the approved Wordle attempt when resuming an unfinished round', async () => {
     const view = render(<GameTestRouter><ChamorroWordle /></GameTestRouter>);
-    fireEvent.click(screen.getByRole('button', { name: 'Start Practice' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
     const input = await screen.findByRole('textbox', { name: 'Type your guess' });
     fireEvent.change(input, { target: { value: 'ZZZZZ' } });
     fireEvent.submit(input.closest('form')!);
@@ -171,7 +171,7 @@ describe('game result and round reliability', () => {
     [SoundMatch, 'Play'], [ColorTouch, 'Play'], [NumberTap, 'Play'],
     [SimonSays, 'Play'], [PicturePairs, 'Play'], [MemoryMatch, 'Play'],
     [WordScramble, 'Play'], [FallingWords, 'Start Game'], [WordCatch, 'Start Game'],
-    [ChamorroWordle, 'Start Practice'], [Hangman, 'Play'], [CulturalTrivia, 'Start Trivia'],
+    [ChamorroWordle, 'Play'], [Hangman, 'Play'], [CulturalTrivia, 'Start Trivia'],
   ] as const)('keeps a failed Start and its delayed retry out of payment UI (%s)', async (Component, label) => {
     mocks.reserve.mockRejectedValueOnce(new Error('offline'));
     let approve!: (allowed: boolean) => void;
@@ -327,7 +327,7 @@ describe('game result and round reliability', () => {
 
   it('saves a zero-star Wordle loss and exposes non-color feedback plus keyboard input', async () => {
     render(<GameTestRouter><ChamorroWordle /></GameTestRouter>);
-    fireEvent.click(screen.getByRole('button', { name: 'Start Practice' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
     const input = await screen.findByRole('textbox', { name: 'Type your guess' });
     for (let row = 0; row < 6; row++) {
       fireEvent.change(input, { target: { value: 'ZZZZZ' } });

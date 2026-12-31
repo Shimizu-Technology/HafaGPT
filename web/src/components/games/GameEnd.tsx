@@ -13,12 +13,14 @@ import { GameSaveStatus } from './GameSaveStatus';
 import { WordArt } from './WordArt';
 
 /** How a game went, what can be done next, and its words to hear once more. */
-export function GameEnd({ title, detail, petals, words, run, onAgain, children }: {
+export function GameEnd({ title, detail, petals, words, run, again = 'Play again', onAgain, children }: {
   title: string;
   detail: ReactNode;
   petals: number;
   words: HeardWord[];
   run: GameRun;
+  /** The main button, when it does something else than the same again. */
+  again?: string;
   onAgain: () => void;
   /** Between "Play again" and the way out. */
   children?: ReactNode;
@@ -34,7 +36,7 @@ export function GameEnd({ title, detail, petals, words, run, onAgain, children }
         <div className="mt-1 text-lg">{detail}</div>
         {run.save && <div className="min-h-9"><GameSaveStatus mutation={run.save} /></div>}
         <div className="mx-auto mt-4 max-w-xl space-y-3">
-          <button type="button" onClick={onAgain} disabled={run.unresolved || run.startStatus.pending} className={mainAction}><RotateCcw className="h-6 w-6" aria-hidden="true" /> Play again</button>
+          <button type="button" onClick={onAgain} disabled={run.unresolved || run.startStatus.pending} className={mainAction}><RotateCcw className="h-6 w-6" aria-hidden="true" /> {again}</button>
           {children}
           <Link to={back.to} replace className={thirdAction}>{back.label === 'Back to games' ? 'More games' : back.label}</Link>
           <p className="min-h-6 text-center text-base text-muted">{run.allowance}</p>

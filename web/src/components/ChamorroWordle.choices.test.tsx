@@ -29,12 +29,14 @@ vi.mock('../hooks/useFlashcardsQuery', async () => {
 });
 vi.mock('../lib/browserStorage', () => ({ browserStorage: storage }));
 
-const LEVELS = [['Easy', 4], ['Medium', 5], ['Hard', 6]] as const;
-const start = () => screen.getByRole('button', { name: 'Start Practice' });
+const LEVELS = [['4 letters', 4], ['5 letters', 5], ['6 letters', 6]] as const;
+const start = () => screen.getByRole('button', { name: 'Play' });
 
-function open(mode: 'Beginner' | 'Challenge', topic?: string) {
+function open(mode: 'Everyday words' | 'Dictionary words', topic?: string) {
   const view = render(<MemoryRouter initialEntries={['/games/wordle']}><ChamorroWordle /></MemoryRouter>);
-  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${mode}`) }));
+  fireEvent.click(screen.getByRole('button', { name: /Change$/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Practice' }));
+  fireEvent.click(screen.getByRole('button', { name: mode }));
   if (topic) fireEvent.click(screen.getByRole('button', { name: `Topic ${topic}` }));
   return view;
 }
@@ -59,13 +61,13 @@ describe('every Wordle choice', () => {
   });
 
   const choices = [
-    ...LEVELS.map(([level, length]) => ({ mode: 'Beginner' as const, topic: undefined, level, length })),
-    ...Object.keys(topics).flatMap(topic => LEVELS.map(([level, length]) => ({ mode: 'Challenge' as const, topic, level, length }))),
+    ...LEVELS.map(([level, length]) => ({ mode: 'Everyday words' as const, topic: undefined, level, length })),
+    ...Object.keys(topics).flatMap(topic => LEVELS.map(([level, length]) => ({ mode: 'Dictionary words' as const, topic, level, length }))),
   ];
 
   it.each(choices)('$mode $topic $level can be played, or is not offered', async ({ mode, topic, level, length }) => {
     open(mode, topic);
-    const button = screen.getByRole('button', { name: new RegExp(`^${level}`) });
+    const button = screen.getByRole('button', { name: level });
     const words = topic ? wordleWords(topics[topic as keyof typeof topics].map(word => ({ word })), length) : undefined;
     if (words && !words.length) {
       expect(button).toBeDisabled();
@@ -79,8 +81,8 @@ describe('every Wordle choice', () => {
   }, 15_000);
 
   it.each(Object.keys(topics))('%s always has a level ready to start', topic => {
-    open('Challenge', topic);
-    expect(LEVELS.filter(([level]) => screen.getByRole('button', { name: new RegExp(`^${level}`) }).getAttribute('aria-pressed') === 'true')).toHaveLength(1);
+    open('Dictionary words', topic);
+    expect(LEVELS.filter(([level]) => screen.getByRole('button', { name: level }).getAttribute('aria-pressed') === 'true')).toHaveLength(1);
     expect(start()).toBeEnabled();
   });
 
@@ -90,13 +92,13 @@ describe('every Wordle choice', () => {
 
   it('says why it cannot start while words load or when none came', () => {
     query.isLoading = true;
-    const loading = open('Challenge');
+    const loading = open('Dictionary words');
     expect(screen.getByText('Loading words…')).toBeInTheDocument();
     expect(start()).toBeDisabled();
     loading.unmount();
     query.isLoading = false;
     query.fail = true;
-    open('Challenge');
+    open('Dictionary words');
     expect(screen.getByText(/no words to play for this topic/)).toBeInTheDocument();
     expect(start()).toBeDisabled();
   });

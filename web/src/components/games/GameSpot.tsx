@@ -6,7 +6,6 @@ const GOLD = '#F5C443';
 const TEAL = '#5DAFB0';
 const SEA = '#88D5D6';
 const PAPER = '#FFF8F0';
-const LEAF = '#5F9A57';
 
 const fish = (x: number, y: number) => <g transform={`translate(${x} ${y})`}><path d="M2 10 C8 0 20 0 26 10 L34 3 V19 L26 12 C20 21 8 21 2 10 Z" fill={CORAL} strokeWidth="2.5" /><path d="M10 9 h.1" strokeWidth="4" /></g>;
 const tile = (x: number, y: number, fill: string, turn = 0) => <rect x={x} y={y} width="26" height="26" rx="6" fill={fill} transform={turn ? `rotate(${turn} ${x + 13} ${y + 13})` : undefined} />;
@@ -44,7 +43,16 @@ const GAMES: Record<string, SpotName | ReactNode> = {
       <path d="M12 46 H84 L74 88 H22 Z" fill="#C48D59" /><path d="M16 60 H80 M20 74 H76 M34 46 L38 88 M62 46 L58 88" fill="none" strokeWidth="2.5" /><path d="M8 46 H88" fill="none" strokeWidth="6" />
     </>
   ),
-  wordle: <>{tile(6, 6, LEAF)}{tile(35, 6, PAPER)}{tile(64, 6, GOLD)}{tile(6, 35, LEAF)}{tile(35, 35, GOLD)}{tile(64, 35, PAPER)}{tile(6, 64, LEAF)}{tile(35, 64, LEAF)}{tile(64, 64, LEAF)}</>,
+  wordle: (
+    <>
+      {[['right', 'not', 'other'], ['right', 'other', 'not'], ['right', 'right', 'right']].map((row, y) => row.map((mark, x) => (
+        <g key={`${x}${y}`} transform={`translate(${6 + 29 * x} ${6 + 29 * y})`}>
+          <rect width="26" height="26" rx="6" fill={{ right: '#3D7273', other: '#B45309', not: '#76593E' }[mark]} />
+          <path d={{ right: 'M7 14 L11.5 18.5 L19.5 9', other: 'M6 13 H20 M10 9 L6 13 L10 17 M16 9 L20 13 L16 17', not: 'M8.5 8.5 L17.5 17.5 M17.5 8.5 L8.5 17.5' }[mark]} fill="none" stroke={PAPER} />
+        </g>
+      )))}
+    </>
+  ),
   trivia: 'questions',
 };
 
