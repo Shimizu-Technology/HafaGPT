@@ -344,6 +344,7 @@ function LessonQuizSession({
       ? selectedAnswer ?? ''
       : skip ? '' : typedAnswer.trim();
     const result = judgeAnswer(currentQuestion, userAnswer);
+    if (skip) setTypedAnswer('');
 
     if (result === 'correct') {
       setCorrectCount(prev => prev + 1);

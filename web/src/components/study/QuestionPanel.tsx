@@ -52,6 +52,8 @@ export function QuestionPanel({ id, question, answer, verdict, onAnswer, onCheck
   const [hint, setHint] = useState({ for: question.id, open: hintAtStart });
   const hintOpen = hint.for === question.id ? hint.open : hintAtStart;
   const chamorro = answersInChamorro(question.question);
+  // An empty answer can't be checked, so this one was "I don't know".
+  const written = verdict && !answer ? DONT_KNOW : answer;
   const Heading = page ? 'h2' : 'h3';
 
   useEffect(() => {
@@ -132,7 +134,7 @@ export function QuestionPanel({ id, question, answer, verdict, onAnswer, onCheck
       <input
         type="text" autoComplete="off" autoCapitalize="none" spellCheck={false}
         aria-labelledby={`${id}-question`} aria-describedby={`${id}-instructions`}
-        value={answer}
+        value={written}
         onChange={event => onAnswer(event.target.value)}
         onKeyDown={event => {
           if (event.key !== 'Enter') return;
@@ -142,7 +144,7 @@ export function QuestionPanel({ id, question, answer, verdict, onAnswer, onCheck
         }}
         disabled={Boolean(verdict)}
         {...field}
-        className={`field min-h-14 border-2 font-semibold placeholder:font-sans ${chamorro && answer !== DONT_KNOW ? 'font-chamorro text-xl' : 'text-lg'} ${verdict ? FIELD[verdict] : ''}`}
+        className={`field min-h-14 border-2 font-semibold placeholder:font-sans ${chamorro && written !== DONT_KNOW ? 'font-chamorro text-xl' : 'text-lg'} ${verdict ? FIELD[verdict] : ''}`}
       />
       <button type="button" onClick={() => check(true)} className={`min-h-14 text-left text-base font-semibold text-coral-700 underline underline-offset-4 ${verdict ? 'invisible' : ''}`}>
         I don't know, show me the answer

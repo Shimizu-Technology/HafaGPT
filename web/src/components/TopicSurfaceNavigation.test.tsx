@@ -663,6 +663,8 @@ describe('topic surface navigation', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Quiz result has not saved yet.',
     );
+    const kept = () => Object.entries(window.localStorage).find(([name]) => name.startsWith('hafagpt_standalone_quiz_v1_'))?.[1];
+    expect(JSON.parse(kept()!)).toMatchObject({ attemptId: mocks.saveQuizResult.mock.calls[0][0].client_attempt_id }); // It survives a reload
     expect(screen.queryByText('Your result is saved.')).not.toBeInTheDocument();
     const firstPayload = mocks.saveQuizResult.mock.calls[0][0];
     expect(screen.getByRole('button', { name: 'Try again' })).toBeDisabled();
@@ -694,8 +696,10 @@ describe('topic surface navigation', () => {
 
     const retry = screen.getByRole('button', { name: 'Retry saving quiz result' });
     retry.focus();
+    const store = vi.spyOn(Storage.prototype, 'setItem');
     act(() => { retry.click(); retry.click(); });
     expect(retry).toHaveFocus();
+    expect(retry).toHaveTextContent('Saving…');
 
     await waitFor(() => expect(mocks.saveQuizResult).toHaveBeenCalledTimes(2));
     expect(mocks.saveQuizResult.mock.calls[1][0]).toEqual(firstPayload);
@@ -706,6 +710,9 @@ describe('topic surface navigation', () => {
     });
     expect(mocks.saveQuizResult).toHaveBeenCalledTimes(2); // One for two quick taps
     expect(screen.getByText('Your result is saved.')).toHaveFocus();
+    // Nothing puts the finished quiz back, or it would come up under "Continue"
+    expect(store.mock.calls.filter(([name]) => name.startsWith('hafagpt_standalone_quiz_v1_'))).toEqual([]);
+    expect(kept()).toBeUndefined();
   });
 
   it('returns a related story to its workspace', () => {

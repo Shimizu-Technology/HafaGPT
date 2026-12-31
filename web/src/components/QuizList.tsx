@@ -29,7 +29,7 @@ export function QuizList() {
   const unfinished = unfinishedQuizzes(user?.id ?? 'guest');
   const left = unfinished[0];
   const topicOf = (quiz: string) => quiz.slice(5);
-  const nameOf = (quiz: string) => quiz.startsWith('dict-') ? `${topicOf(quiz)[0]?.toUpperCase()}${topicOf(quiz).slice(1)} (dictionary)` : getQuizCategory(quiz)?.title ?? 'your quiz';
+  const nameOf = (quiz: string) => quiz.startsWith('dict-') ? `${vocabulary?.categories?.find(category => category.id === topicOf(quiz))?.title ?? `${topicOf(quiz)[0]?.toUpperCase()}${topicOf(quiz).slice(1)}`} (dictionary)` : getQuizCategory(quiz)?.title ?? 'your quiz';
   /** Where this quiz was left, or what it holds. */
   const line = (quiz: string, holds: string) => {
     const mine = unfinished.find(item => item.category === quiz && item.count === ASKED);

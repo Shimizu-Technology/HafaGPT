@@ -4,7 +4,8 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { judgeAnswer, type AnswerVerdict, type QuizQuestion } from '../../data/quizData';
 import { QuestionPanel } from './QuestionPanel';
 
-vi.mock('../../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: vi.fn(), stop: vi.fn(), isSpeaking: false }) }));
+const speak = vi.hoisted(() => vi.fn());
+vi.mock('../../hooks/useSpeech', () => ({ useSpeech: () => ({ speak, stop: vi.fn(), isSpeaking: false }) }));
 beforeEach(() => vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined));
 
 const chamorro: QuizQuestion = { id: 'a', type: 'multiple_choice', question: 'How do you say "Thank you" in Chamorro?', options: ["Si Yu'os Ma'åse'", 'Adios'], correctAnswer: "Si Yu'os Ma'åse'", hint: 'Two words', explanation: 'It thanks someone.' };
@@ -36,6 +37,9 @@ it('has a voice for Chamorro answers and none for English ones', () => {
   const group = within(screen.getByRole('group'));
   expect(group.getAllByRole('button', { name: /^Hear it/ })).toHaveLength(2);
   expect(group.getByText('Adios')).toHaveAttribute('lang', 'ch');
+  fireEvent.click(group.getAllByRole('button', { name: /^Hear it/ })[1]);
+  expect(speak.mock.lastCall?.[0]).toBe('Adios');
+  expect(check()).toBeDisabled(); // Listening is not choosing
   first.unmount();
   render(<Quiz question={english} />);
   expect(within(screen.getByRole('group')).queryByRole('button', { name: /^Hear it/ })).not.toBeInTheDocument();

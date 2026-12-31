@@ -106,6 +106,14 @@ describe('practice entry pages', () => {
     window.localStorage.clear();
   });
 
+  it('calls an unfinished dictionary quiz by its full name', () => {
+    const { questions } = getQuizCategory('family')!;
+    saveStandaloneQuiz('guest', 'dict-greetings', 10, { version: 1, questions, currentIndex: 0, userAnswer: '', answerState: 'unanswered', attemptId: 'left-two', startedAt: 1, updatedAt: 1, results: [] });
+    renderPage(<QuizList />, '/quiz');
+    expect(screen.getByRole('link', { name: 'Continue Greetings & Basics (dictionary)' })).toBeInTheDocument();
+    window.localStorage.clear();
+  });
+
   it('promises only the questions a dictionary topic can make', () => {
     renderPage(<QuizList />, '/quiz?source=dictionary');
 

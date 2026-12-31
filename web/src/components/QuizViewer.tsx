@@ -143,7 +143,8 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
     initializedAttemptRef.current = true;
   }
   useEffect(() => {
-    if (!categoryId || !questions.length || showResults && !pendingQuizResult) return;
+    // The last answer was kept when it was checked. Storing a finished quiz again could bring it back after its result is saved.
+    if (!categoryId || !questions.length || showResults) return;
     setStorageAvailable(saveStandaloneQuiz(ownerId, categoryId, questionCount, {
       version: 1, questions, currentIndex, results, userAnswer, answerState,
       attemptId: clientAttemptIdRef.current, startedAt: startTimeRef.current, updatedAt: Date.now(),
@@ -151,7 +152,7 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
     // These questions are open, so the next start is a new one.
     if (startRef.current) forgetQuizStart(ownerId, categoryId, questionCount, startRef.current.id);
     startRef.current = null;
-  }, [ownerId, categoryId, questionCount, questions, currentIndex, results, userAnswer, answerState, showResults, pendingQuizResult]);
+  }, [ownerId, categoryId, questionCount, questions, currentIndex, results, userAnswer, answerState, showResults]);
 
   const category = !isDictionaryQuiz && categoryId ? getQuizCategory(categoryId) : undefined;
   const curatedTopic = !isDictionaryQuiz
@@ -528,7 +529,7 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
           {resultWasRefused ? (
             <div className={`mx-auto mt-2 max-w-xl rounded-2xl p-4 text-base text-ink ${resultSaved ? '' : 'bg-amber-50 dark:bg-amber-950'}`}>
               <p key={resultSaveFailed ? 'refused' : 'sending'} ref={savedLineRef} tabIndex={-1} role={resultSaveFailed ? 'alert' : 'status'} className="font-semibold focus:outline-none">{saving}</p>
-              <Button data-retry="" className={`mt-2 ${resultSaved ? 'invisible' : ''}`} onClick={() => pendingQuizResult && void persistQuizResult(pendingQuizResult)} aria-disabled={isSavingResult}>Retry saving quiz result</Button>
+              <Button data-retry="" className={`mt-2 min-w-[14.5rem] aria-disabled:opacity-60 ${resultSaved ? 'invisible' : ''}`} onClick={() => pendingQuizResult && void persistQuizResult(pendingQuizResult)} aria-disabled={isSavingResult}>{isSavingResult ? 'Saving…' : 'Retry saving quiz result'}</Button>
             </div>
           ) : (
             <p role="status" className="min-h-6 text-base text-muted">{saving}</p>

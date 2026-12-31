@@ -106,6 +106,21 @@ describe('lesson concept evidence', () => {
     expect(onComplete).not.toHaveBeenCalled();
   });
 
+  it('replaces typed words when a learner says they don\'t know, also after a reload', () => {
+    const lesson = () => render(<LessonQuiz topic={greetings} onComplete={vi.fn()} />);
+    const first = lesson();
+    answerLessonQuestion('Hello / Hi'); fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+    answerLessonQuestion("Si Yu'os Ma'åse'"); fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Adios' } });
+    fireEvent.click(screen.getByRole('button', { name: /I don't know/ }));
+    expect(screen.getByRole('textbox')).toHaveValue("I don't know");
+    expect(screen.getByText('Not quite.')).toBeInTheDocument();
+    first.unmount();
+    lesson();
+    fireEvent.click(screen.getByRole('button', { name: /continue|resume/i }));
+    expect(screen.getByRole('textbox')).toHaveValue("I don't know");
+  });
+
   it('persists the embedded quiz as one identified, retry-safe lesson assessment', async () => {
     const onComplete = vi.fn();
     render(<LessonQuiz topic={greetings} onComplete={onComplete} />);
