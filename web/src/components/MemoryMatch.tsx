@@ -63,7 +63,6 @@ export function MemoryMatch() {
   }, [allFound]);
 
   const start = async () => {
-    openPlayer();
     if (waiting || !(await run.begin())) return;
     const dealt = apart(shuffle(words.words), pairs);
     setTiles(shuffle(dealt.flatMap(word => [{ word, side: 'chamorro' }, { word, side: 'english' }] satisfies Tile[])));
@@ -87,6 +86,7 @@ export function MemoryMatch() {
 
   const tap = (at: number) => {
     const tile = tiles[at];
+    openPlayer(); // Here and not at the start: from a lesson the game starts without a tap, and an iPhone would refuse the player
     setShown(tile);
     // Our own words say themselves. A dictionary word waits for a tap on it.
     if (tile.side === 'chamorro' && source === 'beginner') void say(tile.word.chamorro);

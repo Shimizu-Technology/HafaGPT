@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameTestRouter as MemoryRouter } from '../test/GameTestRouter';
 import { MemoryMatch } from './MemoryMatch';
 
@@ -20,7 +20,10 @@ vi.mock('../hooks/useVocabularyQuery', () => ({
 }));
 vi.mock('../hooks/useFlashcardsQuery', () => ({ useDictionaryFlashcards: () => ({ data: { cards }, isLoading: false }) }));
 
-vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: vi.fn(), openPlayer: vi.fn(), stop: vi.fn(), preload: vi.fn(), isSpeaking: false, speechError: null }) }));
+const sound = vi.hoisted(() => ({ speak: vi.fn(), openPlayer: vi.fn() }));
+vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ ...sound, stop: vi.fn(), preload: vi.fn(), isSpeaking: false, speechError: null }) }));
+
+beforeEach(() => vi.clearAllMocks());
 
 describe('a dictionary matching game', () => {
   it('deals no two tiles that say the same thing', async () => {
@@ -38,4 +41,14 @@ describe('a dictionary matching game', () => {
     const meanings = texts.filter(text => cards.some(card => card.back === text)).map(text => text.toLowerCase().split(';')[0]);
     expect(meanings.sort()).toEqual(['eight', 'eighty', 'five', 'four', 'seven', 'six', 'three', 'two']);
   });
+});
+
+it('opens the player in the tap on a card, because a lesson starts the game without a tap', async () => {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+  render(<MemoryRouter initialEntries={['/games/memory?topic=greetings&category=greetings&source=lesson&return_to=%2Flearning']}><MemoryMatch /></MemoryRouter>);
+  const tiles = await screen.findAllByRole('button', { name: /face down/ });
+  expect(sound.openPlayer).not.toHaveBeenCalled();
+  tiles.slice(0, 5).forEach(tile => fireEvent.click(tile)); // Of five cards, at least one is in Chamorro
+  expect(sound.speak).toHaveBeenCalled();
+  expect(sound.openPlayer.mock.invocationCallOrder[0]).toBeLessThan(sound.speak.mock.invocationCallOrder[0]);
 });
