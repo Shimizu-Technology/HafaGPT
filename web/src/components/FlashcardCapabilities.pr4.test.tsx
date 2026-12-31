@@ -12,6 +12,7 @@ vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ user: { id: mocks.userI
 vi.mock('../hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }) }));
 vi.mock('../hooks/useFlashcardsQuery', () => ({ useDictionaryFlashcards: () => ({ data: mocks.dictionaryError ? undefined : mocks.dictionary, error: mocks.dictionaryError, isLoading: false, refetch: mocks.refetch }), useUserDecks: () => ({ data: mocks.saved, isError: mocks.savedError }) }));
 vi.mock('../hooks/useVocabularyQuery', () => ({ useVocabularyCategories: () => ({ data: { categories: [], total_words: 100 } }) }));
+vi.mock('../hooks/useStudyProgress', () => ({ useNextDays: () => ({ askAgain: vi.fn() }), useDeckProgress: () => undefined, useLastQuizScores: () => undefined }));
 vi.mock('../hooks/useSpacedRepetition', () => ({ useRecordReview: () => ({ mutateAsync: mocks.review, isPending: false }), useDueCards: () => ({ data: mocks.due, isError: mocks.dueError }), useSRSummary: (enabled = true) => ({ data: enabled ? mocks.studied : undefined, isError: enabled && !mocks.studied }) }));
 vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: vi.fn(), stop: vi.fn(), isSpeaking: false }) }));
 vi.mock('./TTSDisclaimer', () => ({ TTSDisclaimer: () => null }));

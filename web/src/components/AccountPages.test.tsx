@@ -93,6 +93,7 @@ vi.mock('../hooks/useFlashcardsQuery', () => ({
 }));
 
 // What /flashcards and the review page count from
+vi.mock('../hooks/useStudyProgress', () => ({ useNextDays: () => ({ askAgain: vi.fn() }), useDeckProgress: () => undefined, useLastQuizScores: () => undefined }));
 vi.mock('../hooks/useSpacedRepetition', () => ({ useDueCards: () => ({ data: accountMocks.due, isError: accountMocks.dueError }) }));
 
 vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: vi.fn(), stop: vi.fn(), isSpeaking: false }) }));

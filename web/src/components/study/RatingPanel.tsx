@@ -1,6 +1,8 @@
 import { useId } from 'react';
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import type { QualityRating } from '../../hooks/useSpacedRepetition';
+import type { NextDays } from '../../hooks/useStudyProgress';
+import { waitText } from '../../lib/deckRatings';
 import { Bloom } from '../day/DayScenes';
 import '../day/day.css';
 
@@ -14,9 +16,21 @@ const RATINGS: { quality: QualityRating; label: string; hint: string; short: str
 
 const arrow = 'flex h-12 w-12 flex-none items-center justify-center rounded-full border border-brown-300 bg-surface-subtle text-ink aria-disabled:cursor-default aria-disabled:opacity-40 dark:border-brown-500';
 
+function Wait({ days }: { days?: number }) {
+  if (days === undefined) return <span aria-hidden="true" className="h-5 lg:hidden short:hidden" />;
+  const { shown, said } = waitText(days);
+  return (
+    <span className="whitespace-nowrap text-base leading-5 text-muted lg:flex-none short:!text-ink">
+      <span aria-hidden="true">{shown}</span><span className="sr-only">Comes back in {said}</span>
+    </span>
+  );
+}
+
 /** There from the start and switched on by turning the card, so nothing moves under a thumb. */
-export function RatingPanel({ turned, saving, saved = false, error, resend, onRate, moves }: {
+export function RatingPanel({ turned, days, saving, saved = false, error, resend, onRate, moves }: {
   turned: boolean;
+  /** When this card comes back for each rating, if the server said. */
+  days?: NextDays;
   /** The rating on its way to the server. */
   saving?: QualityRating | null;
   /** The last rating reached the server. */
@@ -39,7 +53,7 @@ export function RatingPanel({ turned, saving, saved = false, error, resend, onRa
         <p key={error ? 'error' : again ? 'again' : 'question'} id={questionId} role={error || again ? 'alert' : undefined} className={`min-w-0 flex-1 text-center text-base font-semibold leading-6 bigtext:order-first bigtext:min-h-[3lh] bigtext:basis-full short:!basis-full short:pb-1 ${error ? 'text-red-700 dark:text-red-300' : ''}`}>
           {again ? (
             <button type="button" data-resend="" aria-disabled={again.busy} onClick={again.go} className="min-h-12 w-full font-semibold text-red-700 underline underline-offset-4 dark:text-red-300">{again.busy ? 'Saving…' : `${again.failed} ${again.failed === 1 ? 'rating' : 'ratings'} not saved. Save again`}</button>
-          ) : error ?? (busy ? 'Saving…' : turned ? 'How well did you remember?' : saved ? 'Saved. Now turn this card' : 'Turn the card, then rate it')}
+          ) : error ?? (busy ? 'Saving…' : turned ? (days ? 'Did you remember? It comes back in:' : 'How well did you remember?') : saved ? 'Saved. Now turn this card' : 'Turn the card, then rate it')}
         </p>
         {moves && <button type="button" aria-label={moves.last ? 'Finish this deck' : 'Next card'} aria-disabled={!moves.onNext} onClick={moves.onNext} className={`${arrow} short:order-3`}>{moves.last ? <Check className="h-5 w-5" aria-hidden="true" /> : <ArrowRight className="h-5 w-5" aria-hidden="true" />}</button>}
       </div>
@@ -54,13 +68,15 @@ export function RatingPanel({ turned, saving, saved = false, error, resend, onRa
             onClick={() => { if (!busy) onRate(quality); }}
             className={`group flex min-h-[4.75rem] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border px-1 py-2 text-ink disabled:border-cream-300 disabled:text-muted dark:disabled:border-brown-700 lg:min-h-16 lg:flex-row lg:justify-start lg:gap-4 lg:px-4 lg:text-left short:!min-h-12 short:!flex-row short:!gap-1.5 short:!py-1 [@media(hover:hover)]:hover:enabled:border-coral-600 [@media(hover:hover)]:hover:enabled:bg-coral-50 ${saving === quality ? 'border-coral-600 bg-coral-100' : 'border-brown-300 bg-surface-subtle dark:border-brown-500'}`}
           >
-            <span aria-hidden="true" className="flex-none group-disabled:opacity-45"><Bloom petals={petals} className="h-7 w-7 lg:h-9 lg:w-9" /></span>
-            <span className="min-w-0">
+            <span aria-hidden="true" className="flex-none group-disabled:opacity-45 tiny:hidden"><Bloom petals={petals} className="h-7 w-7 lg:h-9 lg:w-9" /></span>
+            <span className="min-w-0 lg:flex-1">
               <span className="block text-base font-bold leading-tight">{label}</span>{' '}
               {/* A phone has room for a word or two. Their place is there before the card is turned, so nothing moves. */}
               <span aria-hidden="true" className={`block text-base leading-tight lg:hidden ${turned ? '' : 'invisible'}`}>{short}</span>
               <span className="sr-only lg:not-sr-only lg:block lg:text-base lg:leading-snug lg:text-muted">{hint}</span>
             </span>
+            {/* Its line is kept while the time is not known yet, or never comes. */}
+            <Wait days={turned ? days?.[quality] : undefined} />
           </button>
         ))}
       </div>

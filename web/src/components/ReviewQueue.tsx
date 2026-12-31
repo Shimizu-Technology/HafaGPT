@@ -160,7 +160,7 @@ function ReviewQueueSession() {
           cardRef={cardButton}
         />
       )}
-      ratings={<RatingPanel turned={isFlipped} saving={saving} saved={reviewed > 0} error={error} onRate={quality => void handleRate(quality)} />}
+      ratings={<RatingPanel turned={isFlipped} days={currentCard.next_days} saving={saving} saved={reviewed > 0} error={error} onRate={quality => void handleRate(quality)} />}
     />
   );
 }

@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useUser } from '@clerk/clerk-react';
 import { ArrowRight } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { useDeckCards, useReviewCard } from '../hooks/useFlashcardsQuery';
 import type { QualityRating } from '../hooks/useSpacedRepetition';
+import { useNextDays } from '../hooks/useStudyProgress';
 import { SAVED_DECK_CONTENT_TRUST } from '../data/contentTrust';
 import { CARD_ART } from '../lib/cardArt';
 import { NotFoundError } from '../lib/readState';
@@ -31,11 +32,18 @@ function SavedDeckSession({ deckId }: { deckId: string | undefined }) {
   const cards = data?.cards || [];
   const title = data?.title || 'Saved deck';
 
+  // Its own answer to a rating gives the old fixed days. When a card really comes back is what the schedule says.
+  const cardIds = cards.map(card => `v1:saved:${card.id}`);
+  const { nextDays, askAgain } = useNextDays(cardIds);
+  const fresh = useRef(new Set<string>()); // Rated since those times were asked for
+
   const rate = async (index: number, quality: QualityRating) => {
     if (!user) throw new Error('Signed out');
     const confidence: 1 | 2 | 3 = quality <= 3 ? 1 : quality === 4 ? 2 : 3;
     await reviewCard.mutateAsync({ user_id: user.id, flashcard_id: cards[index].id, confidence, quality });
-    return {}; // Its days are the old fixed ones; the review page has its own schedule, so the end promises no day.
+    const days = fresh.current.has(cardIds[index]) ? undefined : nextDays?.[cardIds[index]]?.[quality];
+    fresh.current.add(cardIds[index]);
+    return { days };
   };
 
   const page = (content: ReactNode) => (
@@ -72,7 +80,9 @@ function SavedDeckSession({ deckId }: { deckId: string | undefined }) {
       {...BACK}
       place={`${user?.id}:saved:${deckId}`}
       holdWhileSaving
+      days={index => nextDays?.[cardIds[index]]}
       onRate={rate}
+      onStartAgain={() => { fresh.current.clear(); askAgain(); }}
       finish={restart => (
         <>
           <Link to={BACK.backTo} replace className={mainAction}>{BACK.backLabel} <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>

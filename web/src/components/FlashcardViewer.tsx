@@ -8,6 +8,7 @@ import { getFlashcardTrustForCard, type ContentTrust, type FlashcardContentSourc
 import { ALL_TOPICS } from '../data/learningPath';
 import { useDictionaryFlashcards } from '../hooks/useFlashcardsQuery';
 import { useRecordReview, type QualityRating } from '../hooks/useSpacedRepetition';
+import { useNextDays } from '../hooks/useStudyProgress';
 import { browserStorage } from '../lib/browserStorage';
 import { CARD_ART } from '../lib/cardArt';
 import { createCardIdentity, resolveReviewSourceKind } from '../lib/cardIdentity';
@@ -50,6 +51,12 @@ const topicTitles: Record<string, string> = {
 /** The topic comes from the address, so a name that every object has, such as "constructor", must not count. */
 const own = <T,>(record: Record<string, T>, key: string | undefined): T | undefined =>
   key && Object.prototype.hasOwnProperty.call(record, key) ? record[key] : undefined;
+
+/** The name a card is reviewed under. */
+const reviewId = (card: FlashcardData, topic: string, index: number) => {
+  const sourceKind = resolveReviewSourceKind(card);
+  return createCardIdentity({ sourceKind, sourceId: card.sourceId ?? `${sourceKind}:${topic}:${index}` });
+};
 
 /** Coordinate curated and dictionary-backed flashcard study with trust context. */
 export function FlashcardViewer() {
@@ -112,6 +119,9 @@ function FlashcardSession({ topic }: { topic: string }) {
     }));
   }, [readyMade, deck, set, topic]);
 
+  const cardIds = useMemo(() => cards.map((card, index) => reviewId(card, topic, index)), [cards, topic]);
+  const { nextDays, askAgain } = useNextDays(cardIds);
+
   if (!readyMade && !set) return <LearnerPageShell><PageLoading label="Loading dictionary flashcards…" className="min-h-[80vh]" /></LearnerPageShell>;
 
   const title = own(topicTitles, topic) || set?.category?.title || deck?.displayName || 'Flashcards';
@@ -149,7 +159,7 @@ function FlashcardSession({ topic }: { topic: string }) {
     const card = cards[index];
     const sourceKind = resolveReviewSourceKind(card);
     const result = await recordReview.mutateAsync({
-      cardId: createCardIdentity({ sourceKind, sourceId: card.sourceId ?? `${sourceKind}:${topic}:${index}` }),
+      cardId: cardIds[index],
       deckId: `${sourceKind}:${topic}`,
       quality,
       content: { front: card.front, back: card.back, pronunciation: card.pronunciation, example: card.example, source_kind: sourceKind },
@@ -190,7 +200,9 @@ function FlashcardSession({ topic }: { topic: string }) {
           <RefreshCw className={`h-5 w-5 ${loadingMore ? 'motion-safe:animate-spin' : ''}`} aria-hidden="true" />
         </button>
       )}
+      days={index => nextDays?.[cardIds[index]]}
       onRate={rate}
+      onStartAgain={askAgain}
       finish={restart => (
         <>
           {studied > 0 && <p className="text-base">{studied + cards.length} cards this session.</p>}

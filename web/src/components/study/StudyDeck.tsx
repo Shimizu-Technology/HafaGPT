@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TouchEvent } from 'react';
 import type { QualityRating } from '../../hooks/useSpacedRepetition';
+import type { NextDays } from '../../hooks/useStudyProgress';
 import { clearDeckPlace, deckCardsId, loadDeckPlace, saveDeckPlace } from '../../lib/deckPlace';
 import type { Rated } from '../../lib/deckRatings';
 import { DeckFinished } from './DeckFinished';
+import { MissedCards } from './MissedCards';
 import { RatingPanel } from './RatingPanel';
 import { StudyCard } from './StudyCard';
 import { StudyPage } from './StudyPage';
@@ -15,7 +17,7 @@ const SWIPE = 50;
 interface Sent extends Rated { send: () => Promise<{ days?: number }>; again?: boolean }
 
 /** Go through a deck: turn a card, rate it, and finish with what was really saved. A rating that was refused can be sent again until the page is left. */
-export function StudyDeck({ title, source, cards, set = 0, startAt = 0, place, backTo, backLabel, trailing, holdWhileSaving = false, onRate, finish }: {
+export function StudyDeck({ title, source, cards, set = 0, startAt = 0, place, backTo, backLabel, trailing, holdWhileSaving = false, days, onRate, onStartAgain, finish }: {
   title: string;
   /** What kind of deck this is, before the card count. */
   source?: string;
@@ -28,8 +30,12 @@ export function StudyDeck({ title, source, cards, set = 0, startAt = 0, place, b
   backTo: string; backLabel: string; trailing?: ReactNode;
   /** Stay on the card until its rating is saved. */
   holdWhileSaving?: boolean;
+  /** When a card comes back for each rating. It counts until the card is rated. */
+  days?: (index: number) => NextDays | undefined;
   /** Save one rating. The answer says in how many days the card comes back, if the server gave one. */
   onRate: (index: number, quality: QualityRating) => Promise<{ days?: number }>;
+  /** The deck starts again from its last page. */
+  onStartAgain?: () => void;
   /** Where to go from the last page. */
   finish: (restart: () => void) => ReactNode;
 }) {
@@ -39,6 +45,7 @@ export function StudyDeck({ title, source, cards, set = 0, startAt = 0, place, b
   const [flipped, setFlipped] = useState(false);
   const [rated, setRated] = useState<Record<string, Sent>>(() => Object.fromEntries((kept?.rated ?? []).map(({ at, quality, days }) => [`${set}:${at}`, { quality, days, state: 'saved' as const, send: () => onRate(at, quality) }])));
   const [status, setStatus] = useState('');
+  const [practice, setPractice] = useState<'before' | 'now' | 'done'>('before');
   const page = useRef({ index, saving: new Set<string>(), live: true, run: 0 });
   const cardButton = useRef<HTMLButtonElement>(null);
   const finishHeading = useRef<HTMLHeadingElement>(null);
@@ -82,6 +89,7 @@ export function StudyDeck({ title, source, cards, set = 0, startAt = 0, place, b
 
   const startOver = useCallback(() => {
     page.current.run += 1;
+    setPractice('before');
     // What isn't saved yet stays until it is.
     setRated(all => Object.fromEntries(Object.entries(all).filter(([, rating]) => rating.state !== 'saved').map(([id, rating]) => [id, { ...rating, old: true }])));
     goTo(0);
@@ -100,6 +108,7 @@ export function StudyDeck({ title, source, cards, set = 0, startAt = 0, place, b
   }, [goTo, holdWhileSaving]);
 
   useEffect(() => {
+    if (practice === 'now') return;
     const onKey = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return; // Alt and an arrow is the browser's own Back
       if (event.key === 'ArrowLeft') move(-1);
@@ -107,7 +116,7 @@ export function StudyDeck({ title, source, cards, set = 0, startAt = 0, place, b
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [move, last]);
+  }, [move, last, practice]);
 
   /** Send one rating, never twice at a time. */
   const save = async (id: string, rating: Omit<Sent, 'state'>) => {
@@ -162,7 +171,16 @@ export function StudyDeck({ title, source, cards, set = 0, startAt = 0, place, b
   };
 
   const header = { title, backTo, backLabel, trailing };
-  if (done) return <DeckFinished {...header} source={source} total={cards.length - from} rated={sent} headingRef={finishHeading} resending={resending} onResend={() => void resend()}>{finish(startOver)}</DeckFinished>;
+  const missed = cards.filter((_, at) => { const rating = ratingOf(at); return rating && !rating.old && rating.quality < 3; });
+  if (done && practice === 'now') return <MissedCards title={title} cards={missed} backTo={backTo} backLabel={backLabel} onDone={() => setPractice('done')} />;
+  if (done) {
+    return (
+      <DeckFinished {...header} source={source} total={cards.length - from} rated={sent} headingRef={finishHeading} resending={resending} onResend={() => void resend()}
+        missed={missed.length ? { count: missed.length, practiced: practice === 'done', go: () => setPractice('now') } : undefined}>
+        {finish(() => { onStartAgain?.(); startOver(); })}
+      </DeckFinished>
+    );
+  }
 
   const card = cards[index];
   const mine = ratingOf(index);
@@ -181,6 +199,7 @@ export function StudyDeck({ title, source, cards, set = 0, startAt = 0, place, b
       ratings={(
         <RatingPanel
           turned={flipped}
+          days={rated[`${set}:${index}`] ? undefined : days?.(index)}
           saving={mine?.state === 'saving' ? mine.quality : null}
           saved={!mine && ratingOf(index - 1)?.state === 'saved'}
           error={refused ? 'Not saved. Please try again.' : null}

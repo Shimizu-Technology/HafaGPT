@@ -92,6 +92,7 @@ vi.mock('../hooks/useFlashcardsQuery', () => ({
   }),
 }));
 
+vi.mock('../hooks/useStudyProgress', () => ({ useNextDays: () => ({ askAgain: vi.fn() }), useDeckProgress: () => undefined, useLastQuizScores: () => undefined }));
 vi.mock('../hooks/useSpacedRepetition', () => ({
   useRecordReview: () => ({ mutateAsync: mocks.recordReview, isPending: false }),
 }));
