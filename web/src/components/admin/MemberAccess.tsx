@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAuth } from '@clerk/clerk-react';
 import { X } from 'lucide-react';
 import { useChatViewport } from '../../hooks/useChatViewport';
@@ -30,14 +30,21 @@ export function ConfirmSheet({ action, pending, onCancel, onConfirm }: {
   // The words stay while the sheet moves out.
   const [shown, setShown] = useState(action);
   if (action && action !== shown) setShown(action);
+  // One answer to one question, also for a second tap that comes before the button is off.
+  const answered = useRef<MemberAction | null>(null);
+  const confirm = () => {
+    if (!action || answered.current === action) return;
+    answered.current = action;
+    onConfirm();
+  };
   return (
-    <ResponsiveSheet open={!!action} onClose={() => { if (!pending) onCancel(); }} title={shown?.title ?? ''} titleId="member-action-title" closeLabel="Close without changing anything" viewport={viewport}>
+    <ResponsiveSheet open={!!action} onClose={() => { if (!pending) onCancel(); }} title={shown?.title ?? ''} titleId="member-action-title" closeLabel="Close without changing anything" viewport={viewport} restoreFallback>
       <div className="space-y-3 text-base text-brown-800 dark:text-cream-100">
         {shown?.says.map(line => <p key={line}>{line}</p>)}
       </div>
       <div className="mt-6 grid grid-cols-2 gap-3 bigtext:grid-cols-1">
         <button type="button" disabled={pending} onClick={onCancel} className="action-button action-secondary min-h-12">Cancel</button>
-        <button type="button" disabled={pending} aria-busy={pending} onClick={onConfirm} className={`action-button min-h-12 ${shown?.danger ? 'action-danger' : 'action-primary'}`}>{pending ? 'Saving…' : shown?.button}</button>
+        <button type="button" disabled={pending} aria-busy={pending} onClick={confirm} className={`action-button min-h-12 ${shown?.danger ? 'action-danger' : 'action-primary'}`}>{pending ? 'Saving…' : shown?.button}</button>
       </div>
     </ResponsiveSheet>
   );
@@ -51,9 +58,14 @@ export function MemberAccess({ user, onNote }: { user: AdminUser; onNote: (note:
   const edit = useEditMember();
   const [action, setAction] = useState<MemberAction | null>(null);
 
+  // While Clerk decides, one mark there stands for both of these. The page can't tell that of an owner, so it says less.
+  const oneMark = !user.can_change_ban && !user.is_owner;
+  const included = !user.can_change_ban && !!user.is_whitelisted && !user.given_premium;
+  const apart = user.can_change_ban ? ' It is separate from Friends & Family and from a plan they pay for.' : ' It is separate from a plan they pay for.';
+
   const rows: Row[] = [
     { field: 'friends_family', on: !!user.is_whitelisted, title: 'Friends & Family', says: 'Free Premium for family and friends.', state: user.is_whitelisted ? 'Yes' : 'No', give: 'Give', take: 'Take away' },
-    { field: 'given_premium', on: !!user.given_premium, title: 'Premium from an admin', says: 'Free Premium for anyone else. It is separate from Friends & Family and from a plan they pay for.', state: user.given_premium ? 'Yes' : 'No', give: 'Give', take: 'Take away' },
+    { field: 'given_premium', on: !!user.given_premium, title: 'Premium from an admin', says: included ? 'Included with Friends & Family.' : `Free Premium for anyone else.${apart}`, state: user.given_premium ? 'Yes' : 'No', give: 'Give', take: 'Take away' },
     { field: 'is_admin', on: user.role === 'admin', title: 'Admin', says: 'An admin can open these pages and change what others have.', state: user.role === 'admin' ? 'Yes' : 'No', give: 'Make admin', take: 'Remove admin' },
     { field: 'banned', on: !!user.is_banned, title: 'Banned', says: 'Someone who is banned can’t use HåfaGPT with their account.', state: user.is_banned ? 'Yes' : 'No', give: 'Ban', take: 'Lift ban' },
   ];
@@ -84,8 +96,8 @@ export function MemberAccess({ user, onNote }: { user: AdminUser; onNote: (note:
                 <h3 className="text-base font-semibold text-brown-800 dark:text-cream-100">{row.title}: <span className={row.on ? 'text-ink' : 'font-normal text-muted'}>{row.state}</span></h3>
                 <p className="text-base text-muted">{fixed ? 'This is the owner, so this can’t be changed here.' : row.says}</p>
               </div>
-              {fixed ? null : closed ? <p className="flex-[1_0_10rem] text-base text-brown-800 dark:text-cream-100">Bans can’t be changed right now.</p> : (
-                <button type="button" onClick={() => setAction(memberAction(row.field, !row.on, user, user.user_id === userId))}
+              {fixed || (included && row.field === 'given_premium') ? null : closed ? <p className="flex-[1_0_10rem] text-base text-brown-800 dark:text-cream-100">Bans can’t be changed right now.</p> : (
+                <button type="button" onClick={() => setAction(memberAction(row.field, !row.on, user, user.user_id === userId, oneMark))}
                   aria-label={`${row.on ? row.take : row.give}: ${row.title}`}
                   className={`action-button action-secondary min-h-11 flex-[1_0_10rem] ${row.field === 'banned' && !row.on ? '!text-red-700 dark:!text-red-300' : ''}`}>
                   {row.on ? row.take : row.give}

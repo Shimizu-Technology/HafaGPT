@@ -22,6 +22,8 @@ interface ResponsiveSheetProps {
   /** The visible area, so the sheet sits above the on-screen keyboard. */
   viewport: { top: number; height: number };
   children: ReactNode;
+  /** Focus the page when the control that opened the sheet is gone. */
+  restoreFallback?: boolean;
 }
 
 /**
@@ -31,7 +33,7 @@ interface ResponsiveSheetProps {
  * dismiss on the sheet. While it animates out it stays mounted but is hidden
  * from assistive technology and ignores pointer input.
  */
-export function ResponsiveSheet({ open, onClose, title, titleId, closeLabel, viewport, children }: ResponsiveSheetProps) {
+export function ResponsiveSheet({ open, onClose, title, titleId, closeLabel, viewport, children, restoreFallback }: ResponsiveSheetProps) {
   const isPhone = useMediaQuery('(max-width: 639px)');
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const variant = isPhone ? 'sheet' : 'dialog';
@@ -51,7 +53,7 @@ export function ResponsiveSheet({ open, onClose, title, titleId, closeLabel, vie
   const backdropRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  useModalAccessibility({ isOpen: open, onClose, dialogRef: panelRef, initialFocusRef: closeRef });
+  useModalAccessibility({ isOpen: open, onClose, dialogRef: panelRef, initialFocusRef: closeRef, restoreFallback });
 
   // The exiting overlay must not take focus, clicks or screen-reader attention.
   useEffect(() => {
@@ -130,9 +132,9 @@ export function ResponsiveSheet({ open, onClose, title, titleId, closeLabel, vie
   const sheet = variant === 'sheet';
   const heading = (
     <div className="flex items-center justify-between">
-      <h2 id={titleId} className="text-lg font-semibold text-brown-900 dark:text-cream-100">{title}</h2>
+      <h2 id={titleId} className="min-w-0 text-lg font-semibold text-brown-900 [overflow-wrap:anywhere] dark:text-cream-100">{title}</h2>
       <button ref={closeRef} type="button" onClick={onClose} aria-label={closeLabel}
-        className="flex h-11 w-11 items-center justify-center rounded-xl text-brown-600 hover:bg-cream-200 dark:text-brown-100 dark:hover:bg-brown-900"><X className="h-5 w-5" /></button>
+        className="flex h-11 w-11 flex-none items-center justify-center rounded-xl text-brown-600 hover:bg-cream-200 dark:text-brown-100 dark:hover:bg-brown-900"><X className="h-5 w-5" /></button>
     </div>
   );
 

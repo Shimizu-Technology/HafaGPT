@@ -1,5 +1,5 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +9,8 @@ import { AdminChanges } from './AdminChanges';
 import { AdminUserDetail } from './AdminUserDetail';
 import { AdminUsers } from './AdminUsers';
 
-vi.mock('@clerk/clerk-react', () => ({ useAuth: () => ({ userId: 'user_admin', isSignedIn: true, getToken: async () => 'token' }) }));
+const clerk = vi.hoisted(() => ({ getToken: async (): Promise<string> => 'token' }));
+vi.mock('@clerk/clerk-react', () => ({ useAuth: () => ({ userId: 'user_admin', isSignedIn: true, getToken: () => clerk.getToken() }) }));
 vi.mock('./AdminLayout', () => ({ AdminLayout: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 
 const demo = {
@@ -25,9 +26,10 @@ let history: MemberChange[];
 let sent: { url: string; body: unknown }[];
 let answer: () => Response | Promise<Response>;
 let reads: number;
+let read: () => Response | Promise<Response>;
 
 beforeEach(() => {
-  person = demo; history = []; sent = []; reads = 0;
+  person = demo; history = []; sent = []; reads = 0; clerk.getToken = async () => 'token'; read = () => Response.json(person);
   answer = () => {
     const body = sent[sent.length - 1].body as Record<string, boolean>;
     person = { ...person, is_banned: body.banned ?? person.is_banned, is_whitelisted: body.friends_family ?? person.is_whitelisted,
@@ -37,13 +39,14 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (init?.method === 'PATCH') { sent.push({ url, body: JSON.parse(String(init.body)) }); return answer(); }
+    if (init?.method === 'POST') { sent.push({ url, body: null }); return Response.json({ success: true, message: 'Saved' }); }
     if (url.endsWith('/api/admin/member-changes')) return Response.json(history);
     if (url.includes('/api/admin/users?')) return Response.json({ users: [person], total: 1, page: 1, per_page: 20, total_pages: 1 });
     reads += 1;
-    return Response.json(person);
+    return read();
   }));
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); onlineManager.setOnline(true); });
 
 function open(path = `/admin/users/${person.user_id}`) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -136,6 +139,152 @@ describe('what a person has', () => {
     await user.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
+});
+
+describe('while Clerk decides, where Friends & Family and given Premium are one', () => {
+  beforeEach(() => {
+    person = { ...demo, can_change_ban: false };
+    answer = () => {
+      const body = sent[sent.length - 1].body as Record<string, boolean>;
+      const friends = body.friends_family ?? person.is_whitelisted;
+      person = { ...person, is_whitelisted: friends, given_premium: !friends && !!(body.given_premium ?? (body.friends_family === undefined && person.given_premium)) };
+      return Response.json({ success: true, user: person, message: 'Saved' });
+    };
+  });
+
+  it('offers no Premium to someone who has it from Friends & Family, and warns that both go together', async () => {
+    person = { ...person, is_whitelisted: true };
+    const user = open();
+    expect(await screen.findByText('Included with Friends & Family.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Premium from an admin/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/separate from Friends & Family/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Take away: Friends & Family' }));
+    expect(await sheet()).toHaveTextContent('For now this also takes away any Premium an admin gave them.');
+    await user.click(within(await sheet()).getByRole('button', { name: 'Take away' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Ana Example no longer has Friends & Family.');
+    expect(await screen.findByRole('button', { name: 'Give: Premium from an admin' })).toBeInTheDocument();
+  });
+
+  it('gives Premium to someone without Friends & Family', async () => {
+    const user = open();
+    await user.click(await screen.findByRole('button', { name: 'Give: Premium from an admin' }));
+    await user.click(within(await sheet()).getByRole('button', { name: 'Give' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Ana Example has Premium.');
+  });
+});
+
+it.each([
+  ['Give: Premium from an admin', 'Give'], ['Give: Friends & Family', 'Give'], ['Make admin: Admin', 'Make admin'], ['Ban: Banned', 'Ban'],
+])('%s: never says it is done when the person who comes back does not show it', async (row, confirm) => {
+  answer = () => Response.json({ success: true, user: person, message: 'Saved' });
+  const user = open();
+  await user.click(await screen.findByRole('button', { name: row }));
+  await user.click(within(await sheet()).getByRole('button', { name: confirm }));
+  expect(await screen.findByText('That wasn’t saved as asked. This page shows what is saved now.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: row })).toBeInTheDocument();
+});
+
+describe('without a connection', () => {
+  const drop = () => { vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false); onlineManager.setOnline(false); read = () => Promise.reject(new TypeError('Load failed')); window.dispatchEvent(new Event('offline')); };
+  const back = () => { vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true); onlineManager.setOnline(true); read = () => Response.json(person); window.dispatchEvent(new Event('online')); };
+  const unconfirmed = /^We couldn’t confirm whether this was saved\. Reload this person to check\.$/;
+
+  it('fails at once and is never sent when the connection returns', async () => {
+    const user = open();
+    await user.click(await screen.findByRole('button', { name: 'Ban: Banned' }));
+    const ban = within(await sheet()).getByRole('button', { name: 'Ban' });
+    drop();
+    await user.click(ban);
+    expect(await screen.findByText(unconfirmed)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await act(async () => { back(); await new Promise(resolve => setTimeout(resolve, 50)); });
+    expect(sent).toEqual([]);
+  });
+
+  it('is not sent later when it was still being prepared', async () => {
+    const user = open();
+    await user.click(await screen.findByRole('button', { name: 'Ban: Banned' }));
+    const ban = within(await sheet()).getByRole('button', { name: 'Ban' });
+    let ready: (token: string) => void = () => {};
+    clerk.getToken = () => new Promise(resolve => { ready = resolve; });
+    await user.click(ban);
+    act(drop);
+    expect(await screen.findByText(unconfirmed)).toBeInTheDocument();
+    await act(async () => { back(); ready('token'); await new Promise(resolve => setTimeout(resolve, 50)); });
+    expect(sent).toEqual([]);
+  });
+
+  it('says it is not confirmed when the connection goes after sending', async () => {
+    answer = () => new Promise(() => {});
+    const user = open();
+    await user.click(await screen.findByRole('button', { name: 'Ban: Banned' }));
+    await user.click(within(await sheet()).getByRole('button', { name: 'Ban' }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    act(drop);
+    expect(await screen.findByText(unconfirmed)).toBeInTheDocument();
+    await act(async () => { back(); await new Promise(resolve => setTimeout(resolve, 50)); });
+    expect(sent).toHaveLength(1);
+  });
+
+  it('does not send the welcome steps or the learning preferences later either', async () => {
+    const user = open();
+    await user.click(await screen.findByRole('button', { name: 'Show again' }));
+    const again = within(await sheet()).getByRole('button', { name: 'Show again' });
+    drop();
+    await user.click(again);
+    expect(await screen.findByText(unconfirmed)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled());
+    await act(async () => { back(); await new Promise(resolve => setTimeout(resolve, 50)); });
+    expect(sent).toEqual([]);
+  });
+});
+
+it('claims to show what is saved only after reading it again', async () => {
+  answer = () => { read = () => Response.json({ error: 'private' }, { status: 500 }); return Response.json({ error: 'private' }, { status: 500 }); };
+  const user = open();
+  await user.click(await screen.findByRole('button', { name: 'Ban: Banned' }));
+  await user.click(within(await sheet()).getByRole('button', { name: 'Ban' }));
+  expect(await screen.findByText('We couldn’t confirm whether this was saved. Reload this person to check.')).toBeInTheDocument();
+});
+
+it('sends once for a double tap', async () => {
+  const user = open();
+  await user.click(await screen.findByRole('button', { name: 'Ban: Banned' }));
+  const ban = within(await sheet()).getByRole('button', { name: 'Ban' });
+  act(() => { ban.click(); ban.click(); });
+  expect(await screen.findByRole('status')).toHaveTextContent('Ana Example is banned.');
+  expect(sent).toHaveLength(1);
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  await user.click(screen.getByRole('button', { name: 'Show again' }));
+  const again = within(await sheet()).getByRole('button', { name: 'Show again' });
+  act(() => { again.click(); again.click(); });
+  expect(await screen.findByText('The welcome steps will show again.')).toBeInTheDocument();
+  expect(sent).toHaveLength(2);
+});
+
+const gone = () => Response.json({ error: 'This account no longer exists.', detail: null }, { status: 404 });
+it.each([
+  ['the change says so', () => gone()],
+  ['only the next read says so', () => { read = gone; return Response.json({ error: 'private' }, { status: 500 }); }],
+])('takes a deleted person off the page when %s', async (_, reply) => {
+  answer = reply;
+  const user = open();
+  await user.click(await screen.findByRole('button', { name: 'Ban: Banned' }));
+  await user.click(within(await sheet()).getByRole('button', { name: 'Ban' }));
+  expect(await screen.findByRole('heading', { name: 'This account no longer exists' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Friends|Premium|Admin|Ban|again/ })).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /Back to Users/ })).toBeInTheDocument();
+});
+
+it('keeps the keyboard on the page when a refused change takes its button away', async () => {
+  answer = () => { person = { ...person, can_change_ban: false }; return Response.json({ error: 'Bans can’t be changed right now.' }, { status: 409 }); };
+  const user = open();
+  await user.click(await screen.findByRole('button', { name: 'Ban: Banned' }));
+  await user.click(within(await sheet()).getByRole('button', { name: 'Ban' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Ban: Banned' })).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus());
 });
 
 it.each([

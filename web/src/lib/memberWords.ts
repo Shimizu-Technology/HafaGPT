@@ -11,7 +11,9 @@ const day = (when: string) => new Date(when).toLocaleDateString('en-US', { year:
 /** The one way these pages write a time: Dec 28, 2026, 2:00 PM. Clerk's times are milliseconds, ours are ISO. */
 export function dayAndTime(when: string | null): string {
   const date = new Date(when && /^\d+$/.test(when) ? Number(when) : when ?? NaN);
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  return Number.isNaN(date.getTime()) ? '—'
+    // Joined here, because Safari would write "at" between them.
+    : `${date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}, ${date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
 }
 
 /** The plan someone pays for, apart from what an admin gave. */
@@ -39,17 +41,19 @@ export interface MemberAction {
 const FREE_AGAIN = 'If nothing else gives them Premium, they go back to the free daily limits.';
 
 /** The question before each change: what it does, in plain words, and what is said once it is saved. */
-export function memberAction(field: MemberField, value: boolean, user: AdminUser, isSelf: boolean): MemberAction {
+export function memberAction(field: MemberField, value: boolean, user: AdminUser, isSelf: boolean, oneMark = false): MemberAction {
   const name = fullName(user);
   const self = isSelf ? ['This is your own account. You will lose these admin pages.'] : [];
   switch (field) {
     case 'friends_family':
       return value ? {
         title: `Give ${name} Friends & Family?`, button: 'Give', done: `${name} has Friends & Family.`,
-        says: ['They get Premium for free, with no end date. You can take it away at any time.'], changes: { friends_family: true },
+        says: ['They get Premium for free, with no end date. You can take it away at any time.',
+          ...(oneMark && user.given_premium ? ['For now the Premium an admin gave them becomes part of it.'] : [])], changes: { friends_family: true },
       } : {
         title: `Take Friends & Family away from ${name}?`, button: 'Take away', done: `${name} no longer has Friends & Family.`,
-        says: [`They lose this free Premium right away. ${FREE_AGAIN}`], changes: { friends_family: false },
+        says: [`They lose this free Premium right away. ${FREE_AGAIN}`,
+          ...(oneMark ? ['For now this also takes away any Premium an admin gave them.'] : [])], changes: { friends_family: false },
       };
     case 'given_premium':
       return value ? {

@@ -730,3 +730,13 @@ def test_someone_new_while_everyone_is_read_is_counted_once():
     first = [SimpleNamespace(id=f'user_{number}') for number in range(500)]
     clerk.users.list.side_effect = [first, first[-1:] + [SimpleNamespace(id='user_new')]]
     assert len(clerk_users.everyone(clerk)) == 501
+
+
+def test_a_deleted_persons_page_says_404_and_other_faults_do_not(web, main):
+    clerk = web.clerk()
+    for status, answer in ((404, (404, 'This account no longer exists.')), (500, 500)):
+        clerk.users.get.side_effect = refusal_from_clerk(status)
+        with pytest.raises(HTTPException) as refused:
+            main._admin_user_info(ME)
+        got = (refused.value.status_code, refused.value.detail)
+        assert (got if status == 404 else got[0]) == answer

@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@clerk/clerk-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
@@ -137,10 +137,51 @@ export interface ActivityItem {
   timestamp: string;
 }
 
+class AdminError extends Error {
+  constructor(message: string, readonly status?: number) { super(message); }
+}
+
 /** The server's own words when it says why, and ours when it doesn't. */
-async function adminError(response: Response, fallback: string): Promise<Error> {
+async function adminError(response: Response, fallback: string): Promise<AdminError> {
   const said = response.status < 500 || response.status === 503 ? await response.json().catch(() => null) : null;
-  return new Error(typeof said?.error === 'string' ? said.error : fallback);
+  return new AdminError(typeof said?.error === 'string' ? said.error : fallback, response.status);
+}
+
+const UNCONFIRMED = 'We couldn’t confirm whether this was saved. Reload this person to check.';
+const LONGEST_WAIT_MS = 30_000;
+
+/**
+ * Asks now or not at all: it ends when the connection goes or no answer comes, and what was not sent by then never is.
+ * Needs `networkMode: 'always'`, or React Query holds it back and sends it once the connection returns.
+ */
+async function askNow<T>(getToken: () => Promise<string | null>, path: string, lost: string, refused: string, init: RequestInit = {}): Promise<T> {
+  const ended = new AbortController();
+  const end = () => ended.abort();
+  const timer = window.setTimeout(end, LONGEST_WAIT_MS);
+  window.addEventListener('offline', end);
+  const ask = async (): Promise<T> => {
+    const token = await getToken();
+    if (ended.signal.aborted) throw new Error(lost);
+    const response = await fetch(`${API_URL}${path}`, { ...init, signal: ended.signal,
+      headers: { 'Authorization': `Bearer ${token}`, ...(init.body ? { 'Content-Type': 'application/json' } : {}) } });
+    if (!response.ok) throw await adminError(response, refused);
+    return response.json();
+  };
+  try {
+    if (navigator.onLine === false) end();
+    return await Promise.race([
+      new Promise<never>((_, reject) => {
+        if (ended.signal.aborted) reject(new Error(lost));
+        else ended.signal.addEventListener('abort', () => reject(new Error(lost)));
+      }),
+      ended.signal.aborted ? new Promise<never>(() => {}) : ask(),
+    ]);
+  } catch (error) {
+    throw error instanceof AdminError ? error : new Error(lost);
+  } finally {
+    window.clearTimeout(timer);
+    window.removeEventListener('offline', end);
+  }
 }
 
 // Hooks
@@ -221,64 +262,54 @@ export function useAdminUsers(page: number = 1, perPage: number = 20, search?: s
   });
 }
 
+type GetToken = () => Promise<string | null>;
+
+/** Null once the account is gone. */
+const personQuery = (getToken: GetToken, userId: string) => queryOptions<AdminUser | null>({
+  queryKey: ['admin', 'user', userId],
+  queryFn: () => askNow<AdminUser>(getToken, `/api/admin/users/${encodeURIComponent(userId)}`, 'Check your connection and try again.', 'Failed to fetch user')
+    .catch(error => { if (error instanceof AdminError && error.status === 404) return null; throw error; }),
+  networkMode: 'always',
+  refetchOnReconnect: true,
+});
+
 export function useAdminUser(userId: string) {
   const { getToken } = useAuth();
-  
-  return useQuery<AdminUser>({
-    queryKey: ['admin', 'user', userId],
-    queryFn: async () => {
-      const token = await getToken();
-      const response = await fetch(`${API_URL}/api/admin/users/${userId}`, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-      });
-      
-      if (!response.ok) {
-        throw await adminError(response, 'Failed to fetch user');
-      }
-      
-      return response.json();
-    },
-    enabled: !!userId,
-  });
+  return useQuery({ ...personQuery(getToken, userId), enabled: !!userId });
 }
 
-const UNCONFIRMED = 'We couldn’t confirm whether this was saved.';
+/** Whether this person has what was asked for. */
+const has = (user: AdminUser, asked: MemberEdit): boolean => Object.entries({
+  is_admin: user.role === 'admin', friends_family: !!user.is_whitelisted, given_premium: !!user.given_premium, banned: !!user.is_banned,
+}).every(([field, now]) => (asked[field as keyof MemberEdit] ?? now) === now);
 
-/** Gives, takes away or stops something. Whatever the answer, the person is read again, so the page shows what is saved. */
+/** Gives, takes away or stops something. Whatever the answer, the page then shows what is saved, or doesn't say it does. */
 export function useEditMember() {
   const { getToken } = useAuth();
   const queryClient = useQueryClient();
 
-  const send = async (userId: string, changes: MemberEdit): Promise<UserUpdateResponse> => {
-    const token = await getToken();
-    const response = await fetch(`${API_URL}/api/admin/members/${encodeURIComponent(userId)}`, {
-      method: 'PATCH',
-      headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(changes),
-    }).catch(() => { throw new Error(UNCONFIRMED); });
-    if (!response.ok) throw await adminError(response, UNCONFIRMED);
-    return response.json().catch(() => { throw new Error(UNCONFIRMED); });
-  };
-
-  return useMutation<UserUpdateResponse, Error, { userId: string; changes: MemberEdit }>({
+  return useMutation<void, Error, { userId: string; changes: MemberEdit }>({
+    networkMode: 'always',
     mutationFn: async ({ userId, changes }) => {
-      const person = ['admin', 'user', userId];
+      const person = personQuery(getToken, userId);
+      let saved: UserUpdateResponse;
       try {
-        const saved = await send(userId, changes);
-        queryClient.setQueryData(person, saved.user);
-        return saved;
+        saved = await askNow<UserUpdateResponse>(getToken, `/api/admin/members/${encodeURIComponent(userId)}`, UNCONFIRMED, UNCONFIRMED, { method: 'PATCH', body: JSON.stringify(changes) });
       } catch (error) {
         let said = (error as Error).message;
-        await queryClient.invalidateQueries({ queryKey: person });
-        if (queryClient.getQueryState(person)?.status === 'success') {
-          // The page has just reloaded this person, so it doesn't ask for that.
+        // A read that began before the change could show what was there before it.
+        await queryClient.cancelQueries({ queryKey: person.queryKey });
+        if ((error as AdminError).status === 404) queryClient.setQueryData(person.queryKey, null);
+        else if (await queryClient.fetchQuery({ ...person, staleTime: 0, retry: false }).then(() => true, () => false)) {
+          // The page has just read this person again, so it doesn't ask for that.
           said = said.replace(/ Reload this person to (check|see it)\.$/, '');
           if (/confirm whether/.test(said)) said += ' This page shows what is saved now.';
         }
         throw new Error(said);
       }
+      await queryClient.cancelQueries({ queryKey: person.queryKey });
+      queryClient.setQueryData(person.queryKey, saved.user);
+      if (!has(saved.user, changes)) throw new Error('That wasn’t saved as asked. This page shows what is saved now.');
     },
     onSettled: () => {
       for (const queryKey of [['admin', 'stats'], ['admin', 'users'], ['admin', 'changes'], ['me']]) void queryClient.invalidateQueries({ queryKey });
@@ -304,56 +335,22 @@ export function useMemberChanges() {
 export function useResetOnboarding() {
   const { getToken } = useAuth();
   const queryClient = useQueryClient();
-  
+
   return useMutation<{ success: boolean; message: string }, Error, string>({
-    mutationFn: async (userId: string) => {
-      const token = await getToken();
-      const response = await fetch(`${API_URL}/api/admin/users/${userId}/reset-onboarding`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-      });
-      
-      if (!response.ok) {
-        throw await adminError(response, 'Failed to reset onboarding');
-      }
-      
-      return response.json();
-    },
-    onSuccess: (_data, userId) => {
-      // Invalidate user query to refresh preferences
-      queryClient.invalidateQueries({ queryKey: ['admin', 'user', userId] });
-    },
+    networkMode: 'always',
+    mutationFn: userId => askNow(getToken, `/api/admin/users/${userId}/reset-onboarding`, UNCONFIRMED, 'Failed to reset onboarding', { method: 'POST' }),
+    onSettled: (_data, _error, userId) => { void queryClient.invalidateQueries({ queryKey: ['admin', 'user', userId] }); },
   });
 }
 
 export function useUpdateUserPreferences() {
   const { getToken } = useAuth();
   const queryClient = useQueryClient();
-  
+
   return useMutation<{ success: boolean; preferences: Record<string, unknown> }, Error, { userId: string; data: { skill_level?: string; learning_goal?: string; onboarding_completed?: boolean } }>({
-    mutationFn: async ({ userId, data }) => {
-      const token = await getToken();
-      const response = await fetch(`${API_URL}/api/admin/users/${userId}/preferences`, {
-        method: 'PATCH',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(data),
-      });
-      
-      if (!response.ok) {
-        throw await adminError(response, 'Failed to update preferences');
-      }
-      
-      return response.json();
-    },
-    onSuccess: (_data, variables) => {
-      // Invalidate user query to refresh preferences
-      queryClient.invalidateQueries({ queryKey: ['admin', 'user', variables.userId] });
-    },
+    networkMode: 'always',
+    mutationFn: ({ userId, data }) => askNow(getToken, `/api/admin/users/${userId}/preferences`, UNCONFIRMED, 'Failed to update preferences', { method: 'PATCH', body: JSON.stringify(data) }),
+    onSettled: (_data, _error, { userId }) => { void queryClient.invalidateQueries({ queryKey: ['admin', 'user', userId] }); },
   });
 }
 
@@ -543,23 +540,10 @@ export function useAdminSettings() {
 export function useUpdateAdminSettings() {
   const { getToken } = useAuth();
   const queryClient = useQueryClient();
-  
+
   return useMutation({
-    mutationFn: async (updates: Record<string, string>) => {
-      const token = await getToken();
-      const response = await fetch(`${API_URL}/api/admin/settings`, {
-        method: 'PATCH',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(updates),
-      });
-      if (!response.ok) {
-        throw await adminError(response, 'Failed to update settings');
-      }
-      return response.json();
-    },
+    networkMode: 'always',
+    mutationFn: (updates: Record<string, string>) => askNow(getToken, '/api/admin/settings', 'We couldn’t confirm whether this was saved. Reload this page to check.', 'Failed to update settings', { method: 'PATCH', body: JSON.stringify(updates) }),
     onSuccess: () => {
       // Invalidate settings and promo status queries
       queryClient.invalidateQueries({ queryKey: ['admin', 'settings'] });
@@ -567,4 +551,3 @@ export function useUpdateAdminSettings() {
     },
   });
 }
-

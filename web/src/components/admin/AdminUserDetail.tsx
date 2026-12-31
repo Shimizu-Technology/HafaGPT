@@ -74,8 +74,8 @@ export function AdminUserDetail() {
         <div className="flex items-center justify-center min-h-[400px]">
           <div className="text-center">
             <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-            <h2 className="text-xl font-bold text-brown-800 dark:text-cream-100 mb-2">We couldn’t load this person</h2>
-            <p className="text-brown-600 dark:text-brown-300 mb-4">{error?.message || 'Please try again.'}</p>
+            <h2 className="text-xl font-bold text-brown-800 dark:text-cream-100 mb-2">{user === null ? 'This account no longer exists' : 'We couldn’t load this person'}</h2>
+            <p className="text-brown-600 dark:text-brown-300 mb-4">{user === null ? 'It was deleted, so there is nothing to change here.' : error?.message || 'Please try again.'}</p>
             <Link to={backTo} className="text-coral-500 [@media(hover:hover)]:hover:underline">
               ← Back to Users
             </Link>
