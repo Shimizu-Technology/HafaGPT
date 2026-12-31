@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameTestRouter as MemoryRouter } from '../test/GameTestRouter';
 import { MemoryMatch } from './MemoryMatch';
 
@@ -11,39 +11,49 @@ const cards = [
 ];
 
 vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ isSignedIn: false, isLoaded: true, user: undefined }) }));
-vi.mock('../hooks/useGamesQuery', () => ({ useSaveGameResult: () => ({ mutateAsync: vi.fn() }) }));
+vi.mock('../hooks/useGamesQuery', () => ({ useSaveGameResult: () => ({ mutate: vi.fn(), reset: vi.fn() }) }));
 vi.mock('../hooks/useSubscription', () => ({
   useSubscription: () => ({ canUse: () => true, tryUse: async () => true, reserveUse: async () => ({ success: true }), getCount: () => 0, getLimit: () => 10 }),
 }));
 vi.mock('../hooks/useVocabularyQuery', () => ({
-  useVocabularyCategories: () => ({ data: { categories: [{ id: 'numbers', title: 'Numbers' }] }, isLoading: false }),
+  useVocabularyCategories: () => ({ data: { categories: [{ id: 'numbers', title: 'Numbers', word_count: 40 }] }, isLoading: false }),
 }));
 vi.mock('../hooks/useFlashcardsQuery', () => ({ useDictionaryFlashcards: () => ({ data: { cards }, isLoading: false }) }));
 
-vi.mock('../hooks/useGameTimers', () => ({ useGameTimers: () => ({ schedule: (done: () => void) => done(), clear: () => undefined }) }));
+const sound = vi.hoisted(() => ({ speak: vi.fn(), speakRecorded: vi.fn(), openPlayer: vi.fn() }));
+vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ ...sound, stop: vi.fn(), preload: vi.fn(), isSpeaking: false, speechError: null }) }));
+
+beforeEach(() => vi.clearAllMocks());
 
 describe('a dictionary matching game', () => {
   it('deals no two tiles that say the same thing', async () => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
     render(<MemoryRouter initialEntries={['/games/memory']}><MemoryMatch /></MemoryRouter>);
-    fireEvent.click(screen.getByRole('button', { name: /^Challenge Dictionary/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Numbers/ }));
-    fireEvent.click(screen.getByRole('button', { name: /hard ?8 pairs/i }));
-    fireEvent.click(screen.getByRole('button', { name: 'Start Game' }));
+    fireEvent.click(screen.getByRole('button', { name: /Change/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dictionary words' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Numbers' }));
+    fireEvent.click(screen.getByRole('button', { name: '8 pairs' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
 
-    const tiles = () => screen.getAllByRole('button', { name: /^Reveal memory card$|card: / });
+    const tiles = () => within(screen.getByRole('list', { name: 'Cards' })).getAllByRole('button');
     await waitFor(() => expect(tiles()).toHaveLength(16));
-    const meanings: string[] = [];
-    for (let tile = 0; tile < 16; tile += 2) {
-      fireEvent.click(tiles()[tile]);
-      fireEvent.click(tiles()[tile + 1]);
-      for (const shown of [tiles()[tile], tiles()[tile + 1]]) {
-        const [, meaning] = shown.getAttribute('aria-label')!.match(/^English card: (.*?)(?:, matched)?$/) ?? [];
-        if (meaning) meanings.push(meaning.toLowerCase().split(';')[0]);
-      }
-      const next = screen.queryByRole('button', { name: /^Next/ });
-      if (next) fireEvent.click(next);
-    }
+    const texts = Array.from({ length: 16 }, (_, at) => { fireEvent.click(tiles()[at]); return tiles()[at].getAttribute('aria-label')!.replace(', found', ''); });
+    const meanings = texts.filter(text => cards.some(card => card.back === text)).map(text => text.toLowerCase().split(';')[0]);
     expect(meanings.sort()).toEqual(['eight', 'eighty', 'five', 'four', 'seven', 'six', 'three', 'two']);
   });
+});
+
+it('opens the player in the tap on a card, because a lesson starts the game without a tap', async () => {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+  render(<MemoryRouter initialEntries={['/games/memory?topic=greetings&category=greetings&source=lesson&return_to=%2Flearning']}><MemoryMatch /></MemoryRouter>);
+  const tiles = await screen.findAllByRole('button', { name: /face down/ });
+  expect(sound.openPlayer).not.toHaveBeenCalled();
+  tiles.slice(0, 5).forEach(tile => fireEvent.click(tile)); // Of five cards, at least one is in Chamorro
+  expect(sound.speakRecorded).toHaveBeenCalled();
+  expect(sound.openPlayer.mock.invocationCallOrder[0]).toBeLessThan(sound.speakRecorded.mock.invocationCallOrder[0]);
+  // A card asks for its recording only. Any other voice can cost money, so it takes a tap on the word.
+  expect(sound.speak).not.toHaveBeenCalled();
+  while (!screen.queryByRole('button', { name: /^Hear / })) fireEvent.click(screen.getAllByRole('button', { name: /face down/ })[0]);
+  fireEvent.click(screen.getByRole('button', { name: /^Hear / }));
+  expect(sound.speak).toHaveBeenCalledOnce();
 });

@@ -1,816 +1,170 @@
-import { GameTermDialog } from './games/GameTermDialog';
-import { useGamePace } from '../hooks/useGamePace';
-import { GamePaceControl } from './games/GamePaceControl';
-import { useGameRoundGuard } from '../hooks/useGameRoundGuard';
-import { useGameTimers } from '../hooks/useGameTimers';
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { RotateCcw, Trophy, Timer, MousePointer2, Settings2, Play, Sparkles, BookOpen, Puzzle, Star } from 'lucide-react';
-import { useVocabularyCategories } from '../hooks/useVocabularyQuery';
-import { useDictionaryFlashcards } from '../hooks/useFlashcardsQuery';
-import { MemoryCard } from './games/MemoryCard';
-import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
-import { getCuratedConceptId } from '../data/conceptEvidence';
-import { useSaveGameResult, type GameResultCreate } from '../hooks/useGamesQuery';
-import { useUser } from '@clerk/clerk-react';
-import { useGameSubscription } from '../hooks/useGameSubscription';
-import { UpgradePrompt } from './UpgradePrompt';
-import { getLearningGameReturn, readLearningGameContext } from '../lib/lessonPractice';
-import { GamePage, GamePageHeader } from './games/GamePage';
-import { createClientAttemptId } from '../lib/clientAttemptId';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { ArrowRight, Puzzle } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
+import { useGameRun } from '../hooks/useGameRun';
+import { useGameWords, type PlayWord } from '../hooks/useGameWords';
+import { useWordPrompt } from '../hooks/useWordPrompt';
 import { withoutClashes } from '../lib/cardMeanings';
+import { petalsFor } from '../lib/deckRatings';
+import { readLearningGameContext } from '../lib/lessonPractice';
+import { shuffle } from '../lib/listenRounds';
+import { NEW_BOARD, minutes, secondsSince, pairsScore, pairsStars, turnCard } from '../lib/picturePairs';
+import { BrandMark } from './BrandMark';
+import { Button } from './Button';
+import { LearnerProgress } from './LearnerProgress';
+import { WIDE } from './LearnerPage';
+import { secondAction } from './study/DeckFinished';
+import { UpgradePrompt } from './UpgradePrompt';
+import { GameEnd } from './games/GameEnd';
+import { GamePage, GamePageHeader } from './games/GamePage';
+import { GameSpot } from './games/GameSpot';
+import { Choice, GameStart } from './games/GameStart';
+import { STEADY, WordPanel } from './games/WordPanel';
+import { WordSourceChoice } from './games/WordSourceChoice';
 
-interface Card {
-  id: number;
-  pairId: number;
-  content: string;
-  type: 'chamorro' | 'english';
-}
+const LEVELS = { easy: { pairs: 4, across: 2 }, medium: { pairs: 6, across: 3 }, hard: { pairs: 8, across: 3 } } as const;
+type Level = keyof typeof LEVELS;
+interface Tile { word: PlayWord; side: 'chamorro' | 'english' }
 
-interface GameSettings {
-  category: string;
-  difficulty: 'easy' | 'medium' | 'hard';
-  pairsCount: number;
-  mode: 'beginner' | 'challenge';
-}
+const DICTIONARY_WORDS = 60; // More than a game needs, because cards that share a meaning are left out
+const any = () => true;
 
-const DIFFICULTY_CONFIG = {
-  easy: { pairs: 4, label: 'Easy (4 pairs)' },
-  medium: { pairs: 6, label: 'Medium (6 pairs)' },
-  hard: { pairs: 8, label: 'Hard (8 pairs)' },
-};
+/** Two pairs that share a meaning would each be a right match for the other, so only one of them is dealt. */
+const apart = (words: PlayWord[], pairs: number) =>
+  withoutClashes(words.map(word => ({ front: word.chamorro, back: word.english, also_means: word.also_means, word })), pairs).map(card => card.word);
 
-// Icon mapping for categories
-const categoryIcons: Record<string, string> = {
-  greetings: '👋',
-  family: '👨‍👩‍👧‍👦',
-  numbers: '🔢',
-  colors: '🎨',
-  food: '🍽️',
-  animals: '🐕',
-  body: '💪',
-  nature: '🌺',
-  places: '🏝️',
-  time: '⏰',
-  verbs: '🏃',
-  phrases: '💬',
-  'common-phrases': '📚',
-};
-
-// Display names for categories (short versions for buttons)
-const categoryDisplayNames: Record<string, string> = {
-  greetings: 'Greetings',
-  family: 'Family',
-  numbers: 'Numbers',
-  colors: 'Colors',
-  food: 'Food',
-  animals: 'Animals',
-  body: 'Body',
-  nature: 'Nature',
-  places: 'Places',
-  time: 'Time',
-  verbs: 'Verbs',
-  phrases: 'Phrases',
-  'common-phrases': 'Common',
-};
-
-// Categories available in curated flashcards
-const CURATED_CATEGORIES = Object.keys(DEFAULT_FLASHCARD_DECKS);
-
+/** Cards face down: for every word one in Chamorro and one with its meaning. */
 export function MemoryMatch() {
-  const pace = useGamePace();
-  const [readTerm, setReadTerm] = useState<{ content: string; speak?: string } | null>(null);
-  const navigate = useNavigate();
-  const location = useLocation();
-  const { isSignedIn } = useUser();
-  const { mutateAsync: saveGameResult } = useSaveGameResult();
-  const hasSavedRef = useRef(false);
-  const startingRef = useRef(false);
-  const { schedule, clear: clearTimers } = useGameTimers();
-  const submissionStartedRef = useRef(false);
-  const playedConceptIdsRef = useRef<string[]>([]);
-  const gameAttemptIdRef = useRef(createClientAttemptId());
-  const { data: categoriesData, isLoading: categoriesLoading } = useVocabularyCategories();
-  const { canUse, tryUse, getCount, getLimit, startStatus, getRoundAttemptId } = useGameSubscription();
-  const [showUpgradePrompt, setShowUpgradePrompt] = useState(false);
-  const learningContext = useMemo(() => readLearningGameContext(location.search), [location.search]);
-  const gameReturn = getLearningGameReturn(learningContext);
+  const lesson = readLearningGameContext(useLocation().search);
+  const words = useGameWords({ first: lesson?.categoryId ?? 'greetings', count: DICTIONARY_WORDS, least: LEVELS.easy.pairs, fits: any });
+  const { source, topic } = words;
+  const [level, setLevel] = useState<Level>('easy');
+  const { pairs, across } = LEVELS[level];
+  const sound = useWordPrompt();
+  const { say, sayRecorded, stop, openPlayer } = sound;
+  const [stage, setStage] = useState<'setup' | 'playing' | 'complete'>('setup');
+  const run = useGameRun({ playing: stage === 'playing', complete: stage === 'complete' });
+  const [tiles, setTiles] = useState<Tile[]>([]);
+  const [{ up, found, turns }, turn] = useReducer(turnCard, NEW_BOARD);
+  const [shown, setShown] = useState<Tile | null>(null);
+  const [seconds, setSeconds] = useState(0);
+  const startedAt = useRef(0);
+  const finishButton = useRef<HTMLButtonElement>(null);
 
-  // Game state
-  const [gameState, setGameState] = useState<'setup' | 'playing' | 'complete'>('setup');
-  const [settings, setSettings] = useState<GameSettings>({
-    category: learningContext?.categoryId || 'greetings',
-    difficulty: 'easy',
-    pairsCount: DIFFICULTY_CONFIG.easy.pairs,
-    mode: 'beginner',
-  });
+  const enough = useMemo(() => apart(words.words, LEVELS.hard.pairs).length >= pairs, [words.words, pairs]);
+  const waiting = words.waiting || (enough ? '' : 'This topic has too few words for this many pairs.');
+  const cards = useMemo(() => tiles.map(tile => tile.word), [tiles]);
+  const allFound = stage === 'playing' && found.length === pairs;
 
-  // Playing state
-  const [cards, setCards] = useState<Card[]>([]);
-  const [flippedCards, setFlippedCards] = useState<number[]>([]);
-  const [matchedPairs, setMatchedPairs] = useState<number[]>([]);
-  const [moves, setMoves] = useState(0);
-  const [startTime, setStartTime] = useState<number | null>(null);
-  const [elapsedTime, setElapsedTime] = useState(0);
-  const [isChecking, setIsChecking] = useState(false);
-  const [pendingGameResult, setPendingGameResult] = useState<GameResultCreate | null>(null);
-  const [isSavingResult, setIsSavingResult] = useState(false);
-  const [resultSaveFailed, setResultSaveFailed] = useState(false);
-
-  // Only fetch dictionary flashcards in challenge mode
-  const { data: flashcardsData, isLoading: flashcardsLoading } = useDictionaryFlashcards(
-    settings.category,
-    60, // More than a game needs, because cards that share a meaning are left out
-    true,
-    settings.mode === 'challenge' // Only enable when in challenge mode
-  );
-
-  // Get curated flashcards for beginner mode
-  const curatedFlashcards = useMemo(() => {
-    if (settings.mode !== 'beginner') return null;
-    const deck = DEFAULT_FLASHCARD_DECKS[settings.category];
-    if (!deck) return null;
-    return deck.cards.map((card, cardIndex) => ({
-      front: card.front,
-      back: card.back,
-      conceptId: getCuratedConceptId(settings.category, cardIndex),
-    }));
-  }, [settings.category, settings.mode]);
-
-  // Available categories based on mode
-  const availableCategories = useMemo(() => {
-    if (settings.mode === 'beginner') {
-      return CURATED_CATEGORIES;
-    }
-    return categoriesData?.categories.map(c => c.id) || [];
-  }, [settings.mode, categoriesData]);
-
-  // Check how many cards are available for current category
-  const availableCardCount = useMemo(() => {
-    if (settings.mode === 'beginner') {
-      return withoutClashes(curatedFlashcards ?? [], DIFFICULTY_CONFIG.hard.pairs).length;
-    }
-    return withoutClashes(flashcardsData?.cards ?? [], DIFFICULTY_CONFIG.hard.pairs).length;
-  }, [settings.mode, curatedFlashcards, flashcardsData]);
-
-  // Timer effect
   useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (gameState === 'playing' && startTime) {
-      interval = setInterval(() => {
-        setElapsedTime(Math.floor((Date.now() - startTime) / 1000));
-      }, 1000);
-    }
-    return () => clearInterval(interval);
-  }, [gameState, startTime]);
+    if (!allFound) return;
+    setSeconds(secondsSince(startedAt.current));
+    finishButton.current?.focus({ preventScroll: true });
+  }, [allFound]);
 
-  // Calculate final score (same as calculateScore but for immediate use)
-  const getFinalScore = useCallback(() => {
-    const baseScore = settings.pairsCount * 100;
-    const movesPenalty = Math.max(0, (moves - settings.pairsCount) * 10);
-    const timePenalty = Math.max(0, Math.floor(elapsedTime / 10) * 5);
-    return Math.max(0, baseScore - movesPenalty - timePenalty);
-  }, [settings.pairsCount, moves, elapsedTime]);
+  const start = async () => {
+    if (waiting || !(await run.begin())) return;
+    const dealt = apart(shuffle(words.words), pairs);
+    setTiles(shuffle(dealt.flatMap(word => [{ word, side: 'chamorro' }, { word, side: 'english' }] satisfies Tile[])));
+    turn('new');
+    setShown(null);
+    setSeconds(0);
+    startedAt.current = Date.now();
+    setStage('playing');
+  };
+  const startNow = useRef(start);
+  startNow.current = start;
 
-  // Calculate stars (same as getStars but for immediate use)
-  const getFinalStars = useCallback(() => {
-    const efficiency = settings.pairsCount / moves;
-    if (efficiency >= 0.8) return 3;
-    if (efficiency >= 0.5) return 2;
-    return 1;
-  }, [settings.pairsCount, moves]);
-
-  const persistGameResult = useCallback(async (payload: GameResultCreate) => {
-    setPendingGameResult(payload);
-    setIsSavingResult(true);
-    setResultSaveFailed(false);
-    try {
-      await saveGameResult(payload);
-      hasSavedRef.current = true;
-      setPendingGameResult(null);
-    } catch (error) {
-      console.warn('Failed to save memory game result:', error);
-      setResultSaveFailed(true);
-    } finally {
-      setIsSavingResult(false);
-    }
-  }, [saveGameResult]);
-
-  // Check for game completion and save result
+  // Opened from a lesson or My day, the words are already chosen.
+  const opened = useRef(false);
+  const fromLesson = Boolean(lesson);
   useEffect(() => {
-    if (gameState === 'playing' && matchedPairs.length === settings.pairsCount) {
-      setGameState('complete');
+    if (!fromLesson || opened.current) return;
+    opened.current = true;
+    void startNow.current();
+  }, [fromLesson]);
 
-      // Save result if signed in and not already saved
-      if (isSignedIn && !hasSavedRef.current && !submissionStartedRef.current) {
-        submissionStartedRef.current = true;
-        const categoryTitle = settings.mode === 'beginner'
-          ? DEFAULT_FLASHCARD_DECKS[settings.category]?.displayName
-          : categoriesData?.categories.find(c => c.id === settings.category)?.title;
+  const tap = (at: number) => {
+    const tile = tiles[at];
+    openPlayer(); // Here and not at the start: from a lesson the game starts without a tap, and an iPhone would refuse the player
+    setShown(tile);
+    // Our own words say themselves when they are recorded. The others, and dictionary words, wait for a tap on the word.
+    if (tile.side === 'chamorro' && source === 'beginner') void sayRecorded(tile.word.chamorro);
+    else stop();
+    turn({ at, cards });
+  };
 
-        void persistGameResult({
-          game_type: 'memory_match',
-          mode: settings.mode,
-          category_id: settings.category,
-          category_title: categoryTitle || settings.category,
-          difficulty: settings.difficulty,
-          score: getFinalScore(),
-          moves: moves,
-          pairs: settings.pairsCount,
-          time_seconds: elapsedTime,
-          stars: getFinalStars(),
-          concept_ids: playedConceptIdsRef.current,
-          client_attempt_id: gameAttemptIdRef.current,
-        });
-      }
-    }
-  }, [matchedPairs.length, settings, gameState, isSignedIn, moves, elapsedTime, getFinalScore, getFinalStars, persistGameResult, categoriesData]);
-
-  const isGameInProgress = gameState === 'playing';
-  const isResultNavigationBlocked = pendingGameResult !== null;
-  const guard = useGameRoundGuard((isGameInProgress) || startStatus.pending, isResultNavigationBlocked,
-    resultSaveFailed && pendingGameResult ? () => { void persistGameResult(pendingGameResult); } : undefined);
-  const blockedNavigationCount = guard.blocked ? 1 : 0;
-  const handleBackClick = () => navigate(gameReturn.to, { replace: true });
-
-  // Generate cards from flashcards
-  const generateCards = useCallback(() => {
-    const sourceCards = settings.mode === 'beginner'
-      ? curatedFlashcards
-      : flashcardsData?.cards;
-
-    if (!sourceCards) return [];
-
-    // For beginner mode, shuffle the curated cards
-    // For challenge mode, they're already shuffled by the API
-    const shuffledSource = settings.mode === 'beginner'
-      ? [...sourceCards].sort(() => Math.random() - 0.5)
-      : sourceCards;
-
-    // Two pairs that share a meaning would each be a right match for the other.
-    const cardsToUse = withoutClashes<(typeof shuffledSource)[number]>(shuffledSource, settings.pairsCount);
-    if (cardsToUse.length < settings.pairsCount) {
-      console.error('Not enough flashcards to generate cards');
-      return [];
-    }
-    playedConceptIdsRef.current = settings.mode === 'beginner'
-      ? cardsToUse.flatMap((card) => 'conceptId' in card ? [card.conceptId] : [])
-      : [];
-
-    return createCardPairs(cardsToUse);
-  }, [settings.mode, settings.pairsCount, curatedFlashcards, flashcardsData]);
-
-  // Helper to create card pairs from flashcards
-  const createCardPairs = (flashcards: { front: string; back: string }[]) => {
-    const cardPairs: Card[] = [];
-
-    flashcards.forEach((flashcard, index) => {
-      // Chamorro card (front) - keep full text
-      cardPairs.push({
-        id: index * 2,
-        pairId: index,
-        content: flashcard.front,
-        type: 'chamorro',
-      });
-
-      // English card (back) - keep full text
-      cardPairs.push({
-        id: index * 2 + 1,
-        pairId: index,
-        content: flashcard.back,
-        type: 'english',
-      });
+  const score = pairsScore(turns, seconds, pairs);
+  const finish = () => {
+    stop();
+    setStage('complete');
+    run.finish({
+      game_type: 'memory_match', mode: source, category_id: topic.id, category_title: words.title, difficulty: level,
+      score, moves: turns, pairs, time_seconds: seconds, stars: pairsStars(turns, pairs),
+      concept_ids: cards.filter((word, at) => cards.indexOf(word) === at).flatMap(word => word.conceptId ?? []),
     });
-
-    // Shuffle all cards
-    return cardPairs.sort(() => Math.random() - 0.5);
   };
 
-  const startGame = useCallback(async () => {
-    if (startingRef.current) return;
-    startingRef.current = true;
-    setShowUpgradePrompt(false);
-    try {
-
-      const newCards = generateCards();
-      if (newCards.length === 0) {
-        alert('Not enough words in this category. Please try another category.');
-        return;
-      }
-
-      // Check usage limits before starting (only for signed-in users)
-      if (isSignedIn) {
-        if (!canUse('game')) {
-          setShowUpgradePrompt(true);
-          return;
-        }
-        const allowed = await tryUse('game');
-        if (!allowed) {
-          setShowUpgradePrompt(true);
-          return;
-        }
-      }
-
-      clearTimers();
-      setIsChecking(false);
-      // Reset save flag for new game
-      hasSavedRef.current = false;
-      submissionStartedRef.current = false;
-      gameAttemptIdRef.current = getRoundAttemptId();
-      setPendingGameResult(null);
-      setResultSaveFailed(false);
-      setIsSavingResult(false);
-
-      setCards(newCards);
-      setFlippedCards([]);
-      setMatchedPairs([]);
-      setMoves(0);
-      setStartTime(Date.now());
-      setElapsedTime(0);
-      setGameState('playing');
-
-    } finally {
-      startingRef.current = false;
-    }
-  }, [generateCards, isSignedIn, canUse, tryUse, getRoundAttemptId, clearTimers]);
-
-  const contextualStartedRef = useRef(false);
-  useEffect(() => {
-    if (!learningContext || contextualStartedRef.current || gameState !== 'setup') return;
-    contextualStartedRef.current = true;
-    void startGame();
-  }, [learningContext, gameState, startGame]);
-
-  const handleCardClick = useCallback((cardId: number) => {
-    if (isChecking || flippedCards.length >= 2) return;
-    if (flippedCards.includes(cardId)) return;
-
-    const newFlipped = [...flippedCards, cardId];
-    setFlippedCards(newFlipped);
-
-    if (newFlipped.length === 2) {
-      setIsChecking(true);
-      setMoves((m) => m + 1);
-
-      const [first, second] = newFlipped;
-      const firstCard = cards.find((c) => c.id === first);
-      const secondCard = cards.find((c) => c.id === second);
-
-      if (firstCard && secondCard && firstCard.pairId === secondCard.pairId) {
-        // Match found
-        schedule(() => {
-          setMatchedPairs((prev) => [...prev, firstCard.pairId]);
-          setFlippedCards([]);
-          setIsChecking(false);
-        }, 600);
-      } else {
-        // In Relaxed, keep both terms visible until the learner chooses Next.
-        if (pace.challenge) schedule(() => {
-          setFlippedCards([]);
-          setIsChecking(false);
-        }, 1500);
-      }
-    }
-  }, [flippedCards, cards, isChecking, schedule, pace.challenge]);
-
-  const resetGame = () => {
-    clearTimers();
-    setIsChecking(false);
-    setGameState('setup');
-    setCards([]);
-    setFlippedCards([]);
-    setMatchedPairs([]);
-    setMoves(0);
-    setStartTime(null);
-    setElapsedTime(0);
-  };
-
-  const playAgain = () => {
-    startGame();
-  };
-
-  // Format time as mm:ss
-  const formatTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
-
-  // Calculate score
-  const calculateScore = useMemo(() => {
-    if (gameState !== 'complete') return 0;
-    const baseScore = settings.pairsCount * 100;
-    const movesPenalty = Math.max(0, (moves - settings.pairsCount) * 10);
-    const timePenalty = Math.max(0, Math.floor(elapsedTime / 10) * 5);
-    return Math.max(0, baseScore - movesPenalty - timePenalty);
-  }, [gameState, settings.pairsCount, moves, elapsedTime]);
-
-  // Star rating based on moves efficiency
-  const getStars = useMemo(() => {
-    const efficiency = settings.pairsCount / moves;
-    if (efficiency >= 0.8) return 3;
-    if (efficiency >= 0.5) return 2;
-    return 1;
-  }, [settings.pairsCount, moves]);
-
-  // Check if ready to start
-  const isLoading = settings.mode === 'challenge' ? flashcardsLoading : false;
-  const hasEnoughCards = availableCardCount >= settings.pairsCount;
-
-  // Loading state
-  if (categoriesLoading) {
-    return (
-      <GamePage guard={guard} startStatus={startStatus} stage={gameState}>
-      <GameTermDialog term={readTerm} onClose={() => setReadTerm(null)} />
-        <GamePageHeader title="Memory Match" subtitle="Pair Chamorro words with their meanings." icon={Puzzle} />
-        <div className="mx-auto max-w-2xl px-4 py-16 text-center">
-          <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-4 border-coral-600 border-t-transparent dark:border-t-transparent" />
-          <p className="text-brown-600 dark:text-brown-300">Loading games...</p>
-        </div>
-      </GamePage>
-    );
-  }
-
+  const pair = shown !== null && !up.length && found.includes(shown.word);
+  const mixed = up.length === 2;
+  const text = shown && shown.word[shown.side];
   return (
-    <GamePage guard={guard} startStatus={startStatus} stage={gameState}>
-      <GameTermDialog term={readTerm} onClose={() => setReadTerm(null)} />
-      <GamePageHeader
-        title="Memory Match"
-        subtitle="Pair Chamorro words with their meanings."
-        icon={Puzzle}
-        onBack={handleBackClick}
-        trailing={gameState === 'playing' ? (
-          <button
-            type="button"
-            onClick={() => {
-              guard.requestLeave(resetGame);
-            }}
-            className="flex h-11 w-11 items-center justify-center rounded-xl text-brown-600 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-100 dark:text-brown-100 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700"
-            aria-label="Change game settings"
-          >
-            <Settings2 className="h-5 w-5" aria-hidden="true" />
-          </button>
-        ) : undefined}
-      />
+    <GamePage guard={run.guard} startStatus={run.startStatus} stage={stage} fit={stage !== 'complete'}>
+      <GamePageHeader title="Memory Match" subtitle={stage === 'setup' ? topic.name : stage === 'playing' ? `${found.length} of ${pairs} pairs` : 'Done'} icon={Puzzle} hasSpeech={stage !== 'setup'} maxWidthClassName={WIDE}
+        below={stage !== 'setup' && <LearnerProgress value={(found.length / pairs) * 100} label="Game progress" />} />
 
-      <main className="mx-auto max-w-2xl px-4 py-5 sm:py-8">
-        {/* Setup Screen */}
-        {gameState === 'setup' && (
-          <div className="max-w-2xl mx-auto space-y-3 sm:space-y-4">
-            {learningContext && (
-              <div className="flex items-center gap-3 rounded-xl border border-coral-200 bg-coral-50 p-3 text-left">
-                <BookOpen className="h-5 w-5 flex-none text-coral-700" aria-hidden="true" />
-                <p className="text-sm text-brown-700 dark:text-cream-200">
-                  Practicing <span className="font-semibold">{learningContext.topicTitle}</span> from {learningContext.source === 'today' ? 'My day' : 'your lesson'}.
-                </p>
-              </div>
-            )}
-
-            {/* Mode Selection */}
-            <div className="bg-white dark:bg-brown-900 rounded-2xl p-3 border border-cream-200 dark:border-brown-700">
-              <h3 className="text-sm font-bold text-brown-800 dark:text-cream-100 mb-2">
-                Choose Mode
-              </h3>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  onClick={() => setSettings((s) => ({
-                    ...s,
-                    mode: 'beginner',
-                    category: CURATED_CATEGORIES.includes(s.category) ? s.category : 'greetings'
-                  }))}
-                  aria-pressed={settings.mode === 'beginner'}
-                  className={`
-                    p-2 sm:p-3 rounded-xl text-center transition-colors duration-200
-                    ${settings.mode === 'beginner'
-                      ? 'bg-action text-white'
-                      : 'bg-cream-100 dark:bg-brown-700 text-brown-700 dark:text-brown-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-600'
-                    }
-                  `}
-                >
-                  <div className="flex items-center justify-center mb-1">
-                    <Sparkles className={`w-4 h-4 sm:w-5 sm:h-5 ${settings.mode === 'beginner' ? 'text-white' : 'text-amber-500'}`} />
-                  </div>
-                  <span className="text-xs sm:text-sm font-bold block">Beginner</span>
-                  <span className={`text-xs sm:text-xs ${settings.mode === 'beginner' ? 'text-white' : 'text-brown-500 dark:text-brown-100'}`}>
-                    Common phrases
-                  </span>
-                </button>
-                <button
-                  onClick={() => setSettings((s) => ({ ...s, mode: 'challenge' }))}
-                  aria-pressed={settings.mode === 'challenge'}
-                  className={`
-                    p-2 sm:p-3 rounded-xl text-center transition-colors duration-200
-                    ${settings.mode === 'challenge'
-                      ? 'bg-action text-white'
-                      : 'bg-cream-100 dark:bg-brown-700 text-brown-700 dark:text-brown-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-600'
-                    }
-                  `}
-                >
-                  <div className="flex items-center justify-center mb-1">
-                    <BookOpen className={`w-4 h-4 sm:w-5 sm:h-5 ${settings.mode === 'challenge' ? 'text-white' : 'text-teal-700'}`} />
-                  </div>
-                  <span className="text-xs sm:text-sm font-bold block">Challenge</span>
-                  <span className={`text-xs sm:text-xs ${settings.mode === 'challenge' ? 'text-white' : 'text-brown-500 dark:text-brown-100'}`}>
-                    Dictionary words
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            {/* Category Selection */}
-            <div className="bg-white dark:bg-brown-900 rounded-2xl p-3 border border-cream-200 dark:border-brown-700">
-              <h3 className="text-sm font-bold text-brown-800 dark:text-cream-100 mb-2">
-                Choose Topic
-              </h3>
-              <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Choose a topic">
-                {availableCategories.map((catId) => (
-                  <button
-                    key={catId}
-                    onClick={() => setSettings((s) => ({ ...s, category: catId }))}
-                    aria-pressed={settings.category === catId}
-                    className={`
-                      min-w-20 flex-none p-2 rounded-xl text-center transition-colors duration-200
-                      ${settings.category === catId
-                        ? 'bg-action text-white'
-                        : 'bg-cream-100 dark:bg-brown-700 text-brown-700 dark:text-brown-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-600'
-                      }
-                    `}
-                  >
-                    <div className="flex items-center justify-center">
-                      <span className="text-base sm:text-lg">
-                        {categoryIcons[catId] || '📚'}
-                      </span>
-                    </div>
-                    <span className="text-xs sm:text-xs font-medium leading-tight block mt-0.5">
-                      {categoryDisplayNames[catId] || catId}
-                    </span>
-                  </button>
+      {stage === 'setup' && (
+        <GameStart line="Match each word with its meaning." art={<GameSpot to="/games/memory" />} topics={words.topics} topic={topic} onTopic={one => words.setTopicId(one.id)}
+          note={`${pairs} pairs${source === 'challenge' ? ', dictionary' : ''}`} waiting={waiting} run={run} onPlay={() => void start()}
+          more={(
+            <>
+              <WordSourceChoice words={words} />
+              <ul className="mt-2 grid grid-cols-3 gap-2" aria-label="How many pairs">
+                {(Object.keys(LEVELS) as Level[]).map(one => (
+                  <li key={one}><Choice chosen={one === level} onChoose={() => setLevel(one)} className="min-h-14">{LEVELS[one].pairs} pairs</Choice></li>
                 ))}
-              </div>
-            </div>
-
-            {/* Difficulty Selection */}
-            <div className="bg-white dark:bg-brown-900 rounded-2xl p-3 border border-cream-200 dark:border-brown-700">
-              <h3 className="text-sm font-bold text-brown-800 dark:text-cream-100 mb-2">
-                Choose Difficulty
-              </h3>
-              <div className="grid grid-cols-3 gap-1.5">
-                {(Object.entries(DIFFICULTY_CONFIG) as [keyof typeof DIFFICULTY_CONFIG, typeof DIFFICULTY_CONFIG.easy][]).map(([key, config]) => {
-                  const isDisabled = availableCardCount < config.pairs;
-                  return (
-                    <button
-                      key={key}
-                      onClick={() => !isDisabled && setSettings((s) => ({
-                        ...s,
-                        difficulty: key as 'easy' | 'medium' | 'hard',
-                        pairsCount: config.pairs,
-                      }))}
-                      disabled={isDisabled}
-                      aria-pressed={settings.difficulty === key}
-                      className={`
-                        p-2 rounded-xl text-center transition-colors duration-200
-                        ${isDisabled
-                          ? 'opacity-50 cursor-not-allowed bg-gray-100 dark:bg-brown-900'
-                          : settings.difficulty === key
-                            ? 'bg-action text-white'
-                            : 'bg-cream-100 dark:bg-brown-700 text-brown-700 dark:text-brown-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-600'
-                        }
-                      `}
-                    >
-                      <div className="flex items-center justify-center">
-                        <span className="text-base sm:text-lg">
-                          {key === 'easy' ? '🌱' : key === 'medium' ? '🌿' : '🌳'}
-                        </span>
-                      </div>
-                      <span className="text-xs sm:text-xs font-medium capitalize">{key}</span>
-                      <span className={`text-xs sm:text-xs block ${
-                        settings.difficulty === key && !isDisabled ? 'text-white' : 'text-brown-500 dark:text-brown-100'
-                      }`}>
-                        {config.pairs} pairs
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              {/* Show card count warning */}
-              {availableCardCount > 0 && availableCardCount < 8 && (
-                <p className="text-xs text-amber-700 dark:text-amber-400 mt-2 text-center">
-                  This category has {availableCardCount} cards available
-                </p>
-              )}
-            </div>
-
-            {/* Start Button */}
-            <GamePaceControl {...pace} />
-            <button
-              onClick={startGame}
-              disabled={isLoading || !hasEnoughCards}
-              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-action px-4 font-bold text-white transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {isLoading ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  Loading...
-                </>
-              ) : !hasEnoughCards ? (
-                'Not enough words in this category'
-              ) : (
-                <>
-                  <Play className="w-4 h-4 sm:w-5 sm:h-5" />
-                  Start Game
-                </>
-              )}
-            </button>
-          </div>
-        )}
-
-        {/* Playing Screen */}
-        {gameState === 'playing' && (
-          <div className="space-y-2">
-            {/* Stats Bar - Compact */}
-            <div className="flex items-center justify-between bg-white dark:bg-brown-900 rounded-xl p-2 border border-cream-200 dark:border-brown-700">
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-1 text-brown-600 dark:text-brown-100">
-                  <MousePointer2 className="w-3 h-3" />
-                  <span className="font-bold text-xs">{moves}</span>
-                </div>
-                <div className="flex items-center gap-1 text-brown-600 dark:text-brown-100">
-                  <Timer className="w-3 h-3" />
-                  <span className="font-bold text-xs">{formatTime(elapsedTime)}</span>
-                </div>
-              </div>
-              <div className="flex items-center gap-1 text-coral-700">
-                <Trophy className="w-3 h-3" />
-                <span className="font-bold text-xs">{matchedPairs.length}/{settings.pairsCount}</span>
-              </div>
-            </div>
-
-            {/* Game Grid - Square cards, compact for mobile, bigger on desktop */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full max-w-[420px] sm:max-w-lg md:max-w-2xl mx-auto">
-              {cards.map((card) => (
-                <MemoryCard
-                  key={card.id}
-                  id={card.id}
-                  content={card.content}
-                  type={card.type}
-                  isFlipped={flippedCards.includes(card.id)}
-                  isMatched={matchedPairs.includes(card.pairId)}
-                  onClick={handleCardClick}
-                  disabled={isChecking}
-                  onRead={() => setReadTerm({ content: card.content, speak: card.type === 'chamorro' ? card.content : undefined })}
-                />
-              ))}
-            </div>
-
-            {isChecking && flippedCards.length === 2 && !pace.challenge && (() => {
-              const first = cards.find(card => card.id === flippedCards[0]);
-              const second = cards.find(card => card.id === flippedCards[1]);
-              return first?.pairId !== second?.pairId;
-            })() && <button type="button" onClick={() => { setFlippedCards([]); setIsChecking(false); }} className="mt-4 min-h-12 w-full rounded-xl bg-action px-4 font-bold text-white">Next — hide these cards</button>}
-
-            {/* Quick Actions - Compact */}
-            <div className="flex justify-center pt-1">
-              <button
-                onClick={() => guard.requestLeave(playAgain)}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-cream-100 dark:bg-brown-700 text-brown-600 dark:text-brown-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-600 transition-colors text-xs"
-              >
-                <RotateCcw className="w-3 h-3" />
-                Restart
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Complete Screen */}
-        {gameState === 'complete' && (
-          <div className="max-w-sm mx-auto text-center space-y-3 sm:space-y-4">
-            {/* Celebration */}
-            <div className="relative">
-              <div className="h-14 w-14 sm:h-20 sm:w-20 mx-auto flex items-center justify-center rounded-2xl bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
-                <Trophy className="h-7 w-7 sm:h-10 sm:w-10" aria-hidden="true" />
-              </div>
-            </div>
-
-            <div>
-              <h2 className="text-lg sm:text-2xl font-bold text-brown-800 dark:text-cream-100 mb-1">
-                Håfa Adai!
-              </h2>
-              <p className="text-xs sm:text-sm text-brown-600 dark:text-brown-300">
-                Great job completing the game!
-              </p>
-            </div>
-
-            {/* Stars */}
-            <div className="flex justify-center gap-1" role="img" aria-label={`${getStars} out of 3 stars`}>
-              {[1, 2, 3].map((star) => (
-                <Star key={star} aria-hidden="true" className={`h-7 w-7 sm:h-9 sm:w-9 ${star <= getStars ? "fill-amber-400 text-amber-400" : "text-cream-300 dark:text-brown-600"}`} />
-              ))}
-            </div>
-
-            {/* Stats Card */}
-            <div className="bg-white dark:bg-brown-900 rounded-2xl p-3 border border-cream-200 dark:border-brown-700">
-              <div className="grid grid-cols-3 gap-2 text-center">
-                <div>
-                  <p className="text-lg sm:text-2xl font-bold text-coral-700">{moves}</p>
-                  <p className="text-xs sm:text-xs text-brown-500 dark:text-brown-300">Moves</p>
-                </div>
-                <div>
-                  <p className="text-lg sm:text-2xl font-bold text-coral-700">{formatTime(elapsedTime)}</p>
-                  <p className="text-xs sm:text-xs text-brown-500 dark:text-brown-300">Time</p>
-                </div>
-                <div>
-                  <p className="text-lg sm:text-2xl font-bold text-coral-700">{calculateScore}</p>
-                  <p className="text-xs sm:text-xs text-brown-500 dark:text-brown-300">Score</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Encouragement */}
-            <p className="text-xs text-brown-600 dark:text-brown-300">
-              {getStars === 3
-                ? "Perfect! You're a memory master!"
-                : getStars === 2
-                  ? "Great work! Try again for 3 stars!"
-                  : "Good effort! Practice makes perfect!"
-              }
-            </p>
-
-            {isSignedIn && hasSavedRef.current && !pendingGameResult && <p role="status" className="mt-4 text-sm text-brown-700 dark:text-cream-200">Result saved</p>}
-
-            {/* Action Buttons */}
-            {pendingGameResult && (
-              <div
-                role="alert"
-                className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-left text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100"
-              >
-                <p className="font-semibold">
-                  {blockedNavigationCount > 0 && 'Navigation paused. '}
-                  {resultSaveFailed
-                    ? 'Game result has not saved yet.'
-                    : 'Saving your game result…'}
-                </p>
-                {resultSaveFailed && (
-                  <button
-                    type="button"
-                    onClick={() => void persistGameResult(pendingGameResult)}
-                    disabled={isSavingResult}
-                    className="mt-2 inline-flex min-h-11 items-center justify-center rounded-lg bg-amber-700 px-3 py-2 font-semibold text-white [@media(hover:hover)_and_(pointer:fine)]:hover:bg-amber-800 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {isSavingResult ? 'Saving…' : 'Retry saving game result'}
-                  </button>
-                )}
-              </div>
-            )}
-            <div className="flex gap-2 justify-center">
-              <button
-                onClick={() => guard.requestLeave(playAgain)}
-                disabled={isSavingResult || Boolean(pendingGameResult)}
-                className="flex-1 py-2 px-3 rounded-xl bg-action text-white font-bold transition-colors duration-200 flex items-center justify-center gap-1.5 text-xs sm:text-sm"
-              >
-                <RotateCcw className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                Play Again
-              </button>
-              <button
-                onClick={resetGame}
-                disabled={isSavingResult || Boolean(pendingGameResult)}
-                className="flex-1 py-2 px-3 rounded-xl bg-cream-100 dark:bg-brown-700 text-brown-700 dark:text-brown-100 font-bold [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-600 transition-colors flex items-center justify-center gap-1.5 text-xs sm:text-sm"
-              >
-                <Settings2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                Settings
-              </button>
-            </div>
-
-            {/* Back to Games */}
-            {isResultNavigationBlocked ? (
-              <button
-                type="button"
-                disabled
-                className="inline-block cursor-not-allowed text-xs font-medium text-coral-700 opacity-60 sm:text-sm"
-              >
-                {gameReturn.label}
-              </button>
-            ) : (
-              <Link
-                to={gameReturn.to}
-                replace
-                className="inline-block text-coral-700 [@media(hover:hover)_and_(pointer:fine)]:hover:underline font-medium text-xs sm:text-sm"
-              >
-                {gameReturn.label}
-              </Link>
-            )}
-          </div>
-        )}
-      </main>
-
-      {/* Upgrade Prompt Modal */}
-      {showUpgradePrompt && !startStatus.error && !startStatus.pending && (
-        <UpgradePrompt
-          feature="game"
-          onClose={() => setShowUpgradePrompt(false)}
-          usageCount={getCount('game')}
-          usageLimit={getLimit('game')}
-        />
+              </ul>
+            </>
+          )} />
       )}
+
+      {stage === 'playing' && (
+        <main className={`listen-round mx-auto w-full px-4 ${WIDE}`}>
+          <p role="status" className="sr-only">{shown && `${text}. ${pair ? 'A pair.' : mixed ? 'Not a pair.' : ''}`}</p>
+          {shown?.side === 'chamorro' || pair
+            ? <WordPanel steady word={shown!.word.chamorro} line={sound.silent ? 'No sound. Tap again, or read it out loud.' : pair ? `Bunitu! ${shown!.word.english}` : 'Tap to hear it'} sound={sound} onHear={() => void say(shown!.word.chamorro)} />
+            : <p className={`listen-word flex ${STEADY} items-center justify-center rounded-3xl bg-teal-100 p-4 text-center font-semibold dark:bg-teal-900/50 ${text && text.length < 40 ? 'text-2xl lg:text-4xl' : 'text-lg lg:text-2xl'}`}>{text ?? 'Tap a card. Then find the card that goes with it.'}</p>}
+          <ul className="pairs-board" aria-label="Cards" style={{ '--across': across, '--pairs': pairs } as React.CSSProperties}>
+            {tiles.map(({ word, side }, at) => {
+              const matched = found.includes(word);
+              const open = matched || up.includes(at);
+              return (
+                <li key={at} className="min-h-0 min-w-0">
+                  <button type="button" onClick={() => tap(at)} aria-label={open ? `${word[side]}${matched ? ', found' : ''}` : `Card ${at + 1}, face down`}
+                    className={`pairs-card selectable relative flex h-full w-full items-center justify-center overflow-hidden rounded-2xl border-2 p-1 text-center short:py-0 ${matched ? 'border-emerald-600 bg-emerald-50 dark:border-emerald-400 dark:bg-emerald-950' : open ? 'border-teal-700 bg-surface dark:border-teal-300' : 'border-transparent bg-action'}`}>
+                    {open
+                      ? <span lang={side === 'chamorro' ? 'ch' : undefined} className={`line-clamp-3 max-w-full break-words leading-tight short:!text-sm short:!leading-[1.2] ${side === 'chamorro' ? 'font-chamorro font-semibold' : 'font-medium'} ${pairs === 4 && word[side].length < 20 ? 'text-lg lg:text-xl' : 'text-[clamp(.8125rem,3.6vw,1.125rem)]'}`}>{word[side]}</span>
+                      : <BrandMark tone="inverse" className="absolute inset-1/4 m-auto h-1/2 max-h-16 w-1/2" />}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="listen-next">
+            {allFound
+              ? <Button ref={finishButton} size="large" onKeyDown={event => { if (event.repeat) event.preventDefault(); }} onClick={finish} className="min-h-14 w-full text-lg">Finish <ArrowRight className="h-6 w-6" aria-hidden="true" /></Button>
+              : <p className="flex min-h-14 items-center justify-center text-center text-base text-muted">{mixed && 'Not a pair. Tap another card.'}</p>}
+          </div>
+        </main>
+      )}
+
+      {stage === 'complete' && (
+        <GameEnd title={`${pairs} pairs found`} detail={<>{score} points<span className="block text-base text-muted">{turns} turns in {minutes(seconds)}</span></>} petals={petalsFor(pairs, turns)}
+          words={found} run={run} onAgain={() => void start()}>
+          <button type="button" disabled={run.unresolved} onClick={() => setStage('setup')} className={secondAction}>Choose other words</button>
+        </GameEnd>
+      )}
+      {run.limitReached && <UpgradePrompt feature="game" onClose={run.closeLimit} />}
     </GamePage>
   );
 }

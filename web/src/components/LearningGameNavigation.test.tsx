@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider, useMutation } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryMatch } from './MemoryMatch';
@@ -23,8 +24,9 @@ vi.mock('../hooks/useFlashcardsQuery', () => ({
 }));
 
 vi.mock('../hooks/useGamesQuery', () => ({
-  useSaveGameResult: () => ({ mutateAsync: mocks.saveGameResult }),
+  useSaveGameResult: () => useMutation({ mutationFn: mocks.saveGameResult }),
 }));
+vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: vi.fn().mockResolvedValue(undefined), speakRecorded: vi.fn().mockResolvedValue(undefined), openPlayer: vi.fn(), stop: vi.fn(), preload: vi.fn(), isSpeaking: false, speechError: null }) }));
 
 vi.mock('../hooks/useSubscription', () => ({
   useSubscription: () => ({
@@ -140,22 +142,22 @@ function renderGame(testCase: LaunchCase) {
     initialEntries: ['/prior', testCase.path],
     initialIndex: 1,
   });
-  render(<RouterProvider router={router} />);
+  render(<QueryClientProvider client={new QueryClient()}><RouterProvider router={router} /></QueryClientProvider>);
   return router;
 }
 
 async function startGame() {
   await act(async () => {
-    const start = screen.queryByRole('button', { name: 'Start Game' });
+    const start = screen.queryByRole('button', { name: 'Play' });
     if (start) fireEvent.click(start);
-    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(0);
   });
 }
 
 async function makeGameInProgress(game: LaunchCase['game']) {
   await startGame();
   if (game === 'memory') {
-    const cards = screen.getAllByRole('button', { name: 'Reveal memory card' });
+    const cards = screen.getAllByRole('button', { name: /face down/ });
     fireEvent.click(cards[0]);
     fireEvent.click(cards[1]);
   }
@@ -163,24 +165,23 @@ async function makeGameInProgress(game: LaunchCase['game']) {
 
 async function advanceGameToCompletion(game: LaunchCase['game']) {
   if (game === 'memory') {
-    for (let pair = 0; pair < 4; pair += 1) {
-      const cards = screen.getAllByRole('button', { name: 'Reveal memory card' });
-      fireEvent.click(cards[0]);
-      fireEvent.click(cards[1]);
-      await act(async () => {
-        vi.advanceTimersByTime(600);
-      });
+    const cards = () => within(screen.getByRole('list', { name: 'Cards' })).getAllByRole('button');
+    const isFound = (at: number) => /, found$/.test(cards()[at].getAttribute('aria-label')!);
+    for (let first = 0; first < 8; first += 1) {
+      for (let second = first + 1; second < 8 && !isFound(first); second += 1) {
+        if (isFound(second)) continue;
+        fireEvent.click(cards()[first]);
+        fireEvent.click(cards()[second]);
+      }
     }
-    return;
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+  } else {
+    for (let word = 0; word < 5; word += 1) {
+      fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+      fireEvent.click(screen.getByRole('button', { name: word === 4 ? 'Finish' : 'Next word' }));
+    }
   }
-
-  for (let word = 0; word < 5; word += 1) {
-    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: word === 4 ? 'See results' : 'Next word' }));
-      await Promise.resolve();
-    });
-  }
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
 }
 
 async function completeGame(game: LaunchCase['game']) {
@@ -208,13 +209,14 @@ describe('contextual learning game navigation', () => {
       renderGame(testCase);
       await makeGameInProgress(testCase.game);
 
-      fireEvent.click(screen.getByRole('button', { name: testCase.label }));
+      fireEvent.click(screen.getByLabelText(testCase.label));
       expect(screen.getByRole('dialog')).toHaveTextContent('Leave this round?');
       fireEvent.click(screen.getByRole('button', { name: 'Keep playing' }));
       expect(screen.getByTestId('current-location')).toHaveTextContent(testCase.path);
 
-      fireEvent.click(screen.getByRole('button', { name: testCase.label }));
+      fireEvent.click(screen.getByLabelText(testCase.label));
       fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
       expect(screen.getByTestId('current-location')).toHaveTextContent(testCase.destination);
     },
   );
@@ -225,10 +227,8 @@ describe('contextual learning game navigation', () => {
       renderGame(testCase);
       await completeGame(testCase.game);
 
-      expect(screen.getByRole('link', { name: testCase.label })).toHaveAttribute(
-        'href',
-        testCase.destination,
-      );
+      const links = screen.getAllByRole('link', { name: testCase.source === 'games' ? 'More games' : testCase.label });
+      for (const link of links) expect(link).toHaveAttribute('href', testCase.destination);
     },
   );
 
@@ -245,14 +245,13 @@ describe('contextual learning game navigation', () => {
       expect(mocks.saveGameResult).toHaveBeenCalledOnce();
       const first = mocks.saveGameResult.mock.calls[0][0];
       const playedCount = testCase.game === 'memory' ? 4 : 5;
-      expect(first.concept_ids).toEqual(
-        getCuratedDeckConceptIds('greetings').slice(0, playedCount),
-      );
+      expect(new Set(first.concept_ids).size).toBe(playedCount);
+      expect(getCuratedDeckConceptIds('greetings')).toEqual(expect.arrayContaining(first.concept_ids));
       expect(first.client_attempt_id).toMatch(/^[0-9a-f-]{36}$/i);
 
       await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: 'Play Again' }));
-        await Promise.resolve();
+        fireEvent.click(screen.getByRole('button', { name: 'Play again' }));
+        await vi.advanceTimersByTimeAsync(0);
       });
       await advanceGameToCompletion(testCase.game);
 
@@ -278,48 +277,29 @@ describe('contextual learning game navigation', () => {
       await Promise.resolve();
     });
 
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Game result has not saved yet.',
-    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Your result hasn’t saved.');
     const firstPayload = mocks.saveGameResult.mock.calls[0][0];
-    expect(screen.getByRole('button', { name: 'Play Again' })).toBeDisabled();
-    const returnButtons = screen.getAllByRole('button', { name: testCase.label });
-    const headerBack = returnButtons.find((button) => !button.hasAttribute('disabled'));
-    const disabledCompletionBack = returnButtons.find((button) => button.hasAttribute('disabled'));
-    expect(headerBack).toBeDefined();
-    expect(disabledCompletionBack).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Play again' })).toBeDisabled();
 
-    fireEvent.click(headerBack!);
-    expect(screen.getByRole('dialog')).toHaveTextContent('Keep your result');
-    fireEvent.click(screen.getByRole('button', { name: 'Keep result' }));
-    expect(screen.getByTestId('current-location')).toHaveTextContent(testCase.path);
-
+    // Neither a link nor Back leaves the result behind.
+    for (const link of screen.getAllByRole('link', { name: testCase.label })) {
+      fireEvent.click(link);
+      expect(screen.getByRole('dialog')).toHaveTextContent('Keep your result');
+      fireEvent.click(screen.getByRole('button', { name: 'Keep result' }));
+      expect(screen.getByTestId('current-location')).toHaveTextContent(testCase.path);
+    }
     const beforeUnload = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(beforeUnload);
     expect(beforeUnload.defaultPrevented).toBe(true);
-
-    await act(async () => {
-      await router.navigate(-1);
-    });
+    await act(async () => { await router.navigate(-1); });
     expect(screen.getByTestId('current-location')).toHaveTextContent(testCase.path);
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Navigation paused. Game result has not saved yet.',
-    );
-    expect(screen.getByRole('button', { name: 'Retry saving game result' }))
-      .toBeInTheDocument();
-
     fireEvent.click(screen.getByRole('button', { name: 'Keep result' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Retry saving game result' }));
-    await act(async () => {
-      await Promise.resolve();
-    });
 
+    fireEvent.click(screen.getByRole('button', { name: 'Retry save' }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
     expect(mocks.saveGameResult).toHaveBeenCalledTimes(2);
     expect(mocks.saveGameResult.mock.calls[1][0]).toEqual(firstPayload);
-    await act(async () => {
-      await Promise.resolve();
-    });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Play Again' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Play again' })).toBeEnabled();
   });
 });

@@ -71,7 +71,6 @@ const PHRASES: Record<string, SpotName | ReactNode> = {
       <circle cx="48" cy="48" r="17" fill="#88D5D6" />
     </>
   ),
-  Hunggan: <><circle cx="48" cy="48" r="38" fill="#5F9A57" /><path d="M30 50 L43 63 L67 35" fill="none" stroke={PAPER} strokeWidth="9" /></>,
   'Buenas tåtdes': <><circle cx="48" cy="48" r="22" fill={GOLD} /><path d="M48 8 V16 M48 80 V88 M8 48 H16 M80 48 H88 M20 20 L25 25 M71 71 L76 76 M76 20 L71 25 M25 71 L20 76" fill="none" strokeWidth="5" /></>,
   'Buenas noches': (
     <>
@@ -80,7 +79,6 @@ const PHRASES: Record<string, SpotName | ReactNode> = {
       <path d="M70 26 h.1 M76 44 h.1 M24 32 h.1 M26 72 h.1" fill="none" stroke={PAPER} strokeWidth="5" />
     </>
   ),
-  "Åhe'": <><circle cx="48" cy="48" r="38" fill={CORAL} /><path d="M34 34 L62 62 M62 34 L34 62" fill="none" stroke={PAPER} strokeWidth="9" /></>,
 };
 
 const eyes = (y: number, apart = 8) => <><circle cx={48 - apart} cy={y} r="2.8" fill={INK} stroke="none" /><circle cx={48 + apart} cy={y} r="2.8" fill={INK} stroke="none" /></>;
@@ -113,9 +111,19 @@ const dots = (count: number) => (
 );
 const arrow = (turn: number) => <g transform={`rotate(${turn} 48 48)`}><path d="M10 36 H50 V16 L88 48 L50 80 V60 H10 Z" fill={TEAL} /></g>;
 
+/** A head that moves: up and down for yes, from side to side for no. A check mark or a cross would look like the answer to a game. */
+const head = (mouth: string, arrows: string) => (
+  <>
+    <g transform="translate(0 8)"><circle cx="48" cy="40" r="22" fill={SKIN} />{eyes(41)}<path d={mouth} fill="none" />{shortHair(HAIR)}</g>
+    <path d={arrows} fill="none" stroke={CORAL} strokeWidth="6" />
+  </>
+);
+
 /** By the meaning side, written exactly as the guided decks write it. A word nobody could draw is not here. */
 const MEANINGS: Record<string, SpotName | ReactNode> = {
   Family: 'family',
+  Yes: head('M40 49 Q48 56 56 49', 'M48 16 V4 M39 12 L48 4 L57 12 M48 80 V92 M39 84 L48 92 L57 84'),
+  No: head('M41 52 H55', 'M16 48 H4 M12 39 L4 48 L12 57 M80 48 H92 M84 39 L92 48 L84 57'),
   'Mother / Mom': person({ top: CORAL, behind: <path d="M24 38 C20 8 76 8 72 38 C74 54 78 62 72 70 H24 C18 62 22 54 24 38 Z" fill={HAIR} />, hair: <path d="M26 38 C26 22 38 16 50 17 C64 18 70 28 70 38 C60 36 54 32 50 25 C44 33 36 37 26 38 Z" fill={HAIR} />, more: flower(70, 27) }),
   'Father / Dad': person({ top: TEAL, hair: shortHair(HAIR), more: <path d="M38 48 C42 44 46 45 48 47 C50 45 54 44 58 48 C54 50 50 50 48 49 C46 50 42 50 38 48 Z" fill={HAIR} /> }),
   'Son / Boy / Male': person({ top: GOLD, hair: <path d="M26 36 C24 16 40 12 48 14 L52 8 L55 15 C68 17 72 28 70 36 C62 32 58 28 54 26 L50 31 L46 25 C40 31 34 34 26 36 Z" fill={HAIR} /> }),

@@ -5,9 +5,29 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const asked: string[] = [];
 let sendList: (response: Response) => void;
 
+/** A player that loads at once, or can't load anything. */
+class Player {
+  static last: Player;
+  src: string;
+  onloadeddata: (() => void) | null = null;
+  duration = 1;
+  static broken = false;
+  static played: string[] = [];
+  error: { code: number } | null = null;
+  onerror: (() => void) | null = null;
+  constructor(url = '') { this.src = url; Player.last = this; }
+  load() { queueMicrotask(() => { if (!Player.broken) this.onloadeddata?.(); else { this.error = { code: 4 }; this.onerror?.(); } }); }
+  pause() { /* nothing to pause */ }
+  removeAttribute() { /* no source */ }
+  play() { Player.played.push(this.src); return Promise.resolve(); }
+}
+
 beforeEach(() => {
   vi.resetModules();
   asked.length = 0;
+  Player.broken = false;
+  Player.played = [];
+  vi.stubGlobal('Audio', Player);
   vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
     if (url.includes('/api/tts')) {
       asked.push((init!.body as URLSearchParams).get('text')!);
@@ -48,17 +68,6 @@ it('asks for nothing ahead of time when the list never arrives', async () => {
 });
 
 it('keeps a clip that was paid for when the word before it reports a late error', async () => {
-  class Player {
-    static last: Player;
-    error: { code: number } | null = null;
-    onerror: (() => void) | null = null;
-    constructor() { Player.last = this; }
-    load() { /* nothing to load */ }
-    pause() { /* nothing to pause */ }
-    removeAttribute() { /* no source */ }
-    play() { return Promise.resolve(); }
-  }
-  vi.stubGlobal('Audio', Player);
   URL.revokeObjectURL = () => undefined;
   const { view, ready } = await tapEarly('gapotulu');
   await act(async () => { sendList(Response.json({ words: {} })); await ready; });
@@ -66,6 +75,28 @@ it('keeps a clip that was paid for when the word before it reports a late error'
   await act(async () => { await view.result.current.speak('gapotulu'); });
   act(() => Player.last.onerror?.());
   expect(view.result.current.isSpeaking).toBe(true);
+  await act(async () => { await view.result.current.speak('gapotulu'); });
+  expect(asked).toEqual(['gapotulu']);
+});
+
+it('plays only a recording for a word nobody asked to hear, and asks for a clip only in a tap on the word', async () => {
+  const { view } = await tapEarly();
+  const turnOver = (word: string) => act(async () => { await view.result.current.speakRecorded(word); });
+
+  await turnOver('katu'); // The list isn't there yet
+  await act(async () => { sendList(Response.json({ words: { katu: { file: 'katu.mp3' } } })); });
+  await turnOver('gapotulu'); // Not recorded
+  expect(Player.played).toEqual([]);
+  expect(view.result.current.speechError).toBeNull(); // So the word says "Tap to hear it"
+
+  await turnOver('katu');
+  expect(Player.played).toEqual([expect.stringContaining('/katu.mp3')]);
+  Player.broken = true;
+  await turnOver('katu');
+  expect(view.result.current.speechError).toBeTruthy();
+  expect(asked).toEqual([]);
+
+  Player.broken = false;
   await act(async () => { await view.result.current.speak('gapotulu'); });
   expect(asked).toEqual(['gapotulu']);
 });

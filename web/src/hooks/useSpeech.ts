@@ -672,10 +672,27 @@ export function useSpeech() {
   }, [claimPlayback, playFromStatic, playFromCache, speakGenerated, speakBrowser]);
 
   /**
+   * For a word that plays by itself, without anyone asking to hear it: its recording, or nothing. Every other
+   * voice can cost money, so that one waits for a tap on the word, which calls `speak`.
+   */
+  const speakRecorded = useCallback(async (text: string) => {
+    setSpeechError(null);
+    if (!getStaticAudioUrl(text)) {
+      stopForHandoff(); // The last word, as a new one would
+      void loadStaticAudioManifest(); // For the next word, when the list isn't there yet
+      return;
+    }
+    const isCurrent = claimPlayback();
+    const played = await playFromStatic(text, isCurrent);
+    if (isCurrent() && !played) setSpeechError('Pronunciation audio could not play.');
+  }, [claimPlayback, playFromStatic, stopForHandoff]);
+
+  /**
    * Stop any ongoing speech
    */
   const stop = useCallback(() => {
     stopForHandoff();
+    setSpeechError(null); // The trouble was with the last word
     console.log('🛑 Speech stopped');
   }, [stopForHandoff]);
 
@@ -726,6 +743,7 @@ export function useSpeech() {
 
   return {
     speak,
+    speakRecorded,
     speakFresh,  // Force refresh - clears cache and fetches new
     preload,
     openPlayer,
