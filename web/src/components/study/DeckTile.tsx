@@ -1,9 +1,11 @@
 import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
+import { DEFAULT_FLASHCARD_DECKS } from '../../data/defaultFlashcards';
+import type { GuidedDeck } from '../../data/guidedDecks';
 import { petalsFor } from '../../lib/deckRatings';
 import { Bloom } from '../day/DayScenes';
 import '../day/day.css';
-import { Spot, type SpotName } from '../SpotArt';
+import { Spot, topicSpot, type SpotName } from '../SpotArt';
 
 /** A deck that looks like one: the front card over the teal back of the next. */
 export function DeckTile({ to, spot, title, word, meta, done }: {
@@ -26,5 +28,14 @@ export function DeckTile({ to, spot, title, word, meta, done }: {
         </span>
       </Link>
     </li>
+  );
+}
+
+/** One of the decks that come with the site. */
+export function GuidedDeckTile({ deck: { topic, title, level }, remembered }: { deck: GuidedDeck; remembered?: number }) {
+  const { cards } = DEFAULT_FLASHCARD_DECKS[topic];
+  return (
+    <DeckTile to={`/flashcards/${topic}?type=curated`} spot={topicSpot(topic)} title={title} word={cards.find(card => card.front.length < 13)?.front} meta={[`${cards.length} cards`, level]}
+      done={remembered === undefined ? undefined : { remembered: Math.min(remembered, cards.length), total: cards.length }} />
   );
 }

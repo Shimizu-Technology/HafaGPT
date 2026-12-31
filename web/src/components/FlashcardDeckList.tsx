@@ -1,7 +1,7 @@
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useUser } from '@clerk/clerk-react';
-import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
+import { GUIDED_DECKS } from '../data/guidedDecks';
 import { useUserDecks } from '../hooks/useFlashcardsQuery';
 import { useRestorableViewParam } from '../hooks/useRestorableViewParam';
 import { useDueCards, useSRSummary } from '../hooks/useSpacedRepetition';
@@ -10,24 +10,12 @@ import { useVocabularyCategories, type VocabularyCategory } from '../hooks/useVo
 import { Button } from './Button';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
 import { PageLoading, PageNotice } from './PageState';
-import { DICTIONARY_SPOTS, topicSpot } from './SpotArt';
-import { DeckTile } from './study/DeckTile';
+import { DICTIONARY_SPOTS } from './SpotArt';
+import { DeckTile, GuidedDeckTile } from './study/DeckTile';
 import { SourceSwitch } from './study/SourceSwitch';
 
 const FLASHCARD_SOURCES = ['curated', 'dictionary'] as const;
 const SOURCE_NAMES = { curated: 'Guided decks', dictionary: 'Dictionary' };
-
-/** The decks that come with the site, in the order a beginner meets them. */
-const GUIDED: { topic: string; title: string; level: string }[] = [
-  { topic: 'greetings', title: 'Greetings & Basics', level: 'Beginner' },
-  { topic: 'family', title: 'Family Members', level: 'Beginner' },
-  { topic: 'numbers', title: 'Numbers 1-10', level: 'Beginner' },
-  { topic: 'colors', title: 'Colors', level: 'Beginner' },
-  { topic: 'food', title: 'Food & Cooking', level: 'Intermediate' },
-  { topic: 'body', title: 'Body Parts', level: 'Beginner' },
-  { topic: 'verbs', title: 'Common Verbs', level: 'Intermediate' },
-  { topic: 'phrases', title: 'Common Phrases', level: 'Beginner' },
-];
 
 const cardWords = (category: VocabularyCategory) => category.flashcard_count ?? category.word_count;
 
@@ -78,11 +66,7 @@ export function FlashcardDeckList() {
               ? categories.map(category => (
                 <DeckTile key={category.id} to={`/flashcards/${category.id}?type=dictionary`} spot={DICTIONARY_SPOTS[category.id] ?? 'dictionary'} title={category.title} meta={[`${cardWords(category).toLocaleString()} words`, ...(remembered(`dictionary:${category.id}`) ? [`${remembered(`dictionary:${category.id}`)} remembered`] : [])]} />
               ))
-              : GUIDED.map(({ topic, title, level }) => {
-                const { cards } = DEFAULT_FLASHCARD_DECKS[topic];
-                return <DeckTile key={topic} to={`/flashcards/${topic}?type=curated`} spot={topicSpot(topic)} title={title} word={cards.find(card => card.front.length < 13)?.front} meta={[`${cards.length} cards`, level]}
-                  done={progress?.[`curated:${topic}`] && { remembered: Math.min(remembered(`curated:${topic}`), cards.length), total: cards.length }} />;
-              })}
+              : GUIDED_DECKS.map(deck => <GuidedDeckTile key={deck.topic} deck={deck} remembered={progress?.[`curated:${deck.topic}`]?.remembered} />)}
           </ul>
         )}
       </main>
