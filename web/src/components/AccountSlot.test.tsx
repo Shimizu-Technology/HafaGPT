@@ -92,7 +92,7 @@ describe('app bar account slot', () => {
     const view = await renderBar();
     const loading = slotWidths();
     expect(loading.settings).toContain('w-11');
-    expect(loading.account).toContain('w-[5.5rem]');
+    expect(loading.account).toContain('w-24');
     expect(document.querySelector('[data-slot="settings"] a')).toBeNull();
 
     // Chunk failure: fallback replaces the control inside the same slot.

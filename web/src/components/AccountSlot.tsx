@@ -43,7 +43,7 @@ export function AccountSlot() {
     setAttempt(value => value + 1);
   };
   return (
-    <div data-slot="account" className="flex h-11 w-[5.5rem] flex-none items-center justify-end">
+    <div data-slot="account" className="flex h-11 w-24 flex-none items-center justify-end">
       <AccountMenuBoundary key={attempt} onRetry={retry}>
         <Suspense fallback={null}>
           <AccountMenu />

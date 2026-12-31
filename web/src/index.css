@@ -156,6 +156,9 @@
     padding: 0;
     overflow-x: hidden;
   }
+
+  /* The page scrolls here. Holding what's placed by position inside it stops hidden text from stretching the window below the page. */
+  #root { position: relative; }
 }
 
 @layer components {

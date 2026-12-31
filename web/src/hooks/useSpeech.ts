@@ -42,12 +42,12 @@ async function loadStaticAudioManifest(): Promise<void> {
           try {
             const fallback = await fetch('/audio_manifest.json', { signal: fallbackController.signal });
             if (fallback.ok) applyManifest(await fallback.json());
-          } finally { window.clearTimeout(fallbackTimeout); }
+          } finally { clearTimeout(fallbackTimeout); }
         } catch { /* Device/generated fallback remains available. */ }
       }
       // Retry on the next interaction after a short cooldown.
       manifestLoadedAt = Date.now() - 50000;
-    } finally { window.clearTimeout(timeout); manifestLoading = null; }
+    } finally { clearTimeout(timeout); manifestLoading = null; }
   })();
   return manifestLoading;
 }

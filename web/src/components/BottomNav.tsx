@@ -67,7 +67,7 @@ export function BottomNav() {
           <button type="button" onClick={toggleTheme} aria-label="Toggle theme" className="flex h-11 w-11 items-center justify-center rounded-xl text-brown-600 hover:bg-cream-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 dark:text-brown-100 dark:hover:bg-brown-900">
             {theme === 'light' ? <Moon className="h-5 w-5" aria-hidden="true" /> : <Sun className="h-5 w-5" aria-hidden="true" />}
           </button>
-          {wide ? <AccountSlot /> : <div data-slot="account" className="h-11 w-[5.5rem] flex-none" />}
+          {wide ? <AccountSlot /> : <div data-slot="account" className="h-11 w-24 flex-none" />}
         </div>
       </div>
     </div>

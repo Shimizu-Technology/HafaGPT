@@ -75,6 +75,19 @@ test('the app bar does not shift while the account control loads in', async ({ p
   expect(sign!.x + sign!.width).toBeLessThanOrEqual(slot[0] + slot[2] + 1);
 });
 
+test('Sign In keeps its size and place whatever font loads', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const sign = page.locator('[data-app-bar]').getByRole('button', { name: 'Sign In', exact: true });
+  await expect(sign).toBeVisible();
+  const before = await sign.boundingBox();
+  for (const font of ['monospace', 'Georgia, serif', 'Verdana, sans-serif']) {
+    await sign.evaluate((el, value) => { el.style.fontFamily = value; }, font);
+    expect(await sign.boundingBox()).toEqual(before);
+    expect(await sign.evaluate(el => el.scrollWidth <= el.clientWidth), `the words fit in ${font}`).toBe(true);
+  }
+});
+
 // Covers the chrome only (app bar plus one contextual row) and control reachability.
 // Starter position and the tutor heading hierarchy belong to PR C (WelcomeMessage).
 test('wide tutor chrome is the app bar plus one contextual row, with every control reachable', async ({ page }) => {

@@ -30,11 +30,16 @@ async function prepare(page: Page) {
   return speechRequests;
 }
 
-for (const path of ['/', '/vocabulary/animals', '/words/w1', '/stories/hafa-adai-maria']) {
+for (const path of [
+  '/', '/vocabulary', '/vocabulary/animals', '/words/w1', '/stories/hafa-adai-maria',
+  '/day/morning', '/day/morning/play', '/day/school', '/day/school/play', '/day/school/ready', '/day/dinner', '/day/bedtime', '/learn/greetings', '/learning/greetings', '/learning/family',
+]) {
   test(`${path}: a visitor's sound button uses the device voice when no recording plays`, async ({ page }) => {
     const speechRequests = await prepare(page);
     await page.goto(path);
-    const listen = page.getByRole('button', { name: /^(Hear it|Listen)\b/ }).filter({ visible: true }).first();
+    // The school note shows its sound button once a word in it is opened.
+    if (path === '/day/school') await page.locator('main article button').first().click();
+    const listen = page.getByRole('button', { name: /^(Hear it|Hear the word|Listen)\b/ }).filter({ visible: true }).first();
     await expect(listen).toBeEnabled();
     await listen.click();
     await expect.poll(() => page.evaluate(() => (window as unknown as { said: string[] }).said.length), { timeout: 15_000 }).toBeGreaterThan(0);
