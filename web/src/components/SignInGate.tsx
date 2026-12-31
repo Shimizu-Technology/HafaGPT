@@ -4,7 +4,6 @@ import { usePromoStatus } from '../hooks/useSubscription';
 import { gateChoiceFor } from '../lib/gateChoice';
 import { BrandMark } from './BrandMark';
 import { getTopic } from '../data/learningPath';
-import { RecordedSpeechOnly } from '../hooks/recordedSpeech';
 import { OPEN_LESSON_ID } from '../lib/openLesson';
 import { appRoutes } from '../lib/routes';
 import { GamesPreview } from './GatePreview';
@@ -116,13 +115,11 @@ export function SignInGate() {
         {catalogue && <GamesPreview />}
 
         {topic && (
-          <RecordedSpeechOnly.Provider value>
-            <section aria-labelledby="gate-phrases" className="mt-8">
-              <h2 id="gate-phrases" className="text-2xl font-bold tracking-tight">You’ll learn to say</h2>
-              <KeyPhrases topic={topic} />
-              <TTSDisclaimer variant="inline" className="mt-3" />
-            </section>
-          </RecordedSpeechOnly.Provider>
+          <section aria-labelledby="gate-phrases" className="mt-8">
+            <h2 id="gate-phrases" className="text-2xl font-bold tracking-tight">You’ll learn to say</h2>
+            <KeyPhrases topic={topic} />
+            <TTSDisclaimer variant="inline" className="mt-3" />
+          </section>
         )}
         {topic && (
           <p className="mt-6 text-base text-muted">

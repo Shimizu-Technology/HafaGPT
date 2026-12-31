@@ -13,7 +13,6 @@ import { LessonComplete } from './LessonComplete';
 import { XPToast } from './XPDisplay';
 import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
 import { LearnerProgress } from './LearnerProgress';
-import { RecordedSpeechOnly } from '../hooks/recordedSpeech';
 import { ContentTrustNote } from './ContentTrustNote';
 import { getLessonTrust } from '../data/contentTrust';
 import { getLearningGameReturn, readLearningGameContext } from '../lib/lessonPractice';
@@ -69,9 +68,7 @@ export function LessonPage() {
   const { topicId } = useParams<{ topicId: string }>();
   const { user } = useUser();
   return (
-    <RecordedSpeechOnly.Provider value={!user}>
-      <LessonPageSession key={`${user?.id ?? 'guest'}:${topicId}`} />
-    </RecordedSpeechOnly.Provider>
+    <LessonPageSession key={`${user?.id ?? 'guest'}:${topicId}`} />
   );
 }
 

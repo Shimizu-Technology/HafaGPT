@@ -12,7 +12,6 @@ import { useTopicActivityResults } from '../hooks/useActivityResults';
 import { withLearningContext } from '../lib/lessonPractice';
 import { appRoutes } from '../lib/routes';
 import { withTopicReturn } from '../lib/topicReturn';
-import { RecordedSpeechOnly } from '../hooks/recordedSpeech';
 import { isOpenLesson } from '../lib/openLesson';
 import { KeyPhrases } from './KeyPhrases';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
@@ -270,23 +269,21 @@ function PhrasePreview({ topic }: { topic: LearningTopic }) {
 function OpenTopic({ topic }: { topic: LearningTopic }) {
   const stories = (TOPIC_STORY_IDS[topic.id] ?? []).map(getStoryById);
   return (
-    <RecordedSpeechOnly.Provider value>
-      <LearnerPageShell>
-        <TopicHeader topic={topic} action="Start lesson" to={appRoutes.lesson(topic.id)} guest />
-        <main className={`mx-auto grid gap-10 px-4 py-6 sm:py-8 lg:grid-cols-2 lg:gap-16 ${WIDE}`}>
-          <PhrasePreview topic={topic} />
-          <section aria-labelledby="practice-heading">
-            <h2 id="practice-heading" className={heading}>Practice another way</h2>
-            <ul className="mt-1">
-              {stories.map(story => story && <TopicLink key={story.id} spot="stories" title={story.titleEnglish} description={accessNote(true)} to={withTopicReturn(appRoutes.story(story.id), topic.id)} />)}
-              <TopicLink spot="cards" title="Flashcards" description={accessNote()} to={withTopicReturn(appRoutes.flashcards(topic.flashcardCategory), topic.id)} />
-              <TopicLink spot="quiz" title="Topic quiz" description={accessNote()} to={withTopicReturn(appRoutes.quiz(topic.quizCategory), topic.id)} />
-              <TopicLink spot="speech" title="Ask the tutor" description={accessNote()} to={appRoutes.chat({ topicId: topic.id, returnTo: appRoutes.topic(topic.id) })} />
-            </ul>
-          </section>
-        </main>
-      </LearnerPageShell>
-    </RecordedSpeechOnly.Provider>
+    <LearnerPageShell>
+      <TopicHeader topic={topic} action="Start lesson" to={appRoutes.lesson(topic.id)} guest />
+      <main className={`mx-auto grid gap-10 px-4 py-6 sm:py-8 lg:grid-cols-2 lg:gap-16 ${WIDE}`}>
+        <PhrasePreview topic={topic} />
+        <section aria-labelledby="practice-heading">
+          <h2 id="practice-heading" className={heading}>Practice another way</h2>
+          <ul className="mt-1">
+            {stories.map(story => story && <TopicLink key={story.id} spot="stories" title={story.titleEnglish} description={accessNote(true)} to={withTopicReturn(appRoutes.story(story.id), topic.id)} />)}
+            <TopicLink spot="cards" title="Flashcards" description={accessNote()} to={withTopicReturn(appRoutes.flashcards(topic.flashcardCategory), topic.id)} />
+            <TopicLink spot="quiz" title="Topic quiz" description={accessNote()} to={withTopicReturn(appRoutes.quiz(topic.quizCategory), topic.id)} />
+            <TopicLink spot="speech" title="Ask the tutor" description={accessNote()} to={appRoutes.chat({ topicId: topic.id, returnTo: appRoutes.topic(topic.id) })} />
+          </ul>
+        </section>
+      </main>
+    </LearnerPageShell>
   );
 }
 
