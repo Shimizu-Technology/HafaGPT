@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { BookOpen } from 'lucide-react';
 import { CORAL, CORAL_DEEP, CREAM, INK, LEAF, LEAF_DEEP, SAND, SKIN, SKIN_LIGHT, TEAL, TEAL_DEEP, TEAL_MID, WOOD, YELLOW } from '../art/colors';
 import { Head, Hibiscus, PalmTree, Steam, type Hair } from '../art/parts';
 
@@ -289,10 +290,14 @@ const SCENES: Record<string, Scene> = {
   },
 };
 
-/** The whole drawing, for a list. It fills whatever shape it is given. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const hasDrawing = (id: string) => id in SCENES;
+
+/** The whole drawing, for a list. It fills whatever shape it is given. A story without one gets a plain tile, so the rows stay in line. */
 export function StoryPicture({ id, className = '' }: { id: string; className?: string }) {
   const scene = SCENES[id];
-  return scene ? <svg viewBox="0 0 400 200" preserveAspectRatio={`${scene.keep}YMid slice`} aria-hidden="true" focusable="false" className={`story-art ${className}`}>{scene.art()}</svg> : null;
+  if (!scene) return <span aria-hidden="true" className={`grid aspect-[2/1] place-items-center bg-surface-subtle text-muted ${className}`}><BookOpen className="h-8 w-8" /></span>;
+  return <svg viewBox="0 0 400 200" preserveAspectRatio={`${scene.keep}YMid slice`} aria-hidden="true" focusable="false" className={`story-art ${className}`}>{scene.art()}</svg>;
 }
 
 const move = (x: number, y: number, width: number) => `scale(${400 / width}) translate(${-x / 4}%, ${-y / 2}%)`;

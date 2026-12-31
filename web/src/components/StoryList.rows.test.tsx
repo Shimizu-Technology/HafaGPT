@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { getAllStories } from '../data/storyData';
 import { StoryList } from './StoryList';
+import { hasDrawing, StoryPicture } from './story/StoryScenes';
 
 vi.mock('../hooks/useStoryQuery', () => ({
   useAvailableStories: () => ({ data: undefined, isLoading: false }),
@@ -21,7 +22,14 @@ describe('story list rows', () => {
       expect(link).toHaveTextContent(story.title);
       expect(link).toHaveTextContent(story.titleEnglish);
       expect(link).toHaveTextContent(`${story.paragraphs.length} pages, about ${story.readingTime} minutes`);
-      expect(link.querySelector('svg[aria-hidden]')).not.toBeNull();
+      expect(link.querySelector('.story-art')).not.toBeNull();
     });
+  });
+
+  it('keeps the rows in line when a story has no drawing', () => {
+    render(<StoryPicture id="no-drawing-yet" className="w-28" />);
+    expect(hasDrawing('no-drawing-yet')).toBe(false);
+    expect(document.querySelector('.w-28 svg')).not.toBeNull();
+    expect(document.querySelector('.story-art')).toBeNull();
   });
 });

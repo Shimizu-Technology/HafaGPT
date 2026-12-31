@@ -10,7 +10,7 @@ import { LearnerProgress } from '../LearnerProgress';
 import { mainAction, secondAction, thirdAction } from '../study/DeckFinished';
 import { QuestionPanel } from '../study/QuestionPanel';
 import { QuizScore } from '../study/QuizScore';
-import { StoryPicture } from './StoryScenes';
+import { hasDrawing, StoryPicture } from './StoryScenes';
 
 const asQuiz = ({ id, question, options, correctAnswer, explanation }: ComprehensionQuestion): QuizQuestion =>
   ({ id, type: 'multiple_choice', question, options, correctAnswer: options[correctAnswer], explanation });
@@ -65,7 +65,7 @@ export function StoryQuestions({ story, onStory, onReadAgain, backTo, backLabel 
           answer={answer} verdict={!checked ? null : answer === question.correctAnswer ? 'correct' : 'incorrect'}
           onAnswer={setAnswer} onCheck={() => { setSaid([...said, answer]); setChecked(true); }}
           next={{ label: at === questions.length - 1 ? 'See results' : 'Next question', go: next }}
-          above={<StoryPicture id={story.id} className="mb-6 h-36 w-72 rounded-2xl max-lg:hidden" />}
+          above={hasDrawing(story.id) && <StoryPicture id={story.id} className="mb-6 h-36 w-72 rounded-2xl max-lg:hidden" />}
           notes={<>
             <p>Ask a grown-up to read this with you if the sound does not play.</p>
             <ContentTrustDetails trust={STORY_CONTENT_TRUST} />

@@ -7,7 +7,7 @@ import { ContentTrustDetails } from '../ContentTrustNote';
 import { PronunciationButton } from '../PronunciationButton';
 import { VoiceNote } from '../study/VoiceNote';
 import { StoryPage } from './StoryPage';
-import { StoryScene } from './StoryScenes';
+import { hasDrawing, StoryScene } from './StoryScenes';
 
 /** The comma, full stop or closing quote a stretch of text starts with. */
 const marksAfter = (text: string) => text.match(/^[^\s\p{L}]+/u)?.[0] ?? '';
@@ -58,7 +58,7 @@ export function StoryReader({ story, page, onPage, onQuestions, backTo, backLabe
     <StoryPage
       title={story.title} subtitle={story.titleEnglish} backTo={backTo} backLabel={backLabel}
       page={page} pages={story.paragraphs.length} onPage={next => { setWord(null); onPage(next); }}
-      picture={<StoryScene id={story.id} page={page} className="-mx-4 flex-none sm:mx-0 sm:mt-5 sm:rounded-3xl lg:mt-0 lg:self-start short:!hidden [grid-area:picture]" />}
+      picture={hasDrawing(story.id) && <StoryScene id={story.id} page={page} className="-mx-4 flex-none sm:mx-0 sm:mt-5 sm:rounded-3xl lg:mt-0 lg:self-start short:!hidden [grid-area:picture]" />}
       chamorro={paragraph.chamorro} words={words} english={paragraph.english}
       // With very large text the bar at the bottom is off the screen, so the meaning comes up under the words.
       near={word && <div ref={near} key={word.chamorro} className="mt-3 hidden bigtext:block"><Meaning word={word} /></div>}
