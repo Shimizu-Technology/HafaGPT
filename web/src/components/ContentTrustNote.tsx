@@ -23,6 +23,41 @@ function TrustIcon({ level }: { level: ContentTrust['level'] }) {
   return <BookOpenCheck className="h-4 w-4" aria-hidden="true" />;
 }
 
+/** Where the content comes from and who has checked it. */
+export function ContentTrustDetails({ trust }: { trust: ContentTrust }) {
+  return (
+    <>
+      <p className="leading-relaxed">{plainSourceText(trust.summary)}</p>
+      <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+        {trust.region && <div><dt className="font-bold">Where it is used</dt><dd className="mt-0.5 text-muted">{plainSourceNote(trust.region)}</dd></div>}
+        {trust.orthography && <div><dt className="font-bold">Spelling</dt><dd className="mt-0.5 text-muted">{plainSourceNote(trust.orthography)}</dd></div>}
+        <div><dt className="font-bold">Checked by a fluent speaker</dt><dd className="mt-0.5 text-muted">{trust.independentlyReviewed ? 'Yes' : 'Not yet'}</dd></div>
+      </dl>
+      {trust.sources.length > 0 && (
+        <div className="mt-3">
+          <p className="font-bold">Sources</p>
+          <ul className="mt-1.5 space-y-1.5">
+            {trust.sources.map((source) => (
+              <li key={`${source.name}-${source.url ?? 'local'}`}>
+                {source.url ? (
+                  <a className="inline-flex items-center gap-1 font-semibold underline decoration-current/40 underline-offset-2 hover:decoration-current" href={source.url} target="_blank" rel="noopener noreferrer">
+                    {plainSourceName(source.name)}<ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                ) : plainSourceName(source.name)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {trust.notes && trust.notes.length > 0 && (
+        <ul className="mt-3 list-disc space-y-1 pl-4">
+          {trust.notes.map((note) => <li key={note}>{plainSourceText(note)}</li>)}
+        </ul>
+      )}
+    </>
+  );
+}
+
 /** Show a compact trust label with optional source, region, and review details. */
 export function ContentTrustNote({ trust, className = '', compact = false }: ContentTrustNoteProps) {
   const [expanded, setExpanded] = useState(false);
@@ -48,33 +83,7 @@ export function ContentTrustNote({ trust, className = '', compact = false }: Con
 
       {expanded && (
         <div id={detailId} className="border-l border-current/25 pl-4 py-2 text-base">
-          <p className="leading-relaxed">{plainSourceText(trust.summary)}</p>
-          <dl className="mt-3 grid gap-3 sm:grid-cols-2">
-            {trust.region && <div><dt className="font-bold">Where it is used</dt><dd className="mt-0.5 text-muted">{plainSourceNote(trust.region)}</dd></div>}
-            {trust.orthography && <div><dt className="font-bold">Spelling</dt><dd className="mt-0.5 text-muted">{plainSourceNote(trust.orthography)}</dd></div>}
-            <div><dt className="font-bold">Checked by a fluent speaker</dt><dd className="mt-0.5 text-muted">{trust.independentlyReviewed ? 'Yes' : 'Not yet'}</dd></div>
-          </dl>
-          {trust.sources.length > 0 && (
-            <div className="mt-3">
-              <p className="font-bold">Sources</p>
-              <ul className="mt-1.5 space-y-1.5">
-                {trust.sources.map((source) => (
-                  <li key={`${source.name}-${source.url ?? 'local'}`}>
-                    {source.url ? (
-                      <a className="inline-flex items-center gap-1 font-semibold underline decoration-current/40 underline-offset-2 hover:decoration-current" href={source.url} target="_blank" rel="noopener noreferrer">
-                        {plainSourceName(source.name)}<ExternalLink className="h-3 w-3" aria-hidden="true" />
-                      </a>
-                    ) : plainSourceName(source.name)}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {trust.notes && trust.notes.length > 0 && (
-            <ul className="mt-3 list-disc space-y-1 pl-4">
-              {trust.notes.map((note) => <li key={note}>{plainSourceText(note)}</li>)}
-            </ul>
-          )}
+          <ContentTrustDetails trust={trust} />
         </div>
       )}
     </aside>

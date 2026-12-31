@@ -180,7 +180,7 @@ describe('practice entry pages', () => {
   it('restores the selected story source from the URL', () => {
     renderPage(<StoryList />, '/stories?source=lengguahita#sources');
 
-    expect(screen.getByRole('button', { name: 'External source' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Lengguahi-ta' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -192,7 +192,7 @@ describe('practice entry pages', () => {
   it('removes an empty story source while preserving unrelated URL state', async () => {
     renderPage(<StoryList />, '/stories?source=&keep=yes#sources');
 
-    expect(screen.getByRole('button', { name: /Curated/ })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Our stories' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );

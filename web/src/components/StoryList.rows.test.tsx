@@ -1,7 +1,9 @@
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
+import { getAllStories } from '../data/storyData';
 import { StoryList } from './StoryList';
+import { hasDrawing, StoryPicture } from './story/StoryScenes';
 
 vi.mock('../hooks/useStoryQuery', () => ({
   useAvailableStories: () => ({ data: undefined, isLoading: false }),
@@ -9,16 +11,27 @@ vi.mock('../hooks/useStoryQuery', () => ({
 vi.mock('../hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }) }));
 
 describe('story list rows', () => {
-  it('shows each story as a text row with its details on one meta line and no tile', () => {
-    const { container } = render(<MemoryRouter><StoryList /></MemoryRouter>);
+  it('shows every story with its drawing, both titles and how long it is', () => {
+    render(<MemoryRouter><StoryList /></MemoryRouter>);
     const rows = screen.getAllByRole('listitem');
-    expect(rows.length).toBeGreaterThan(0);
-    const link = within(rows[0]).getByRole('link');
-    expect(link.getAttribute('href')).toMatch(/^\/stories\//);
-    expect(link).toHaveTextContent(/(beginner|intermediate|advanced) · \d+ min · \d+ words · \d+ questions/);
-    expect(link.querySelector('svg')).toBeNull();
-    expect(container.querySelector('.h-12.w-12')).toBeNull();
-    const meta = Array.from(link.querySelectorAll('span')).find((span) => span.textContent?.includes(' min · '));
-    expect(meta).toHaveClass('text-sm');
+    const stories = getAllStories();
+    expect(rows).toHaveLength(stories.length);
+    stories.forEach((story, index) => {
+      const link = within(rows[index]).getByRole('link');
+      expect(link).toHaveAttribute('href', `/stories/${story.id}`);
+      expect(link).toHaveTextContent(story.title);
+      expect(link).toHaveTextContent(story.titleEnglish);
+      expect(link).toHaveTextContent(story.description);
+      expect(link).toHaveTextContent(`${story.paragraphs.length} pages, about ${story.readingTime} minutes`);
+      expect(link.querySelectorAll('.story-art')).toHaveLength(story.id === 'i-taotaomona' ? 0 : 1);
+      expect(link.querySelector('svg')).not.toBeNull();
+    });
+  });
+
+  it('keeps the rows in line when a story has no drawing', () => {
+    render(<StoryPicture id="no-drawing-yet" className="w-28" />);
+    expect(hasDrawing('no-drawing-yet')).toBe(false);
+    expect(document.querySelector('.w-28 svg')).not.toBeNull();
+    expect(document.querySelector('.story-art')).toBeNull();
   });
 });

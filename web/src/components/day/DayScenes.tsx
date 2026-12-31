@@ -1,89 +1,15 @@
 import type { ReactNode } from 'react';
 import { CLOSE_UP, DAY_STARS, type MomentId, type SceneId } from '../../data/day';
+import { INK, SKIN, SKIN_LIGHT, CORAL, CORAL_DEEP, CREAM, SAND, TEAL, TEAL_MID, TEAL_DEEP, YELLOW, LEAF, LEAF_DEEP, WOOD, PETAL } from '../art/colors';
+import { Head, Hibiscus, PalmTree, Steam } from '../art/parts';
 
 /* One village street, drawn four times. Flat shapes, no outlines, one palette.
    Everything sits in a 400 x 330 frame with the horizon at 205 and the ground at
    262, so the four scenes join into one picture. The people are invented. */
 
-const INK = '#2A1F1A';
-const SKIN = '#C08257';
-const SKIN_LIGHT = '#CF9468';
-const CORAL = '#D8574A';
-const CORAL_DEEP = '#96302E';
-const CREAM = '#FFF8F0';
-const SAND = '#F5E6D3';
-const TEAL = '#5DAFB0';
-const TEAL_MID = '#4A8E8F';
-const TEAL_DEEP = '#304E4F';
-const YELLOW = '#F5C443';
-const LEAF = '#5F9A6B';
-const LEAF_DEEP = '#3F7A5A';
-const WOOD = '#8F6242';
-
-/** Same five petals as BrandMark. */
-const PETAL = 'M0 0 C -8.5 -2.5 -12.5 -10.5 -8.5 -15.5 C -6.5 -18 -3.5 -17 -2 -18.6 C -0.6 -20 1.8 -19.6 3.2 -18.2 C 5 -16.6 8.4 -17.4 9.6 -14.2 C 11.6 -9 7.6 -2.6 0 0 Z';
-
-function Hibiscus({ x, y, scale = 1, fill = CORAL }: { x: number; y: number; scale?: number; fill?: string }) {
-  return (
-    <g transform={`translate(${x} ${y}) scale(${scale})`}>
-      {[0, 72, 144, 216, 288].map(angle => <path key={angle} d={PETAL} fill={fill} transform={`rotate(${angle})`} />)}
-      <circle r="3.4" fill={CORAL_DEEP} />
-      <path d="M0 0 L 11 -13" stroke={YELLOW} strokeWidth="2" strokeLinecap="round" />
-    </g>
-  );
-}
-
-type Hair = 'short' | 'kid' | 'pigtails' | 'long' | 'bun';
-
-function Head({ x, y, r = 20, skin = SKIN, hair, hairColor = INK, asleep = false, tilt = 0 }: {
-  x: number; y: number; r?: number; skin?: string; hair: Hair; hairColor?: string; asleep?: boolean; tilt?: number;
-}) {
-  return (
-    <g transform={`translate(${x} ${y}) rotate(${tilt}) scale(${r / 20})`}>
-      {hair === 'long' && <path d="M-22 -2 C-24 -30 24 -30 22 -2 C23 12 25 24 20 32 L-20 32 C-25 24 -23 12 -22 -2 Z" fill={hairColor} />}
-      {hair === 'pigtails' && <><ellipse cx="-24" cy="4" rx="8" ry="11" fill={hairColor} /><ellipse cx="24" cy="4" rx="8" ry="11" fill={hairColor} /></>}
-      {hair === 'bun' && <circle cx="0" cy="-23" r="8.5" fill={hairColor} />}
-      <circle cx="-19" cy="2" r="4.5" fill={skin} /><circle cx="19" cy="2" r="4.5" fill={skin} />
-      <path d="M-19 -2 C-19 -26 19 -26 19 -2 C19 13 9 20 0 20 C-9 20 -19 13 -19 -2 Z" fill={skin} />
-      <path d={hair === 'long' || hair === 'bun'
-        ? 'M-20.5 0 C-22 -28 22 -28 20.5 0 C16 -5 9 -13 2 -14 C-5 -11 -15 -7 -20.5 0 Z'
-        : 'M-20 -1 C-22 -27 22 -27 20 -1 C18 -7 14 -10 8 -10 C2 -8 -6 -9 -12 -11 C-16 -9 -18 -6 -20 -1 Z'} fill={hairColor} />
-      {hair === 'kid' && <path d="M-3 -19 C-4 -25 1 -27 4 -26 C2 -24 4 -21 5 -19 Z" fill={hairColor} />}
-      {asleep ? (
-        <path d="M-10.5 3 Q-7.5 6 -4.5 3 M4.5 3 Q7.5 6 10.5 3" fill="none" stroke={INK} strokeWidth="1.8" strokeLinecap="round" />
-      ) : (
-        <><circle cx="-7.5" cy="2.5" r="2" fill={INK} /><circle cx="7.5" cy="2.5" r="2" fill={INK} /></>
-      )}
-      <circle cx="-11.5" cy="8" r="3.2" fill={CORAL} opacity=".35" /><circle cx="11.5" cy="8" r="3.2" fill={CORAL} opacity=".35" />
-      <path d={asleep ? 'M-3 10.5 Q0 12.5 3 10.5' : 'M-5 9 Q0 14.5 5 9'} fill="none" stroke={INK} strokeWidth="1.8" strokeLinecap="round" />
-    </g>
-  );
-}
-
 /** Named group so a tap can move just that thing. */
 function Obj({ name, children }: { name: string; children: ReactNode }) {
   return <g data-obj={name} className="day-obj">{children}</g>;
-}
-
-function Steam({ x, y }: { x: number; y: number }) {
-  return <path className="day-steam" d={`M${x} ${y} q-5 -6 0 -12 q5 -6 0 -12 M${x + 11} ${y} q-5 -6 0 -11 q5 -5 0 -10`} fill="none" stroke={CREAM} strokeWidth="2.6" strokeLinecap="round" opacity=".85" />;
-}
-
-function PalmTree({ x, y, base, scale = 1, nuts = false, dark = false }: { x: number; y: number; base: [number, number]; scale?: number; nuts?: boolean; dark?: boolean }) {
-  const [bx, by] = base;
-  const w = 7 * scale;
-  const fronds = [-176, -146, -112, -72, -38, -8, 18, 162];
-  return (
-    <g>
-      <path d={`M${bx - w} ${by} Q${bx + 2} ${(by + y) / 2} ${x - w * .5} ${y} L${x + w * .5} ${y} Q${bx + w * 2 + 3} ${(by + y) / 2} ${bx + w} ${by} Z`} fill={dark ? TEAL_DEEP : WOOD} />
-      <g transform={`translate(${x} ${y}) scale(${scale})`}>
-        {fronds.map((angle, index) => (
-          <path key={angle} d={Math.abs(angle) > 90 ? 'M0 -3 Q30 18 60 -8 Q34 34 0 4 Z' : 'M0 -4 Q34 -34 60 8 Q30 -18 0 3 Z'} transform={`rotate(${angle})`} fill={dark ? TEAL_DEEP : index % 2 ? LEAF : LEAF_DEEP} />
-        ))}
-        {nuts && <><circle cx="-8" cy="9" r="8" fill="#7A5236" /><circle cx="8" cy="10" r="8" fill="#8F6242" /><circle cx="0" cy="17" r="8" fill="#6F4A30" /></>}
-      </g>
-    </g>
-  );
 }
 
 function MorningArt() {
