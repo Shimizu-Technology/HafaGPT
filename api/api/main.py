@@ -119,7 +119,7 @@ from .learning_attempts import (
     persist_game_result,
 )
 from .live_speech import create_live_speech_router
-from .speech_usage import forget_member
+from .account_deletion import delete_account_data
 from . import paid_plans
 from .learning_workspace import create_learning_workspace_router
 from .conversation_records import create_conversation_records_router
@@ -5568,7 +5568,7 @@ async def clerk_webhook(request: Request):
     
     - subscription.* and subscriptionItem.*: brings the member's is_premium flag in
       line with their subscription in Clerk. See paid_plans.update_flag.
-    - user.deleted: removes the member's data.
+    - user.deleted: removes the member's data. See account_deletion.
     """
     try:
         # Get the raw body and headers
@@ -5598,7 +5598,7 @@ async def clerk_webhook(request: Request):
                 })
                 logger.info("✅ [WEBHOOK] Signature verified")
             except Exception as e:
-                logger.error(f"❌ [WEBHOOK] Signature verification failed: {e}")
+                logger.error("❌ [WEBHOOK] Signature verification failed: %s", type(e).__name__)
                 raise HTTPException(status_code=401, detail="Invalid webhook signature")
         else:
             if is_production_environment():
@@ -5648,129 +5648,14 @@ async def clerk_webhook(request: Request):
                 logger.warning("⚠️ [WEBHOOK] No user_id in user.deleted event")
                 return {"received": True, "processed": False, "reason": "no_user_id"}
             
-            logger.info(f"🗑️ [WEBHOOK] User deleted event for user: {user_id}")
-            
             try:
-                # Delete all user data from our database
-                db_url = os.getenv("DATABASE_URL")
-                import psycopg2
-                from psycopg2 import sql
-                conn = psycopg2.connect(db_url)
-                cursor = conn.cursor()
-                
-                deleted_counts = {}
-
-                def table_exists(table_name: str) -> bool:
-                    cursor.execute("SELECT to_regclass(%s)", (table_name,))
-                    return cursor.fetchone()[0] is not None
-
-                def delete_optional_user_rows(table_name: str, count_key: str):
-                    """Delete user rows from an optional table without aborting on missing tables."""
-                    if not table_exists(table_name):
-                        return
-                    cursor.execute(
-                        sql.SQL("DELETE FROM {} WHERE user_id = %s").format(sql.Identifier(table_name)),
-                        (user_id,)
-                    )
-                    deleted_counts[count_key] = cursor.rowcount
-
-                def delete_flashcards_for_user_decks():
-                    """Delete flashcard children before deleting a user's generated decks."""
-                    if not table_exists("flashcards") or not table_exists("flashcard_decks"):
-                        return
-                    cursor.execute(
-                        """
-                        DELETE FROM flashcards
-                        WHERE deck_id IN (
-                            SELECT id FROM flashcard_decks WHERE user_id = %s
-                        )
-                        """,
-                        (user_id,)
-                    )
-                    deleted_counts["flashcards"] = cursor.rowcount
-                
-                # Delete shared conversations first (foreign key to conversations)
-                cursor.execute("""
-                    DELETE FROM shared_conversations
-                    WHERE user_id = %s
-                """, (user_id,))
-                deleted_counts["shared_conversations"] = cursor.rowcount
-                
-                # Delete conversation logs
-                cursor.execute("""
-                    DELETE FROM conversation_logs
-                    WHERE conversation_id IN (
-                        SELECT id FROM conversations WHERE user_id = %s
-                    )
-                """, (user_id,))
-                deleted_counts["conversation_logs"] = cursor.rowcount
-                
-                # Delete conversations
-                cursor.execute("""
-                    DELETE FROM conversations
-                    WHERE user_id = %s
-                """, (user_id,))
-                deleted_counts["conversations"] = cursor.rowcount
-                
-                # Delete quiz results
-                cursor.execute("""
-                    DELETE FROM quiz_results
-                    WHERE user_id = %s
-                """, (user_id,))
-                deleted_counts["quiz_results"] = cursor.rowcount
-                
-                # Delete game results
-                cursor.execute("""
-                    DELETE FROM game_results
-                    WHERE user_id = %s
-                """, (user_id,))
-                deleted_counts["game_results"] = cursor.rowcount
-                
-                # Delete daily usage
-                delete_optional_user_rows("tutor_usage_reservations", "usage_reservations")
-                cursor.execute("""
-                    DELETE FROM user_daily_usage
-                    WHERE user_id = %s
-                """, (user_id,))
-                deleted_counts["daily_usage"] = cursor.rowcount
-                
-                delete_optional_user_rows("message_feedback", "message_feedback")
-
-                # Delete flashcard spaced-repetition state and generated decks.
-                delete_optional_user_rows("user_flashcard_progress", "flashcard_progress")
-                delete_optional_user_rows("spaced_repetition", "spaced_repetition")
-                delete_flashcards_for_user_decks()
-                delete_optional_user_rows("flashcard_decks", "flashcard_decks")
-                
-                # Delete XP and learning progress data.
-                delete_optional_user_rows("xp_history", "xp_history")
-                delete_optional_user_rows("user_xp", "xp")
-                delete_optional_user_rows("learning_activities", "learning_activities")
-                delete_optional_user_rows("lesson_concept_exposures", "lesson_concept_exposures")
-                delete_optional_user_rows("topic_progress", "topic_progress")
-                delete_optional_user_rows("user_topic_progress", "user_topic_progress")
-
-                # The site's daily totals keep the characters; nothing keeps the account ID.
-                if table_exists("speech_daily_usage"):
-                    deleted_counts["speech_usage"] = forget_member(cursor, user_id)
-                
-                conn.commit()
-                cursor.close()
-                conn.close()
-                
-                logger.info(f"✅ [WEBHOOK] Deleted user data for {user_id}: {deleted_counts}")
-                
-                return {
-                    "received": True,
-                    "processed": True,
-                    "event_type": event_type,
-                    "user_id": user_id,
-                    "deleted": deleted_counts
-                }
-                
+                removed = await run_in_threadpool(delete_account_data, user_id)
             except Exception as e:
-                logger.error(f"❌ [WEBHOOK] Failed to delete user data: {e}")
-                return {"received": True, "processed": False, "reason": str(e)}
+                # Nothing was removed from the database. Not a 2xx, so Clerk sends the event again.
+                logger.error("❌ [WEBHOOK] Account data not deleted: %s", type(e).__name__)
+                raise HTTPException(status_code=503, detail="Account data not deleted")
+            logger.info("✅ [WEBHOOK] Account data deleted: %s", removed)
+            return {"received": True, "processed": True, "event_type": event_type}
         
         # Handle other event types (log but don't process)
         logger.info(f"ℹ️ [WEBHOOK] Unhandled event type: {event_type}")
@@ -5780,7 +5665,7 @@ async def clerk_webhook(request: Request):
         raise
     except Exception as e:
         logger.error("❌ [WEBHOOK] Error processing webhook: %s", type(e).__name__)
-        raise HTTPException(status_code=500, detail=f"Webhook processing failed: {str(e)}")
+        raise HTTPException(status_code=500, detail="Webhook processing failed")
 
 
 # ==========================================

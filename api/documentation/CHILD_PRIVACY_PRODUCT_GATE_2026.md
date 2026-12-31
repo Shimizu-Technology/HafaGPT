@@ -27,7 +27,7 @@ notices, vendor terms, retention schedule, and deletion verification.
 | Uploaded images/documents and generated file references | answer an explicit request | S3, Render, selected AI providers | warn against sensitive child/school documents; no analytics content |
 | Flashcard, lesson, quiz, and game progress | scheduling and learner continuity | Neon | stable concept IDs; no answer text in the new attempt ledger |
 | `learning_attempts` | reproduce learning recommendations | Neon | concept ID, activity type, boolean success, coarse duration, source, timestamp only |
-| `speech_daily_usage` | keep live speech within its daily limits | Neon | account ID, Guam date and a character count only; never the text spoken |
+| `speech_daily_usage` | keep live speech within its daily limits | Neon | account ID, Guam date and a character count only; never the text spoken; past days become one total with no account ID |
 | Page views and allowlisted product events | understand feature use and reliability | PostHog | session replay and DOM autocapture disabled; no chat/form/upload text |
 | Error and operational logs | security and reliability | Render, Netlify, Sentry where configured | do not intentionally log message bodies or credentials |
 | Subscription records | access control and payment state | Clerk, Stripe | no child-specific billing identity |
@@ -56,9 +56,17 @@ to produce that account's plan.
 
 - Account and learning records currently remain while the account is active;
   HåfaGPT does not yet claim a fixed per-table retention schedule.
-- Deleting a Clerk account triggers database cleanup for conversations/logs,
-  results, usage, speech counts, feedback, flashcard state/decks, XP, and topic progress.
-  `learning_attempts` are deleted by database cascade with their game results.
+- Deleting a Clerk account removes the uploaded files its saved messages still
+  point to, then its conversations/logs, results, learning attempts, usage, reply status, feedback,
+  flashcard state/decks, XP, and topic progress in one database transaction. If a
+  step fails, the database is left as it was and Clerk sends the event again.
+- An admin's account ID is replaced in site settings and audio review records,
+  which stay. Speech counts keep only their characters.
+- `api/account_deletion.py` lists the tables. A test on a database with every
+  migration applied fails when a column named like an account ID (`user_id`,
+  `member_id`, `owner_id`, `account_id`, `*_by`) is missing from it. That test
+  runs by hand. CI only reads the migration files for the usual ways of adding
+  such a column, so it can miss one written as raw SQL.
 - Individual conversation deletion removes the conversation from the user's
   active history; permanent account deletion is the full database cleanup path.
 - Provider backups may retain encrypted copies until their normal backup
@@ -72,8 +80,8 @@ to produce that account's plan.
 1. Confirm current data-processing/retention terms for Clerk, Neon, Render,
    Netlify, S3, PostHog, Sentry, Stripe, OpenAI/OpenRouter/model providers,
    ElevenLabs, and Brave Search.
-2. Verify that account deletion removes owned S3 objects and analytics profiles,
-   not only relational rows.
+2. Verify on the live services that account deletion removes owned S3 objects,
+   and remove analytics profiles too.
 3. Decide whether a family needs multiple private learner spaces. Do not infer
    this from ages or names.
 4. If named child profiles are ever proposed, design verifiable parental
