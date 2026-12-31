@@ -1,14 +1,45 @@
-import { BookOpen, ExternalLink, Loader2 } from 'lucide-react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { PageLoading } from './PageState';
+import { ArrowRight, ExternalLink } from 'lucide-react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { DICTIONARY_CONTENT_TRUST } from '../data/contentTrust';
-import { useVocabularyWordById } from '../hooks/useVocabularyQuery';
+import { useVocabularySearch, useVocabularyWordById, type VocabularyWord } from '../hooks/useVocabularyQuery';
+import { glosses, mainGloss } from '../lib/gloss';
 import { appRoutes, safeInternalReturnPath } from '../lib/routes';
 import { ContentTrustNote } from './ContentTrustNote';
-import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
+import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
 import { MoreMeaningsNote } from './MoreMeaningsNote';
 import { SourceDoubtNote } from './SourceDoubtNote';
 import { PronunciationButton } from './PronunciationButton';
 import { TTSDisclaimer } from './TTSDisclaimer';
+
+/** Other entries whose meaning is the same short word, so a parent can see what else to say for "water". */
+function OtherWords({ word, returnTo }: { word: VocabularyWord; returnTo: string }) {
+  const gloss = mainGloss(word.definition);
+  const { data } = useVocabularySearch(gloss);
+  const others = data?.query !== gloss ? [] : data.results
+    .filter(other => other.word_id && other.word_id !== word.word_id && other.chamorro !== word.chamorro && glosses(other.definition).includes(gloss))
+    .slice(0, 6);
+  if (!others.length) return null;
+  return (
+    <section aria-labelledby="other-words-heading">
+      <h2 id="other-words-heading" className="text-2xl font-bold tracking-tight">Other words for “{gloss}”</h2>
+      <p className="mt-1 text-base text-muted">They may not mean quite the same. Open one to compare.</p>
+      <ul className="mt-2">
+        {others.map(other => (
+          <li key={other.word_id} className="border-b border-cream-300 dark:border-brown-700">
+            <Link to={appRoutes.word(other.word_id!, { returnTo })} className="flex min-h-14 items-center gap-3 py-2">
+              <span className="min-w-0 flex-1">
+                <span lang="ch" className="block break-words font-chamorro text-xl font-semibold leading-snug">{other.chamorro}</span>
+                <span className="line-clamp-2 text-base leading-snug text-muted">{other.definition}</span>
+              </span>
+              <ArrowRight className="h-5 w-5 flex-none text-coral-700" aria-hidden="true" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 /** Show one exact, linkable dictionary record without fuzzy headword resolution. */
 export function VocabularyWordPage() {
@@ -22,32 +53,16 @@ export function VocabularyWordPage() {
 
   if (isLoading) {
     return (
-      <LearnerPageShell className="flex items-center justify-center">
-        <div className="flex items-center gap-3 text-brown-600 dark:text-brown-100" role="status">
-          <Loader2 className="h-6 w-6 animate-spin text-coral-700" aria-hidden="true" />
-          <span>Loading dictionary entry…</span>
-        </div>
-      </LearnerPageShell>
+      <LearnerPageShell><PageLoading label="Loading the word…" className="min-h-[80vh]" /></LearnerPageShell>
     );
   }
 
   if (error || !word) {
     return (
       <LearnerPageShell>
-        <LearnerPageHeader
-          title="Dictionary entry"
-          subtitle="This record is unavailable"
-          icon={BookOpen}
-          backTo={returnTo}
-          backLabel={backLabel}
-        />
-        <main className="mx-auto max-w-3xl px-4 py-8">
-          <div className="rounded-2xl border border-cream-200 bg-white p-6 text-center dark:border-brown-700 dark:bg-brown-900">
-            <p className="font-semibold text-brown-900 dark:text-cream-100">Word not found</p>
-            <p className="mt-2 text-sm text-brown-600 dark:text-brown-100">
-              The dictionary may have changed, or this link may be incomplete.
-            </p>
-          </div>
+        <LearnerPageHeader title="Word not found" backTo={returnTo} backLabel={backLabel} maxWidthClassName={WIDE} />
+        <main className={`mx-auto px-4 py-8 ${WIDE}`}>
+          <p className="max-w-xl text-lg">The dictionary may have changed, or this link may be incomplete. Try <Link to="/vocabulary" className="font-semibold text-coral-700 underline underline-offset-4">searching for the word</Link>.</p>
         </main>
       </LearnerPageShell>
     );
@@ -56,81 +71,64 @@ export function VocabularyWordPage() {
   return (
     <LearnerPageShell>
       <LearnerPageHeader
-        title="Dictionary entry"
-        titleAs="p"
-        icon={BookOpen}
+        title={word.chamorro || 'Untitled entry'}
+        chamorroTitle={Boolean(word.chamorro)}
         backTo={returnTo}
         backLabel={backLabel}
+        maxWidthClassName={WIDE}
+        below={(
+          <div className="flex items-center justify-between gap-4 sm:justify-start sm:gap-8">
+            <p className="min-w-0 max-w-2xl break-words text-xl leading-snug sm:text-2xl">
+              {word.part_of_speech && <span className="mr-2 text-lg italic">{word.part_of_speech}</span>}
+              <span>{word.definition || 'We don’t have a meaning for this word yet.'}</span>
+            </p>
+            {word.chamorro && <div className="big-sound flex-none"><PronunciationButton text={word.chamorro} label="Hear it" /></div>}
+          </div>
+        )}
       />
 
-      <main className="mx-auto max-w-3xl px-4 py-5 sm:py-8">
-        <article className="overflow-hidden rounded-3xl border border-cream-200 bg-white dark:border-brown-700 dark:bg-brown-900">
-          <div className="border-b border-cream-200 bg-coral-50 p-6 dark:border-brown-700 sm:p-8">
-            <p className="text-sm font-semibold text-coral-700">
-              Chamorro word
-            </p>
-            <div className="mt-2 flex flex-wrap items-center gap-3">
-              <h1 className="font-chamorro text-4xl font-semibold tracking-tight text-brown-950 dark:text-cream-100">
-                {word.chamorro || 'Untitled entry'}
-              </h1>
-              {word.part_of_speech && (
-                <span className="text-sm italic text-brown-500 dark:text-brown-300">
-                  {word.part_of_speech}
-                </span>
-              )}
-              <PronunciationButton text={word.chamorro} />
-            </div>
-            <p className="mt-4 text-xl leading-relaxed text-brown-800 dark:text-cream-100">
-              {word.definition || 'We don’t have a meaning for this word yet.'}
-            </p>
-            {!!word.other_meanings?.length && (
-              <div className="mt-4">
-                <h2 className="text-sm font-semibold text-brown-700 dark:text-cream-200">{word.definition ? 'It can also mean' : 'Meanings'}</h2>
-                <ul className="mt-1 list-disc space-y-1 pl-5 text-lg text-brown-800 marker:text-brown-500 dark:text-cream-100">
-                  {word.other_meanings.map((meaning) => (
-                    <li key={meaning.definition}>
-                      {meaning.definition}
-                      {meaning.source && <span className="ml-2 text-sm text-brown-600 dark:text-brown-100">({meaning.source})</span>}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {word.source_doubt && <SourceDoubtNote doubt={word.source_doubt} className="mt-4" />}
-            {word.more_meanings_url && <MoreMeaningsNote url={word.more_meanings_url} hasMeaning={!!word.definition} className="mt-4" />}
-          </div>
+      <main className={`mx-auto grid gap-x-16 gap-y-8 px-4 py-6 sm:py-8 lg:grid-cols-2 ${WIDE}`}>
+        <div className="space-y-6">
+          {!!word.other_meanings?.length && (
+            <section>
+              <h2 className="text-2xl font-bold tracking-tight">{word.definition ? 'It can also mean' : 'Meanings'}</h2>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-lg marker:text-muted">
+                {word.other_meanings.map((meaning) => (
+                  <li key={meaning.definition}>
+                    {meaning.definition}
+                    {meaning.source && <span className="ml-2 text-base text-muted">({meaning.source})</span>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {word.source_doubt && <SourceDoubtNote doubt={word.source_doubt} />}
+          {word.more_meanings_url && <MoreMeaningsNote url={word.more_meanings_url} hasMeaning={!!word.definition} />}
 
-          <div className="space-y-6 p-6 sm:p-8">
-            {word.examples.length > 0 && (
-              <section aria-labelledby="word-examples-heading">
-                <h2 id="word-examples-heading" className="text-lg font-bold text-brown-950 dark:text-cream-100">
-                  Examples
-                </h2>
-                <div className="mt-3 space-y-3">
-                  {word.examples.map((example, index) => (
-                    <div key={`${example.chamorro}-${index}`} className="rounded-2xl bg-cream-50 p-4 dark:bg-brown-950/60">
-                      <p className="font-chamorro text-lg font-medium text-brown-900 dark:text-cream-100">{example.chamorro}</p>
-                      <p className="mt-1 text-sm text-brown-600 dark:text-brown-100">{example.english}</p>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
+          {word.examples.length > 0 && (
+            <section aria-labelledby="word-examples-heading">
+              <h2 id="word-examples-heading" className="text-2xl font-bold tracking-tight">In a sentence</h2>
+              <ul className="mt-1">
+                {word.examples.map((example, index) => (
+                  <li key={`${example.chamorro}-${index}`} className="border-b border-cream-300 py-3 dark:border-brown-700">
+                    <p lang="ch" className="font-chamorro text-xl font-medium leading-snug">{example.chamorro}</p>
+                    <p className="mt-1 text-base text-muted">{example.english}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
-            <ContentTrustNote trust={word.trust ?? DICTIONARY_CONTENT_TRUST} />
+          <div className="space-y-1">
             <TTSDisclaimer variant="inline" />
-
-            <a
-              href="https://natibunmarianas.org/dictionary-introduction/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="pressable inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-coral-700 hover:bg-coral-50"
-            >
+            <ContentTrustNote trust={word.trust ?? DICTIONARY_CONTENT_TRUST} />
+            <a href="https://natibunmarianas.org/dictionary-introduction/" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 text-base font-semibold text-coral-700 underline underline-offset-4">
               About the source dictionary
               <ExternalLink className="h-4 w-4" aria-hidden="true" />
             </a>
           </div>
-        </article>
+        </div>
+        <OtherWords word={word} returnTo={requestedReturnTo ? returnTo : appRoutes.vocabulary} />
       </main>
     </LearnerPageShell>
   );

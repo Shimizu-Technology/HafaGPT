@@ -10,13 +10,13 @@ describe('ContentTrustNote', () => {
     const toggle = screen.getByRole('button', { name: /compared with official word lists/i });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(toggle).not.toHaveAttribute('aria-controls');
-    expect(screen.queryByText('Not completed')).not.toBeInTheDocument();
+    expect(screen.queryByText('Not yet')).not.toBeInTheDocument();
 
     fireEvent.click(toggle);
 
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(toggle).toHaveAttribute('aria-controls');
-    expect(screen.getByText('Not completed')).toBeInTheDocument();
+    expect(screen.getByText('Not yet')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /kumisión i fino' chamoru specialized lists/i })).toHaveAttribute(
       'href',
       expect.stringContaining('kumisionchamoru.guam.gov'),

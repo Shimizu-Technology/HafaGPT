@@ -4,8 +4,9 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { VocabularyCategory } from './VocabularyCategory';
 const mocks = vi.hoisted(() => ({ query: {} as Record<string, unknown>, retry: vi.fn(), next: vi.fn() }));
 vi.mock('../hooks/useVocabularyQuery', () => ({ useCategoryWordPages: () => mocks.query }));
+vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ user: null }) }));
+vi.mock('../hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }) }));
 vi.mock('./PronunciationButton', () => ({ PronunciationButton: () => null }));
-vi.mock('./LearnerPage', () => ({ LearnerPageShell: ({ children }: {children: React.ReactNode}) => <div>{children}</div>, LearnerPageHeader: ({ title }: {title: string}) => <h1>{title}</h1> }));
 vi.mock('./ContentTrustNote', () => ({ ContentTrustNote: () => null }));
 vi.mock('./TTSDisclaimer', () => ({ TTSDisclaimer: () => null }));
 function Page() { return <MemoryRouter initialEntries={['/vocabulary/category/greetings?q=kept']}><Routes><Route path="/vocabulary/category/:categoryId" element={<VocabularyCategory />} /></Routes></MemoryRouter>; }

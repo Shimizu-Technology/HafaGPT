@@ -10,10 +10,10 @@ interface ContentTrustNoteProps {
 }
 
 const levelStyles: Record<ContentTrust['level'], string> = {
-  current_source: 'text-teal-900 dark:text-teal-100',
-  source_backed: 'text-teal-900 dark:text-teal-100',
-  developing: 'text-amber-950 dark:text-amber-100',
-  ai_practice: 'text-brown-800 dark:text-cream-100',
+  current_source: 'text-ink',
+  source_backed: 'text-ink',
+  developing: 'text-ink',
+  ai_practice: 'text-ink',
 };
 
 /** Select the visual marker associated with a content-trust level. */
@@ -41,23 +41,23 @@ export function ContentTrustNote({ trust, className = '', compact = false }: Con
           <TrustIcon level={trust.level} />
         </span>
         <span className="min-w-0">
-          <span className="block text-sm font-semibold">{trust.label}</span>
+          <span className="block text-base font-semibold">{trust.label}</span>
         </span>
         <ChevronDown className={`h-4 w-4 flex-none transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
 
       {expanded && (
-        <div id={detailId} className="border-l border-current/25 pl-4 py-2 text-sm">
+        <div id={detailId} className="border-l border-current/25 pl-4 py-2 text-base">
           <p className="leading-relaxed">{plainSourceText(trust.summary)}</p>
-          <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
-            {trust.region && <div><dt className="font-bold">Region</dt><dd className="mt-0.5 opacity-80">{trust.region}</dd></div>}
-            {trust.orthography && <div><dt className="font-bold">Spelling system</dt><dd className="mt-0.5 opacity-80">{trust.orthography}</dd></div>}
-            <div><dt className="font-bold">Independent review</dt><dd className="mt-0.5 opacity-80">{trust.independentlyReviewed ? 'Completed' : 'Not completed'}</dd></div>
+          <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+            {trust.region && <div><dt className="font-bold">Where it is used</dt><dd className="mt-0.5 text-muted">{trust.region}</dd></div>}
+            {trust.orthography && <div><dt className="font-bold">Spelling</dt><dd className="mt-0.5 text-muted">{trust.orthography}</dd></div>}
+            <div><dt className="font-bold">Checked by a fluent speaker</dt><dd className="mt-0.5 text-muted">{trust.independentlyReviewed ? 'Yes' : 'Not yet'}</dd></div>
           </dl>
           {trust.sources.length > 0 && (
             <div className="mt-3">
-              <p className="text-xs font-bold">Sources and lineage</p>
-              <ul className="mt-1.5 space-y-1.5 text-xs opacity-85">
+              <p className="font-bold">Sources</p>
+              <ul className="mt-1.5 space-y-1.5">
                 {trust.sources.map((source) => (
                   <li key={`${source.name}-${source.url ?? 'local'}`}>
                     {source.url ? (
@@ -71,7 +71,7 @@ export function ContentTrustNote({ trust, className = '', compact = false }: Con
             </div>
           )}
           {trust.notes && trust.notes.length > 0 && (
-            <ul className="mt-3 list-disc space-y-1 pl-4 text-xs opacity-85">
+            <ul className="mt-3 list-disc space-y-1 pl-4">
               {trust.notes.map((note) => <li key={note}>{plainSourceText(note)}</li>)}
             </ul>
           )}

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { VocabularyCategory } from './VocabularyCategory';
@@ -169,7 +169,7 @@ describe('stable vocabulary records', () => {
       more_meanings_url: url,
     });
     expect(screen.getByRole('heading', { name: 'It can also mean' })).toBeInTheDocument();
-    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['juice', 'sap(Chamoru.info dictionary)']);
+    expect(within(screen.getByRole('heading', { name: 'It can also mean' }).parentElement!).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['juice', 'sap(Chamoru.info dictionary)']);
     expect(screen.getByText(/This word has other meanings/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /See them in the Revised Dictionary/ })).toHaveAttribute('href', url);
     partial.unmount();
