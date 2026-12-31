@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { QUIZ_CATEGORIES } from '../data/quizData';
-import { answersInChamorro, plainMeaning, plainOptions, plainQuotes, questionParts } from './quizWords';
+import { answersInChamorro, plainMeaning, plainOptions, plainQuestions, plainQuotes, questionParts } from './quizWords';
 
 const said = (question: string) => questionParts(question).filter(part => part.chamorro).map(part => part.text);
 
@@ -43,6 +43,12 @@ describe('quiz words', () => {
 
   it('keeps the note where two choices would be the same without it', () => {
     expect(plainOptions(['dance (Guam)', 'dance (Rota)', 'snail (generic)'])).toEqual(['dance (Guam)', 'dance (Rota)', 'snail']);
+  });
+
+  it('asks for a bee without "(generic)", unless the quiz also asks for another one', () => {
+    const how = (meaning: string) => `How do you say '${meaning}' in Chamorro?`;
+    expect(plainQuestions([how('bee (generic)'), how('bird (generic)'), how('bird'), how('dance (Guam)')])).toEqual([how('bee'), how('bird (generic)'), how('bird'), how('dance (Guam)')]);
+    expect(plainQuestions([how('bee (generic)'), how('bee (generic)')])).toEqual([how('bee'), how('bee')]);
   });
 
   it.each([

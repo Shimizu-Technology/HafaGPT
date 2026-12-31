@@ -38,6 +38,13 @@ export function plainOptions(options: string[]): string[] {
   return plain.map((option, index) => (plain.filter(other => other === option).length > 1 ? options[index] : option));
 }
 
+const GENERIC = / \(generic(?: term)?\)(?=' in Chamorro\?$)/;
+/** "How do you say 'bee (generic)' in Chamorro?" for each question of a quiz, without that note, unless two of them would then ask the same. Only to read, like the choices. */
+export function plainQuestions(questions: string[]): string[] {
+  const plain = questions.map(question => question.replace(GENERIC, ''));
+  return plain.map((question, index) => (plain.filter((other, at) => other === question && questions[at] !== questions[index]).length ? questions[index] : question));
+}
+
 /** Dictionary questions quote with ', which is also the glotta: 'na'an'. This writes "na'an". */
 export function plainQuotes(text: string): string {
   return text

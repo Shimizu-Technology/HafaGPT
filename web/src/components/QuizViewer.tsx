@@ -17,7 +17,7 @@ import { createClientAttemptId } from '../lib/clientAttemptId';
 import { getLearningReturn, readLearningContext } from '../lib/lessonPractice';
 import { saveQuizAttempt } from '../lib/quizLocalStats';
 import { appRoutes, currentAppPath } from '../lib/routes';
-import { DONT_KNOW } from '../lib/quizWords';
+import { DONT_KNOW, plainQuestions } from '../lib/quizWords';
 import { askedNow, clearStandaloneQuiz, forgetQuizStart, loadStandaloneQuiz, newQuizStart, saveStandaloneQuiz, unopenedQuizStart, verdictOf, type QuizResumeResult } from '../lib/standaloneQuizResume';
 import { readTopicReturn } from '../lib/topicReturn';
 import { Button } from './Button';
@@ -573,7 +573,7 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
       />
       <main className={`mx-auto flex w-full flex-1 flex-col px-4 pt-5 short:!pt-2 md:max-lg:max-w-xl short:!max-w-none lg:grid lg:flex-none lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:gap-x-14 lg:pb-12 lg:pt-12 ${WIDE}`}>
         <QuestionPanel
-          page focusFirst id="quiz" question={currentQuestion}
+          page focusFirst id="quiz" question={currentQuestion} wording={plainQuestions(questions.map(item => item.question))[currentIndex]}
           answer={userAnswer} verdict={answerState === 'unanswered' ? null : answerState}
           onAnswer={setUserAnswer} onCheck={handleCheck}
           next={{ label: currentIndex < questions.length - 1 ? 'Next question' : 'See results', go: () => void handleNext() }}

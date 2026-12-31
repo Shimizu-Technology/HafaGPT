@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Check, X } from 'lucide-react';
 import type { AnswerVerdict } from '../../data/quizData';
-import { answersInChamorro, DONT_KNOW, plainMeaning, plainQuotes, questionParts } from '../../lib/quizWords';
+import { answersInChamorro, DONT_KNOW, plainMeaning, plainQuestions, plainQuotes, questionParts } from '../../lib/quizWords';
 
 export interface Answered { question: string; said: string; answer: string; verdict: AnswerVerdict; explanation?: string | null; action?: ReactNode }
 
@@ -26,8 +26,10 @@ export function VerdictMark({ verdict, silent = false }: { verdict: AnswerVerdic
 
 /** What was asked, what they said and what the answer is. Missed ones come first. */
 export function AnswerList({ answers }: { answers: Answered[] }) {
-  const missed = answers.filter(item => item.verdict !== 'correct');
-  const known = answers.filter(item => item.verdict === 'correct');
+  const asked = plainQuestions(answers.map(item => item.question));
+  const shown = answers.map((item, index) => ({ ...item, question: asked[index] }));
+  const missed = shown.filter(item => item.verdict !== 'correct');
+  const known = shown.filter(item => item.verdict === 'correct');
   return (
     <div className="space-y-8">
       {missed.length > 0 && <Group title="Look at these again" answers={missed} />}

@@ -17,6 +17,9 @@ import { SourceSwitch } from './study/SourceSwitch';
 const FLASHCARD_SOURCES = ['curated', 'dictionary'] as const;
 const SOURCE_NAMES = { curated: 'Guided decks', dictionary: 'Dictionary' };
 
+/** The one thing to do first. A long name takes two lines beside "Saved decks", in the same height. */
+const first = 'action-button action-primary min-h-[3.25rem] min-w-0 !py-1 px-4 text-[1.0625rem] leading-tight min-[360px]:px-6';
+
 const cardWords = (category: VocabularyCategory) => category.flashcard_count ?? category.word_count;
 
 export function FlashcardDeckList() {
@@ -31,21 +34,26 @@ export function FlashcardDeckList() {
   const progress = useDeckProgress();
   const remembered = (deck: string) => progress?.[deck]?.remembered ?? 0;
   const dueCount = due?.total_due ?? 0;
+  // Nothing to review, so the next deck is the first one without a rating. Unknown progress offers none.
+  const next = progress && GUIDED_DECKS.find(deck => !progress[`curated:${deck.topic}`]?.rated);
   // Nothing due means two things: caught up, or never started.
   const { data: studied, isError: studiedUnknown } = useSRSummary(due?.total_due === 0);
+  const nothingDue = due?.total_due === 0 && !dueUnknown && (studied ? studied.has_cards !== false : studiedUnknown);
 
   return (
     <LearnerPageShell>
-      <LearnerPageHeader title="Flashcards" subtitle="Short decks to say out loud" spot="cards" backTo="/learning" backLabel="Back to lessons" maxWidthClassName={WIDE}
+      <LearnerPageHeader title="Flashcards" subtitle={nothingDue && next ? 'No cards are due now' : 'Short decks to say out loud'} spot="cards" backTo="/learning" backLabel="Back to lessons" maxWidthClassName={WIDE}
         below={( // Its height is there from the start, so the decks don't move when the counts arrive.
-          <div className="flex min-h-[3.25rem] flex-wrap items-center gap-x-5 gap-y-2">
+          <div className="flex min-h-[3.25rem] items-center gap-x-5 gap-y-2 bigtext:flex-wrap">
             {dueCount > 0 || dueUnknown
-              ? <Link to="/flashcards/review" className="action-button action-primary min-h-[3.25rem] px-6 text-[1.0625rem]">{dueUnknown ? 'Review due cards' : `Review ${dueCount} due ${dueCount === 1 ? 'card' : 'cards'}`} <ArrowRight className="h-5 w-5 flex-none" aria-hidden="true" /></Link>
+              ? <Link to="/flashcards/review" className={first}>{dueUnknown ? 'Review due cards' : `Review ${dueCount} due ${dueCount === 1 ? 'card' : 'cards'}`} <ArrowRight className="h-5 w-5 flex-none" aria-hidden="true" /></Link>
               : studied?.has_cards === false
-                ? <Link to="/flashcards/greetings?type=curated" className="action-button action-primary min-h-[3.25rem] px-6 text-[1.0625rem]">Start with Greetings <ArrowRight className="h-5 w-5 flex-none" aria-hidden="true" /></Link>
-                : due && (studied || studiedUnknown) && <p className="text-base">No cards are due for review now.</p>}
+                ? <Link to="/flashcards/greetings?type=curated" className={first}>Start with Greetings <ArrowRight className="h-5 w-5 flex-none" aria-hidden="true" /></Link>
+                : nothingDue && (next
+                  ? <Link to={`/flashcards/${next.topic}?type=curated`} className={first}>Start {next.title} <ArrowRight className="h-5 w-5 flex-none" aria-hidden="true" /></Link>
+                  : <p className="text-base">No cards are due for review now.</p>)}
             {/* If the answer didn't come, the page behind it says so and tries again. */}
-            {(savedUnknown || Boolean(saved?.decks.length)) && <Link to="/flashcards/my-decks" className="inline-flex min-h-11 items-center text-base font-semibold underline underline-offset-4">Saved decks</Link>}
+            {(savedUnknown || Boolean(saved?.decks.length)) && <Link to="/flashcards/my-decks" className="inline-flex min-h-11 flex-none items-center text-base font-semibold underline underline-offset-4">Saved decks</Link>}
           </div>
         )} />
 

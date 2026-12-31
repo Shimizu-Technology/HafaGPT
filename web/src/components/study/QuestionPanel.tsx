@@ -23,10 +23,12 @@ const FIELD: Record<AnswerVerdict, string> = {
  * One quiz question, in a lesson or on its own page: choose or type, check, read why, go on.
  * The judging, scoring and saving belong to the page around it.
  */
-export function QuestionPanel({ id, question, answer, verdict, onAnswer, onCheck, next, focusFirst = false, page = false, above, notes, more }: {
+export function QuestionPanel({ id, question, wording = question.question, answer, verdict, onAnswer, onCheck, next, focusFirst = false, page = false, above, notes, more }: {
   /** Starts the element ids, so two quizzes never share one. */
   id: string;
   question: QuizQuestion;
+  /** The question as it is shown and said, if that isn't how it is kept. */
+  wording?: string;
   answer: string;
   /** Null until the answer is checked. */
   verdict: AnswerVerdict | null;
@@ -104,8 +106,8 @@ export function QuestionPanel({ id, question, answer, verdict, onAnswer, onCheck
       {above}
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{status}</p>
       <div className="flex items-start justify-between gap-2 bigtext:flex-wrap">
-        <Heading id={`${id}-question`} ref={heading} tabIndex={-1} className={`min-w-0 text-balance break-words text-2xl font-bold leading-snug tracking-tight focus:outline-none bigtext:basis-full sm:text-3xl ${page ? 'lg:text-4xl' : ''}`}><QuestionWords question={question.question} /></Heading>
-        <PronunciationButton key={question.id} text={question.question} label="Hear it" />
+        <Heading id={`${id}-question`} ref={heading} tabIndex={-1} className={`min-w-0 text-balance break-words text-2xl font-bold leading-snug tracking-tight focus:outline-none bigtext:basis-full sm:text-3xl ${page ? 'lg:text-4xl' : ''}`}><QuestionWords question={wording} /></Heading>
+        <PronunciationButton key={question.id} text={wording} label="Hear it" />
       </div>
       <p id={`${id}-instructions`} className="mb-4 mt-1 text-base text-muted">{isChoice ? 'Choose one answer, then check it.' : chamorro ? "Type your answer. You can leave out marks like å and ', unless that makes another word." : 'Type your answer.'}</p>
     </div>

@@ -11,11 +11,20 @@ import { readNextDays } from '../lib/studyAnswers';
 import { cardArt } from './CardArt';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
 import { PageLoading, PageNotice } from './PageState';
+import { mainAction, MissedAgain, secondAction } from './study/DeckFinished';
+import { MissedCards } from './study/MissedCards';
 import { RatingPanel } from './study/RatingPanel';
+import type { DeckCard } from './study/StudyDeck';
 import { StudyCard } from './study/StudyCard';
 import { StudyPage } from './study/StudyPage';
 
 const TITLE = 'Review due cards';
+
+const asCard = (card: DueCard): DeckCard => ({
+  front: card.front, back: card.back, pronunciation: card.pronunciation ?? undefined, example: card.example ?? undefined,
+  art: cardArt({ front: card.front, back: card.back, colors: card.deck_id.endsWith(':colors') }, CARD_ART),
+  fromDictionary: card.source_kind === 'dictionary',
+});
 
 export function ReviewQueue() {
   const { userId } = useAuth();
@@ -31,6 +40,8 @@ function ReviewQueueSession() {
   const { data, isLoading, isFetching, isError, refetch } = useDueCards(undefined, 20);
   const reviewMutation = useRecordReview();
   const [reviewedCardIds, setReviewedCardIds] = useState<Set<string>>(() => new Set());
+  const [missed, setMissed] = useState<DueCard[]>([]);
+  const [practice, setPractice] = useState<'before' | 'now' | 'done'>('before');
   const [isFlipped, setIsFlipped] = useState(false);
   const [saving, setSaving] = useState<QualityRating | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -90,6 +101,7 @@ function ReviewQueueSession() {
       setSaving(null);
       setIsFlipped(false);
       setReviewedCardIds(cardIds => new Set(cardIds).add(currentCard.card_id));
+      if (quality < 3) setMissed(cards => [...cards, currentCard]);
 
       if (left === 0 && (data?.total_due ?? 0) > 1) {
         setIsLoadingNextPage(true);
@@ -106,6 +118,9 @@ function ReviewQueueSession() {
       setError('Not saved. Please try again.');
     }
   };
+
+  // A card that comes due meanwhile waits until the practice is done.
+  if (practice === 'now') return <MissedCards title={TITLE} cards={missed.map(asCard)} backTo={today ? '/' : '/flashcards'} backLabel={today ? 'Back to My day' : 'Back to flashcards'} onDone={() => { leaving.current = 'practice'; setPractice('done'); }} />;
 
   if (isLoading) return <LearnerPageShell><PageLoading label="Loading your reviews…" className="min-h-[80vh]" /></LearnerPageShell>;
 
@@ -127,8 +142,9 @@ function ReviewQueueSession() {
         {header}
         <main ref={notice} tabIndex={-1} className="focus:outline-none">
           <PageNotice title="You are caught up" action={<>
-            <Link to="/" className="action-button action-primary min-h-12">{today ? 'Continue my day' : 'Back to My day'} <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>
-            <Link to="/flashcards" className="action-button action-secondary min-h-12">Study more cards</Link>
+            {missed.length > 0 && <MissedAgain count={missed.length} practiced={practice === 'done'} go={() => setPractice('now')} />}
+            <Link to="/" className={missed.length ? mainAction : 'action-button action-primary min-h-12'}>{today ? 'Continue my day' : 'Back to My day'} <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>
+            <Link to="/flashcards" className={missed.length ? secondAction : 'action-button action-secondary min-h-12'}>Study more cards</Link>
           </>}>
             {reviewed > 0 && <p>You reviewed {reviewed} {reviewed === 1 ? 'card' : 'cards'}, and your ratings are saved.</p>}
             <p>New reviews will appear here when they are due.</p>
@@ -151,12 +167,7 @@ function ReviewQueueSession() {
       status={saving !== null ? 'Saving…' : reviewed ? `Saved. ${place}` : ''}
       card={(
         <StudyCard
-          front={currentCard.front}
-          back={currentCard.back}
-          pronunciation={currentCard.pronunciation ?? undefined}
-          example={currentCard.example ?? undefined}
-          art={cardArt({ front: currentCard.front, back: currentCard.back, colors: currentCard.deck_id.endsWith(':colors') }, CARD_ART)}
-          fromDictionary={currentCard.source_kind === 'dictionary'}
+          {...asCard(currentCard)}
           flipped={isFlipped}
           onFlip={() => setIsFlipped(turned => !turned)}
           cardRef={cardButton}

@@ -13,6 +13,14 @@ export const thirdAction = 'action-button min-h-12 w-full text-coral-700';
 
 const picture = 'mx-auto !h-36 !w-36 bigtext:!h-24 bigtext:!w-24 short:!h-20 short:!w-20';
 
+/** Cards rated Again, to go through once more. That ends when each one is known, so it is offered once. */
+interface Missed { count: number; practiced: boolean; go: () => void }
+export function MissedAgain({ count, practiced, go }: Missed) {
+  return practiced
+    ? <p className="flex min-h-12 w-full items-center justify-center gap-2 text-base font-semibold"><Check className="h-5 w-5 flex-none text-emerald-700 dark:text-emerald-300" aria-hidden="true" /> You got {count === 1 ? 'the missed card' : `the ${count} missed cards`} this time</p>
+    : <button type="button" onClick={go} className={secondAction}>Go through the {count === 1 ? '' : `${count} `}missed {count === 1 ? 'card' : 'cards'} again</button>;
+}
+
 /** The end of a deck. The hibiscus opens one petal for each fifth of the deck you knew; with nothing rated there is no score to draw. */
 export function DeckFinished({ title, source, total, rated, backTo, backLabel, trailing, headingRef, resending, onResend, missed, children }: {
   title: string; source?: string; total: number; rated: Rated[]; backTo: string; backLabel: string; trailing?: ReactNode;
@@ -21,8 +29,7 @@ export function DeckFinished({ title, source, total, rated, backTo, backLabel, t
   resending: boolean;
   /** Send every refused rating again. */
   onResend: () => void;
-  /** Cards rated Again, to go through once more. That ends when each one is known, so it is offered once. */
-  missed?: { count: number; practiced: boolean; go: () => void };
+  missed?: Missed;
   children: ReactNode;
 }) {
   useEffect(() => { document.getElementById('root')?.scrollTo({ top: 0, behavior: 'instant' }); headingRef.current?.focus({ preventScroll: true }); }, [headingRef]);
@@ -44,9 +51,7 @@ export function DeckFinished({ title, source, total, rated, backTo, backLabel, t
               {(failed > 0 || resending) && <button type="button" data-resend="" aria-disabled={resending} onClick={onResend} className={secondAction}>{resending ? 'Saving…' : `Save ${failed} ${failed === 1 ? 'rating' : 'ratings'} again`}</button>}
             </div>
           )}
-          {missed && (missed.practiced
-            ? <p className="flex min-h-12 items-center justify-center gap-2 text-base font-semibold"><Check className="h-5 w-5 flex-none text-emerald-700 dark:text-emerald-300" aria-hidden="true" /> You got {missed.count === 1 ? 'the missed card' : `the ${missed.count} missed cards`} this time</p>
-            : <button type="button" onClick={missed.go} className={secondAction}>Go through the {missed.count === 1 ? '' : `${missed.count} `}missed {missed.count === 1 ? 'card' : 'cards'} again</button>)}
+          {missed && <MissedAgain {...missed} />}
           {children}
         </div>
       </main>
