@@ -161,10 +161,12 @@
   #root {
     position: relative;
     /* Keyboard focus stops clear of the bar above, and of the lesson footer or menu below. */
-    scroll-padding: 5rem 0 8rem;
+    scroll-padding: 7rem 0 8rem;
   }
   /* A field that is part-way under the bar stays where it is while someone types in it. */
   #root:has(input:focus, textarea:focus) { scroll-padding-top: 0; }
+  /* Reaching a field still brings it clear of the bar; only typing leaves the page alone. */
+  #root :is(input, textarea) { scroll-margin-top: 7rem; }
   /* With large text the bars above and the footer scroll with the page; only the menu stays. */
   [data-large-text] #root { scroll-padding: 1rem 0 7.5rem; }
 }

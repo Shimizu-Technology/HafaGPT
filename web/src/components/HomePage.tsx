@@ -51,7 +51,7 @@ function HomeHeader({ signedIn }: { signedIn: boolean }) {
 }
 
 const wrap = 'mx-auto max-w-6xl px-4 lg:px-8';
-const heading = 'text-2xl font-bold tracking-tight';
+const heading = 'text-2xl bigtext:text-[min(1.5rem,10.7vw)] font-bold tracking-tight';
 
 interface ProgressSummaryProps {
   isLoading: boolean;

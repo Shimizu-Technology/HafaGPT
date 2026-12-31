@@ -15,7 +15,7 @@ import { PublicWordOfTheDay } from './PublicWordOfTheDay';
 import { DICTIONARY_SPOTS, Spot } from './SpotArt';
 import { TTSDisclaimer } from './TTSDisclaimer';
 
-const heading = 'text-2xl font-bold tracking-tight';
+const heading = 'text-2xl bigtext:text-[min(1.5rem,10.7vw)] font-bold tracking-tight';
 
 export function VocabularyList() {
   const location = useLocation();

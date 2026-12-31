@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mockLongLists } from './pageHeight';
+import { mockLongLists, useWideFont } from './pageHeight';
 
-test.beforeEach(({ page }) => mockLongLists(page));
+test.beforeEach(async ({ page }) => { await mockLongLists(page); await useWideFont(page); });
 
 /** Tab through the page and name every stop that the footer or the bar above it hides. */
 async function hiddenStops(page: Page) {

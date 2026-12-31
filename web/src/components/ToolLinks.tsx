@@ -32,10 +32,10 @@ export function ToolLinks({ tools = PRACTICE_TOOLS, guest, descriptions = false,
     <ul className={`tool-grid grid gap-x-10 ${className}`}>
       {tools.map(({ to, title, description, spot, open }) => (
         <li key={to} className="border-b border-cream-300 dark:border-brown-700">
-          <Link to={to} className="group flex min-h-[4.5rem] items-center gap-4 bigtext:gap-[12px] py-2.5">
+          <Link to={to} className="group flex min-h-[4.5rem] items-center gap-3 bigtext:gap-[12px] py-2.5">
             <Spot name={spot} className="!h-12 !w-12 bigtext:!h-[48px] bigtext:!w-[48px]" />
             <span className="min-w-0 flex-1 break-words">
-              <span className="block text-lg font-semibold leading-snug text-ink">{title}</span>
+              <span className="block text-lg bigtext:text-[min(1.125rem,8.2vw)] font-semibold leading-snug text-ink">{title}</span>
               {descriptions && <span className="block text-base leading-snug text-muted">{description}</span>}
               {guest && <span className="block text-base leading-snug text-muted">{accessNote(open)}</span>}
             </span>

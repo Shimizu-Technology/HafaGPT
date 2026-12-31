@@ -77,7 +77,7 @@ export function LearnerPageHeader({
   const compact = isImmersiveRoute(pathname);
   const Title = titleAs;
 
-  const backClass = compact ? roundControl : 'inline-flex min-h-11 min-w-0 items-center gap-2 rounded-3xl bg-surface py-1 pl-3 pr-4 text-base font-semibold text-ink bigtext:gap-1 bigtext:pl-2 bigtext:pr-3';
+  const backClass = compact ? roundControl : 'inline-flex min-h-11 min-w-0 items-center gap-2 rounded-3xl bg-surface py-1 pl-3 pr-4 text-base font-semibold text-ink bigtext:gap-[6px] bigtext:pl-[10px] bigtext:pr-[14px] bigtext:text-[min(1rem,7vw)]';
   const backFace = <><ArrowLeft className="h-5 w-5 flex-none bigtext:h-[26px] bigtext:w-[26px]" aria-hidden="true" />{!compact && <span className="min-w-0 break-words">{shortBackLabel(backLabel)}</span>}</>;
   const back = onBack
     ? <button type="button" onClick={onBack} aria-label={backLabel} className={backClass}>{backFace}</button>
@@ -112,7 +112,7 @@ export function LearnerPageHeader({
           <div className={`mx-auto px-4 pb-8 pt-3 sm:pb-10 sm:pt-6 ${maxWidthClassName}`}>
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
-                <Title lang={chamorroTitle ? 'ch' : undefined} className={titleAs !== 'h1' ? 'break-words text-lg font-bold' : `text-balance break-words leading-tight [overflow-wrap:anywhere] sm:text-5xl ${chamorroTitle ? 'font-chamorro text-4xl font-semibold' : 'text-3xl font-extrabold tracking-tight'}`}>{title}</Title>
+                <Title lang={chamorroTitle ? 'ch' : undefined} className={titleAs !== 'h1' ? 'break-words text-lg font-bold' : `text-balance break-words leading-tight [overflow-wrap:anywhere] sm:text-5xl ${chamorroTitle ? 'font-chamorro text-4xl font-semibold' : 'text-3xl bigtext:text-[min(1.875rem,10.7vw)] font-extrabold tracking-tight'}`}>{title}</Title>
                 {subtitle && <p className={`break-words text-base ${titleAs === 'h1' ? 'mt-1.5 sm:text-lg' : ''}`}>{subtitle}</p>}
               </div>
               {spot && <Spot name={spot} className="!h-16 !w-16 bigtext:!hidden sm:!-mb-24 sm:!h-36 sm:!w-36 lg:!mr-10" />}

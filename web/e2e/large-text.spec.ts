@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mockLongLists } from './pageHeight';
+import { mockLongLists, useWideFont } from './pageHeight';
 
 /** Text at 200% on a phone: twice the browser's normal size, the same screen. */
 test.use({ viewport: { width: 390, height: 844 } });
-test.beforeEach(({ page }) => mockLongLists(page));
+test.beforeEach(async ({ page }) => { await mockLongLists(page); await useWideFont(page); });
 
 async function openLarge(page: Page, path: string) {
   await page.goto(path);
@@ -23,7 +23,7 @@ async function problems(page: Page) {
     while (texts.nextNode()) {
       const node = texts.currentNode as Text;
       const parent = node.parentElement!;
-      if (!node.data.trim() || parent.closest('[aria-hidden="true"], svg, [data-app-bar]') || !parent.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+      if (!node.data.trim() || parent.closest('[aria-hidden="true"], svg') || !parent.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
       // Text only a screen reader gets is one pixel wide.
       if (parent.getBoundingClientRect().width <= 1) continue;
       const kind = `${parent.tagName.toLowerCase()} "${node.data.trim().slice(0, 40)}"`;
@@ -32,6 +32,8 @@ async function problems(page: Page) {
         const lines = new Set([...range.getClientRects()].filter(box => box.width > 1).map(box => Math.round(box.top)));
         if (lines.size > 1) found.push(`"${match[0]}" is split in ${kind}`);
       }
+      // The menu stays over the page while it scrolls, so only its own words are checked.
+      if (parent.closest('[data-app-bar]')) continue;
       range.selectNodeContents(node);
       if (range.getBoundingClientRect().height < 2) continue;
       parent.scrollIntoView({ block: 'center' });

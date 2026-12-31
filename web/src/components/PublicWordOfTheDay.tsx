@@ -49,8 +49,8 @@ export function PublicWordOfTheDay() {
       </div>
 
       <p className="mt-1 line-clamp-3 text-xl leading-snug text-brown-800 dark:text-cream-100">
-        {word.english}
-        {word.part_of_speech && <span className="ml-2 text-base italic text-muted">{word.part_of_speech}</span>}
+        {word.english}{' '}
+        {word.part_of_speech && <span className="ml-1 text-base italic text-muted">{word.part_of_speech}</span>}
       </p>
 
       {word.example && (

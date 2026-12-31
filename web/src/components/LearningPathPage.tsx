@@ -18,7 +18,7 @@ const LEVELS = [
   { id: 'advanced', title: 'Advanced', note: 'Getting around, home, work and celebrations.', topics: ADVANCED_PATH },
 ] as const;
 
-const heading = 'text-2xl font-bold tracking-tight';
+const heading = 'text-2xl bigtext:text-[min(1.5rem,10.7vw)] font-bold tracking-tight';
 
 function starsFor(score: number | null | undefined): number {
   if (score === null || score === undefined) return 0;
@@ -45,7 +45,7 @@ function TopicRow({ topic, progress, guest }: { topic: LearningTopic; progress?:
           {done && <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-teal-700 text-white"><Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" /></span>}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-lg font-semibold leading-snug">{topic.title}</span>
+          <span className="block text-lg bigtext:text-[min(1.125rem,8.2vw)] font-semibold leading-snug">{topic.title}</span>
           <span className="flex flex-wrap items-center gap-x-2 text-base leading-snug text-muted">
             {guest ? `${topic.estimatedMinutes} min · ${accessNote(isOpenLesson(topic.id))}`
               : done && progress ? <><span>Done</span><Stars progress={progress} />{progress.best_quiz_score != null && <span>{progress.best_quiz_score}%</span>}</>

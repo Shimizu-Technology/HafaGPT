@@ -46,3 +46,12 @@ export async function checkLessonInProgress(page: Page) {
   await expect(main.getByRole('heading', { name: 'Lesson quiz' })).toBeAttached();
   await expectNoBlankSpace(page, 'a lesson quiz');
 }
+
+/** Every device has its own letters. The widest common ones find the text that doesn't fit, on any computer. */
+export async function useWideFont(page: Page) {
+  await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+    const style = document.createElement('style');
+    style.textContent = 'body { font-family: Verdana, "DejaVu Sans", sans-serif !important; }';
+    document.head.append(style);
+  }));
+}

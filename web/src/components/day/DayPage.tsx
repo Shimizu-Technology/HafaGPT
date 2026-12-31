@@ -217,7 +217,7 @@ function Controls({ status, label, icon: Icon, ready, petals, onPress }: { statu
   return (
     <>
       <Bloom petals={petals} className="mx-auto mb-6 hidden h-44 w-44 lg:block" />
-      <p className="flex h-14 items-center text-lg leading-snug bigtext:h-auto bigtext:min-h-32" role="status">{status}</p>
+      <p className="flex min-h-14 items-center text-lg leading-snug bigtext:min-h-32" role="status">{status}</p>
       <button type="button" aria-disabled={!ready} onClick={() => { if (ready) onPress(); }} className={`mt-2 flex min-h-[3.25rem] w-full items-center justify-center gap-3 rounded-xl px-5 text-[1.0625rem] font-semibold ${ready ? 'bg-action text-on-action' : 'no-press bg-surface-subtle text-muted'}`}><Icon className={SIGN} aria-hidden="true" /> {label}</button>
     </>
   );

@@ -234,7 +234,7 @@ export function TopicWorkspacePage() {
   );
 }
 
-const heading = 'text-2xl font-bold tracking-tight';
+const heading = 'text-2xl bigtext:text-[min(1.5rem,10.7vw)] font-bold tracking-tight';
 
 function TopicHeader({ topic, action, to, done = false, guest = false }: { topic: LearningTopic; action: string; to: string; done?: boolean; guest?: boolean }) {
   return (

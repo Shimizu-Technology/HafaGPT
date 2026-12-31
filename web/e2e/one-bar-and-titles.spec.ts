@@ -99,10 +99,12 @@ test('wide tutor chrome is the app bar plus one contextual row, with every contr
   const bottom = await header.evaluate(el => el.getBoundingClientRect().bottom);
   expect(bottom).toBeLessThanOrEqual(140);
   const tasks = page.getByRole('group', { name: 'Tutor task' });
-  const taskBox = await tasks.boundingBox();
-  const headerBox = await header.boundingBox();
-  expect(taskBox!.y).toBeGreaterThanOrEqual(headerBox!.y);
-  expect(taskBox!.y + taskBox!.height).toBeLessThanOrEqual(headerBox!.y + headerBox!.height);
+  await expect(tasks).toBeVisible();
+  // Both at the same moment, because the page may still be sliding in.
+  const [taskBox, headerBox] = await page.evaluate(() => ['[role="group"][aria-label="Tutor task"]', '[data-testid="chat-header"]']
+    .map(selector => document.querySelector(selector)!.getBoundingClientRect().toJSON()));
+  expect(taskBox.top).toBeGreaterThanOrEqual(headerBox.top);
+  expect(taskBox.bottom).toBeLessThanOrEqual(headerBox.bottom);
   await expect(page.getByText(/Free account needed to send/)).toBeVisible();
   for (const control of [
     page.locator('[data-app-bar]').getByRole('button', { name: 'Toggle theme' }),
