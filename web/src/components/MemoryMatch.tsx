@@ -148,9 +148,9 @@ export function MemoryMatch() {
   // Check how many cards are available for current category
   const availableCardCount = useMemo(() => {
     if (settings.mode === 'beginner') {
-      return withoutClashes(curatedFlashcards ?? []).length;
+      return withoutClashes(curatedFlashcards ?? [], DIFFICULTY_CONFIG.hard.pairs).length;
     }
-    return withoutClashes(flashcardsData?.cards ?? []).length;
+    return withoutClashes(flashcardsData?.cards ?? [], DIFFICULTY_CONFIG.hard.pairs).length;
   }, [settings.mode, curatedFlashcards, flashcardsData]);
 
   // Timer effect
@@ -248,7 +248,7 @@ export function MemoryMatch() {
       : sourceCards;
 
     // Two pairs that share a meaning would each be a right match for the other.
-    const cardsToUse = withoutClashes<(typeof shuffledSource)[number]>(shuffledSource).slice(0, settings.pairsCount);
+    const cardsToUse = withoutClashes<(typeof shuffledSource)[number]>(shuffledSource, settings.pairsCount);
     if (cardsToUse.length < settings.pairsCount) {
       console.error('Not enough flashcards to generate cards');
       return [];

@@ -44,14 +44,14 @@ describe('meanings kept apart', () => {
     const [lahu, hanao] = ['låhu', 'hånåo'].map(front => verbs.find(item => item.front === front)!);
     expect(lahu.back).toBe('walk');
     expect(cardsClash(lahu, hanao)).toBe(true);
-    expect(withoutClashes([lahu, hanao])).toEqual([lahu]);
+    expect(withoutClashes([lahu, hanao], 8)).toEqual([lahu]);
   });
 });
 
 describe.each(topics)('every %s card', (_, cards) => {
   it('is dealt with no second tile for the same meaning', () => {
     for (let seed = 0; seed < 60; seed++) {
-      const board = withoutClashes(dealt(cards, seed)).slice(0, 8);
+      const board = withoutClashes(dealt(cards, seed), 8);
       const shown = board.flatMap(item => [...new Set([item.back, ...item.also_means].flatMap(pieces))]);
       expect(new Set(shown).size, `seed ${seed}: ${shown.join(' | ')}`).toBe(shown.length);
       const values = board.map(item => numberValue(item.back)).filter(value => value !== null);
@@ -69,10 +69,17 @@ describe.each(topics)('every %s card', (_, cards) => {
   });
 });
 
+it('fills the hardest board from every topic that can, whatever the order', () => {
+  for (const [topic, cards] of topics) {
+    const sizes = new Set(Array.from({ length: 200 }, (_, seed) => withoutClashes(dealt(cards, seed), 8).length));
+    expect([topic, ...sizes]).toEqual([topic, topic === 'greetings' ? 7 : 8]);
+  }
+});
+
 it('leaves every guided deck enough cards for the easiest matching game', () => {
   for (const [topic, deck] of Object.entries(DEFAULT_FLASHCARD_DECKS)) {
     for (let seed = 0; seed < 40; seed++) {
-      expect(withoutClashes(dealt(deck.cards, seed)).length, topic).toBeGreaterThanOrEqual(4);
+      expect(withoutClashes(dealt(deck.cards, seed), 8).length, topic).toBeGreaterThanOrEqual(4);
     }
   }
 });
