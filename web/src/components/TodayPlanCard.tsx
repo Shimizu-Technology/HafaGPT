@@ -49,7 +49,7 @@ export function TodayPlanCard({ plan, isLoading = false }: TodayPlanCardProps) {
             return <li key={activity.id} className="border-t border-cream-300 dark:border-brown-700">
               <Link to={contextualHref(activity.to, activityStep(activity))} aria-current={isNext ? 'step' : undefined} className="flex min-h-14 items-center gap-3 py-2">
                 <span aria-hidden="true" className={`flex h-8 w-8 flex-none items-center justify-center rounded-full text-base font-bold ${done ? 'bg-teal-700 text-white' : isNext ? 'bg-action text-on-action' : 'border-2 border-brown-300 text-muted dark:border-brown-500'}`}>{done ? <Check className="h-5 w-5" /> : index + 1}</span>
-                <span className="min-w-0 flex-1 text-base font-semibold leading-snug">{index + 1}. {activity.title}{done ? ' — complete' : ''}</span>
+                <span className="min-w-0 flex-1 text-base font-semibold leading-snug">{activity.title}{done ? ' — complete' : ''}</span>
               </Link>
             </li>;
           })}

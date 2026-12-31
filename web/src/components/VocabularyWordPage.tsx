@@ -49,7 +49,10 @@ export function VocabularyWordPage() {
   const requestedReturnTo = searchParams.get('return_to');
   const safeRequestedReturnTo = safeInternalReturnPath(requestedReturnTo, '');
   const returnTo = safeRequestedReturnTo || appRoutes.vocabulary;
-  const backLabel = safeRequestedReturnTo ? 'Back to where you were' : 'Back to dictionary';
+  const backLabel = !safeRequestedReturnTo ? 'Back to dictionary'
+    : /^\/vocabulary\?(?:.*&)?q=/.test(safeRequestedReturnTo) ? 'Back to results'
+    : safeRequestedReturnTo === '/' ? 'Back to My day'
+    : 'Back to where you were';
 
   if (isLoading) {
     return (

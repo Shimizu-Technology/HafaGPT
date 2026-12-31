@@ -150,7 +150,7 @@ describe('stable vocabulary records', () => {
     expect(screen.getByText('Gimen hånum.')).toBeInTheDocument();
     expect(screen.getByLabelText('Content source status')).toHaveTextContent('From a published dictionary');
 
-    fireEvent.click(screen.getByRole('link', { name: 'Back to where you were' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Back to results' }));
     expect(screen.getByText('Restored dictionary search')).toBeInTheDocument();
   });
 

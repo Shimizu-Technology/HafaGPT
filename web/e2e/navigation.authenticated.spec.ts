@@ -25,7 +25,7 @@ test.beforeEach(async ({ page }) => {
 for (const surface of [
   { path: '/learn/greetings', back: 'Back to topic' },
   { path: '/games/memory', back: 'Back to topic' },
-  { path: '/flashcards/greetings', back: 'Back to learning path' },
+  { path: '/flashcards/greetings', back: 'Back to lessons' },
   { path: '/stories/hafa-adai-maria', back: 'Back to stories' },
   { path: '/practice/meeting-someone', back: 'Back to conversation scenarios' },
 ]) {
@@ -49,7 +49,7 @@ for (const surface of [
     if (surface.path.startsWith('/games')) await page.getByRole('dialog').getByRole('button', { name: 'Leave', exact: true }).click();
     await expect(page).toHaveURL(/\/learning\/greetings$/);
     expect(await page.evaluate(() => history.state.idx)).toBe(activityIndex);
-    await page.getByRole('link', { name: 'Back to learning path' }).click();
+    await page.getByRole('link', { name: 'Back to lessons' }).click();
     await expect(page).toHaveURL(/\/learning$/);
     await page.goBack();
     await expect(page).toHaveURL(/\/learning\/greetings$/);
@@ -62,7 +62,7 @@ for (const surface of [
         const childIndex = await page.evaluate(() => history.state.idx);
         await namedBack.click();
     if (surface.path.startsWith('/games')) await page.getByRole('dialog').getByRole('button', { name: 'Leave', exact: true }).click();
-        await page.getByRole('link', { name: 'Back to learning path' }).click();
+        await page.getByRole('link', { name: 'Back to lessons' }).click();
         await expect(page).toHaveURL(/\/learning$/);
         expect(await page.evaluate(() => history.state.idx)).toBe(childIndex);
       }

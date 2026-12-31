@@ -16,7 +16,7 @@ describe('stable Today checklist', () => {
     expect(screen.getByText('About 7 min · at your pace')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Start today' })).toHaveAttribute('href', expect.stringContaining('/flashcards/review?today_step=review'));
     rerender(<MemoryRouter><TodayPlanCard plan={{ ...plan, activities: [{ ...plan.activities[1], id: 'new-topic', title: 'Learn numbers' }] }} /></MemoryRouter>);
-    expect(screen.getByText('2. Learn greetings')).toBeInTheDocument();
+    expect(screen.getByText('Learn greetings')).toBeInTheDocument();
     expect(screen.queryByText(/Learn numbers/)).not.toBeInTheDocument();
   });
   it('continues with the unfinished step and shows a recap only when all planned steps finish', () => {

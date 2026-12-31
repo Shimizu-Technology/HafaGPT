@@ -52,7 +52,7 @@ export function VocabularyList() {
     <LearnerPageShell>
       <LearnerPageHeader
         title="Dictionary"
-        subtitle={categoriesData ? `Search ${categoriesData.total_words.toLocaleString()} entries in Chamorro or English` : 'Search in Chamorro or English'}
+        subtitle={categoriesData ? `Search ${categoriesData.total_words.toLocaleString()} entries in Chamorro or English` : 'Search all the entries in Chamorro or English'}
         spot="dictionary"
         maxWidthClassName={WIDE}
         below={<DictionarySearch value={searchQuery} onChange={setSearchQuery} label="Search all Chamorro words" clearLabel="Clear dictionary search" placeholder="Look up any word" />}
@@ -85,7 +85,7 @@ export function VocabularyList() {
             ) : displayedSearch ? (
               <>
                 <h2 id="search-heading" aria-live="polite" className="mb-3 text-base font-semibold text-muted">
-                  {searchUpdating ? 'Searching...' : <>{displayedSearch.query !== searchQuery ? `Last loaded results for “${displayedSearch.query}”: ` : ''}{searchResults.length} result{searchResults.length !== 1 ? 's' : ''} found</>}
+                  {searchUpdating ? 'Searching...' : <>{displayedSearch.query !== searchQuery ? `Last loaded results for “${displayedSearch.query}”: ` : ''}{searchResults.length >= 50 ? 'First 50 results' : `${searchResults.length} result${searchResults.length !== 1 ? 's' : ''} found`}</>}
                 </h2>
                 {searchUpdating && displayedSearch.query !== searchQuery && <p className="mb-3 text-base text-muted">Showing the last loaded results while this search finishes.</p>}
                 {searchResults.length > 0 ? (

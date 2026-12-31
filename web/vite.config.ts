@@ -2,12 +2,16 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { publicFirstPaint } from './scripts/public-first-paint.mjs';
+import { routePreload } from './scripts/route-preload.mjs';
 
 // https://vitejs.dev/config/
 export default defineConfig({
   build: {
     rollupOptions: {
       output: {
+        // Fold the smallest files (mostly single icons) into others: on a phone
+        // each extra request costs more than its bytes.
+        experimentalMinChunkSize: 1500,
         // React Router's data-router implementation is required by the
         // retry-safe navigation blockers. Keep it in a stable shared chunk so
         // platform-specific Rollup heuristics cannot fold it into the entry
@@ -34,6 +38,7 @@ export default defineConfig({
   plugins: [
     react(),
     publicFirstPaint(),
+    routePreload(),
     VitePWA({
       // Native registration owns updates. Activate migration workers immediately,
       // but never let the plugin's autoUpdate client reload an active session.
