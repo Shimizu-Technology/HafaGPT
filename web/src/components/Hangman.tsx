@@ -1,678 +1,140 @@
-import { useGameRoundGuard } from '../hooks/useGameRoundGuard';
-import { useGameReturn } from '../hooks/useGameReturn';
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { RotateCcw, Trophy, Play, Sparkles, BookOpen, HelpCircle, Lightbulb, Loader2, Settings2, Target, Star, Heart } from 'lucide-react';
-import { useVocabularyCategories } from '../hooks/useVocabularyQuery';
-import { useDictionaryFlashcards } from '../hooks/useFlashcardsQuery';
-import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
-import { GameSaveStatus } from './games/GameSaveStatus';
-import { createClientAttemptId } from '../lib/clientAttemptId';
-import { useSaveGameResult } from '../hooks/useGamesQuery';
-import { useUser } from '@clerk/clerk-react';
-import { useGameSubscription } from '../hooks/useGameSubscription';
+import { useEffect, useReducer, useRef, useState } from 'react';
+import { Lightbulb, Target } from 'lucide-react';
+import { useGameRun } from '../hooks/useGameRun';
+import { TOPIC_NAMES, useGameWords, type PlayWord } from '../hooks/useGameWords';
+import { petalsFor } from '../lib/deckRatings';
 import { canSpell } from '../lib/gameLetters';
+import { shuffle } from '../lib/listenRounds';
+import { GUESS_LETTERS, NO_GUESSES, guess, guessStars, hidden, isOver, spelled, triesLeft } from '../lib/wordGuess';
+import { Bloom } from './day/DayScenes';
+import './day/day.css';
+import { LearnerProgress } from './LearnerProgress';
+import { WIDE } from './LearnerPage';
+import { secondAction } from './study/DeckFinished';
 import { UpgradePrompt } from './UpgradePrompt';
-import { formatUsageSummary } from '../lib/usageDisplay';
+import { GameEnd } from './games/GameEnd';
 import { GamePage, GamePageHeader } from './games/GamePage';
+import { GameStart } from './games/GameStart';
+import { WordAnswer } from './games/WordAnswer';
+import { WordSourceChoice } from './games/WordSourceChoice';
 
-interface GameSettings {
-  category: string;
-  mode: 'beginner' | 'challenge';
-}
+const FEWEST = 3;
+const DICTIONARY_WORDS = 10;
+const canGuess = ({ chamorro }: PlayWord) => chamorro.length >= 3 && chamorro.length <= 12 && canSpell(chamorro.replace(/-/g, ''), GUESS_LETTERS);
 
-// Icon mapping for categories
-const categoryIcons: Record<string, string> = {
-  greetings: '👋',
-  family: '👨‍👩‍👧‍👦',
-  numbers: '🔢',
-  colors: '🎨',
-  food: '🍽️',
-  animals: '🐕',
-  body: '💪',
-  nature: '🌺',
-  places: '🏝️',
-  time: '⏰',
-  verbs: '🏃',
-  phrases: '💬',
-  'common-phrases': '📚',
-};
-
-// Display names for categories
-const categoryDisplayNames: Record<string, string> = {
-  greetings: 'Greetings',
-  family: 'Family',
-  numbers: 'Numbers',
-  colors: 'Colors',
-  food: 'Food',
-  animals: 'Animals',
-  body: 'Body',
-  nature: 'Nature',
-  places: 'Places',
-  time: 'Time',
-  verbs: 'Verbs',
-  phrases: 'Phrases',
-  'common-phrases': 'Common',
-};
-
-// Categories available in curated flashcards
-const CURATED_CATEGORIES = Object.keys(DEFAULT_FLASHCARD_DECKS);
-
-// Pre-calculate word counts for beginner mode (single words only, 3-12 chars)
-const BEGINNER_WORD_COUNTS: Record<string, number> = Object.fromEntries(
-  CURATED_CATEGORIES.map(cat => {
-    const deck = DEFAULT_FLASHCARD_DECKS[cat];
-    const count = deck?.cards.filter(card =>
-      card.front.length >= 3 &&
-      card.front.length <= 12 &&
-      !card.front.includes(' ')
-    ).length || 0;
-    return [cat, count];
-  })
-);
-
-// Minimum words needed to play
-const MIN_WORDS_TO_PLAY = 3;
-// Words drawn from the dictionary for one game
-const WORDS_PER_GAME = 10;
-
-// Chamorro alphabet (including special characters)
-const CHAMORRO_ALPHABET = 'ABCDEFGHIJKLMNÑOPRSTUVWY\'Å'.split('');
-
-// Maximum wrong guesses before game over
-const MAX_WRONG_GUESSES = 6;
-
+/** Word Guess: a meaning, and its Chamorro word to find letter by letter. Every wrong letter costs the hibiscus a petal. */
 export function Hangman() {
-  const gameReturn = useGameReturn();
-  const navigate = useNavigate();
-  const { isSignedIn } = useUser();
-  const saveGameResultMutation = useSaveGameResult();
-  const resultUnresolved = !!(saveGameResultMutation.isPending || saveGameResultMutation.isError);
-  const hasSavedRef = useRef(false);
-  const startingRef = useRef(false);
-  const gameAttemptIdRef = useRef(createClientAttemptId());
-  const { data: categoriesData, isLoading: categoriesLoading } = useVocabularyCategories();
-  const { canUse, tryUse, getCount, getLimit, startStatus, getRoundAttemptId } = useGameSubscription();
-  const [showUpgradePrompt, setShowUpgradePrompt] = useState(false);
+  const words = useGameWords({ first: 'numbers', count: 100, least: FEWEST, fits: canGuess });
+  const { source, topic } = words;
+  const [stage, setStage] = useState<'setup' | 'playing' | 'complete'>('setup');
+  const run = useGameRun({ playing: stage === 'playing', complete: stage === 'complete' });
+  const [game, play] = useReducer(guess, NO_GUESSES);
+  const meaning = useRef<HTMLHeadingElement>(null);
 
-  // Game state
-  const [gameState, setGameState] = useState<'setup' | 'playing' | 'won' | 'lost'>('setup');
-  const guard = useGameRoundGuard((gameState === 'playing') || startStatus.pending,
-    resultUnresolved || (!!isSignedIn && (gameState === 'won' || gameState === 'lost') && !saveGameResultMutation.isSuccess),
-    saveGameResultMutation.isError && saveGameResultMutation.variables ? () => saveGameResultMutation.mutate(saveGameResultMutation.variables!) : undefined);
-  const [isStarting, setIsStarting] = useState(false);
-  const [settings, setSettings] = useState<GameSettings>({
-    // Default to 'numbers' which has 10 single-word entries
-    category: 'numbers',
-    mode: 'beginner',
-  });
+  const word = game.words[game.at];
+  const signs = spelled(game);
+  const left = triesLeft(game);
+  const over = stage === 'playing' && isOver(game);
+  const lost = over && left === 0;
+  const last = lost || game.at === game.words.length - 1;
+  const tried = game.tried[game.tried.length - 1];
 
-  // Playing state
-  const [currentWord, setCurrentWord] = useState('');
-  const [currentHint, setCurrentHint] = useState('');
-  const [guessedLetters, setGuessedLetters] = useState<string[]>([]);
-  const [wrongGuesses, setWrongGuesses] = useState(0);
-  const [wordsCompleted, setWordsCompleted] = useState(0);
-  const [totalScore, setTotalScore] = useState(0);
-  const [hintsUsed, setHintsUsed] = useState(0);
-  const [usedWords, setUsedWords] = useState<string[]>([]);
-  const scoredWordRef = useRef('');
-  const [wordPool, setWordPool] = useState<Array<{ word: string; hint: string }>>([]);
-
-  // Only fetch dictionary flashcards in challenge mode
-  const { data: flashcardsData } = useDictionaryFlashcards(settings.category, 100, true, settings.mode === 'challenge');
-
-  // Get available words based on mode
-  const availableWords = useMemo(() => {
-    if (settings.mode === 'beginner') {
-      const deck = DEFAULT_FLASHCARD_DECKS[settings.category];
-      if (!deck) return [];
-      return deck.cards
-        .filter(card => card.front.length >= 3 && card.front.length <= 12)
-        .filter(card => !card.front.includes(' ')) // Single words only
-        .map(card => ({
-          word: card.front.toUpperCase(),
-          hint: card.back,
-        }));
-    } else {
-      if (!flashcardsData?.cards) return [];
-      return flashcardsData.cards
-        .filter(card => card.front.length >= 3 && card.front.length <= 12)
-        .filter(card => canSpell(card.front.replace(/-/g, ''), CHAMORRO_ALPHABET)) // Only letters on the keyboard
-        .slice(0, WORDS_PER_GAME)
-        .map(card => ({
-          word: card.front.toUpperCase(),
-          hint: card.back,
-        }));
-    }
-  }, [settings.mode, settings.category, flashcardsData]);
-
-  // Get challenge mode categories
-  const challengeCategories = useMemo(() => {
-    if (!categoriesData?.categories) return [];
-    return categoriesData.categories.map(cat => ({
-      id: cat.id,
-      name: cat.title,
-      count: cat.word_count,
-    }));
-  }, [categoriesData]);
-
-  // Pick a new word
-  const pickNewWord = useCallback(() => {
-    const unusedWords = wordPool.filter(w => !usedWords.includes(w.word));
-    if (unusedWords.length === 0) {
-      // All words used, end game
-      setGameState('won');
-      return false;
-    }
-    const randomWord = unusedWords[Math.floor(Math.random() * unusedWords.length)];
-    setCurrentWord(randomWord.word);
-    setCurrentHint(randomWord.hint);
-    setUsedWords(prev => [...prev, randomWord.word]);
-    setGuessedLetters([]);
-    setWrongGuesses(0);
-    return true;
-  }, [wordPool, usedWords]);
-
-  // Handle letter guess
-  const handleGuess = useCallback((letter: string) => {
-    if (guessedLetters.includes(letter) || gameState !== 'playing') return;
-
-    setGuessedLetters(prev => [...prev, letter]);
-
-    if (!currentWord.includes(letter)) {
-      const newWrongGuesses = wrongGuesses + 1;
-      setWrongGuesses(newWrongGuesses);
-
-      if (newWrongGuesses >= MAX_WRONG_GUESSES) {
-        setGameState('lost');
-      }
-    }
-  }, [guessedLetters, currentWord, wrongGuesses, gameState]);
-
-  // Check if word is complete
-  const isWordComplete = useMemo(() => {
-    if (!currentWord) return false;
-    return currentWord.split('').every(letter =>
-      guessedLetters.includes(letter) || letter === ' ' || letter === '-'
-    );
-  }, [currentWord, guessedLetters]);
-
-  // Handle word completion
+  // A keyboard writes too.
+  const typing = stage === 'playing' && !over && !run.guard.blocked;
   useEffect(() => {
-    if (isWordComplete && gameState === 'playing' && scoredWordRef.current !== currentWord) {
-      scoredWordRef.current = currentWord;
-      // Calculate score for this word
-      const remainingGuesses = MAX_WRONG_GUESSES - wrongGuesses;
-      const wordScore = (remainingGuesses + 1) * 100 - (hintsUsed * 25);
-      setTotalScore(prev => prev + Math.max(wordScore, 50));
-      setWordsCompleted(prev => prev + 1);
+    if (!typing) return;
+    const onKey = (event: KeyboardEvent) => {
+      const letter = event.key.toUpperCase();
+      if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.repeat || !GUESS_LETTERS.includes(letter)) return;
+      event.preventDefault();
+      play({ letter });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [typing]);
 
+  const start = async () => {
+    if (words.waiting || !(await run.begin())) return;
+    play({ words: shuffle(source === 'challenge' ? words.words.slice(0, DICTIONARY_WORDS) : words.words) });
+    setStage('playing');
+  };
 
+  const next = () => {
+    if (!last) {
+      play('next');
+      meaning.current?.focus({ preventScroll: true });
+      return;
     }
-  }, [isWordComplete, gameState, wrongGuesses, hintsUsed, currentWord]);
-
-  // Use hint (reveal a letter)
-  const useHint = useCallback(() => {
-    const unguessedLetters = currentWord.split('').filter(
-      letter => !guessedLetters.includes(letter) && letter !== ' ' && letter !== '-'
-    );
-    if (unguessedLetters.length > 0) {
-      const letterToReveal = unguessedLetters[Math.floor(Math.random() * unguessedLetters.length)];
-      setGuessedLetters(prev => [...prev, letterToReveal]);
-      setHintsUsed(prev => prev + 1);
-    }
-  }, [currentWord, guessedLetters]);
-
-  // Start game
-  const startGame = useCallback(async () => {
-    if (startingRef.current || resultUnresolved) return;
-    startingRef.current = true;
-    setShowUpgradePrompt(false);
-    try {
-
-      if (availableWords.length < MIN_WORDS_TO_PLAY) return;
-      scoredWordRef.current = '';
-      // Check daily limit
-      if (!canUse('game')) {
-        setShowUpgradePrompt(true);
-        return;
-      }
-
-      setIsStarting(true);
-
-      try {
-        // Use a game slot
-        const success = await tryUse('game');
-        if (!success) {
-          setShowUpgradePrompt(true);
-          setIsStarting(false);
-          return;
-        }
-
-        setWordPool(availableWords);
-        setUsedWords([]);
-        setWordsCompleted(0);
-        setTotalScore(0);
-        setHintsUsed(0);
-        setGuessedLetters([]);
-        setWrongGuesses(0);
-        saveGameResultMutation.reset();
-      hasSavedRef.current = false;
-      gameAttemptIdRef.current = getRoundAttemptId();
-
-        // Pick first word
-        const unusedWords = availableWords;
-        if (unusedWords.length === 0) return;
-
-        const randomWord = unusedWords[Math.floor(Math.random() * unusedWords.length)];
-        setCurrentWord(randomWord.word);
-        setCurrentHint(randomWord.hint);
-        setUsedWords([randomWord.word]);
-
-        setGameState('playing');
-      } finally {
-        setIsStarting(false);
-      }
-
-    } finally {
-      startingRef.current = false;
-    }
-  }, [availableWords, canUse, tryUse, getRoundAttemptId, saveGameResultMutation, resultUnresolved]);
-
-  // Save game result
-  useEffect(() => {
-    if ((gameState === 'won' || gameState === 'lost') && !hasSavedRef.current && isSignedIn) {
-      hasSavedRef.current = true;
-
-      // Calculate stars
-      let stars = 1;
-      if (wordsCompleted >= 5) stars = 3;
-      else if (wordsCompleted >= 3) stars = 2;
-
-      saveGameResultMutation.mutate({
-        client_attempt_id: gameAttemptIdRef.current,
-        game_type: 'hangman',
-        mode: settings.mode,
-        category_id: settings.category,
-        category_title: categoryDisplayNames[settings.category] || settings.category,
-        difficulty: 'medium',
-        score: totalScore,
-        pairs: wordsCompleted,
-        stars,
-      });
-    }
-  }, [gameState, wordsCompleted, totalScore, settings, isSignedIn, saveGameResultMutation, resultUnresolved]);
-
-  // Get display word (with blanks for unguessed letters)
-  const displayWord = useMemo(() => {
-    if (!currentWord) return [];
-    return currentWord.split('').map(letter => {
-      if (letter === ' ' || letter === '-') return letter;
-      return guessedLetters.includes(letter) ? letter : '_';
+    setStage('complete');
+    run.finish({
+      game_type: 'hangman', mode: source, category_id: topic.id, category_title: TOPIC_NAMES[topic.id] ?? topic.id, difficulty: 'medium',
+      score: game.score, pairs: game.right, stars: guessStars(game.right),
     });
-  }, [currentWord, guessedLetters]);
-
-  // Calculate stars for display
-  const getStars = () => {
-    if (wordsCompleted >= 5) return 3;
-    if (wordsCompleted >= 3) return 2;
-    return 1;
   };
 
-  const handleBackToGames = () => navigate(gameReturn.to, { replace: true });
-
-  // Render hangman figure
-  const renderHangman = () => {
-    const parts = [
-      // Head
-      <circle key="head" cx="150" cy="70" r="20" stroke="currentColor" strokeWidth="3" fill="none"
-        className={wrongGuesses >= 1 ? 'opacity-100' : 'opacity-0'} />,
-      // Body
-      <line key="body" x1="150" y1="90" x2="150" y2="150" stroke="currentColor" strokeWidth="3"
-        className={wrongGuesses >= 2 ? 'opacity-100' : 'opacity-0'} />,
-      // Left arm
-      <line key="leftArm" x1="150" y1="110" x2="120" y2="140" stroke="currentColor" strokeWidth="3"
-        className={wrongGuesses >= 3 ? 'opacity-100' : 'opacity-0'} />,
-      // Right arm
-      <line key="rightArm" x1="150" y1="110" x2="180" y2="140" stroke="currentColor" strokeWidth="3"
-        className={wrongGuesses >= 4 ? 'opacity-100' : 'opacity-0'} />,
-      // Left leg
-      <line key="leftLeg" x1="150" y1="150" x2="120" y2="190" stroke="currentColor" strokeWidth="3"
-        className={wrongGuesses >= 5 ? 'opacity-100' : 'opacity-0'} />,
-      // Right leg
-      <line key="rightLeg" x1="150" y1="150" x2="180" y2="190" stroke="currentColor" strokeWidth="3"
-        className={wrongGuesses >= 6 ? 'opacity-100' : 'opacity-0'} />,
-    ];
-
-    return (
-      <svg viewBox="0 0 300 220" className="w-full max-w-[200px] h-auto text-brown-700 dark:text-brown-100">
-        {/* Gallows */}
-        <line x1="60" y1="200" x2="240" y2="200" stroke="currentColor" strokeWidth="4" />
-        <line x1="100" y1="200" x2="100" y2="20" stroke="currentColor" strokeWidth="4" />
-        <line x1="100" y1="20" x2="150" y2="20" stroke="currentColor" strokeWidth="4" />
-        <line x1="150" y1="20" x2="150" y2="50" stroke="currentColor" strokeWidth="3" />
-        {/* Hangman parts */}
-        {parts}
-      </svg>
-    );
+  const showLetter = () => {
+    const letters = hidden(game);
+    if (!over) play({ letter: letters[Math.floor(Math.random() * letters.length)], hint: true });
   };
 
-  // Setup screen
-  if (gameState === 'setup') {
-    const currentCategories = settings.mode === 'beginner' ? CURATED_CATEGORIES : challengeCategories.map(c => c.id);
-    const isLoading = settings.mode === 'challenge' && categoriesLoading;
+  const tries = `${left} ${left === 1 ? 'try' : 'tries'} left`;
+  return (
+    <GamePage guard={run.guard} startStatus={run.startStatus} stage={stage} fit={stage !== 'complete'}>
+      <GamePageHeader title="Word Guess" subtitle={stage === 'setup' ? topic.name : stage === 'playing' ? `Word ${game.at + 1} of ${game.words.length}` : 'Done'} icon={Target} hasSpeech={stage !== 'setup'} maxWidthClassName={WIDE}
+        below={stage !== 'setup' && <LearnerProgress value={stage === 'complete' ? 100 : ((game.at + (over ? 1 : 0)) / game.words.length) * 100} label="Game progress" />} />
 
-    return (
-      <GamePage guard={guard} startStatus={startStatus} stage={gameState}>
-        <GamePageHeader title="Word Guess" subtitle="Guess the Chamorro word one letter at a time." icon={Target} />
+      {stage === 'setup' && (
+        <GameStart line="Find the word, letter by letter." art={<Bloom petals={5} className="" />} topics={words.topics} topic={topic} onTopic={one => words.setTopicId(one.id)}
+          note={source === 'challenge' ? 'dictionary' : undefined} more={<WordSourceChoice words={words} />} waiting={words.waiting} run={run} onPlay={() => void start()} />
+      )}
 
-        <main className="mx-auto max-w-2xl space-y-5 px-4 py-5 sm:py-8">
-          {/* Game Description */}
-          <div className="rounded-2xl border border-cream-200 bg-white p-5 dark:border-brown-700 dark:bg-brown-900">
-            <p className="text-brown-600 dark:text-brown-300 text-sm">
-              See the English meaning, then guess the Chamorro word one letter at a time.
-              Complete as many words as you can before running out of guesses!
+      {stage === 'playing' && word && (
+        <main className={`word-round mx-auto w-full px-4 ${WIDE}`}>
+          <p role="status" className="sr-only">
+            {lost ? `No tries left. The word is ${word.chamorro}.` : over ? `You found it: ${word.chamorro}.`
+              : tried && `${tried} is ${signs.includes(tried) ? '' : 'not '}in the word. ${signs.map(sign => (hidden(game).includes(sign) ? 'blank' : sign)).join(', ')}. ${tries}.`}
+          </p>
+          <div className="word-picture" aria-hidden="true"><Bloom petals={Math.max(0, left - 1)} className="" /></div>
+          <div className="word-clue min-w-0 text-center">
+            <h2 ref={meaning} tabIndex={-1} className={`break-words font-bold leading-tight focus:outline-none ${word.english.length > 40 ? 'text-lg' : 'text-2xl lg:text-4xl'}`}>{word.english}</h2>
+            <p lang="ch" aria-label={`${signs.length} letters: ${signs.map(sign => (hidden(game).includes(sign) ? 'blank' : sign)).join(', ')}`} role="img" className="mt-3 flex justify-center gap-1 lg:gap-2">
+              {signs.map((sign, at) => {
+                const missing = hidden(game).includes(sign);
+                return (
+                  <span key={at} className={`flex h-12 min-w-0 max-w-12 flex-1 items-center justify-center rounded-lg border-b-4 text-[clamp(1rem,6vw,1.75rem)] font-bold short:h-10 lg:h-16 lg:max-w-14 lg:text-4xl ${sign === '-' ? 'border-transparent' : missing ? (lost ? 'border-dashed border-brown-500 text-coral-700' : 'border-brown-400 bg-cream-100 dark:bg-brown-800') : 'border-teal-700 bg-teal-100 dark:bg-teal-900/50'}`}>
+                    {missing && !lost ? '' : sign}
+                  </span>
+                );
+              })}
             </p>
+            <p className="mt-2 text-base text-muted">{over ? '\u00a0' : tries}</p>
           </div>
-
-          {/* Mode Selection */}
-          <div className="bg-white dark:bg-brown-900 rounded-2xl p-6 border border-cream-200 dark:border-brown-700">
-            <h3 className="font-semibold text-brown-800 dark:text-cream-100 mb-4 flex items-center gap-2">
-              <BookOpen className="w-5 h-5 text-coral-700" />
-              Choose Mode
-            </h3>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                onClick={() => setSettings(s => ({ ...s, mode: 'beginner', category: 'greetings' }))}
-                aria-pressed={settings.mode === 'beginner'}
-                className={`p-4 rounded-xl text-center transition-colors duration-200 ${
-                  settings.mode === 'beginner'
-                    ? 'bg-action text-white'
-                    : 'bg-cream-100 dark:bg-brown-700 text-brown-700 dark:text-brown-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-600'
-                }`}
-              >
-                <div className="flex items-center justify-center mb-2">
-                  <Sparkles className={`w-6 h-6 ${settings.mode === 'beginner' ? 'text-white' : 'text-coral-700'}`} />
-                </div>
-                <p className={`font-medium ${settings.mode === 'beginner' ? 'text-white' : 'text-brown-800 dark:text-cream-100'}`}>Beginner</p>
-                <p className={`text-xs ${settings.mode === 'beginner' ? 'text-white' : 'text-brown-500 dark:text-brown-100'}`}>Common words</p>
-              </button>
-              <button
-                onClick={() => setSettings(s => ({ ...s, mode: 'challenge', category: challengeCategories[0]?.id || 'greetings' }))}
-                aria-pressed={settings.mode === 'challenge'}
-                className={`p-4 rounded-xl text-center transition-colors duration-200 ${
-                  settings.mode === 'challenge'
-                    ? 'bg-action text-white'
-                    : 'bg-cream-100 dark:bg-brown-700 text-brown-700 dark:text-brown-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-600'
-                }`}
-              >
-                <div className="flex items-center justify-center mb-2">
-                  <Trophy className={`w-6 h-6 ${settings.mode === 'challenge' ? 'text-white' : 'text-teal-700'}`} />
-                </div>
-                <p className={`font-medium ${settings.mode === 'challenge' ? 'text-white' : 'text-brown-800 dark:text-cream-100'}`}>Challenge</p>
-                <p className={`text-xs ${settings.mode === 'challenge' ? 'text-white' : 'text-brown-500 dark:text-brown-100'}`}>Dictionary words</p>
-              </button>
-            </div>
-          </div>
-
-          {/* Category Selection */}
-          <div className="bg-white dark:bg-brown-900 rounded-2xl p-6 border border-cream-200 dark:border-brown-700">
-            <h3 className="font-semibold text-brown-800 dark:text-cream-100 mb-4">Choose Topic</h3>
-            {isLoading ? (
-              <div className="text-center py-4 text-brown-500 dark:text-brown-100">Loading categories...</div>
-            ) : (
-              <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Choose a topic">
-                {currentCategories.map(catId => {
-                  const icon = categoryIcons[catId] || '📚';
-                  const name = categoryDisplayNames[catId] || catId;
-                  // Get word count for this category
-                  const wordCount = settings.mode === 'beginner'
-                    ? BEGINNER_WORD_COUNTS[catId] || 0
-                    : challengeCategories.find(c => c.id === catId)?.count || 0;
-                  const isDisabled = wordCount < MIN_WORDS_TO_PLAY;
-
+          <div className="word-keys">
+            <div className={over ? 'invisible' : ''}>
+              <div role="group" aria-label="Letters" className="word-letters">
+                {GUESS_LETTERS.map(letter => {
+                  const used = game.tried.includes(letter), isIn = used && signs.includes(letter);
                   return (
-                    <button
-                      key={catId}
-                      onClick={() => !isDisabled && setSettings(s => ({ ...s, category: catId }))}
-                      disabled={isDisabled}
-                      aria-pressed={settings.category === catId}
-                      className={`min-w-24 flex-none p-3 rounded-xl transition-colors duration-200 text-center ${
-                        isDisabled
-                          ? 'bg-cream-50 dark:bg-brown-950 opacity-50 cursor-not-allowed'
-                          : settings.category === catId
-                            ? 'bg-action text-white'
-                            : 'bg-cream-100 dark:bg-brown-700 text-brown-700 dark:text-brown-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-600'
-                      }`}
-                    >
-                      <div className="flex items-center justify-center">
-                      <span className="text-xl">{icon}</span>
-                      </div>
-                      <p className={`text-xs font-medium mt-1 ${settings.category === catId && !isDisabled ? 'text-white' : 'text-brown-700 dark:text-brown-100'}`}>{name}</p>
-                      <p className={`text-xs mt-0.5 ${isDisabled ? 'text-red-400' : settings.category === catId ? 'text-white' : 'text-brown-500 dark:text-brown-100'}`}>
-                        {wordCount} word{wordCount !== 1 ? 's' : ''}
-                      </p>
+                    <button key={letter} type="button" aria-disabled={used} aria-label={`${letter === "'" ? "Glottal stop, '" : letter}${used ? (isIn ? ', in the word' : ', not in the word') : ''}`} onClick={() => play({ letter })}
+                      className={`h-11 rounded-lg border-2 text-xl font-bold lg:h-14 lg:text-2xl ${isIn ? 'border-teal-700 bg-teal-700 text-white' : used ? 'border-dashed border-cream-300 text-muted line-through dark:border-brown-700' : 'border-cream-300 bg-surface dark:border-brown-700'}`}>
+                      {letter}
                     </button>
                   );
                 })}
               </div>
-            )}
-          </div>
-
-          {/* Start Button */}
-          <button
-            onClick={startGame}
-            disabled={availableWords.length < MIN_WORDS_TO_PLAY || isStarting}
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-action px-4 font-bold text-white transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {isStarting ? (
-              <>
-                <Loader2 className="w-6 h-6 animate-spin" />
-                Starting...
-              </>
-            ) : (
-              <>
-                <Play className="w-6 h-6" />
-                Start Game
-              </>
-            )}
-          </button>
-
-          {/* Daily limit indicator */}
-          <p className="text-center text-xs text-brown-500 dark:text-brown-100">
-            {formatUsageSummary(getCount('game'), getLimit('game'))}
-          </p>
-      </main>
-
-        {showUpgradePrompt && !startStatus.error && !startStatus.pending && <UpgradePrompt feature="game" onClose={() => setShowUpgradePrompt(false)} />}
-      </GamePage>
-    );
-  }
-
-  // Game complete (won or lost)
-  if (gameState === 'won' || gameState === 'lost') {
-    const stars = getStars();
-
-    return (
-      <GamePage guard={guard} startStatus={startStatus} stage={gameState}>
-        <GamePageHeader title="Word Guess" subtitle="See how many Chamorro words you can uncover." icon={Target} />
-
-        <main className="max-w-2xl mx-auto px-4 py-8">
-          <div className="bg-white dark:bg-brown-900 rounded-2xl p-8 border border-cream-200 dark:border-brown-700 text-center">
-            <div className={`mb-4 h-20 w-20 mx-auto flex items-center justify-center rounded-2xl ${gameState === 'won' ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300' : 'bg-cream-100 text-brown-600 dark:bg-brown-700 dark:text-cream-200'}`}>{gameState === 'won' ? <Trophy className="h-10 w-10" aria-hidden="true" /> : <RotateCcw className="h-10 w-10" aria-hidden="true" />}</div>
-            <h2 className="text-2xl font-bold text-brown-800 dark:text-cream-100 mb-2">
-              {gameState === 'won' ? 'Great Job!' : 'Game Over!'}
-            </h2>
-
-            {gameState === 'lost' && (
-              <p className="text-brown-600 dark:text-brown-300 mb-4">
-                The word was: <span className="font-chamorro text-lg font-semibold text-coral-700">{currentWord}</span>
-              </p>
-            )}
-
-            {/* Stars */}
-            <div className="flex justify-center gap-2 mb-6" role="img" aria-label={`${stars} out of 3 stars`}>
-              {[1, 2, 3].map(star => (
-                <Star key={star} aria-hidden="true" className={`h-10 w-10 ${star <= stars ? "fill-amber-400 text-amber-400" : "text-cream-300 dark:text-brown-600"}`} />
-              ))}
+              <button type="button" onClick={showLetter} className="action-button mt-1 min-h-11 w-full text-coral-700"><Lightbulb className="h-5 w-5" aria-hidden="true" /> Show me a letter</button>
             </div>
-
-            {/* Stats */}
-            <div className="grid grid-cols-2 gap-4 mb-6">
-              <div className="bg-cream-50 dark:bg-brown-700/50 rounded-xl p-4">
-                <p className="text-2xl font-bold text-brown-800 dark:text-cream-100">{wordsCompleted}</p>
-                <p className="text-sm text-brown-500 dark:text-brown-100">Words</p>
-              </div>
-              <div className="bg-cream-50 dark:bg-brown-700/50 rounded-xl p-4">
-                <p className="text-2xl font-bold text-brown-800 dark:text-cream-100">{totalScore}</p>
-                <p className="text-sm text-brown-500 dark:text-brown-100">Score</p>
-              </div>
-            </div>
-
-            {/* Actions */}
-            <div className="space-y-3">
-              <button
-                onClick={startGame}
-                disabled={resultUnresolved || startStatus.pending}
-                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-action px-4 font-bold text-white transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-action-hover"
-              >
-                <RotateCcw className="w-5 h-5" />
-                Play Again
-              </button>
-              <button
-                disabled={resultUnresolved || startStatus.pending}
-                onClick={() => setGameState('setup')}
-                className="w-full py-3 bg-cream-100 dark:bg-brown-700 text-brown-700 dark:text-brown-100 rounded-xl font-medium [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-600 transition-colors"
-              >
-                Change Settings
-              </button>
-              <Link
-                to={gameReturn.to} replace
-                className="block w-full py-3 bg-cream-50 dark:bg-brown-900 text-brown-600 dark:text-brown-300 rounded-xl font-medium [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-100 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700 transition-colors"
-              >
-                {gameReturn.label}
-              </Link>
-            </div>
+            {over && <WordAnswer line={lost ? 'Not this time. The word is' : 'Bunitu! You found it.'} word={word.chamorro} onNext={next}>{last ? 'Finish' : 'Next word'}</WordAnswer>}
           </div>
-            <GameSaveStatus mutation={saveGameResultMutation} />
-      </main>
-      </GamePage>
-    );
-  }
+        </main>
+      )}
 
-  // Playing state
-  return (
-    <GamePage guard={guard} startStatus={startStatus} stage={gameState}>
-      <GamePageHeader
-        title="Word Guess"
-        subtitle={`${totalScore} points · ${wordsCompleted} words`}
-        icon={Target}
-        onBack={handleBackToGames}
-        trailing={(
-          <button
-            type="button"
-            onClick={() => {
-              guard.requestLeave(() => setGameState('setup'));
-            }}
-            className="flex h-11 w-11 items-center justify-center rounded-xl text-brown-600 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-100 dark:text-brown-100 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700"
-            aria-label="Change game settings"
-          >
-            <Settings2 className="h-5 w-5" aria-hidden="true" />
-          </button>
-        )}
-      />
-
-      <main className="max-w-lg mx-auto px-4 py-6 space-y-4">
-        {/* Hangman Figure */}
-        <div className="bg-white dark:bg-brown-900 rounded-2xl p-4 border border-cream-200 dark:border-brown-700 flex justify-center">
-          {renderHangman()}
-        </div>
-
-        {/* Lives remaining */}
-        <div className="flex justify-center gap-1" role="img" aria-label={`${MAX_WRONG_GUESSES - wrongGuesses} of ${MAX_WRONG_GUESSES} lives left`}>
-          {Array.from({ length: MAX_WRONG_GUESSES }).map((_, i) => (
-            <Heart key={i} aria-hidden="true" className={`h-6 w-6 ${i < MAX_WRONG_GUESSES - wrongGuesses ? 'fill-red-600 text-red-600 dark:fill-red-400 dark:text-red-400' : 'text-cream-300 dark:text-brown-600'}`} />
-          ))}
-        </div>
-
-        {/* Word Display */}
-        <div className="bg-white dark:bg-brown-900 rounded-2xl p-6 border border-cream-200 dark:border-brown-700">
-          {/* Hint */}
-          <div className="flex items-center justify-center gap-2 mb-4">
-            <HelpCircle className="w-4 h-4 text-coral-700" />
-            <p className="text-brown-600 dark:text-brown-300 text-center">{currentHint}</p>
-          </div>
-
-          {/* Word blanks */}
-          <div className="flex justify-center gap-2 flex-wrap">
-            {displayWord.map((letter, index) => (
-              <div
-                key={index}
-                className={`w-10 h-12 sm:w-12 sm:h-14 flex items-center justify-center text-xl sm:text-2xl font-bold rounded-lg ${
-                  letter === '_'
-                    ? 'bg-cream-100 dark:bg-brown-700 border-2 border-dashed border-cream-300 dark:border-brown-600'
-                    : isWordComplete
-                    ? 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400'
-                    : 'bg-coral-100 text-coral-700'
-                }`}
-              >
-                {letter === '_' ? '' : letter}
-              </div>
-            ))}
-          </div>
-
-          {/* Word complete message */}
-          {isWordComplete && (
-            <p className="text-center text-green-600 dark:text-green-400 font-bold mt-4 animate-pulse">
-              ✓ Correct! Choose Next word when you’re ready.
-            </p>
-          )}
-        </div>
-
-        {/* Hint Button */}
-        <div className="flex justify-center">
-          <button
-            onClick={useHint}
-            disabled={isWordComplete}
-            className="px-4 py-2 bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 rounded-xl font-medium flex items-center gap-2 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-amber-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-amber-900/50 transition-colors disabled:opacity-50"
-          >
-            <Lightbulb className="w-4 h-4" />
-            Hint ({hintsUsed} used)
-          </button>
-        </div>
-
-        {/* Keyboard */}
-        <div className="bg-white dark:bg-brown-900 rounded-2xl p-4 border border-cream-200 dark:border-brown-700">
-          <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2">
-            {CHAMORRO_ALPHABET.map(letter => {
-              const isGuessed = guessedLetters.includes(letter);
-              const isCorrect = isGuessed && currentWord.includes(letter);
-              const isWrong = isGuessed && !currentWord.includes(letter);
-
-              return (
-                <button
-                  key={letter}
-                  onClick={() => handleGuess(letter)}
-                  disabled={isGuessed || isWordComplete}
-                  className={`w-8 h-10 sm:w-10 sm:h-12 rounded-lg font-bold text-sm sm:text-base transition-colors ${
-                    isCorrect
-                      ? 'bg-emerald-700 text-white'
-                      : isWrong
-                      ? 'bg-red-400 text-white opacity-50'
-                      : isGuessed
-                      ? 'bg-gray-300 dark:bg-brown-600 text-gray-500 cursor-not-allowed'
-                      : 'bg-cream-100 dark:bg-brown-700 text-brown-800 dark:text-cream-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-coral-100 [@media(hover:hover)_and_(pointer:fine)]:hover:text-coral-600'
-                  }`}
-                >
-                  {letter}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        {isWordComplete && <button type="button" onClick={() => { pickNewWord(); }} className="mt-4 min-h-12 w-full rounded-xl bg-action px-4 font-semibold text-white [@media(hover:hover)_and_(pointer:fine)]:hover:bg-action-hover">Next word</button>}
-      </main>
+      {stage === 'complete' && (
+        <GameEnd title={`${game.right} ${game.right === 1 ? 'word' : 'words'} found`} detail={`${game.score} points`} petals={petalsFor(game.right, game.words.length)} words={game.words.slice(0, game.at + 1).reverse()} run={run} onAgain={() => void start()}>
+          <button type="button" disabled={run.unresolved} onClick={() => setStage('setup')} className={secondAction}>Choose other words</button>
+        </GameEnd>
+      )}
+      {run.limitReached && <UpgradePrompt feature="game" onClose={run.closeLimit} />}
     </GamePage>
   );
 }

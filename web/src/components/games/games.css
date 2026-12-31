@@ -3,9 +3,6 @@
   touch-action: manipulation;
 }
 .game-page button { user-select: none; }
-@media (prefers-reduced-motion: reduce) {
-  .game-memory-flip { transition: none !important; }
-}
 
 /* A listening game: the word, four pictures and the way on, all on one screen. On a computer or a phone
    turned sideways the pictures stand beside the word. */
@@ -38,4 +35,29 @@
 @media (min-width: 1024px) {
   .listen-round { flex: none; min-height: min(600px, calc(100svh - 190px)); margin-top: 2rem; column-gap: 3rem; }
   .listen-word { flex-direction: column; justify-content: center; text-align: center; }
+}
+
+/* One drawing before a word game, as large as the screen allows. */
+.game-art { position: relative; flex: 1; min-height: 5rem; max-height: 18rem; }
+.game-art > svg, .word-picture > svg { position: absolute; inset: 0; height: 100%; width: 100%; }
+@media (min-width: 640px) { .game-art { flex: none; height: 11rem; } }
+
+/* A game with letters: the picture, the word and the letters, all on one screen. On a computer or a phone turned sideways
+   the letters stand beside the word. */
+.word-round {
+  display: grid; flex: 1; gap: .75rem; padding-top: .75rem; padding-bottom: max(.75rem, env(safe-area-inset-bottom));
+  grid-template: 'flower' minmax(4rem, 1fr) 'word' auto 'keys' auto / minmax(0, 1fr);
+}
+.word-picture { grid-area: flower; position: relative; }
+.word-clue { grid-area: word; }
+.word-keys { grid-area: keys; display: grid; }
+.word-keys > * { grid-area: 1 / 1; min-width: 0; }
+.word-letters { display: grid; gap: .375rem; grid-template-columns: repeat(7, minmax(0, 1fr)); align-content: center; }
+@media (min-width: 1024px), (min-width: 500px) and (max-height: 500px) {
+  .word-round { grid-template: 'flower keys' minmax(4rem, 1fr) 'word keys' auto / minmax(0, 1fr) minmax(0, 1.1fr); column-gap: 1rem; }
+}
+@media (min-width: 1024px) {
+  .word-round { flex: none; min-height: min(560px, calc(100svh - 190px)); margin-top: 2rem; column-gap: 3rem; }
+  .word-letters { gap: .625rem; }
+  .word-keys { align-content: center; }
 }

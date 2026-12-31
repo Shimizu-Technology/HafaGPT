@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { GameTestRouter as MemoryRouter } from '../test/GameTestRouter';
 import { MemoryMatch } from './MemoryMatch';
@@ -11,39 +11,31 @@ const cards = [
 ];
 
 vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ isSignedIn: false, isLoaded: true, user: undefined }) }));
-vi.mock('../hooks/useGamesQuery', () => ({ useSaveGameResult: () => ({ mutateAsync: vi.fn() }) }));
+vi.mock('../hooks/useGamesQuery', () => ({ useSaveGameResult: () => ({ mutate: vi.fn(), reset: vi.fn() }) }));
 vi.mock('../hooks/useSubscription', () => ({
   useSubscription: () => ({ canUse: () => true, tryUse: async () => true, reserveUse: async () => ({ success: true }), getCount: () => 0, getLimit: () => 10 }),
 }));
 vi.mock('../hooks/useVocabularyQuery', () => ({
-  useVocabularyCategories: () => ({ data: { categories: [{ id: 'numbers', title: 'Numbers' }] }, isLoading: false }),
+  useVocabularyCategories: () => ({ data: { categories: [{ id: 'numbers', title: 'Numbers', word_count: 40 }] }, isLoading: false }),
 }));
 vi.mock('../hooks/useFlashcardsQuery', () => ({ useDictionaryFlashcards: () => ({ data: { cards }, isLoading: false }) }));
 
-vi.mock('../hooks/useGameTimers', () => ({ useGameTimers: () => ({ schedule: (done: () => void) => done(), clear: () => undefined }) }));
+vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: vi.fn(), openPlayer: vi.fn(), stop: vi.fn(), preload: vi.fn(), isSpeaking: false, speechError: null }) }));
 
 describe('a dictionary matching game', () => {
   it('deals no two tiles that say the same thing', async () => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
     render(<MemoryRouter initialEntries={['/games/memory']}><MemoryMatch /></MemoryRouter>);
-    fireEvent.click(screen.getByRole('button', { name: /^Challenge Dictionary/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Numbers/ }));
-    fireEvent.click(screen.getByRole('button', { name: /hard ?8 pairs/i }));
-    fireEvent.click(screen.getByRole('button', { name: 'Start Game' }));
+    fireEvent.click(screen.getByRole('button', { name: /Change/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dictionary words' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Numbers' }));
+    fireEvent.click(screen.getByRole('button', { name: '8 pairs' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
 
-    const tiles = () => screen.getAllByRole('button', { name: /^Reveal memory card$|card: / });
+    const tiles = () => within(screen.getByRole('list', { name: 'Cards' })).getAllByRole('button');
     await waitFor(() => expect(tiles()).toHaveLength(16));
-    const meanings: string[] = [];
-    for (let tile = 0; tile < 16; tile += 2) {
-      fireEvent.click(tiles()[tile]);
-      fireEvent.click(tiles()[tile + 1]);
-      for (const shown of [tiles()[tile], tiles()[tile + 1]]) {
-        const [, meaning] = shown.getAttribute('aria-label')!.match(/^English card: (.*?)(?:, matched)?$/) ?? [];
-        if (meaning) meanings.push(meaning.toLowerCase().split(';')[0]);
-      }
-      const next = screen.queryByRole('button', { name: /^Next/ });
-      if (next) fireEvent.click(next);
-    }
+    const texts = Array.from({ length: 16 }, (_, at) => { fireEvent.click(tiles()[at]); return tiles()[at].getAttribute('aria-label')!.replace(', found', ''); });
+    const meanings = texts.filter(text => cards.some(card => card.back === text)).map(text => text.toLowerCase().split(';')[0]);
     expect(meanings.sort()).toEqual(['eight', 'eighty', 'five', 'four', 'seven', 'six', 'three', 'two']);
   });
 });

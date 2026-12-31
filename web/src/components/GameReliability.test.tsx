@@ -74,16 +74,16 @@ describe('game result and round reliability', () => {
   it.each([
     ['Sound Match', SoundMatch, 'Play'], ['Color Touch', ColorTouch, 'Play'],
     ['Number Tap', NumberTap, 'Play'], ['Simon Says', SimonSays, 'Play'],
-    ['Picture Pairs', PicturePairs, 'Play'], ['Memory Match', MemoryMatch, 'Start Game'],
-    ['Word Scramble', WordScramble, 'Start Game'], ['Falling Words', FallingWords, 'Start Game'],
+    ['Picture Pairs', PicturePairs, 'Play'], ['Memory Match', MemoryMatch, 'Play'],
+    ['Word Scramble', WordScramble, 'Play'], ['Falling Words', FallingWords, 'Start Game'],
     ['Word Catch', WordCatch, 'Start Game'], ['Wordle', ChamorroWordle, 'Start Practice'],
-    ['Hangman', Hangman, 'Start Game'], ['Cultural Trivia', CulturalTrivia, 'Start Trivia'],
+    ['Hangman', Hangman, 'Play'], ['Cultural Trivia', CulturalTrivia, 'Start Trivia'],
   ] as const)('%s guards header, browser Back and close, then leaves once', async (name, Component, startLabel) => {
     const router = createMemoryRouter([{ path: '/play', element: <Component /> }, { path: '/games', element: <p>Games destination</p> }], { initialEntries: ['/games', '/play'] });
     render(<RouterProvider router={router} />);
     fireEvent.click(screen.getByRole('button', { name: startLabel }));
     await waitFor(() => expect(screen.queryByRole('button', { name: startLabel })).not.toBeInTheDocument());
-    if (name === 'Memory Match') fireEvent.click(screen.getAllByRole('button', { name: 'Reveal memory card' })[0]);
+    if (name === 'Memory Match') fireEvent.click(screen.getAllByRole('button', { name: /face down/ })[0]);
     fireEvent.click(screen.getByLabelText('Back to games'));
     expect(screen.getByRole('dialog')).toHaveTextContent('Leave this round?');
     fireEvent.click(screen.getByRole('button', { name: 'Keep playing' }));
@@ -169,9 +169,9 @@ describe('game result and round reliability', () => {
 
   it.each([
     [SoundMatch, 'Play'], [ColorTouch, 'Play'], [NumberTap, 'Play'],
-    [SimonSays, 'Play'], [PicturePairs, 'Play'], [MemoryMatch, 'Start Game'],
-    [WordScramble, 'Start Game'], [FallingWords, 'Start Game'], [WordCatch, 'Start Game'],
-    [ChamorroWordle, 'Start Practice'], [Hangman, 'Start Game'], [CulturalTrivia, 'Start Trivia'],
+    [SimonSays, 'Play'], [PicturePairs, 'Play'], [MemoryMatch, 'Play'],
+    [WordScramble, 'Play'], [FallingWords, 'Start Game'], [WordCatch, 'Start Game'],
+    [ChamorroWordle, 'Start Practice'], [Hangman, 'Play'], [CulturalTrivia, 'Start Trivia'],
   ] as const)('keeps a failed Start and its delayed retry out of payment UI (%s)', async (Component, label) => {
     mocks.reserve.mockRejectedValueOnce(new Error('offline'));
     let approve!: (allowed: boolean) => void;
