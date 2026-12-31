@@ -1,3 +1,5 @@
+import plugin from 'tailwindcss/plugin';
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
@@ -126,5 +128,8 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // Text that is large for the width of the screen. Set by src/lib/largeText.ts.
+    plugin(({ addVariant }) => addVariant('bigtext', '[data-large-text] &')),
+  ],
 };

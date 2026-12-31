@@ -44,7 +44,7 @@ interface LearnerPageHeaderProps {
 /** For pages that use the full width: header and content line up with the site bar. */
 export const WIDE = 'max-w-6xl lg:px-8';
 
-const roundControl = 'flex h-11 w-11 flex-none items-center justify-center rounded-full bg-surface text-ink';
+const roundControl = 'flex h-11 w-11 bigtext:h-[60px] bigtext:w-[60px] flex-none items-center justify-center rounded-full bg-surface text-ink';
 
 /** "Back to all topics" reads as "All topics" beside the arrow. */
 function shortBackLabel(label: string) {
@@ -77,8 +77,8 @@ export function LearnerPageHeader({
   const compact = isImmersiveRoute(pathname);
   const Title = titleAs;
 
-  const backClass = compact ? roundControl : 'inline-flex min-h-11 min-w-0 items-center gap-2 rounded-3xl bg-surface py-1 pl-3 pr-4 text-base font-semibold text-ink';
-  const backFace = <><ArrowLeft className="h-5 w-5 flex-none" aria-hidden="true" />{!compact && <span className="min-w-0 break-words">{shortBackLabel(backLabel)}</span>}</>;
+  const backClass = compact ? roundControl : 'inline-flex min-h-11 min-w-0 items-center gap-2 rounded-3xl bg-surface py-1 pl-3 pr-4 text-base font-semibold text-ink bigtext:gap-1 bigtext:pl-2 bigtext:pr-3';
+  const backFace = <><ArrowLeft className="h-5 w-5 flex-none bigtext:h-[26px] bigtext:w-[26px]" aria-hidden="true" />{!compact && <span className="min-w-0 break-words">{shortBackLabel(backLabel)}</span>}</>;
   const back = onBack
     ? <button type="button" onClick={onBack} aria-label={backLabel} className={backClass}>{backFace}</button>
     : <Link to={backTo} replace aria-label={backLabel} className={backClass}>{backFace}</Link>;
@@ -92,12 +92,12 @@ export function LearnerPageHeader({
   return (
     // No box of its own, so the bar can stay in view for the whole page.
     <header className="contents" data-area={pageArea(pathname)}>
-      <div className={`page-bar ${sticky ? 'sticky top-0 z-30' : 'relative z-20'}`}>
+      <div className={`page-bar ${sticky ? 'sticky top-0 z-30 bigtext:relative' : 'relative z-20'}`}>
         <div className={`mx-auto px-4 pb-2 pt-[max(.5rem,env(safe-area-inset-top))] ${maxWidthClassName}`}>
-          <div className="flex min-h-11 items-center justify-between gap-3">
+          <div className={`flex min-h-11 items-center justify-between gap-3 bigtext:gap-[8px] ${compact ? 'bigtext:flex-wrap' : ''}`}>
             {back}
             {compact && (
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 bigtext:order-last bigtext:basis-full">
                 <Title className="break-words text-lg font-bold leading-tight sm:text-xl">{title}</Title>
                 {subtitle && <p className="break-words text-sm leading-snug">{subtitle}</p>}
               </div>
@@ -115,7 +115,7 @@ export function LearnerPageHeader({
                 <Title lang={chamorroTitle ? 'ch' : undefined} className={titleAs !== 'h1' ? 'break-words text-lg font-bold' : `text-balance break-words leading-tight [overflow-wrap:anywhere] sm:text-5xl ${chamorroTitle ? 'font-chamorro text-4xl font-semibold' : 'text-3xl font-extrabold tracking-tight'}`}>{title}</Title>
                 {subtitle && <p className={`break-words text-base ${titleAs === 'h1' ? 'mt-1.5 sm:text-lg' : ''}`}>{subtitle}</p>}
               </div>
-              {spot && <Spot name={spot} className="!h-16 !w-16 sm:!-mb-24 sm:!h-36 sm:!w-36 lg:!mr-10" />}
+              {spot && <Spot name={spot} className="!h-16 !w-16 bigtext:!hidden sm:!-mb-24 sm:!h-36 sm:!w-36 lg:!mr-10" />}
             </div>
             {below && <div className="mt-4">{below}</div>}
           </div>

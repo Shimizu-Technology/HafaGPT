@@ -31,7 +31,7 @@ function PronunciationPlayback({
   };
 
   return (
-    <div className="inline-flex min-w-0">
+    <div className={`inline-flex ${showLabel ? 'min-w-0' : 'flex-none'}`}>
       <button
         type="button"
         onClick={() => void handleListen()}

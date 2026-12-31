@@ -5,7 +5,7 @@ import type { VocabularyWord } from '../hooks/useVocabularyQuery';
 import { appRoutes } from '../lib/routes';
 import { PronunciationButton } from './PronunciationButton';
 
-const rowText = 'flex min-h-14 min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-lg px-1 py-2.5 text-left sm:px-2 md:grid md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] md:items-baseline md:gap-x-5';
+const rowText = 'flex min-h-14 min-w-0 flex-1 bigtext:basis-full flex-col justify-center gap-0.5 rounded-lg px-1 py-2.5 text-left sm:px-2 md:grid md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] md:items-baseline md:gap-x-5';
 const rowInteractive = `${rowText} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-coral-500 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-subtle`;
 
 /** Rows share one bordered surface so a screen shows many entries at once. */
@@ -46,7 +46,7 @@ export function DictionaryEntryRow({ word, returnTo, showAudio = true, swatch }:
 
   return (
     <li className="border-b border-cream-300 dark:border-brown-700">
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1 bigtext:flex-wrap">
         {swatch && <span aria-hidden="true" className="h-10 w-10 flex-none rounded-xl border border-brown-400" style={{ background: swatch }} />}
         {word.word_id ? (
           <Link to={appRoutes.word(word.word_id, { returnTo })} className={rowInteractive}>

@@ -44,12 +44,12 @@ export function BottomNav() {
           <BrandMark className="h-8 w-8" seasonal={seasonal} />
           <span aria-hidden="true" className="max-md:hidden">HåfaGPT</span>
         </Link>
-        <nav aria-label="Primary" className="grid min-h-16 grid-cols-4 items-stretch sm:flex sm:min-h-14 sm:gap-1">
+        <nav aria-label="Primary" className="grid min-h-16 grid-cols-4 items-stretch bigtext:min-h-0 bigtext:grid-cols-2 sm:flex sm:min-h-14 sm:gap-1">
           {destinations.map(({ to, label, icon: Icon, areas }) => {
             const active = areas.includes(area);
             return (
-              <Link key={to} to={to} aria-current={active ? 'page' : undefined} className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 border-t-[3px] px-[2px] pb-1 text-center text-xs [overflow-wrap:anywhere] sm:whitespace-nowrap focus-visible:ring-inset focus-visible:ring-offset-0 sm:border-b-[3px] sm:border-t-0 sm:px-2 sm:pb-0 sm:pt-[3px] sm:text-base md:px-4 ${active ? 'border-action font-bold text-ink' : 'border-transparent font-medium text-muted hover:text-ink'}`}>
-                <Icon className={`h-6 w-6 flex-none sm:hidden ${active ? 'text-coral-700' : ''}`} aria-hidden="true" />{label}
+              <Link key={to} to={to} aria-current={active ? 'page' : undefined} className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 border-t-[3px] bigtext:min-h-[48px] bigtext:flex-row bigtext:gap-2 bigtext:pb-0 px-[2px] pb-1 text-center text-xs [overflow-wrap:anywhere] sm:whitespace-nowrap focus-visible:ring-inset focus-visible:ring-offset-0 sm:border-b-[3px] sm:border-t-0 sm:px-2 sm:pb-0 sm:pt-[3px] sm:text-base md:px-4 ${active ? 'border-action font-bold text-ink' : 'border-transparent font-medium text-muted hover:text-ink'}`}>
+                <Icon className={`h-6 w-6 flex-none bigtext:h-[24px] bigtext:w-[24px] sm:hidden ${active ? 'text-coral-700' : ''}`} aria-hidden="true" />{label}
               </Link>
             );
           })}

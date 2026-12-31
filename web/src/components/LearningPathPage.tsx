@@ -39,9 +39,9 @@ function TopicRow({ topic, progress, guest }: { topic: LearningTopic; progress?:
   const done = Boolean(progress?.completed_at);
   return (
     <li className="border-b border-cream-300 dark:border-brown-700">
-      <Link to={appRoutes.topic(topic.id)} className="group flex min-h-20 items-center gap-4 py-2.5">
+      <Link to={appRoutes.topic(topic.id)} className="group flex min-h-20 items-center gap-4 bigtext:gap-[12px] py-2.5">
         <span className="relative flex-none">
-          <Spot name={topicSpot(topic.id)} className="!h-14 !w-14" />
+          <Spot name={topicSpot(topic.id)} className="!h-14 !w-14 bigtext:!h-[48px] bigtext:!w-[48px]" />
           {done && <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-teal-700 text-white"><Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" /></span>}
         </span>
         <span className="min-w-0 flex-1">
@@ -53,7 +53,7 @@ function TopicRow({ topic, progress, guest }: { topic: LearningTopic; progress?:
               : `${topic.estimatedMinutes} min`}
           </span>
         </span>
-        <ArrowRight className="h-5 w-5 flex-none text-coral-700 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+        <ArrowRight className="h-5 w-5 flex-none text-coral-700 transition-transform bigtext:hidden group-hover:translate-x-1" aria-hidden="true" />
       </Link>
     </li>
   );
@@ -83,7 +83,7 @@ export function LearningPathPage() {
         )}
       />
 
-      <main className={`mx-auto grid gap-10 px-4 py-6 sm:py-8 lg:grid-cols-[1.8fr_1fr] lg:gap-16 ${WIDE}`}>
+      <main className={`mx-auto grid gap-10 px-4 py-6 sm:py-8 lg:grid-cols-[1.8fr_minmax(15rem,1fr)] lg:gap-16 ${WIDE}`}>
         <div className="space-y-10">
           {isError && <RecordsError title="Your lesson progress is unavailable" hasData={Boolean(progress)} retrying={isFetching} onRetry={() => void refetch()} />}
           {LEVELS.map(({ id, title, note, topics }) => {
@@ -92,7 +92,7 @@ export function LearningPathPage() {
               <section key={id} aria-labelledby={`level-${id}`}>
                 <h2 id={`level-${id}`} className={heading}>{title}</h2>
                 <p className="text-base text-muted">{!guest && progress ? `${done} of ${topics.length} done` : note}</p>
-                <ol className="mt-2 grid gap-x-10 sm:grid-cols-2">
+                <ol className="mt-2 grid gap-x-10 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))]">
                   {topics.map(topic => <TopicRow key={topic.id} topic={topic} progress={byTopic.get(topic.id)} guest={guest} />)}
                 </ol>
               </section>

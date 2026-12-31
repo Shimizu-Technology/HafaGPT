@@ -158,7 +158,15 @@
   }
 
   /* The page scrolls here. Holding what's placed by position inside it stops hidden text from stretching the window below the page. */
-  #root { position: relative; }
+  #root {
+    position: relative;
+    /* Keyboard focus stops clear of the bar above, and of the lesson footer or menu below. */
+    scroll-padding: 5rem 0 8rem;
+  }
+  /* A field that is part-way under the bar stays where it is while someone types in it. */
+  #root:has(input:focus, textarea:focus) { scroll-padding-top: 0; }
+  /* With large text the bars above and the footer scroll with the page; only the menu stays. */
+  [data-large-text] #root { scroll-padding: 1rem 0 7.5rem; }
 }
 
 @layer components {
@@ -207,6 +215,7 @@
   @keyframes sound-note { 0%, 90% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
 
   .big-sound button { width: 4rem; height: 4rem; border-radius: 999px; background: rgb(var(--action)); color: #fff !important; }
+  [data-large-text] .big-sound button { width: 84px; height: 84px; }
   .big-sound button svg { width: 1.75rem; height: 1.75rem; }
   /* One look for anything you type in. */
   .field { @apply min-h-12 w-full appearance-none rounded-xl border border-brown-400 bg-surface px-4 text-base text-ink placeholder:text-muted dark:border-brown-400; }

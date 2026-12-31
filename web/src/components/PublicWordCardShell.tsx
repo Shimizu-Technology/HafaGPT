@@ -11,7 +11,7 @@ export function PublicWordCardShell({ busy = false, children }: { busy?: boolean
     <section
       aria-labelledby="public-word-heading"
       aria-busy={busy}
-      className={`flex flex-col self-start rounded-3xl bg-surface-subtle p-5 sm:p-6 ${CARD_HEIGHT}`}
+      className={`flex flex-col self-start rounded-3xl bg-surface-subtle p-5 bigtext:p-4 sm:p-6 ${CARD_HEIGHT}`}
     >
       {children}
     </section>
