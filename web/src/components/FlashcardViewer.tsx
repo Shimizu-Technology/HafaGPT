@@ -1,3 +1,4 @@
+import { PageLoading } from './PageState';
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { Link, useLocation, useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { BookOpen, Loader2, ChevronLeft, ChevronRight, AlertCircle, Save, RefreshCw, Plus, CheckCircle2, Layers3 } from 'lucide-react';
@@ -541,24 +542,14 @@ function FlashcardSession() {
   // Show loading state for dictionary flashcards
   if (cardType === 'dictionary' && isDictionaryLoading) {
     return (
-      <LearnerPageShell className="flex items-center justify-center">
-        <div className="text-center">
-          <Loader2 className="w-8 h-8 animate-spin text-coral-700 mx-auto mb-2" />
-          <p className="text-brown-600 dark:text-brown-100">Loading dictionary flashcards...</p>
-        </div>
-      </LearnerPageShell>
+      <LearnerPageShell><PageLoading label="Loading dictionary flashcards…" className="min-h-[80vh]" /></LearnerPageShell>
     );
   }
 
   // Show loading state when no cards yet
   if (flashcards.length === 0 || !flashcards[currentIndex]) {
     return (
-      <LearnerPageShell className="flex items-center justify-center">
-        <div className="text-center">
-          <Loader2 className="w-8 h-8 animate-spin text-coral-700 mx-auto mb-2" />
-          <p className="text-brown-600 dark:text-brown-100">Loading flashcards...</p>
-        </div>
-      </LearnerPageShell>
+      <LearnerPageShell><PageLoading label="Loading flashcards…" className="min-h-[80vh]" /></LearnerPageShell>
     );
   }
 

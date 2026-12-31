@@ -44,7 +44,7 @@ export const READING_SUPPORT_OPTIONS: LearningPreferenceOption<ReadingSupport>[]
   {
     id: 'audio_pictures',
     title: 'Audio and pictures first',
-    description: 'Recommend picture and listening activities in Today and Library.',
+    description: 'Recommend picture and listening activities in My day and Lessons.',
   },
   {
     id: 'short_text_audio',

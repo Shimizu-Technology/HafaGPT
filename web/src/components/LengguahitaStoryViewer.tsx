@@ -1,3 +1,4 @@
+import { PageLoading } from './PageState';
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, ExternalLink, Loader2, BookOpen, X } from 'lucide-react';
@@ -292,12 +293,7 @@ export function LengguahitaStoryViewer() {
 
   if (isLoading) {
     return (
-      <LearnerPageShell className="flex items-center justify-center">
-        <div className="text-center">
-          <Loader2 className="w-12 h-12 animate-spin text-teal-500 mx-auto mb-4" />
-          <p className="text-brown-600 dark:text-brown-300">Loading story...</p>
-        </div>
-      </LearnerPageShell>
+      <LearnerPageShell><PageLoading label="Loading story…" className="min-h-[80vh]" /></LearnerPageShell>
     );
   }
 

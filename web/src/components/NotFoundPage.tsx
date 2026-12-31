@@ -15,7 +15,7 @@ export function NotFoundPage() {
         <div className="flex flex-col gap-3 pt-2 sm:flex-row">
           <Link to="/" className="action-button action-primary min-h-11">
             <Home className="h-4 w-4" aria-hidden="true" />
-            Go to Today
+            Go to My day
           </Link>
           <Link to="/vocabulary" className="action-button action-secondary min-h-11">
             <BookOpen className="h-4 w-4" aria-hidden="true" />

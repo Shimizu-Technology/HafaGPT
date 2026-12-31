@@ -1,3 +1,4 @@
+import { PageLoading } from './PageState';
 import { useEffect } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -6,7 +7,6 @@ import {
   ChevronRight,
   Gamepad2,
   History,
-  Loader2,
   RefreshCw,
   Star,
 } from 'lucide-react';
@@ -120,10 +120,7 @@ export function GameHistory() {
         </label>
 
         {isLoading ? (
-          <section className="flex min-h-64 flex-col items-center justify-center rounded-3xl border border-cream-200 bg-white p-6 text-center dark:border-brown-700 dark:bg-brown-900" aria-live="polite">
-            <Loader2 className="h-8 w-8 animate-spin text-coral-700 motion-reduce:animate-none" aria-hidden="true" />
-            <p className="mt-4 font-medium text-brown-600 dark:text-brown-100">Loading your game history…</p>
-          </section>
+          <PageLoading label="Loading your game history…" className="min-h-64" />
         ) : error ? (
           <section className="rounded-3xl border border-red-200 bg-white p-6 text-center dark:border-red-900 dark:bg-brown-900">
             <h2 className="text-xl font-bold text-brown-950 dark:text-cream-100">Game history is unavailable</h2>

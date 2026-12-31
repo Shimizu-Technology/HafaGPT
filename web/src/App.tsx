@@ -14,9 +14,11 @@ import {
   RouterProvider,
   Routes,
 } from 'react-router-dom';
+import { LessonRoute, OpenRoute } from './components/OpenRoute';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AdminRoute } from './components/admin/AdminRoute';
 import { BottomNav } from './components/BottomNav';
+import { PageLoading, PageNotice } from './components/PageState';
 import { useUser } from '@clerk/clerk-react';
 import { ScrollToTop } from './components/ScrollToTop';
 import { lazyNamed, loadRoute } from './lib/lazyNamed';
@@ -75,8 +77,7 @@ const AdminAudioReview = lazyNamed(() => import('./components/admin/AdminAudioRe
 const AdminSettings = lazyNamed(() => import('./components/admin/AdminSettings'), 'AdminSettings');
 const PrivacyPolicy = lazy(() => loadRoute(() => import('./components/PrivacyPolicy')));
 const SupportPage = lazy(() => loadRoute(() => import('./components/SupportPage')));
-// Unlinked design preview, reachable only by its address.
-const DayPreview = lazyNamed(() => import('./components/preview/DayPreview'), 'DayPreview');
+const DayPage = lazyNamed(() => import('./components/day/DayPage'), 'DayPage');
 const NotFoundPage = lazyNamed(() => import('./components/NotFoundPage'), 'NotFoundPage');
 
 function RouteLoadingFallback() {
@@ -90,21 +91,7 @@ function RouteLoadingFallback() {
       </main>
     );
   }
-  return (
-    <main
-      className="flex min-h-[60vh] items-center justify-center px-4 pb-24"
-      role="status"
-      aria-live="polite"
-    >
-      <div className="flex items-center gap-3 rounded-2xl border border-cream-300 bg-white px-5 py-4 text-brown-700 shadow-sm dark:border-brown-700 dark:bg-brown-900 dark:text-cream-200">
-        <span
-          className="h-5 w-5 animate-spin rounded-full border-2 border-teal-200 border-t-teal-600 dark:border-brown-600 dark:border-t-ocean-400"
-          aria-hidden="true"
-        />
-        <span className="text-sm font-medium">Loading page…</span>
-      </div>
-    </main>
-  );
+  return <main><PageLoading label="Loading page…" /></main>;
 }
 
 function BootSuccessMarker() {
@@ -133,22 +120,16 @@ class RouteErrorBoundary extends Component<{ children: ReactNode }, RouteErrorBo
   render() {
     if (this.state.hasError) {
       return (
-        <main className="flex min-h-[60vh] items-center justify-center px-4 pb-24">
-          <div className="max-w-sm rounded-2xl border border-cream-300 bg-white p-6 text-center shadow-sm dark:border-brown-700 dark:bg-brown-900">
-            <h1 className="text-lg font-semibold text-brown-800 dark:text-cream-100">
-              This page needs a refresh
-            </h1>
-            <p className="mt-2 text-sm text-brown-600 dark:text-brown-100">
-              A newer version may be available. Refresh to load the latest page.
-            </p>
-            <button
-              type="button"
-              className="mt-5 min-h-11 rounded-xl bg-action px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-action-hover focus:outline-none focus:ring-2 focus:ring-coral-500 focus:ring-offset-2 dark:focus:ring-offset-brown-950"
-              onClick={() => window.location.reload()}
-            >
-              Refresh page
-            </button>
-          </div>
+        <main>
+          <PageNotice
+            title="This page needs a refresh"
+            headingLevel={1}
+            alert
+            className="pt-20"
+            action={<button type="button" className="action-button action-primary min-h-11" onClick={() => window.location.reload()}>Refresh page</button>}
+          >
+            <p>A newer version may be available. Refresh to load the latest page.</p>
+          </PageNotice>
         </main>
       );
     }
@@ -177,19 +158,22 @@ function AppRoutes() {
         {/* Homepage - Learning dashboard */}
         <Route path="/" element={<HomePage />} />
         <Route path="/library" element={<LibraryPage />} />
+
+        {/* The parts of the day on Home: breakfast, the school note, dinner, bedtime. Free, nothing saved. */}
+        <Route path="/day/:momentId?/:step?" element={<DayPage />} />
         
         {/* Chat route - AI tutor */}
         <Route path="/chat" element={<Chat />} />
         <Route path="/chat/:conversationId" element={<Chat />} />
         
         {/* Learning Path - Full map view */}
-        <Route path="/learning" element={<ProtectedRoute><LearningPathPage /></ProtectedRoute>} />
+        <Route path="/learning" element={<OpenRoute><LearningPathPage /></OpenRoute>} />
 
         {/* Stable topic workspace */}
-        <Route path="/learning/:topicId" element={<ProtectedRoute><TopicWorkspacePage /></ProtectedRoute>} />
+        <Route path="/learning/:topicId" element={<LessonRoute><TopicWorkspacePage /></LessonRoute>} />
         
         {/* Learning Path - Mini-Lessons */}
-        <Route path="/learn/:topicId" element={<ProtectedRoute><LessonPage /></ProtectedRoute>} />
+        <Route path="/learn/:topicId" element={<LessonRoute><LessonPage /></LessonRoute>} />
         
         {/* Protected routes - require authentication */}
         <Route path="/flashcards" element={<ProtectedRoute><FlashcardDeckList /></ProtectedRoute>} />
@@ -264,9 +248,6 @@ function AppRoutes() {
         <Route path="/admin/audio" element={<AdminRoute><AdminAudioReview /></AdminRoute>} />
         <Route path="/admin/settings" element={<AdminRoute><AdminSettings /></AdminRoute>} />
 
-        {/* Design preview: one day in Chamorro. Not linked from anywhere. */}
-        <Route path="/preview/day/:momentId?/:step?" element={<DayPreview />} />
-
         {/* Anything else: say so plainly and offer a way back. */}
         <Route path="*" element={<NotFoundPage />} />
           </Routes>
@@ -275,8 +256,6 @@ function AppRoutes() {
         </Suspense>
       </RouteErrorBoundary>
       
-      {/* Mobile bottom navigation - shows on mobile only */}
-
     </>
   );
 }

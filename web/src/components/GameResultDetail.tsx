@@ -1,10 +1,10 @@
+import { PageLoading } from './PageState';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   Calendar,
   Clock,
   Gamepad2,
   Layers3,
-  Loader2,
   Map,
   RefreshCw,
   Star,
@@ -61,10 +61,7 @@ export function GameResultDetail() {
 
       <main className="mx-auto max-w-2xl px-4 py-5 sm:py-8">
         {isLoading ? (
-          <section className="flex min-h-64 flex-col items-center justify-center rounded-3xl border border-cream-200 bg-white p-6 text-center dark:border-brown-700 dark:bg-brown-900" aria-live="polite">
-            <Loader2 className="h-8 w-8 animate-spin text-coral-700 motion-reduce:animate-none" aria-hidden="true" />
-            <p className="mt-4 font-medium text-brown-600 dark:text-brown-100">Loading your game result…</p>
-          </section>
+          <PageLoading label="Loading your game result…" className="min-h-64" />
         ) : error || !result ? (
           <section className="rounded-3xl border border-red-200 bg-white p-6 text-center dark:border-red-900 dark:bg-brown-900">
             <h2 className="text-xl font-bold text-brown-950 dark:text-cream-100">Game result unavailable</h2>

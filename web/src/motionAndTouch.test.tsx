@@ -34,7 +34,7 @@ describe('touch baseline in index.css', () => {
   it.each([
     ['DictionaryEntryRow', dictionaryEntryRowSource, 'selectable ${rowInteractive}'],
     ['QuizViewer', quizViewerSource, 'selectable min-h-12 flex-1 rounded-xl p-3 text-left'],
-    ['LessonQuiz', lessonQuizSource, 'selectable w-full p-4 rounded-xl border-2 text-left'],
+    ['LessonQuiz', lessonQuizSource, 'selectable flex min-h-14 min-w-0 flex-1 items-center'],
     ['SoundMatch audio word', soundMatchSource, 'selectable w-full py-5 rounded-2xl'],
     ['SoundMatch answer', soundMatchSource, 'selectable p-6 sm:p-8 rounded-2xl'],
     ['MemoryCard', memoryCardSource, 'selectable relative w-full aspect-square'],

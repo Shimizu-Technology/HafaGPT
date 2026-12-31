@@ -31,14 +31,14 @@ function PronunciationPlayback({
   };
 
   return (
-    <div className="inline-flex min-w-0 flex-col items-end gap-1">
+    <div className="inline-flex min-w-0">
       <button
         type="button"
         onClick={() => void handleListen()}
         aria-busy={isBusy}
         disabled={!text.trim()}
         aria-label={isBusy ? `Stop pronunciation for ${text}` : `${label}: ${text}`}
-        className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-medium text-teal-700 transition-colors hover:bg-teal-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:text-teal-300 dark:hover:bg-teal-900/40 ${className}`}
+        className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl px-3 text-base font-semibold text-coral-700 transition-colors hover:bg-coral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
       >
         {(requesting || isPreloading) && !isSpeaking ? (
           <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
@@ -49,8 +49,10 @@ function PronunciationPlayback({
         )}
         {showLabel && <span>{isSpeaking ? 'Stop' : isBusy ? 'Stop loading' : label}</span>}
       </button>
-      <span data-note={speechError ? 'error' : playbackSource ?? undefined} className="max-w-64 break-words text-right text-xs leading-snug text-brown-600 dark:text-brown-300" aria-live="polite">
-        {speechError ? `${speechError} Ask a grown-up to read this with you.` : playbackSource === 'device' ? 'Device voice approximation' : playbackSource === 'reviewed' ? 'Reviewed speaker audio' : playbackSource === 'generated' ? 'AI-generated audio · pronunciation may vary' : ''}
+      {/* Every page with sound says once, in full, that the voice is made by AI. Here a
+          screen reader hears which voice played; a problem shows over the page (index.css). */}
+      <span data-note={speechError ? 'error' : playbackSource ?? undefined} className="sound-note" aria-live="polite">
+        {speechError ? `${speechError} Ask a grown-up to read this with you.` : playbackSource === 'device' ? 'This is your device’s own voice, so it may sound off.' : playbackSource === 'reviewed' ? 'Checked by a speaker' : playbackSource === 'generated' ? 'Voice made by AI' : ''}
       </span>
     </div>
   );

@@ -1,3 +1,4 @@
+import { PageLoading } from './PageState';
 import { useUser } from '@clerk/clerk-react';
 import {
   AlertCircle,
@@ -5,7 +6,6 @@ import {
   BookOpen,
   CalendarClock,
   Layers3,
-  Loader2,
   RotateCw,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -49,13 +49,7 @@ export function MyDecks() {
             </Link>
           </section>
         ) : !isLoaded || isLoading ? (
-          <section
-            className="flex min-h-64 flex-col items-center justify-center rounded-3xl border border-cream-200 bg-white p-6 text-center dark:border-brown-700 dark:bg-brown-900"
-            aria-live="polite"
-          >
-            <Loader2 className="h-8 w-8 animate-spin text-coral-700 motion-reduce:animate-none" aria-hidden="true" />
-            <p className="mt-4 font-medium text-brown-600 dark:text-brown-100">Loading your saved decks…</p>
-          </section>
+          <PageLoading label="Loading your saved decks…" className="min-h-64" />
         ) : isError ? (
           <section className="rounded-3xl border border-red-200 bg-white p-6 text-center dark:border-red-900 dark:bg-brown-900 sm:p-8">
             <AlertCircle className="mx-auto h-9 w-9 text-red-600 dark:text-red-300" aria-hidden="true" />

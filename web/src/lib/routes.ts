@@ -127,5 +127,26 @@ export function positivePageFromSearch(value: string | null): number {
 
 /** Routes that draw their own chrome and so do not get the shared app bar. */
 export function routeHasAppBar(pathname: string): boolean {
-  return !pathname.startsWith('/admin') && !pathname.startsWith('/share/') && !/^\/preview\/day(\/|$)/.test(pathname);
+  return !pathname.startsWith('/admin') && !pathname.startsWith('/share/');
+}
+
+const under = (pathname: string, paths: readonly string[]) => paths.some(path => pathname === path || pathname.startsWith(`${path}/`));
+
+export type PageArea = 'day' | 'dictionary' | 'lessons' | 'practice' | 'stories' | 'tutor' | 'plain';
+
+/** Which part of the site a page belongs to. It picks the page's sky and the lit tab. */
+export function pageArea(pathname: string): PageArea {
+  if (pathname === '/' || under(pathname, ['/day'])) return 'day';
+  if (under(pathname, ['/vocabulary', '/words'])) return 'dictionary';
+  if (under(pathname, ['/learning', '/learn'])) return 'lessons';
+  if (under(pathname, ['/stories'])) return 'stories';
+  if (under(pathname, ['/library', '/flashcards', '/quiz', '/games'])) return 'practice';
+  if (under(pathname, ['/chat', '/practice'])) return 'tutor';
+  return 'plain';
+}
+
+/** One activity at a time: a phone hides the tab bar and the header stays small. */
+export function isImmersiveRoute(pathname: string): boolean {
+  return pathname !== '/flashcards/my-decks'
+    && ['/quiz/', '/flashcards/', '/stories/', '/practice/', '/games/', '/learn/', '/day/'].some(path => pathname.startsWith(path));
 }

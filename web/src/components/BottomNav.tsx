@@ -1,22 +1,22 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Home, MessageSquare, Map, Library, Moon, Settings, Sun } from 'lucide-react';
+import { BookOpen, GraduationCap, MessageCircle, Moon, Settings, Sun, SunMedium } from 'lucide-react';
 import { useUser } from '@clerk/clerk-react';
 import { useChatViewport } from '../hooks/useChatViewport';
 import { usePromoStatus } from '../hooks/useSubscription';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useTheme } from '../hooks/useTheme';
-import { routeHasAppBar } from '../lib/routes';
+import { isImmersiveRoute, pageArea, routeHasAppBar, type PageArea } from '../lib/routes';
 import { AccountSlot } from './AccountSlot';
 import { BrandMark } from './BrandMark';
 
-const destinations = [
-  { to: '/', label: 'Today', icon: Home, paths: ['/'] },
-  { to: '/chat', label: 'Tutor', icon: MessageSquare, paths: ['/chat', '/practice'] },
-  { to: '/learning', label: 'Learn', icon: Map, paths: ['/learning', '/learn'] },
-  { to: '/library', label: 'Library', icon: Library, paths: ['/library', '/vocabulary', '/stories', '/flashcards', '/quiz', '/games'] },
+const destinations: { to: string; label: string; icon: typeof BookOpen; areas: PageArea[] }[] = [
+  { to: '/', label: 'My day', icon: SunMedium, areas: ['day'] },
+  { to: '/vocabulary', label: 'Dictionary', icon: BookOpen, areas: ['dictionary'] },
+  { to: '/learning', label: 'Lessons', icon: GraduationCap, areas: ['lessons', 'practice', 'stories'] },
+  { to: '/chat', label: 'Tutor', icon: MessageCircle, areas: ['tutor'] },
 ];
 
-/** Four shared destinations; every learning tool remains directly addressable. */
+/** The one menu: a tab bar on a phone, the top bar everywhere else. */
 export function BottomNav() {
   const { pathname } = useLocation();
   const tutor = pathname === '/chat' || pathname.startsWith('/chat/');
@@ -28,24 +28,28 @@ export function BottomNav() {
   const wide = useMediaQuery('(min-width: 640px)');
   const seasonal = promo?.theme === 'christmas' ? 'christmas' : promo?.theme === 'newyear' ? 'newyear' : null;
   if (!routeHasAppBar(pathname)) return null;
-  const immersive = pathname !== '/flashcards/my-decks' && ['/quiz/', '/flashcards/', '/stories/', '/practice/', '/games/', '/learn/'].some(path => pathname.startsWith(path));
+  const immersive = isImmersiveRoute(pathname);
+  const area = pageArea(pathname);
+  // Bedtime is dark whatever the theme, and so is the bar above it.
+  const bedtime = /^\/day\/bedtime(\/|$)/.test(pathname);
   return (
-    <div data-app-bar hidden={keyboardHidden} aria-hidden={keyboardHidden || undefined} {...(keyboardHidden ? { inert: '' } : {})} className={`${keyboardHidden ? '!hidden' : ''} border-cream-200 bg-white/95 dark:border-brown-700 dark:bg-brown-950/95 sm:relative sm:border-b ${immersive ? 'hidden sm:block' : 'fixed bottom-0 left-0 right-0 z-40 border-t backdrop-blur-sm safe-area-bottom sm:block sm:border-t-0'}`}>
-      <div className="mx-auto max-w-5xl sm:flex sm:min-h-14 sm:items-center sm:gap-6 sm:px-4">
+    <div className={bedtime ? 'dark contents' : 'contents'}>
+    <div data-app-bar hidden={keyboardHidden} aria-hidden={keyboardHidden || undefined} {...(keyboardHidden ? { inert: '' } : {})} className={`${keyboardHidden ? '!hidden' : ''} border-cream-300 bg-surface text-ink dark:border-brown-700 sm:relative sm:border-b ${immersive ? 'hidden sm:block' : 'fixed bottom-0 left-0 right-0 z-40 border-t safe-area-bottom sm:block sm:border-t-0'}`}>
+      <div className="mx-auto max-w-6xl sm:flex sm:min-h-14 sm:items-center sm:gap-4 sm:px-4 lg:px-8">
         {/* On wider screens this bar is the app's only masthead: the mark and
             name, the four destinations, then theme and account. The brand link
             and the controls sit outside the Primary landmark so it keeps four
             destinations. */}
-        <Link to="/" aria-label="HåfaGPT home" className="hidden min-h-11 flex-none items-center gap-2.5 rounded-xl pr-2 text-lg font-bold text-brown-950 dark:text-cream-100 sm:flex">
+        <Link to="/" aria-label="HåfaGPT home" className="hidden min-h-11 flex-none items-center gap-2.5 rounded-xl pr-2 text-lg font-bold text-ink sm:flex">
           <BrandMark className="h-8 w-8" seasonal={seasonal} />
           <span aria-hidden="true">HåfaGPT</span>
         </Link>
-        <nav aria-label="Primary" className="grid min-h-16 grid-cols-4 items-stretch gap-0 px-0 py-1 sm:ml-auto sm:min-h-12 sm:w-full sm:min-w-0 sm:max-w-xl sm:gap-1">
-          {destinations.map(({ to, label, icon: Icon, paths }) => {
-            const active = paths.some(path => path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(`${path}/`));
+        <nav aria-label="Primary" className="grid min-h-16 grid-cols-4 items-stretch sm:ml-auto sm:flex sm:min-h-14 sm:min-w-0 sm:gap-1">
+          {destinations.map(({ to, label, icon: Icon, areas }) => {
+            const active = areas.includes(area);
             return (
-              <Link key={to} to={to} aria-current={active ? 'page' : undefined} className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-[2px] py-1 text-center [overflow-wrap:anywhere] text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 sm:flex-row sm:gap-2 sm:text-sm ${active ? 'text-coral-700 sm:bg-coral-50' : 'text-brown-600 hover:bg-cream-100 dark:text-brown-100 dark:hover:bg-brown-900'}`}>
-                <Icon className="h-[20px] w-[20px] flex-none" aria-hidden="true" />{label}
+              <Link key={to} to={to} aria-current={active ? 'page' : undefined} className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 border-t-[3px] px-[2px] pb-1 text-center text-xs [overflow-wrap:anywhere] focus-visible:ring-inset focus-visible:ring-offset-0 sm:border-b-[3px] sm:border-t-0 sm:px-2 sm:pb-0 sm:pt-[3px] sm:text-base md:px-4 ${active ? 'border-action font-bold text-ink' : 'border-transparent font-medium text-muted hover:text-ink'}`}>
+                <Icon className={`h-6 w-6 flex-none sm:hidden ${active ? 'text-coral-700' : ''}`} aria-hidden="true" />{label}
               </Link>
             );
           })}
@@ -66,6 +70,7 @@ export function BottomNav() {
           {wide ? <AccountSlot /> : <div data-slot="account" className="h-11 w-[5.5rem] flex-none" />}
         </div>
       </div>
+    </div>
     </div>
   );
 }

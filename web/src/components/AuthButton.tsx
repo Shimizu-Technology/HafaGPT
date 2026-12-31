@@ -35,7 +35,7 @@ export function AuthButton() {
       {/* Show sign in button when logged out */}
       <SignedOut>
         <SignInButton mode="modal">
-          <button className="min-h-11 px-3 sm:px-4 py-2 bg-teal-700 hover:bg-teal-800 dark:bg-ocean-700 dark:hover:bg-ocean-800 text-white rounded-lg sm:rounded-xl transition-colors text-xs sm:text-sm font-medium">
+          <button className="min-h-11 whitespace-nowrap rounded-xl border border-brown-300 bg-surface px-3 text-base font-semibold text-ink transition-colors hover:bg-surface-subtle dark:border-brown-500 sm:px-4">
             Sign In
           </button>
         </SignInButton>

@@ -9,6 +9,12 @@ export default {
   },
   theme: {
     extend: {
+      // Nothing on the site is smaller than 14px. The two small names keep
+      // working on every page, at sizes a parent can read on a phone.
+      fontSize: {
+        xs: ['0.875rem', { lineHeight: '1.25rem' }],
+        sm: ['0.9375rem', { lineHeight: '1.375rem' }],
+      },
       fontFamily: {
         // Chamorro language text (words, phrases, stories). English UI text
         // stays in the platform sans-serif face set on <body>.

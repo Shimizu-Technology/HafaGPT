@@ -69,7 +69,7 @@ describe('PR5 lesson accessibility regressions', () => {
     const view = render(<PronunciationButton text="Hello" label="Hear it" showLabel />);
     expect(screen.getByText(/Ask a grown-up to read this with you/)).toBeInTheDocument();
     mocks.error = null; mocks.source = 'generated'; view.rerender(<PronunciationButton text="Hello" label="Hear it" showLabel />);
-    expect(screen.getByText('AI-generated audio · pronunciation may vary')).toBeInTheDocument();
+    expect(screen.getByText('Voice made by AI')).toBeInTheDocument();
   });
   it('announces XP politely and has a keyboard-operable dismiss action', async () => {
     const user = userEvent.setup(); const close = vi.fn();

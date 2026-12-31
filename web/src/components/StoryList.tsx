@@ -1,5 +1,6 @@
+import { PageLoading } from './PageState';
 import { Link } from 'react-router-dom';
-import { BookOpen, ExternalLink, Loader2, LockKeyhole, ShieldCheck, Sparkles } from 'lucide-react';
+import { BookOpen, ExternalLink, LockKeyhole, ShieldCheck, Sparkles } from 'lucide-react';
 import { countStoryWords, STORY_CATEGORIES, getStoryCount } from '../data/storyData';
 import { useAvailableStories, AvailableStory } from '../hooks/useStoryQuery';
 import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
@@ -153,10 +154,7 @@ export function StoryList() {
         {mode === 'lengguahita' && (
           <>
             {isLoading ? (
-              <div className="flex items-center justify-center py-12">
-                <Loader2 className="w-8 h-8 animate-spin text-teal-500" />
-                <span className="ml-3 text-brown-600 dark:text-brown-300">Loading stories...</span>
-              </div>
+              <PageLoading label="Loading stories…" className="min-h-64" />
             ) : externalAvailability?.enabled && Object.keys(byCategory).length > 0 ? (
               Object.entries(byCategory).map(([category, stories]) => (
                 <div key={category} className="space-y-3">
