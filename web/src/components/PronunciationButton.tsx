@@ -52,7 +52,7 @@ function PronunciationPlayback({
       {/* Every page with sound says once, in full, that the voice is made by AI. Here a
           screen reader hears which voice played; a problem shows over the page (index.css). */}
       <span data-note={speechError ? 'error' : playbackSource ?? undefined} className="sound-note" aria-live="polite">
-        {speechError ? `${speechError} Ask a grown-up to read this with you.` : playbackSource === 'device' ? 'This is your device’s own voice, so it may sound off.' : playbackSource === 'reviewed' ? 'Checked by a speaker' : playbackSource === 'generated' ? 'Voice made by AI' : ''}
+        {speechError ? `${speechError} Ask a grown-up to read this with you.` : playbackSource === 'device' ? 'This is your device’s own voice, so it may sound off.' : playbackSource === 'recording' ? 'Recorded voice' : playbackSource === 'generated' ? 'Voice made by AI' : ''}
       </span>
     </div>
   );

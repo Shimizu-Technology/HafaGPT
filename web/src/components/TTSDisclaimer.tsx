@@ -33,7 +33,7 @@ export function TTSDisclaimer({ variant = 'tooltip', className = '' }: TTSDiscla
   }, [showTooltip]);
 
   const shortText = "The voice is made by AI. No fluent speaker has checked it yet.";
-  const disclosure = "Most sound on HåfaGPT is made by AI, and no fluent Chamorro speaker has checked it yet. Use it to get an idea, and trust a fluent speaker over the recording.";
+  const disclosure = "The sound on HåfaGPT is made by AI, and no fluent Chamorro speaker has checked it yet. Use it to get an idea, and trust a fluent speaker over the recording.";
   
   if (variant === 'banner') {
     return (
@@ -48,9 +48,6 @@ export function TTSDisclaimer({ variant = 'tooltip', className = '' }: TTSDiscla
             </h4>
             <p className="text-xs text-amber-700 dark:text-amber-400 leading-relaxed mb-2">
               {disclosure}
-            </p>
-            <p className="text-xs text-amber-700 dark:text-amber-400 font-medium">
-              When a recording has been checked by a speaker, listen to that one.
             </p>
           </div>
         </div>
@@ -166,10 +163,6 @@ export function TTSDisclaimer({ variant = 'tooltip', className = '' }: TTSDiscla
               <div className="space-y-3">
                 <p className="text-xs text-brown-600 dark:text-brown-300 leading-relaxed">
                   {disclosure}
-                </p>
-                
-                <p className="text-xs text-amber-700 dark:text-amber-400 font-medium">
-                  When a recording has been checked by a speaker, listen to that one.
                 </p>
               </div>
             </div>

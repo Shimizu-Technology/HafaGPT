@@ -9,7 +9,7 @@ const speech = vi.hoisted(() => ({
   isSpeaking: false,
   isPreloading: false,
   isSupported: true,
-  playbackSource: null as 'reviewed' | 'generated' | 'device' | null,
+  playbackSource: null as 'recording' | 'generated' | 'device' | null,
   speechError: null as string | null,
 }));
 
@@ -33,6 +33,13 @@ describe('PronunciationButton', () => {
     expect(button).toHaveClass('min-h-11', 'min-w-11');
     await user.click(button);
     expect(speech.speak).toHaveBeenCalledWith('Håfa Adai');
+  });
+
+  it.each(['recording', 'generated', 'device'] as const)('never says a speaker checked a %s', source => {
+    speech.playbackSource = source;
+    const { container } = render(<PronunciationButton text="Håfa Adai!" />);
+    expect(container.querySelector('[aria-live]')).not.toBeEmptyDOMElement();
+    expect(container).not.toHaveTextContent(/review|check|approv|fluent|native/i);
   });
 
   it('labels device-voice fallback without presenting it as reviewed audio', () => {
