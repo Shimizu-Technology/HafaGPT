@@ -3,6 +3,7 @@
 Speech is counted in characters, before it is generated, and is not returned if
 generation fails: a request that timed out may still have been completed.
 Only the member, the Guam date and a character count are stored, never the text.
+When an account is deleted, its count moves to one row a day that names nobody.
 """
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_MEMBER_CHARACTERS = 40_000
 DEFAULT_SITE_CHARACTERS = 100_000
+DELETED_ACCOUNTS = 'deleted-accounts'
 Allowance = Literal['allowed', 'member_limit', 'site_limit']
 
 
@@ -40,6 +42,24 @@ def site_daily_characters() -> int:
 def _connect() -> Any:
     return get_db_connection_with_retry(max_retries=2, connect_timeout=5,
         options='-c statement_timeout=5000 -c lock_timeout=5000')
+
+
+def forget_member(cursor: Any, user_id: str) -> int:
+    """Remove a member's rows but keep their characters in each day's site total.
+
+    Runs in the caller's transaction, with no lock: the characters leave and arrive in the
+    same commit, so anyone adding up a day gets the same total before and after. Whatever is
+    removed is what is added. Returns how many days were moved.
+    """
+    # In date order, so two deletions at once can't each hold a day the other needs.
+    cursor.execute('''WITH gone AS (
+            DELETE FROM speech_daily_usage WHERE user_id = %s RETURNING usage_date, characters)
+        INSERT INTO speech_daily_usage (usage_date, user_id, characters)
+        SELECT usage_date, %s, characters FROM gone WHERE characters > 0 ORDER BY usage_date
+        ON CONFLICT (usage_date, user_id) DO UPDATE
+        SET characters = speech_daily_usage.characters + EXCLUDED.characters''',
+        (user_id, DELETED_ACCOUNTS))
+    return cursor.rowcount
 
 
 def reserve_speech(user_id: str, characters: int, *, today: date,

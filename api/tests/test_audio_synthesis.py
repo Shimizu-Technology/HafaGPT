@@ -64,7 +64,7 @@ def test_live_speech_failure_is_safe_and_does_not_call_openai(monkeypatch, failu
     from fastapi.testclient import TestClient
     import openai
     from api.live_speech import create_live_speech_router
-    async def member(authorization):
+    async def member(authorization: str | None) -> str:
         return "user_a"
     app = FastAPI()
     app.include_router(create_live_speech_router(verify_user=member, allow_request=lambda user_id: True,
