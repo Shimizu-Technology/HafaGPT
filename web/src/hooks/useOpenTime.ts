@@ -4,10 +4,12 @@ import { useEffect, useState } from 'react';
  * How long something has been on the screen, in milliseconds, over all its visits. Time in another tab,
  * with the phone asleep or away from the page doesn't count.
  * `before` is what earlier visits took. It's null when they didn't keep it, and then the time isn't known.
+ * `run(false)` stops the time and `run(true)` lets it go on. `running` is how it begins.
  */
-export function useOpenTime(before: number | null) {
+export function useOpenTime(before: number | null, running = true) {
   const [clock] = useState(() => {
-    const now = () => (document.visibilityState === 'visible' ? performance.now() : null);
+    let on = running;
+    const now = () => (on && document.visibilityState === 'visible' ? performance.now() : null);
     let total = before;
     let since = now();
     const count = () => {
@@ -15,7 +17,8 @@ export function useOpenTime(before: number | null) {
       since = now();
       return total;
     };
-    return { count, restart: () => { total = 0; since = now(); } };
+    const run = (next: boolean) => { count(); on = next; since = now(); };
+    return { count, run, restart: () => { total = 0; since = now(); } };
   });
   useEffect(() => {
     const onChange = () => { clock.count(); };

@@ -190,6 +190,36 @@ describe('lesson concept evidence', () => {
     expect(window.localStorage.getItem('hafagpt_quiz_user_123_greetings')).toBeNull();
   });
 
+  it('counts neither the wait on "Continue quiz?" nor the wait before a retry', async () => {
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+    mocks.saveQuizResult.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({});
+    saveResumableGreetingQuiz('018f6a6e-9c3d-7b2a-a1c4-8e9f12345678', Date.now(), 60_000);
+
+    render(<LessonQuiz topic={greetings} onComplete={vi.fn()} />);
+    clock.mockReturnValue(600_000);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue where I left off' }));
+
+    clock.mockReturnValue(630_000);
+    answerLessonQuestion("Si Yu'os Ma'åse'");
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+    answerLessonQuestion('Adios', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+    answerLessonQuestion('Adai', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+    answerLessonQuestion('How are you?');
+    fireEvent.click(screen.getByRole('button', { name: 'See results' }));
+
+    const retry = await screen.findByRole('button', { name: 'Retry saving result' });
+    clock.mockReturnValue(1_230_000);
+    // Coming back to the tab doesn't start the time again.
+    document.dispatchEvent(new Event('visibilitychange'));
+    clock.mockReturnValue(1_260_000);
+    fireEvent.click(retry);
+
+    await waitFor(() => expect(mocks.saveQuizResult).toHaveBeenCalledTimes(2));
+    expect(mocks.saveQuizResult.mock.calls.map(([sent]) => sent.time_spent_seconds)).toEqual([90, 90]);
+  });
+
   it('restores the recorded correctness of a fuzzy-matched current answer', () => {
     window.localStorage.setItem(`hafagpt_quiz_${mocks.userId}_greetings`, JSON.stringify({
       topicId: 'greetings',

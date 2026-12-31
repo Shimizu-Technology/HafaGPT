@@ -210,7 +210,8 @@ function LessonQuizSession({
   }, [topic.id, topic.quizCategory, ownerId]);
   const attemptIdRef = useRef(savedState?.attemptId ?? createClientAttemptId());
   const startedAtRef = useRef(savedState?.startedAt ?? Date.now());
-  const openTime = useOpenTime(savedState ? savedState.spentMs ?? null : 0);
+  const askedToResume = savedState !== null && savedState.currentIndex > 0;
+  const openTime = useOpenTime(savedState ? savedState.spentMs ?? null : 0, !askedToResume);
   const completionStartedRef = useRef(false);
   
   // Get questions for this topic - preserve order if we have saved state
@@ -259,7 +260,6 @@ function LessonQuizSession({
   const [answeredQuestions, setAnsweredQuestions] = useState<Record<string, LessonAnswer>>(
     savedState?.answeredQuestions ?? {}
   );
-  const askedToResume = savedState !== null && savedState.currentIndex > 0;
   const [showResumePrompt, setShowResumePrompt] = useState(askedToResume);
   const [isSavingResult, setIsSavingResult] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -335,7 +335,7 @@ function LessonQuizSession({
         </p>
         <LessonDock>
           <div className="flex flex-col gap-2 sm:flex-row-reverse">
-            <Button size="large" onClick={() => setShowResumePrompt(false)} className="min-h-[3.25rem] w-full text-[1.0625rem]">Continue where I left off</Button>
+            <Button size="large" onClick={() => { openTime.run(true); setShowResumePrompt(false); }} className="min-h-[3.25rem] w-full text-[1.0625rem]">Continue where I left off</Button>
             <Button size="large" variant="secondary" onClick={handleStartFresh} className="w-full">Start fresh</Button>
           </div>
         </LessonDock>
@@ -366,6 +366,8 @@ function LessonQuizSession({
     if (isLastQuestion) {
       if (completionStartedRef.current) return;
       completionStartedRef.current = true;
+      // The quiz is over: waiting to send a failed result again isn't part of it.
+      openTime.run(false);
       setSaveError(null);
       
       // Calculate final score
