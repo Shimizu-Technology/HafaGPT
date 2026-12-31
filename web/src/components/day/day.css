@@ -1,4 +1,4 @@
-/* The /preview/day design. Each part of the day has its own clean sky, top to
+/* The day on Home and the pages behind it. Each part of the day has its own clean sky, top to
    horizon, so no two skies ever blend into each other. */
 .day-sky, .day-earth, .day-art { --day-ink: #1c1512; }
 [data-m='morning'] { --sky-top: #ffc99b; --sky-low: #ffe9cf; --sea: #7cc4c4; --ground: #f3e1c6; }
@@ -34,16 +34,8 @@
 .day-sound button:focus-visible { box-shadow: 0 0 0 3px rgb(var(--surface)), 0 0 0 6px rgb(var(--focus-role)); }
 .day-sound--round button { width: 4rem; height: 4rem; padding: 0; }
 .day-sound--round button svg { width: 1.75rem; height: 1.75rem; }
-/* "The voice is made by AI" is said once, in full and at reading size (AboutWords),
-   so the small line under every button goes. A problem still shows, over the page. */
-.day-sound [data-note], .nk-sound [data-note] { display: none; }
-.day-sound [data-note='error'], .day-sound [data-note='device'], .nk .nk-sound [data-note='error'], .nk .nk-sound [data-note='device'] {
-  position: fixed; inset: auto 1rem calc(5rem + env(safe-area-inset-bottom)); z-index: 30; display: block; max-width: 30rem; margin-inline: auto;
-  padding: .875rem 1rem; border-radius: .875rem; background: rgb(var(--ink)); color: rgb(var(--surface)); font-size: 1rem; line-height: 1.4; text-align: left;
-  pointer-events: none; animation: day-notice 6s linear forwards;
-}
-@keyframes day-notice { 0%, 90% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
-@media (hover: hover) and (pointer: fine) { .day-sound button:hover { background: rgb(var(--action-hover)); } }
+.day-sound--small button { width: 2.75rem; height: 2.75rem; padding: 0; background: rgb(var(--coral-100)); color: rgb(var(--coral-800)) !important; }
+@media (hover: hover) and (pointer: fine) { .day-sound button:hover { background: rgb(var(--action-hover)); } .day-sound--small button:hover { background: rgb(var(--coral-200)); } }
 
 .day-road { fill: #8c7a6b; opacity: .42; }
 .dark .day-road { fill: #0f0b09; opacity: .4; }

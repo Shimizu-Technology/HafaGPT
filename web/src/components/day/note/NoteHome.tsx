@@ -5,7 +5,6 @@ import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { BrandMark } from '../../BrandMark';
 import { PronunciationButton } from '../../PronunciationButton';
 import { Pencil, Sticker } from './NoteArt';
-import { ROOT } from '../DayChrome';
 import { AboutNote, NoteHeader } from './NoteChrome';
 import {
   NOTE_BODY, NOTE_GREETING, NOTE_LIST, NOTE_THANKS, NOTE_WORDS, noteWord,
@@ -65,7 +64,7 @@ export function NoteHome({ opened, onOpen, packLink }: NoteHomeProps) {
     <div className="nk">
       <div className="nk-room">
         <div className="nk-fridge" aria-hidden="true"><i className="nk-seam" /><i className="nk-handle nk-handle-top" /><i className="nk-handle nk-handle-door" /></div>
-        <NoteHeader back={ROOT} label="The day" />
+        <NoteHeader back="/" label="The day" />
 
         <div className="nk-title">
           <h1>{clear ? 'Now you can read the whole note.' : 'Can you read the whole note?'}</h1>

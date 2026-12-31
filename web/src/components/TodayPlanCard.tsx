@@ -1,10 +1,11 @@
-import { ArrowRight, BookOpen, Check, Clock3, Gamepad2, Headphones, MessageCircle, RotateCcw } from 'lucide-react';
+import { ArrowRight, Check } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { TodayActivityKind, TodayPlan } from '../lib/todayPlan';
 import { activityStep } from '../lib/todaySession';
+import { Spot, topicSpot, type SpotName } from './SpotArt';
 import { useTodaySessionProgress } from '../hooks/useTodaySession';
 
-const ICONS = { review: RotateCcw, lesson: BookOpen, listen: Headphones, practice: MessageCircle, play: Gamepad2 } satisfies Record<TodayActivityKind, typeof BookOpen>;
+const SPOTS = { review: 'cards', lesson: 'stories', listen: 'speech', practice: 'speech', play: 'games' } satisfies Record<TodayActivityKind, SpotName>;
 interface TodayPlanCardProps { plan: TodayPlan | null; isLoading?: boolean }
 
 export function TodayPlanCard({ plan, isLoading = false }: TodayPlanCardProps) {
@@ -12,38 +13,50 @@ export function TodayPlanCard({ plan, isLoading = false }: TodayPlanCardProps) {
   const current = session?.plan ?? plan;
   const completed = session?.completed ?? [];
   if (!current && isLoading) return (
-    <section aria-label="Loading today's session" className="rounded-2xl border border-cream-200 bg-white p-6 dark:border-brown-700 dark:bg-brown-900">
-      <p className="text-brown-600 dark:text-brown-100">Preparing your session…</p>
+    <section aria-label="Loading today's session" className="min-h-60 rounded-3xl bg-surface p-5 text-ink sm:p-6">
+      <p className="text-base text-muted">Preparing your session…</p>
     </section>
   );
   if (!current) return null;
   const next = current.activities.find(activity => !completed.includes(activity.id));
   const finished = !next && current.activities.length > 0;
+  const nextTopicId = next ? /^(?:lesson|use)-(.+)$/.exec(next.id)?.[1] : undefined;
+  const spot = !next ? 'celebration' : nextTopicId && next.kind === 'lesson' ? topicSpot(nextTopicId) : SPOTS[next.kind];
   return (
-    <section aria-labelledby="today-session-title" className="rounded-2xl border border-cream-200 bg-white p-5 dark:border-brown-700 dark:bg-brown-900 sm:p-7">
-      <h2 id="today-session-title" className="text-2xl font-bold text-brown-900 dark:text-cream-100">{finished ? 'Your session is complete' : 'Your session for today'}</h2>
-      <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-brown-600 dark:text-brown-100"><Clock3 className="h-4 w-4" aria-hidden="true" />About {current.totalMinutes} min · at your pace</p>
-      <p className="mt-2 text-sm text-brown-600 dark:text-brown-100">
-        {finished ? 'You finished your planned steps. Review again when cards are due.' : 'One small step at a time. Your plan stays here while you learn.'}
-      </p>
-      <p className="mt-3 text-sm font-semibold text-brown-700 dark:text-cream-200" aria-live="polite">{completed.length} of {current.activities.length} steps complete</p>
-      <ol className="mt-4 space-y-2" aria-label="Today's learning steps">
-        {current.activities.map((activity, index) => {
-          const done = completed.includes(activity.id);
-          const Icon = done ? Check : ICONS[activity.kind];
-          return <li key={activity.id}>
-            <Link to={contextualHref(activity.to, activityStep(activity))} className="flex min-h-16 items-center gap-3 rounded-xl border border-cream-200 p-3 hover:bg-cream-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 dark:border-brown-700 dark:hover:bg-brown-700">
-              <Icon className={`h-5 w-5 flex-none ${done ? 'text-teal-700' : 'text-coral-700'}`} aria-hidden="true" />
-              <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-brown-900 dark:text-cream-100">{index + 1}. {activity.title}{done ? ' — complete' : ''}</span><span className="mt-0.5 block text-xs text-brown-600 dark:text-brown-300">{activity.description}</span></span>
-            </Link>
-          </li>;
-        })}
-      </ol>
-      {!storageAvailable && <p role="status" className="mt-3 text-sm text-amber-800 dark:text-amber-200">Browser storage is unavailable. Keep this page open to retain your session.</p>}
-      <Link to={next ? contextualHref(next.to, activityStep(next)) : '/learning'} className="pressable mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-action px-5 py-2.5 font-semibold text-white hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 focus-visible:ring-offset-2 sm:w-auto">
-        {finished ? 'Choose another topic' : completed.length ? 'Continue today' : 'Start today'}<ArrowRight className="h-4 w-4" aria-hidden="true" />
-      </Link>
-      <p className="mt-3 text-xs text-brown-500 dark:text-brown-300">Session checklist saved on this browser. Time is an estimate; steps count after results save.</p>
+    <section aria-labelledby="today-session-title" className="rounded-3xl bg-surface p-5 text-ink sm:p-6 lg:grid lg:grid-cols-[1.1fr_1fr] lg:gap-10">
+      <div className="flex flex-col">
+        <h2 id="today-session-title" className="text-base font-semibold text-muted">{finished ? 'Your session is complete' : completed.length ? 'Pick up where you left off' : 'Your session for today'}</h2>
+        <div className="mt-2 flex items-center gap-4">
+          <Spot name={spot} className="!h-16 !w-16 sm:!h-20 sm:!w-20" />
+          <div className="min-w-0">
+            <p className="text-balance text-2xl font-bold leading-tight tracking-tight sm:text-3xl">{next ? next.title : 'All done for today'}</p>
+            <p className="mt-1 text-base leading-snug text-muted">{next ? next.description : 'You finished your planned steps. Review again when cards are due.'}</p>
+          </div>
+        </div>
+        <Link to={next ? contextualHref(next.to, activityStep(next)) : '/learning'} className="action-button action-primary mt-5 min-h-[3.25rem] text-[1.0625rem] lg:mt-auto">
+          {finished ? 'Choose another topic' : completed.length ? 'Continue today' : 'Start today'}<ArrowRight className="h-5 w-5" aria-hidden="true" />
+        </Link>
+      </div>
+      <div className="mt-5 lg:mt-0">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 text-base">
+          <p className="font-semibold" aria-live="polite">{completed.length} of {current.activities.length} steps complete</p>
+          <p className="text-muted">About {current.totalMinutes} min · at your pace</p>
+        </div>
+        <ol className="mt-2" aria-label="Today's learning steps">
+          {current.activities.map((activity, index) => {
+            const done = completed.includes(activity.id);
+            const isNext = activity === next;
+            return <li key={activity.id} className="border-t border-cream-300 dark:border-brown-700">
+              <Link to={contextualHref(activity.to, activityStep(activity))} aria-current={isNext ? 'step' : undefined} className="flex min-h-14 items-center gap-3 py-2">
+                <span aria-hidden="true" className={`flex h-8 w-8 flex-none items-center justify-center rounded-full text-base font-bold ${done ? 'bg-teal-700 text-white' : isNext ? 'bg-action text-on-action' : 'border-2 border-brown-300 text-muted dark:border-brown-500'}`}>{done ? <Check className="h-5 w-5" /> : index + 1}</span>
+                <span className="min-w-0 flex-1 text-base font-semibold leading-snug">{index + 1}. {activity.title}{done ? ' — complete' : ''}</span>
+              </Link>
+            </li>;
+          })}
+        </ol>
+        {!storageAvailable && <p role="status" className="mt-3 text-base text-amber-800 dark:text-amber-200">Browser storage is unavailable. Keep this page open to retain your session.</p>}
+        <p className="mt-2 text-sm text-muted">Session checklist saved on this browser. Time is an estimate; steps count after results save.</p>
+      </div>
     </section>
   );
 }

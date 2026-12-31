@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import type { DayMoment } from '../../../data/dayPreview';
+import type { DayMoment } from '../../../data/day';
 import { ROOT } from '../DayChrome';
 import type { NoteWordId } from './noteContent';
 import { NoteHome } from './NoteHome';

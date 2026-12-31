@@ -1,8 +1,8 @@
 /**
- * Everything the "note from school" preview says in Chamorro.
+ * Everything the note from school says in Chamorro.
  *
  * Each term is copied exactly from api/language_content/canonical_vocabulary.json
- * (`entryId` is its id there) and NotePreview.test.tsx fails if one drifts. The
+ * (`entryId` is its id there) and SchoolNote.test.tsx fails if one drifts. The
  * note's own sentences are English on purpose: no Chamorro is composed here.
  */
 export type PictureId = 'hand' | 'rice' | 'vegetables' | 'water' | 'shirt' | 'envelope' | 'fish' | 'coffee';

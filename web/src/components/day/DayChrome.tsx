@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, BookOpen, GraduationCap, MessageCircle, Moon, Search, Sun } from 'lucide-react';
+import { ArrowLeft, Moon, Search, Sun } from 'lucide-react';
 import { useTheme } from '../../hooks/useTheme';
 
-export const ROOT = '/preview/day';
+/** The parts of the day live under this; the day itself is Home. */
+export const ROOT = '/day';
 export const CTA = 'action-button action-primary min-h-[3.25rem] w-full px-5 text-[1.0625rem]';
 export const QUIET = 'inline-flex min-h-11 items-center gap-2 rounded-xl font-semibold text-coral-700 underline decoration-1 underline-offset-4';
 
@@ -20,34 +21,6 @@ export function BackLink({ to, children }: { to: string; children: string }) {
   return <Link to={to} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-surface/90 pl-3 pr-4 text-base font-semibold text-ink"><ArrowLeft className="h-5 w-5" aria-hidden="true" />{children}</Link>;
 }
 
-/* The one navigation -------------------------------------------------------- */
-
-const PLACES = [
-  { to: '/vocabulary', label: 'Dictionary', icon: BookOpen },
-  { to: '/learning', label: 'Lessons', icon: GraduationCap },
-  { to: '/chat', label: 'Tutor', icon: MessageCircle },
-] as const;
-
-/** In the header on a wide screen. */
-export function TopNav() {
-  return (
-    <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
-      {PLACES.map(({ to, label }) => <Link key={to} to={to} className="inline-flex min-h-11 items-center rounded-xl px-4 text-base font-semibold hover:bg-surface-subtle">{label}</Link>)}
-    </nav>
-  );
-}
-
-/** Docked to the bottom of a phone. */
-export function TabBar() {
-  const tab = 'flex min-h-14 flex-col items-center justify-center gap-0.5 text-sm';
-  return (
-    <nav aria-label="Main" className="sticky bottom-0 z-20 grid grid-cols-4 border-t border-cream-300 bg-surface pb-[env(safe-area-inset-bottom)] dark:border-brown-700 lg:hidden">
-      <Link to={ROOT} aria-current="page" className={`${tab} font-bold text-coral-700`}><Sun className="h-6 w-6" aria-hidden="true" />My day</Link>
-      {PLACES.map(({ to, label, icon: Icon }) => <Link key={to} to={to} className={`${tab} font-medium text-muted`}><Icon className="h-6 w-6" aria-hidden="true" />{label}</Link>)}
-    </nav>
-  );
-}
-
 export function LookUp() {
   const navigate = useNavigate();
   const search = (event: FormEvent<HTMLFormElement>) => {
@@ -57,7 +30,7 @@ export function LookUp() {
   };
   return (
     <form role="search" onSubmit={search} className="relative">
-      <input name="q" type="search" enterKeyHint="search" autoComplete="off" aria-label="Look up a word in Chamorro or English" placeholder="Look up any word" className="h-12 w-full appearance-none rounded-xl border border-brown-300 bg-surface pl-4 pr-14 text-base text-ink placeholder:text-muted dark:border-brown-500" />
+      <input name="q" type="search" enterKeyHint="search" autoComplete="off" aria-label="Look up a word in Chamorro or English" placeholder="Look up any word" className="field pr-14" />
       <button type="submit" aria-label="Look it up" className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl text-coral-700"><Search className="h-5 w-5" aria-hidden="true" /></button>
     </form>
   );
@@ -88,7 +61,7 @@ export function forgetTold() { told = false; }
 export function AboutWords() {
   const [first] = useState(() => !told);
   useEffect(() => { told = true; }, []);
-  return first ? <Honesty /> : <Link to={`${ROOT}#words`} className={QUIET}>About the words and the voice</Link>;
+  return first ? <Honesty /> : <Link to="/#words" className={QUIET}>About the words and the voice</Link>;
 }
 
 /** Home always says it in full, so arriving there counts. */

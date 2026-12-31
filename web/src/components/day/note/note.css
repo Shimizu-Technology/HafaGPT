@@ -82,11 +82,7 @@
   .nk-primary-cream:hover { background: #f5e6d3; }
 }
 
-.nk-sticker { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 1.5px 1.5px rgb(42 31 26 / 0.28)); }
-.nk-die-cut * { fill: #fff8f0; stroke: #fff8f0; stroke-width: 11px; }
-.nk-die-cut [fill="none"] { fill: none; }
-
-/* The shared sound button, as one round coral control. dayPreview.css hides its
+/* The shared sound button, as one round coral control. day.css hides its
    source label, which the page says once in full. */
 .nk-sound { width: 3.25rem; height: 3.25rem; flex: none; }
 .nk-sound > div { display: block; }
@@ -250,7 +246,7 @@
 .nk-next { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; margin-top: 2.5rem; }
 .nk-next .nk-primary { width: 100%; max-width: 26rem; min-height: 3.25rem; }
 .nk-next p { color: var(--nk-soft); }
-.nk-six .nk-sticker { width: 4rem; height: 4rem; flex: none; }
+.nk-six .spot { width: 4rem; height: 4rem; flex: none; }
 .nk-six-ch { font-size: 1.5rem; font-weight: 650; line-height: 1.25; color: rgb(var(--coral-700)); }
 .nk-six-en { font-weight: 700; line-height: 1.4; }
 .nk-six-when { color: var(--nk-soft); line-height: 1.4; }
@@ -347,7 +343,7 @@
   .nk-ready-top p { font-size: 1.25rem; margin: 1rem 0 1.75rem; }
   .nk-ready-top .nk-bag { width: 27rem; margin-bottom: -2.5rem; }
   .nk-six { display: grid; grid-template-columns: repeat(2, 1fr); column-gap: 3.5rem; }
-  .nk-six .nk-sticker { width: 5.5rem; height: 5.5rem; }
+  .nk-six .spot { width: 5.5rem; height: 5.5rem; }
   .nk-six-ch { font-size: 1.875rem; }
 }
 

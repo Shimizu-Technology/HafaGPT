@@ -1,20 +1,15 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
-import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
-import { SignInButton } from '@clerk/clerk-react';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { ArrowRight, RotateCcw } from 'lucide-react';
-import { CLOSE_UP, DAY_MOMENTS, DAY_NUMBERS, DAY_STARS, guamNow, hasScene, type DayWord, type SceneId, type SceneMoment } from '../../data/dayPreview';
+import { CLOSE_UP, DAY_MOMENTS, DAY_NUMBERS, DAY_STARS, hasScene, type DayWord, type SceneId, type SceneMoment } from '../../data/day';
 import { BrandMark } from '../BrandMark';
 import { PronunciationButton } from '../PronunciationButton';
-import { AboutWords, BackLink, CTA, Honesty, LookUp, QUIET, ROOT, TabBar, ThemeButton, TopNav, useTold } from './DayChrome';
+import { AboutWords, BackLink, CTA, QUIET, ROOT, ThemeButton } from './DayChrome';
 import { Bloom, DayScene } from './DayScenes';
+import { calmMotion, dayMemory } from './dayMemory';
 import { SchoolNote } from './note/SchoolNote';
-import './dayPreview.css';
-
-/** Which moment to come back to. Kept in memory only, so closing the page forgets it. */
-let lastSeen: number | null = null;
-
-const calmMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+import './day.css';
 
 /** Play a word through the page's PronunciationButton, inside the same tap. */
 function useVoice(): [RefObject<HTMLDivElement>, () => void] {
@@ -38,120 +33,6 @@ function nudge(stage: HTMLElement | null, name: string, kind: 'hop' | 'shake') {
   );
 }
 
-/* Home ------------------------------------------------------------------- */
-
-function DayHome() {
-  useTold();
-  const { hash } = useLocation();
-  const strip = useRef<HTMLDivElement>(null);
-  const [now, setNow] = useState(() => guamNow());
-  const [start] = useState(() => lastSeen ?? now.index);
-  const [current, setCurrent] = useState(start);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(guamNow()), 20_000);
-    return () => window.clearInterval(timer);
-  }, []);
-  useEffect(() => { if (hash === '#words') document.getElementById('words')?.scrollIntoView(); }, [hash]);
-
-  const goTo = useCallback((index: number, smooth: boolean) => {
-    const el = strip.current;
-    if (!el) return;
-    el.scrollTo({ left: (el.scrollWidth - el.clientWidth) * (index / 3), behavior: smooth && !calmMotion() ? 'smooth' : 'instant' });
-  }, []);
-
-  useLayoutEffect(() => { goTo(start, false); }, [goTo, start]);
-
-  const onScroll = () => {
-    const el = strip.current;
-    const range = el ? el.scrollWidth - el.clientWidth : 0;
-    if (!el || range <= 0) return;
-    const index = Math.round(Math.min(1, Math.max(0, el.scrollLeft / range)) * 3);
-    if (index !== current) { lastSeen = index; setCurrent(index); }
-  };
-
-  return (
-    <div className="day min-h-full bg-surface text-ink">
-      <header className="flex items-center justify-between gap-3 px-4 pt-[max(.375rem,env(safe-area-inset-top))] lg:px-8 lg:py-3">
-        <div className="flex items-center gap-2"><BrandMark className="h-9 w-9" /><p className="text-lg font-bold">HåfaGPT</p></div>
-        <div className="flex items-center gap-2">
-          <TopNav />
-          <ThemeButton />
-        </div>
-      </header>
-
-      <main>
-        <div className="px-4 pb-3 lg:flex lg:items-end lg:justify-between lg:gap-16 lg:px-8 lg:pb-7 lg:pt-3">
-          <div>
-            <h1 className="text-[1.625rem] font-extrabold leading-tight tracking-tight max-[359px]:text-[1.375rem] lg:text-5xl">Learn Chamorro at home</h1>
-            <p className="mt-2 hidden text-lg text-muted lg:block">Hear a phrase for each part of your day, tap the picture and play a short game. Free, no account.</p>
-          </div>
-          <div className="mt-2.5 lg:mb-1 lg:mt-0 lg:w-80 lg:flex-none"><LookUp /></div>
-        </div>
-
-        <div role="group" aria-label="Parts of the day" className="grid grid-cols-4 px-2 lg:hidden">
-          {DAY_MOMENTS.map((moment, index) => (
-            <button key={moment.id} type="button" aria-current={index === current ? 'true' : undefined} onClick={() => goTo(index, true)} className={`min-h-11 border-b-4 px-1 text-base max-[359px]:text-[.9375rem] ${index === current ? 'border-action font-bold text-ink' : 'border-transparent font-medium text-muted'}`}>{moment.name}</button>
-          ))}
-        </div>
-
-        <div ref={strip} onScroll={onScroll} aria-label="The day, morning to bedtime" role="group" className="day-strip scrollbar-hide flex overflow-x-auto lg:overflow-visible">
-          {DAY_MOMENTS.map((moment, index) => (
-            <section key={moment.id} aria-labelledby={`day-${moment.id}`} data-m={moment.id} className="day-sky relative flex w-full flex-none flex-col sm:w-1/2 lg:w-1/4">
-              <div className="px-4 pt-2 lg:px-6 lg:pt-6">
-                <p className="flex min-h-7 items-center gap-2 whitespace-nowrap text-base font-semibold">
-                  <span className="max-lg:sr-only">{moment.name}</span>
-                  {index === now.index && <span className="rounded-full bg-surface px-2.5 py-0.5 text-[.9375rem] text-ink">{now.time} on Guam</span>}
-                </p>
-                <div className="flex items-center justify-between gap-2 lg:block">
-                  <div className="min-w-0">
-                    <h2 id={`day-${moment.id}`} lang="ch" className="whitespace-nowrap font-chamorro text-[2.5rem] font-semibold leading-[1.15] tracking-tight max-[359px]:text-[2rem] lg:mt-1 lg:text-[clamp(2rem,3vw,3.5rem)]">{moment.phrase.chamorro}</h2>
-                    <p className="text-lg">{moment.phrase.english}</p>
-                  </div>
-                  <div className="day-sound day-sound--round lg:mt-3"><PronunciationButton text={moment.phrase.chamorro} label="Hear it" /></div>
-                </div>
-              </div>
-              {/* Same place as the button below it, for a child who taps the picture first. */}
-              <Link to={`${ROOT}/${moment.id}`} onClick={() => { lastSeen = index; }} tabIndex={-1} aria-hidden="true" className="no-press day-window mt-auto block"><DayScene id={moment.id} /></Link>
-              <div data-m={moment.id} className="day-earth px-4 pb-4 pt-2 lg:px-6 lg:pb-7">
-                <Link to={`${ROOT}/${moment.id}`} onClick={() => { lastSeen = index; }} className={`${CTA} ${index === now.index ? '' : 'lg:bg-surface lg:text-ink'}`}>
-                  {moment.openLabel} <ArrowRight className="h-5 w-5" aria-hidden="true" />
-                </Link>
-              </div>
-            </section>
-          ))}
-        </div>
-
-        <div className="mx-auto grid max-w-6xl gap-10 px-5 pb-12 pt-8 lg:grid-cols-[1.15fr_1fr] lg:gap-20 lg:px-8 lg:pb-16 lg:pt-14">
-          <section aria-labelledby="day-why">
-            <h2 id="day-why" className="text-balance text-2xl font-bold tracking-tight">For the Chamorro that comes home in the backpack</h2>
-            <p className="mt-3 text-base leading-relaxed text-muted">School messages on Guam often carry a few Chamorro words. Using some at home makes the next message easier to read, for you and for your child. Learning on your own works the same way.</p>
-            <div className="mt-6"><Honesty id="words" /></div>
-            <p className="mt-3 text-base text-muted">The family and the school note are made up.</p>
-          </section>
-          <section aria-labelledby="day-more">
-            <h2 id="day-more" className="text-2xl font-bold tracking-tight">Go further</h2>
-            <ul className="mt-3 divide-y divide-cream-300 dark:divide-brown-700">
-              {[
-                ['/vocabulary', 'Look up a word', 'Free, no account'],
-                ['/stories', 'Read a story', 'Free, no account'],
-                ['/learning', 'Follow guided lessons', 'Free account needed'],
-                ['/chat', 'Ask or translate with the tutor', 'Free account needed'],
-              ].map(([to, label, note]) => (
-                <li key={to}><Link to={to} className="flex min-h-14 items-center justify-between gap-4 py-2 text-base"><span className="font-semibold">{label}</span><span className="text-right text-muted">{note}</span></Link></li>
-              ))}
-            </ul>
-            <p className="mt-4 text-base text-muted">Have an account?{' '}
-              <SignInButton mode="modal"><button type="button" className={QUIET}>Sign in</button></SignInButton>
-            </p>
-          </section>
-        </div>
-      </main>
-      <TabBar />
-    </div>
-  );
-}
-
 /* Shared frame for the moment and the game ------------------------------- */
 
 function Frame({ moment, back, backLabel, top, picture, children }: {
@@ -160,11 +41,11 @@ function Frame({ moment, back, backLabel, top, picture, children }: {
   return (
     // Bedtime is always dark, whatever the theme: nobody wants a white page in a dark room.
     <div className={moment.id === 'bedtime' ? 'dark min-h-full' : 'min-h-full'}>
-      <main className="day flex min-h-screen flex-col bg-surface text-ink lg:grid lg:grid-cols-[minmax(0,1.45fr)_minmax(22rem,1fr)]">
+      <main className="day flex min-h-screen flex-col bg-surface text-ink sm:min-h-[calc(100vh-3.5rem)] lg:grid lg:grid-cols-[minmax(0,1.45fr)_minmax(22rem,1fr)]">
         <div data-m={moment.id} className="day-sky flex flex-col">
           <header className="flex items-center justify-between gap-3 px-3 pb-1 pt-[max(.75rem,env(safe-area-inset-top))] lg:px-6">
             <BackLink to={back}>{backLabel}</BackLink>
-            {moment.id !== 'bedtime' && <ThemeButton />}
+            {moment.id !== 'bedtime' && <span className="sm:hidden"><ThemeButton /></span>}
           </header>
           {top}
           <div className="mt-auto">{picture}</div>
@@ -239,7 +120,7 @@ function DayMomentScreen({ moment }: { moment: SceneMoment }) {
   return (
     <Frame
       moment={moment}
-      back={ROOT}
+      back="/"
       backLabel="The day"
       top={<PhraseBubble moment={moment} />}
       picture={<Picture moment={moment} spots={objectSpots(moment)} ringed={picked} dots onTap={pick} stage={stage} />}
@@ -305,7 +186,7 @@ function Done({ moment, onAgain }: { moment: SceneMoment; onAgain: () => void })
   const title = useRef<HTMLHeadingElement>(null);
   // The button that ended the game is gone; carry on from the result.
   useEffect(() => title.current?.focus({ preventScroll: true }), []);
-  const rememberNext = () => { lastSeen = DAY_MOMENTS.indexOf(next); };
+  const rememberNext = () => { dayMemory.index = DAY_MOMENTS.indexOf(next); };
   return (
     <div>
       <Bloom petals={5} className="mx-auto mb-6 hidden h-44 w-44 lg:block" />
@@ -317,7 +198,7 @@ function Done({ moment, onAgain }: { moment: SceneMoment; onAgain: () => void })
       <Link to={`${ROOT}/${next.id}`} onClick={rememberNext} className={`${CTA} mt-3`}>Next: {next.place.charAt(0).toLowerCase() + next.place.slice(1)} <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6">
         <button type="button" onClick={onAgain} className={QUIET}><RotateCcw className="h-4 w-4" aria-hidden="true" /> Play again</button>
-        <Link to={ROOT} className={QUIET}>See the whole day</Link>
+        <Link to="/" className={QUIET}>See the whole day</Link>
       </div>
       <div className="mt-6 border-t border-cream-300 pt-5 text-base leading-relaxed text-muted dark:border-brown-700">
         <p>Nothing from this game was saved.</p>
@@ -471,15 +352,15 @@ function DayPlayScreen({ moment }: { moment: SceneMoment }) {
 }
 
 /**
- * Design preview, unlinked: home, each part of the day, and the game after it.
- * School is the note that comes home. Signed out, nothing stored.
+ * Each part of the day and the game after it. School is the note that comes
+ * home. Open to everyone; nothing here is stored.
  */
-export function DayPreview() {
+export function DayPage() {
   const { momentId, step } = useParams();
+
   const moment = DAY_MOMENTS.find(item => item.id === momentId);
-  if (!momentId) return <DayHome />;
-  if (!moment) return <Navigate to={ROOT} replace />;
-  if (!hasScene(moment)) return <SchoolNote moment={moment} step={step} onLeave={() => { lastSeen = DAY_MOMENTS.indexOf(moment) + 1; }} />;
-  if (step && step !== 'play') return <Navigate to={ROOT} replace />;
+  if (!moment) return <Navigate to="/" replace />;
+  if (!hasScene(moment)) return <SchoolNote moment={moment} step={step} onLeave={() => { dayMemory.index = DAY_MOMENTS.indexOf(moment) + 1; }} />;
+  if (step && step !== 'play') return <Navigate to="/" replace />;
   return step ? <DayPlayScreen moment={moment} /> : <DayMomentScreen key={moment.id} moment={moment} />;
 }

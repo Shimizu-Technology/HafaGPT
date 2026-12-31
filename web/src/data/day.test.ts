@@ -1,17 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import canonical from '../../../api/language_content/canonical_vocabulary.json';
 import audio from '../../public/audio_manifest.json';
-import { DAY_MOMENTS, DAY_NUMBERS, guamNow, hasScene } from './dayPreview';
+import { DAY_MOMENTS, DAY_NUMBERS, EVERYDAY_PHRASES, guamNow, hasScene } from './day';
 
 const entries = new Map(canonical.entries.map(entry => [entry.id, entry]));
 const words = [...DAY_MOMENTS.flatMap(moment => [moment.phrase, ...(hasScene(moment) ? moment.objects : [])]), ...DAY_NUMBERS];
 
-describe('day preview words', () => {
+describe('the words on Home and in the day', () => {
   it.each(words.map(word => [word.chamorro, word] as const))('%s matches a reviewed entry and has a recording', (_text, word) => {
     const entry = entries.get(word.entryId);
     expect(entry?.recommended_teaching_term).toBe(word.chamorro);
     expect(['verified', 'source_backed']).toContain(entry?.review_status);
     expect(Object.keys(audio.words)).toContain(word.chamorro);
+  });
+
+  it.each(EVERYDAY_PHRASES)('$chamorro matches a reviewed entry and has a recording', phrase => {
+    const entry = entries.get(phrase.entryId);
+    expect(entry?.recommended_teaching_term).toBe(phrase.chamorro);
+    expect(['verified', 'source_backed']).toContain(entry?.review_status);
+    expect(Object.keys(audio.words)).toContain(phrase.soundKey);
   });
 
   it('keeps every tap target at 44px or more on a 320px screen', () => {

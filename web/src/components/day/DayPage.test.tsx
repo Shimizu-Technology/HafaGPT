@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,12 +14,12 @@ vi.mock('../../hooks/useSpeech', () => ({
 }));
 
 import { forgetTold } from './DayChrome';
-import { DayPreview } from './DayPreview';
+import { DayPage } from './DayPage';
 
 const Elsewhere = () => { const { pathname, search } = useLocation(); return <p>at {pathname + search}</p>; };
 const open = (path: string) => render(
   <MemoryRouter initialEntries={[path]}>
-    <Routes><Route path="/preview/day/:momentId?/:step?" element={<DayPreview />} /><Route path="*" element={<Elsewhere />} /></Routes>
+    <Routes><Route path="/day/:momentId?/:step?" element={<DayPage />} /><Route path="*" element={<Elsewhere />} /></Routes>
   </MemoryRouter>,
 );
 const tap = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }));
@@ -30,23 +30,16 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('DayPreview', () => {
-  it('shows all four moments, says nobody fluent has checked the words, and marks what needs an account', () => {
-    open('/preview/day');
-    for (const phrase of ['Buenas dias', 'Nihi ta hånåo', "Månnge'", 'Buenas noches']) expect(screen.getByRole('heading', { name: phrase })).toBeInTheDocument();
-    expect(screen.getByText('No fluent speaker has checked these words yet.')).toBeInTheDocument();
-    for (const name of [/Follow guided lessons/, /Ask or translate/]) expect(within(screen.getByRole('link', { name })).getByText('Free account needed')).toBeInTheDocument();
-  });
-
+describe('DayPage', () => {
   it('says a word and gives its meaning from one tap on the picture', async () => {
-    open('/preview/day/morning');
+    open('/day/morning');
     await tap('Egg');
     expect(speak).toHaveBeenCalledExactlyOnceWith("Chåda'");
     expect(screen.getByText('Egg')).toBeInTheDocument();
   });
 
   it('plays find-it to the end: a miss is named and the word repeats', async () => {
-    open('/preview/day/morning/play');
+    open('/day/morning/play');
     await tap('Mango');
     expect(screen.getByRole('status')).toHaveTextContent('That one is Mångga. Listen again.');
     expect(speak).toHaveBeenLastCalledWith('Hånom');
@@ -54,11 +47,11 @@ describe('DayPreview', () => {
     expect(speak).toHaveBeenLastCalledWith('Buenas dias');
     await tap('We said it');
     expect(screen.getByRole('heading', { name: 'Breakfast, done.' })).toHaveFocus();
-    expect(screen.getByRole('link', { name: /Next: the note from school/ })).toHaveAttribute('href', '/preview/day/school');
+    expect(screen.getByRole('link', { name: /Next: the note from school/ })).toHaveAttribute('href', '/day/school');
   });
 
   it('counts the stars in the order they are tapped, then turns off the light', async () => {
-    open('/preview/day/bedtime/play');
+    open('/day/bedtime/play');
     for (const name of ['Middle star', 'Far left star', 'Far right star', 'Left star', 'Right star']) await tap(name);
     expect(speak.mock.calls.flat()).toEqual(['Unu', 'Dos', 'Tres', 'Kuåtro', 'Sinko']);
     await tap('Turn off the light');
@@ -66,24 +59,18 @@ describe('DayPreview', () => {
     expect(screen.getByRole('heading', { name: 'Lights out.' })).toBeInTheDocument();
   });
 
-  it('searches the dictionary from the top of the page', async () => {
-    open('/preview/day');
-    await userEvent.type(screen.getByRole('searchbox', { name: /Look up a word/ }), 'water{Enter}');
-    expect(screen.getByText('at /vocabulary?q=water')).toBeInTheDocument();
-  });
-
   it('says who has checked the words in full once a visit, then keeps a way back to it', () => {
     forgetTold();
-    open('/preview/day/morning');
+    open('/day/morning');
     expect(screen.getByText('No fluent speaker has checked these words yet.')).toBeInTheDocument();
     cleanup();
-    open('/preview/day/dinner');
+    open('/day/dinner');
     expect(screen.queryByText('No fluent speaker has checked these words yet.')).toBeNull();
-    expect(screen.getByRole('link', { name: 'About the words and the voice' })).toHaveAttribute('href', '/preview/day#words');
+    expect(screen.getByRole('link', { name: 'About the words and the voice' })).toHaveAttribute('href', '/#words');
   });
 
-  it('sends an unknown moment back to the day', () => {
-    open('/preview/day/lunch');
-    expect(screen.getByRole('heading', { name: 'Buenas dias' })).toBeInTheDocument();
+  it.each(['/day', '/day/lunch', '/day/morning/nothing'])('sends %s home', path => {
+    open(path);
+    expect(screen.getByText('at /')).toBeInTheDocument();
   });
 });

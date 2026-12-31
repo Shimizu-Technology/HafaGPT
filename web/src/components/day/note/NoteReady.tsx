@@ -42,7 +42,7 @@ export function NoteReady({ noteLink, onReadAgain, onLeave }: { noteLink: string
         </section>
         <div className="nk-next">
           <Link to={`${ROOT}/dinner`} onClick={onLeave} className="nk-primary">Next: dinner outside <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>
-          <Link to={ROOT} onClick={onLeave} className={QUIET}>See the whole day</Link>
+          <Link to="/" onClick={onLeave} className={QUIET}>See the whole day</Link>
           <p>Nothing you did here was saved.</p>
         </div>
       </main>

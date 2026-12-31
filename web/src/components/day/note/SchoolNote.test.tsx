@@ -3,10 +3,10 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import canonical from '../../../../../api/language_content/canonical_vocabulary.json';
 import manifest from '../../../../public/audio_manifest.json';
-import { routeHasAppBar } from '../../../lib/routes';
+import { isImmersiveRoute } from '../../../lib/routes';
 import { EXTRA_ITEMS, NOTE_WORDS } from './noteContent';
 import { forgetTold } from '../DayChrome';
-import { DayPreview } from '../DayPreview';
+import { DayPage } from '../DayPage';
 
 const speak = vi.fn(async () => {});
 vi.mock('../../../hooks/useSpeech', () => ({
@@ -15,8 +15,8 @@ vi.mock('../../../hooks/useSpeech', () => ({
 vi.mock('../../../hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }) }));
 vi.mock('@clerk/clerk-react', () => ({ SignInButton: () => null }));
 
-const open = (path = '/preview/day/school') => render(
-  <MemoryRouter initialEntries={[path]}><Routes><Route path="/preview/day/:momentId?/:step?" element={<DayPreview />} /></Routes></MemoryRouter>,
+const open = (path = '/day/school') => render(
+  <MemoryRouter initialEntries={[path]}><Routes><Route path="/day/:momentId?/:step?" element={<DayPage />} /></Routes></MemoryRouter>,
 );
 const wordButton = (chamorro: string) => screen.getByRole('button', { name: new RegExp(`^${chamorro}[,.] ?.*Hear it`) });
 const thing = (name: string) => screen.getByRole('button', { name });
@@ -74,15 +74,15 @@ describe('the note from school: journey', () => {
   });
 
   it('goes on to dinner, or back to the day', () => {
-    open('/preview/day/school/ready');
-    expect(screen.getByRole('link', { name: 'See the whole day' })).toHaveAttribute('href', '/preview/day');
+    open('/day/school/ready');
+    expect(screen.getByRole('link', { name: 'See the whole day' })).toHaveAttribute('href', '/');
     fireEvent.click(screen.getByRole('link', { name: /Next: dinner outside/ }));
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent("Månnge'");
   });
 
-  it('asks the reader for nothing, and has no app bar over it', () => {
+  it('asks the reader for nothing, and no tab bar under it on a phone', () => {
     const { container } = open();
     expect(container.querySelector('input, textarea, select')).toBeNull();
-    expect(routeHasAppBar('/preview/day/school/play')).toBe(false);
+    expect(isImmersiveRoute('/day/school/play')).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { CLOSE_UP, DAY_STARS, type MomentId, type SceneId } from '../../data/dayPreview';
+import { CLOSE_UP, DAY_STARS, type MomentId, type SceneId } from '../../data/day';
 
 /* One village street, drawn four times. Flat shapes, no outlines, one palette.
    Everything sits in a 400 x 330 frame with the horizon at 205 and the ground at
@@ -164,7 +164,7 @@ function SchoolArt() {
       <g clipPath="url(#day-bus-windows)"><Head x={343} y={194} r={10} hair="pigtails" skin={SKIN_LIGHT} /><Head x={377} y={195} r={10} hair="kid" /></g>
       <circle cx="286" cy="230" r="5" fill={CREAM} />
       {[314, 374].map(x => <g key={x}><circle cx={x} cy="264" r="14" fill={INK} /><circle cx={x} cy="264" r="6" fill="#B89B85" /></g>)}
-      <Obj name="palm"><PalmTree x={76} y={96} base={[58, 272]} nuts /></Obj>
+      <Obj name="palm"><PalmTree x={70} y={126} base={[54, 272]} scale={.95} nuts /></Obj>
       {/* Father and child, hand in hand */}
       <path d="M163 224 h32 l-1 60 h-13 l-2 -40 l-3 40 h-13 Z" fill="#584436" /><path d="M160 288 q0 -7 10 -7 h7 v7 Z M181 288 v-7 h7 q9 0 9 7 Z" fill={INK} />
       <Obj name="father">

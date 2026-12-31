@@ -1,9 +1,9 @@
 /**
- * Content for the /preview/day home page study.
+ * Everything the parts of the day on Home say in Chamorro.
  *
  * Every Chamorro string here is copied from an entry in
  * api/language_content/canonical_vocabulary.json, spelling included.
- * dayPreview.test.ts fails if one drifts from its entry, if the entry loses its
+ * day.test.ts fails if one drifts from its entry, if the entry loses its
  * verified/source_backed status, or if a string has no recorded audio.
  */
 export interface DayWord {
@@ -124,6 +124,24 @@ export const DAY_NUMBERS: DayWord[] = [
   { entryId: 'numbers.three', chamorro: 'Tres', english: 'Three' },
   { entryId: 'numbers.four', chamorro: 'Kuåtro', english: 'Four' },
   { entryId: 'numbers.five', chamorro: 'Sinko', english: 'Five' },
+];
+
+/** Said all day long, so they sit under the day on Home. */
+export interface EverydayPhrase extends DayWord {
+  /** The recording's key in audio_manifest.json. A key that misses would ask the live speech service. */
+  soundKey: string;
+  when: string;
+}
+
+export const EVERYDAY_PHRASES: EverydayPhrase[] = [
+  { entryId: 'greetings.how_are_you', chamorro: 'Håfa tatatmånu hao?', english: 'How are you?', soundKey: 'Håfa tatatmånu hao?', when: 'After hello' },
+  { entryId: 'greetings.thank_you', chamorro: "Si Yu'os Ma'åse'", english: 'Thank you', soundKey: "Si Yu'os Ma'åse'!", when: 'When someone helps' },
+  { entryId: 'common_phrases.please', chamorro: 'Pot fabot', english: 'Please', soundKey: 'Pot fabot', when: 'Asking for something' },
+  { entryId: 'common_phrases.what_are_you_doing', chamorro: 'Håfa bidåda-mu?', english: 'What are you doing?', soundKey: 'Håfa bidåda-mu?', when: 'It’s too quiet' },
+  { entryId: 'common_phrases.say_that_again', chamorro: 'Atgun sumångan ennåo', english: 'Say that again', soundKey: 'Atgun sumångan ennåo', when: 'You missed it' },
+  { entryId: 'common_phrases.i_dont_understand', chamorro: 'Ti hu komprende', english: "I don't understand", soundKey: 'Ti hu komprende', when: 'You’re still learning' },
+  { entryId: 'basics.yes', chamorro: 'Hunggan', english: 'Yes', soundKey: 'Hunggan', when: 'Any time' },
+  { entryId: 'greetings.see_you_tomorrow', chamorro: "Asta agupa'", english: 'See you tomorrow', soundKey: "Asta agupa'", when: 'Leaving school or work' },
 ];
 
 const guamClock = new Intl.DateTimeFormat('en-US', { timeZone: 'Pacific/Guam', hour: 'numeric', minute: '2-digit' });
