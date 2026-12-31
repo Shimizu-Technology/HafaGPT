@@ -1,188 +1,53 @@
 import { useCallback, useState, useEffect } from 'react';
 import { Link, useLocation, useSearchParams, useNavigate } from 'react-router-dom';
-import { 
-  Search, Crown, Shield, Loader2, AlertCircle, Ban, Eye,
-  ChevronLeft, ChevronRight, X, MoreVertical, UserMinus, Star
-} from 'lucide-react';
-import { useAdminUsers, useUpdateUser, AdminUser } from '../../hooks/useAdminQuery';
+import { Search, Loader2, AlertCircle, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useAdminUsers, AdminUser } from '../../hooks/useAdminQuery';
+import { dayAndTime, fullName } from '../../lib/memberWords';
+import { StatusBadges } from './StatusBadges';
 import { AdminLayout } from './AdminLayout';
 import { appRoutes, currentAppPath, positivePageFromSearch } from '../../lib/routes';
 
-interface UserActionsMenuProps {
-  user: AdminUser;
-  onClose: () => void;
-  onUpdate: (userId: string, data: { is_premium?: boolean; is_whitelisted?: boolean }) => void;
-  detailHref: string;
-  isUpdating: boolean;
-}
-
-function UserActionsMenu({ user, onClose, onUpdate, detailHref, isUpdating }: UserActionsMenuProps) {
-  return (
-    <div className="absolute right-0 top-full mt-1 w-56 bg-white dark:bg-brown-900 rounded-xl shadow-xl border border-cream-200 dark:border-brown-700 py-2 z-50">
-      {/* View Details */}
-      <Link
-        to={detailHref}
-        className="pressable min-h-11 w-full px-4 py-2 flex items-center gap-3 text-left [@media(hover:hover)]:hover:bg-coral-50 text-coral-700 transition-colors"
-      >
-        <Eye className="w-4 h-4" />
-        <span>View details</span>
-      </Link>
-      
-      <div className="border-t border-cream-200 dark:border-brown-700 my-2" />
-      
-      {user.is_premium ? (
-        <button
-          onClick={() => onUpdate(user.user_id, { is_premium: false, is_whitelisted: false })}
-          disabled={isUpdating}
-          className="min-h-11 w-full px-4 py-2 flex items-center gap-3 text-left [@media(hover:hover)]:hover:bg-red-50 dark:[@media(hover:hover)]:hover:bg-red-900/20 text-red-700 dark:text-red-300 transition-colors"
-        >
-          <UserMinus className="w-4 h-4" />
-          <span>Revoke premium</span>
-        </button>
-      ) : (
-        <button
-          onClick={() => onUpdate(user.user_id, { is_premium: true })}
-          disabled={isUpdating}
-          className="min-h-11 w-full px-4 py-2 flex items-center gap-3 text-left [@media(hover:hover)]:hover:bg-cream-50 dark:[@media(hover:hover)]:hover:bg-brown-700 text-brown-700 dark:text-cream-200 transition-colors"
-        >
-          <Crown className="w-4 h-4" />
-          <span>Grant premium</span>
-        </button>
-      )}
-      
-      {user.is_whitelisted ? (
-        <button
-          onClick={() => onUpdate(user.user_id, { is_whitelisted: false, is_premium: false })}
-          disabled={isUpdating}
-          className="min-h-11 w-full px-4 py-2 flex items-center gap-3 text-left [@media(hover:hover)]:hover:bg-red-50 dark:[@media(hover:hover)]:hover:bg-red-900/20 text-red-700 dark:text-red-300 transition-colors"
-        >
-          <X className="w-4 h-4" />
-          <span>Remove from Whitelist</span>
-        </button>
-      ) : (
-        <button
-          onClick={() => onUpdate(user.user_id, { is_whitelisted: true })}
-          disabled={isUpdating}
-          className="min-h-11 w-full px-4 py-2 flex items-center gap-3 text-left [@media(hover:hover)]:hover:bg-cream-50 dark:[@media(hover:hover)]:hover:bg-brown-700 text-brown-700 dark:text-cream-200 transition-colors"
-        >
-          <Star className="w-4 h-4" />
-          <span>Add to Whitelist (F&F)</span>
-        </button>
-      )}
-      
-      <div className="border-t border-cream-200 dark:border-brown-700 my-2" />
-      <button onClick={onClose} className="min-h-11 w-full px-4 py-2 flex items-center gap-3 text-left [@media(hover:hover)]:hover:bg-cream-50 dark:[@media(hover:hover)]:hover:bg-brown-700 text-brown-600 dark:text-brown-300 transition-colors">
-        <X className="w-4 h-4" />
-        <span>Cancel</span>
-      </button>
-    </div>
-  );
-}
-
-function UserRow({ user, activeMenu, setActiveMenu, handleUpdate, detailHref, isUpdating }: {
-  user: AdminUser;
-  activeMenu: string | null;
-  setActiveMenu: (id: string | null) => void;
-  handleUpdate: (userId: string, data: { is_premium?: boolean; is_whitelisted?: boolean }) => void;
-  detailHref: string;
-  isUpdating: boolean;
-}) {
+function UserRow({ user, detailHref }: { user: AdminUser; detailHref: string }) {
   return (
     <tr className="[@media(hover:hover)]:hover:bg-cream-50 dark:[@media(hover:hover)]:hover:bg-brown-700/50 transition-colors">
       <td className="px-4 py-4">
         <div className="flex items-center gap-3">
           {user.image_url ? (
-            <img src={user.image_url} alt={user.first_name || 'User'} className="w-10 h-10 rounded-full" />
+            <img src={user.image_url} alt={user.first_name || 'User'} className="w-10 h-10 flex-none rounded-full" />
           ) : (
-            <div className="w-10 h-10 rounded-full bg-coral-100 flex items-center justify-center">
+            <div className="w-10 h-10 flex-none rounded-full bg-coral-100 flex items-center justify-center">
               <span className="text-coral-600 font-semibold">
                 {(user.first_name || user.email || 'U')[0].toUpperCase()}
               </span>
             </div>
           )}
           <div>
-            <Link to={detailHref} className="font-medium text-brown-800 dark:text-cream-100 [@media(hover:hover)]:hover:underline break-words">{[user.first_name, user.last_name].filter(Boolean).join(" ").trim() || user.email || "User details"}</Link>
+            <Link to={detailHref} className="inline-block py-1 font-medium text-brown-800 dark:text-cream-100 [@media(hover:hover)]:hover:underline break-words">{fullName(user)}</Link>
             {[user.first_name, user.last_name].filter(Boolean).join(' ').trim() ? <p className="text-sm text-brown-600 dark:text-brown-100">{user.email || 'No email'}</p> : <p className="text-sm text-brown-600 dark:text-brown-100">No name on account</p>}
           </div>
         </div>
       </td>
       <td className="px-4 py-4">
         <div className="flex flex-wrap gap-1.5">
-          {user.is_banned && (
-            <span className="inline-flex items-center gap-1 px-2 py-1 bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 rounded-full text-xs font-medium">
-              <Ban className="w-3 h-3" /> Banned
-            </span>
-          )}
-          {user.role === 'admin' && (
-            <span className="inline-flex items-center gap-1 px-2 py-1 bg-teal-100 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400 rounded-full text-xs font-medium">
-              <Shield className="w-3 h-3" /> Admin
-            </span>
-          )}
-          {user.is_premium ? (
-            <span className="inline-flex items-center gap-1 px-2 py-1 bg-cream-100 dark:bg-brown-700 text-brown-700 dark:text-cream-200 rounded-full text-xs font-medium">
-              <Crown className="w-3 h-3" /> Premium
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1 px-2 py-1 bg-gray-100 dark:bg-brown-900 text-gray-600 dark:text-brown-300 rounded-full text-xs font-medium">Free</span>
-          )}
-          {user.is_whitelisted && (
-            <span className="inline-flex items-center gap-1 px-2 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 rounded-full text-xs font-medium">
-              <Star className="w-3 h-3" /> F&F
-            </span>
-          )}
+          <StatusBadges user={user} />
         </div>
       </td>
-      <td className="px-4 py-4 text-right tabular-nums">
+      <td className="whitespace-nowrap px-4 py-4 text-right tabular-nums">
         <div className="text-sm text-brown-600 dark:text-brown-300">
           <p>{user.total_messages} messages</p>
           <p>{user.total_quizzes} quizzes · {user.total_games} games</p>
         </div>
       </td>
-      <td className="px-4 py-4 text-right tabular-nums">
-        <div className="text-sm">
-          {user.last_activity ? (
-            <>
-              <p className="text-brown-800 dark:text-cream-200">
-                {new Date(user.last_activity).toLocaleDateString()}
-              </p>
-              <p className="text-xs text-brown-600 dark:text-brown-100">
-                {new Date(user.last_activity).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-              </p>
-            </>
-          ) : (
-            <p className="text-brown-600 dark:text-brown-100">—</p>
-          )}
-        </div>
-      </td>
-      <td className="px-4 py-4 text-right">
-        <div className="relative inline-block">
-          <button
-            aria-label={`Actions for ${[user.first_name, user.last_name].filter(Boolean).join(" ").trim() || user.email || "user"}`}
-            aria-expanded={activeMenu === user.user_id}
-            onClick={(e) => { e.stopPropagation(); setActiveMenu(activeMenu === user.user_id ? null : user.user_id); }}
-            className="min-h-11 min-w-11 p-2 [@media(hover:hover)]:hover:bg-cream-100 dark:[@media(hover:hover)]:hover:bg-brown-700 rounded-lg transition-colors"
-          >
-            <MoreVertical className="w-5 h-5 text-brown-600 dark:text-brown-300" />
-          </button>
-          {activeMenu === user.user_id && (
-            <UserActionsMenu user={user} onClose={() => setActiveMenu(null)} onUpdate={handleUpdate} detailHref={detailHref} isUpdating={isUpdating} />
-          )}
-        </div>
+      <td className="whitespace-nowrap px-4 py-4 text-right tabular-nums">
+        <span className="text-sm text-brown-800 dark:text-cream-200">{dayAndTime(user.last_activity)}</span>
       </td>
     </tr>
   );
 }
 
-function MobileUserCard({ user, activeMenu, setActiveMenu, handleUpdate, detailHref, isUpdating }: {
-  user: AdminUser;
-  activeMenu: string | null;
-  setActiveMenu: (id: string | null) => void;
-  handleUpdate: (userId: string, data: { is_premium?: boolean; is_whitelisted?: boolean }) => void;
-  detailHref: string;
-  isUpdating: boolean;
-}) {
+function MobileUserCard({ user, detailHref }: { user: AdminUser; detailHref: string }) {
   return (
-    <div className="p-4 [@media(hover:hover)]:hover:bg-cream-50 dark:[@media(hover:hover)]:hover:bg-brown-700/50 transition-colors">
+    <div className="relative p-4 [@media(hover:hover)]:hover:bg-cream-50 dark:[@media(hover:hover)]:hover:bg-brown-700/50 transition-colors">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3 flex-1 min-w-0">
           {user.image_url ? (
@@ -195,47 +60,14 @@ function MobileUserCard({ user, activeMenu, setActiveMenu, handleUpdate, detailH
             </div>
           )}
           <div className="min-w-0">
-            <Link to={detailHref} className="block font-medium text-brown-800 dark:text-cream-100 [@media(hover:hover)]:hover:underline break-words">{[user.first_name, user.last_name].filter(Boolean).join(" ").trim() || user.email || "User details"}</Link>
+            {/* The whole card opens the person. */}
+            <Link to={detailHref} className="block !min-h-0 after:absolute after:inset-0 font-medium text-brown-800 dark:text-cream-100 [@media(hover:hover)]:hover:underline break-words">{fullName(user)}</Link>
             {[user.first_name, user.last_name].filter(Boolean).join(' ').trim() ? <p className="text-sm text-brown-600 dark:text-brown-100 truncate">{user.email || 'No email'}</p> : <p className="text-sm text-brown-600 dark:text-brown-100 truncate">No name on account</p>}
           </div>
         </div>
-        <div className="relative">
-          <button
-            aria-label={`Actions for ${[user.first_name, user.last_name].filter(Boolean).join(" ").trim() || user.email || "user"}`}
-            aria-expanded={activeMenu === user.user_id}
-            onClick={(e) => { e.stopPropagation(); setActiveMenu(activeMenu === user.user_id ? null : user.user_id); }}
-            className="min-h-11 min-w-11 p-2 [@media(hover:hover)]:hover:bg-cream-100 dark:[@media(hover:hover)]:hover:bg-brown-700 rounded-lg transition-colors"
-          >
-            <MoreVertical className="w-5 h-5 text-brown-600 dark:text-brown-300" />
-          </button>
-          {activeMenu === user.user_id && (
-            <UserActionsMenu user={user} onClose={() => setActiveMenu(null)} onUpdate={handleUpdate} detailHref={detailHref} isUpdating={isUpdating} />
-          )}
-        </div>
       </div>
       <div className="flex flex-wrap gap-1.5 mt-3">
-        {user.is_banned && (
-          <span className="inline-flex items-center gap-1 px-2 py-1 bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 rounded-full text-xs font-medium">
-            <Ban className="w-3 h-3" /> Banned
-          </span>
-        )}
-        {user.role === 'admin' && (
-          <span className="inline-flex items-center gap-1 px-2 py-1 bg-teal-100 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400 rounded-full text-xs font-medium">
-            <Shield className="w-3 h-3" /> Admin
-          </span>
-        )}
-        {user.is_premium ? (
-          <span className="inline-flex items-center gap-1 px-2 py-1 bg-cream-100 dark:bg-brown-700 text-brown-700 dark:text-cream-200 rounded-full text-xs font-medium">
-            <Crown className="w-3 h-3" /> Premium
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1 px-2 py-1 bg-gray-100 dark:bg-brown-900 text-gray-600 dark:text-brown-300 rounded-full text-xs font-medium">Free</span>
-        )}
-        {user.is_whitelisted && (
-          <span className="inline-flex items-center gap-1 px-2 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 rounded-full text-xs font-medium">
-            <Star className="w-3 h-3" /> F&F
-          </span>
-        )}
+        <StatusBadges user={user} />
       </div>
       <div className="grid grid-cols-3 gap-2 mt-3 text-center text-xs text-brown-600 dark:text-brown-100">
         <div className="bg-cream-50 dark:bg-brown-700/50 rounded-lg py-1.5">
@@ -249,9 +81,7 @@ function MobileUserCard({ user, activeMenu, setActiveMenu, handleUpdate, detailH
         </div>
       </div>
       <p className="text-xs text-brown-600 dark:text-brown-100 mt-2">
-        Last active: {user.last_activity 
-          ? new Date(user.last_activity).toLocaleDateString() + ' at ' + new Date(user.last_activity).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-          : '—'}
+        Last active: {dayAndTime(user.last_activity)}
       </p>
     </div>
   );
@@ -264,10 +94,8 @@ export function AdminUsers() {
   const urlSearch = searchParams.get('search') || '';
   const [search, setSearch] = useState(urlSearch);
   const page = positivePageFromSearch(searchParams.get('page'));
-  const [activeMenu, setActiveMenu] = useState<string | null>(null);
   
   const { data, isLoading, error } = useAdminUsers(page, 20, urlSearch);
-  const updateUser = useUpdateUser();
   const returnTo = currentAppPath(location.pathname, location.search, location.hash);
   
   useEffect(() => {
@@ -309,16 +137,6 @@ export function AdminUsers() {
     if (page > lastPage) setPage(lastPage, true);
   }, [data, page, setPage]);
   
-  const handleUpdate = async (userId: string, data: { is_premium?: boolean; is_whitelisted?: boolean }) => {
-    try { await updateUser.mutateAsync({ userId, data }); setActiveMenu(null); }
-    catch (error) { console.error('Failed to update user:', error); }
-  };
-  
-  useEffect(() => {
-    const handleClickOutside = () => setActiveMenu(null);
-    if (activeMenu) { document.addEventListener('click', handleClickOutside); return () => document.removeEventListener('click', handleClickOutside); }
-  }, [activeMenu]);
-  
   if (error) {
     return (
       <AdminLayout>
@@ -338,7 +156,7 @@ export function AdminUsers() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-brown-800 dark:text-cream-100">Users</h1>
-          <p className="text-brown-600 dark:text-brown-300">{data?.total || 0} total users</p>
+          <p className="text-brown-600 dark:text-brown-300">{data?.total || 0} total users. Open someone to change what they have or to see a plan they pay for.</p>
         </div>
         
         <div className="relative">
@@ -356,27 +174,26 @@ export function AdminUsers() {
             <div className="flex items-center justify-center py-12"><Loader2 className="w-8 h-8 animate-spin text-coral-500" /></div>
           ) : (
             <>
-              <div className="hidden md:block overflow-x-auto">
+              <div className="hidden md:block bigtext:!hidden overflow-x-auto">
                 <table className="w-full">
                   <thead>
                     <tr>
                       <th className="px-4 py-3 text-left text-xs font-semibold text-brown-600 dark:text-brown-300 ">User</th>
                       <th className="px-4 py-3 text-left text-xs font-semibold text-brown-600 dark:text-brown-300 ">Status</th>
                       <th className="px-4 py-3 text-right text-xs font-semibold text-brown-600 dark:text-brown-300">Activity</th>
-                      <th className="px-4 py-3 text-right text-xs font-semibold text-brown-600 dark:text-brown-300">Last active</th>
-                      <th className="px-4 py-3 text-right text-xs font-semibold text-brown-600 dark:text-brown-300 ">Actions</th>
+                      <th className="px-4 py-3 text-right text-xs font-semibold whitespace-nowrap text-brown-600 dark:text-brown-300">Last active</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-cream-200 dark:divide-brown-700">
                     {data?.users.map((user) => (
-                      <UserRow key={user.user_id} user={user} activeMenu={activeMenu} setActiveMenu={setActiveMenu} handleUpdate={handleUpdate} detailHref={appRoutes.adminUser(user.user_id, { returnTo })} isUpdating={updateUser.isPending} />
+                      <UserRow key={user.user_id} user={user} detailHref={appRoutes.adminUser(user.user_id, { returnTo })} />
                     ))}
                   </tbody>
                 </table>
               </div>
-              <div className="md:hidden divide-y divide-cream-200 dark:divide-brown-700">
+              <div className="md:hidden bigtext:!block divide-y divide-cream-200 dark:divide-brown-700">
                 {data?.users.map((user) => (
-                  <MobileUserCard key={user.user_id} user={user} activeMenu={activeMenu} setActiveMenu={setActiveMenu} handleUpdate={handleUpdate} detailHref={appRoutes.adminUser(user.user_id, { returnTo })} isUpdating={updateUser.isPending} />
+                  <MobileUserCard key={user.user_id} user={user} detailHref={appRoutes.adminUser(user.user_id, { returnTo })} />
                 ))}
               </div>
               {data?.users.length === 0 && <div className="py-12 text-center"><p className="text-brown-600 dark:text-brown-300">No users found</p></div>}
@@ -394,15 +211,6 @@ export function AdminUsers() {
               <button aria-label="Next users page" onClick={() => setPage(Math.min(data.total_pages, page + 1))} disabled={page === data.total_pages} className="min-h-11 min-w-11 p-2 rounded-lg border border-cream-200 dark:border-brown-700 [@media(hover:hover)]:hover:bg-cream-50 dark:[@media(hover:hover)]:hover:bg-brown-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
                 <ChevronRight className="w-5 h-5 text-brown-600 dark:text-brown-300" />
               </button>
-            </div>
-          </div>
-        )}
-        
-        {updateUser.isPending && (
-          <div className="fixed inset-0 bg-black/20 flex items-center justify-center z-50">
-            <div className="bg-white dark:bg-brown-900 rounded-xl p-4 shadow-xl flex items-center gap-3">
-              <Loader2 className="w-5 h-5 animate-spin text-coral-500" />
-              <span className="text-brown-800 dark:text-cream-100">Updating user...</span>
             </div>
           </div>
         )}

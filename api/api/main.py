@@ -6666,6 +6666,8 @@ def _admin_user_info(user_id: str) -> AdminUserInfo:
     except HTTPException:
         raise
     except Exception as e:
+        if getattr(e, 'status_code', None) == 404:
+            raise HTTPException(status_code=404, detail="This account no longer exists.")
         logger.error(f"❌ [ADMIN] Get user error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 

@@ -70,7 +70,7 @@ gunicorn api.main:app -w 3 -k uvicorn_worker.UvicornWorker --bind 0.0.0.0:$PORT 
 Neon also offers a pooled address (`-pooler` in the host name). We don't use it, and
 changing `DATABASE_URL` to it is not enough. The pooler can refuse a connection that
 sends server settings when it opens (`options='-c statement_timeout=…'`), and these
-places send them. Try each one against the pooled address first:
+places send them. They need the direct address. Try each one against the pooled address first:
 
 | Where | What it does |
 |-------|--------------|

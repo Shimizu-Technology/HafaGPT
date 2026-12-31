@@ -33,6 +33,7 @@ export function useModalAccessibility({
   useEffect(() => {
     if (!isOpen) return;
 
+    const dialog = dialogRef.current;
     const previouslyFocused = document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null;
@@ -96,7 +97,8 @@ export function useModalAccessibility({
       if (previouslyFocused?.isConnected && previouslyFocused !== document.body && !previouslyFocused.matches(':disabled, [aria-disabled="true"]')) restore();
       else if (restoreFallback) window.requestAnimationFrame(() => {
         const current = document.activeElement;
-        if (current instanceof HTMLElement && current !== document.body && current.isConnected && !current.matches(':disabled')) return;
+        if (current instanceof HTMLElement && current !== document.body && current.isConnected && !current.matches(':disabled')
+          && !dialog?.contains(current)) return; // Still in a dialog that is moving out
         restore();
       });
     };

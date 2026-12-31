@@ -11,7 +11,8 @@ import {
   X,
   Moon,
   Sun,
-  Volume2
+  Volume2,
+  History
 } from 'lucide-react';
 import { useTheme } from '../../hooks/useTheme';
 import { BrandMark } from '../BrandMark';
@@ -23,6 +24,7 @@ interface AdminLayoutProps {
 const navItems = [
   { path: '/admin', label: 'Dashboard', icon: LayoutDashboard },
   { path: '/admin/users', label: 'Users', icon: Users },
+  { path: '/admin/changes', label: 'Changes', icon: History },
   { path: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
   { path: '/admin/audio', label: 'Audio review', icon: Volume2 },
   { path: '/admin/settings', label: 'Settings', icon: Settings },
@@ -187,7 +189,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
                       className="hidden sm:block w-8 h-8 rounded-full"
                     />
                   )}
-                  <span className="inline-block max-w-20 truncate text-xs font-medium text-brown-700 dark:text-brown-100 sm:max-w-48 sm:text-sm" title={user.fullName || user.emailAddresses[0]?.emailAddress}>
+                  <span className="inline-block bigtext:max-sm:hidden max-w-20 truncate text-xs font-medium text-brown-700 dark:text-brown-100 sm:max-w-48 sm:text-sm" title={user.fullName || user.emailAddresses[0]?.emailAddress}>
                     {user.fullName || user.emailAddresses[0]?.emailAddress}
                   </span>
                 </div>
