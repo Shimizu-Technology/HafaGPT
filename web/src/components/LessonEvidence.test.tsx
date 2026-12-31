@@ -277,6 +277,7 @@ describe('lesson concept evidence', () => {
   it('keeps a failed result resumable and retries with the same assessment identity', async () => {
     const onComplete = vi.fn();
     vi.spyOn(Date, 'now').mockReturnValue(2_000_000);
+    vi.spyOn(performance, 'now').mockReturnValue(1_000); // The quiz's own clock: a slow machine must not add a second
     mocks.saveQuizResult
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValueOnce({});
