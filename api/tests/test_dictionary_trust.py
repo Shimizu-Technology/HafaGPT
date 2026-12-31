@@ -176,7 +176,7 @@ def test_word_of_the_day_broader_pool_keeps_low_confidence_canonical_entries():
 
 
 def test_category_search_filters_before_paging_and_preserves_total():
-    service = DictionaryService.__new__(DictionaryService)
+    service = object.__new__(DictionaryService)
     service._categories_cache = {
         "greetings": [
             {"chamorro": f"word-{index:03}", "definition": "hello"}
@@ -192,7 +192,7 @@ def test_category_search_filters_before_paging_and_preserves_total():
 
 
 def test_category_search_is_diacritic_insensitive_and_handles_empty_query():
-    service = DictionaryService.__new__(DictionaryService)
+    service = object.__new__(DictionaryService)
     service._categories_cache = {"greetings": [{"chamorro": "hånum", "definition": "water"}]}
     assert service.get_category_words("greetings", query="HANUM")["total"] == 1
     assert service.get_category_words("greetings", query="   ")["total"] == 1
@@ -200,7 +200,7 @@ def test_category_search_is_diacritic_insensitive_and_handles_empty_query():
 
 
 def test_category_search_accepts_phone_keyboard_apostrophes():
-    service = DictionaryService.__new__(DictionaryService)
+    service = object.__new__(DictionaryService)
     service._categories_cache = {"greetings": [{"chamorro": "Si Yu'os Ma'åse'", "definition": "thank you"}]}
     assert service.get_category_words("greetings", query="Yu’os Ma’åse’")["total"] == 1
     assert service.get_category_words("greetings", query="Yu‘os Ma‘åse‘")["total"] == 1
@@ -266,7 +266,7 @@ def test_word_of_the_day_never_selects_review_gated_phrases_in_a_full_year(monke
 
     from api import dictionary_service
 
-    service = DictionaryService.__new__(DictionaryService)
+    service = object.__new__(DictionaryService)
     service._words_by_headword = {}
     gated = {normalize_chamorro(term) for term in REVIEW_GATED_PHRASES}
     seen_broader = set()
@@ -292,7 +292,7 @@ def test_word_of_the_day_fallback_skips_review_gated_manifest(monkeypatch, tmp_p
     (tmp_path / "audio_generation").mkdir()
     (tmp_path / "audio_generation" / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     monkeypatch.setattr(dictionary_service, "__file__", str(fake_file))
-    service = DictionaryService.__new__(DictionaryService)
+    service = object.__new__(DictionaryService)
     service._words_by_headword = {}
     result = service.get_word_of_the_day()
     assert result["chamorro"] == "Håfa Adai"
@@ -303,7 +303,7 @@ def test_word_of_the_day_reports_the_api_clock_for_devices_that_are_off(monkeypa
 
     from api import dictionary_service
 
-    service = DictionaryService.__new__(DictionaryService)
+    service = object.__new__(DictionaryService)
     service._words_by_headword = {}
     monkeypatch.setattr(dictionary_service, "get_guam_date", lambda moment=None: __import__("datetime").date(2026, 11, 4))
 

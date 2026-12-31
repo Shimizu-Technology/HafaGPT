@@ -168,8 +168,7 @@ No realtime integration is included.
 ## 🧪 API Endpoints
 
 ### Chat
-- `POST /api/chat` - Send message to AI tutor
-- `POST /api/chat/stream` - Streaming response
+- `POST /api/chat/stream` - Send a message to the AI tutor; the reply streams back
 
 ### Vocabulary
 - `GET /api/vocabulary/categories` - List categories

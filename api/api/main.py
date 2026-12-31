@@ -102,6 +102,8 @@ from .provider_errors import TurnFailed, report_if_provider_error
 from .feature_generation import feature_json, strip_card_citations, strip_reply_citations
 from . import chat_requests
 from . import tutor_reservations
+from .counted_sends import AnswerStream, CountedSend, give_back_unused
+from .earlier_cards import fits, read_earlier_cards
 from . import conversations
 from .learning_concepts import RETIRED_CONCEPT_IDS
 from .spaced_repetition import (
@@ -1002,7 +1004,7 @@ async def root():
         "version": "1.0.0",
         "docs": "/api/docs",
         "endpoints": {
-            "chat": "POST /api/chat",
+            "chat": "POST /api/chat/stream",
             "health": "GET /api/health"
         }
     }
@@ -1024,240 +1026,11 @@ async def health_check():
     )
 
 
-@app.post("/api/chat", response_model=ChatResponse, tags=["Chat"])
-async def chat(
-    request: Request,
-    authorization: Optional[str] = Header(None),
-    # Form parameters (for multipart/form-data with files)
-    message: Optional[str] = Form(None),
-    mode: Optional[str] = Form(None),
-    session_id: Optional[str] = Form(None),
-    conversation_id: Optional[str] = Form(None),
-    pending_id: Optional[str] = Form(None),  # Unique ID for cancel tracking
-    intent: Optional[str] = Form(None),
-    learning_topic_id: Optional[str] = Form(None),
-    file: Optional[UploadFile] = File(None)  # Renamed from 'image' to support all file types
-):
-    """
-    Send a message to the chatbot (supports text, images, and documents)
-    
-    **Accepts:**
-    - `application/json` for text-only messages
-    - `multipart/form-data` for messages with files
-    
-    **Modes:**
-    - `english`: General conversation (default)
-    - `chamorro`: Chamorro-only immersion mode
-    - `learn`: Learning mode with explanations
-    
-    **File Upload (Optional):**
-    - **Images**: JPEG, PNG, WebP, GIF - Read and translate text in images
-    - **PDF**: Extract and analyze text from PDF documents
-    - **Word (.docx)**: Extract and analyze text from Word documents
-    - **Text (.txt)**: Analyze plain text files
-    
-    **Authentication:**
-    - Send `Authorization: Bearer <token>` header with Clerk JWT
-    - Authentication is REQUIRED for all users
-    
-    **Example request (with file):**
-    - Content-Type: multipart/form-data
-    - message: "Translate this document"
-    - mode: "english"
-    - file: [file upload - PDF, Word, image, or text]
-    - session_id: "session_1234567890_abc"
-    """
-    try:
-        # Check if this is a JSON request (no file) or FormData request (with/without file)
-        content_type = request.headers.get('content-type', '')
-        
-        if 'application/json' in content_type:
-            # Parse JSON body for text-only messages
-            body = await request.json()
-            message = body.get('message')
-            mode = body.get('mode', 'english')
-            session_id = body.get('session_id')
-            conversation_id = body.get('conversation_id')
-            pending_id = body.get('pending_id')  # Parse pending_id from JSON
-            intent = body.get('intent')
-            learning_topic_id = body.get('learning_topic_id')
-            file = None
-        else:
-            # FormData is already parsed by Form() parameters above
-            mode = mode or 'english'
-        
-        # Validate required fields
-        if not message:
-            raise HTTPException(
-                status_code=400,
-                detail="Message is required"
-            )
-        
-        from api.tutor_intent import normalize_tutor_intent
-        try:
-            intent = normalize_tutor_intent(intent)
-        except ValueError as error:
-            raise HTTPException(status_code=400, detail=str(error))
-        if learning_topic_id is not None and (not isinstance(learning_topic_id, str) or len(learning_topic_id) > 160):
-            raise HTTPException(status_code=400, detail="Invalid learning topic")
-
-        # Validate mode
-        valid_modes = ["english", "chamorro", "learn"]
-        if mode not in valid_modes:
-            logger.warning(f"Invalid mode requested: {mode}")
-            raise HTTPException(
-                status_code=400,
-                detail=f"Invalid mode. Must be one of: {', '.join(valid_modes)}"
-            )
-        
-        # Verify user authentication (REQUIRED)
-        user_id = await verify_user(authorization)
-        if conversation_id and not conversations.conversation_belongs_to_user(conversation_id, user_id):
-            raise HTTPException(status_code=404, detail="Conversation not found")
-        
-        # Process file if present (images, PDFs, Word docs, text files)
-        image_base64 = None
-        file_url = None  # S3 URL
-        uploaded_file_infos = None
-        document_text = None  # Extracted text from documents
-        
-        if file:
-            logger.info(f"📁 File received: filename={file.filename}, content_type={file.content_type}")
-            
-            try:
-                file_data = await read_upload_with_limit(file)
-                logger.info(f"📦 File data read: {len(file_data)} bytes")
-                validate_uploaded_file_size(file_data, file.filename or "uploaded_file")
-                
-                # Process file based on type
-                file_result = process_uploaded_file(
-                    file_data=file_data,
-                    content_type=file.content_type,
-                    filename=file.filename
-                )
-                
-                file_type = file_result['file_type']
-                
-                if file_type == 'image':
-                    # Image: Use the configured vision model
-                    image_base64 = file_result['image_base64']
-                    logger.info(f"✅ Image processed: {len(image_base64)} chars base64")
-                else:
-                    # Document: Extract text and add to message
-                    document_text = file_result['text_content']
-                    if document_text:
-                        logger.info(f"✅ Document text extracted: {len(document_text)} chars")
-                    else:
-                        raise ValueError("No text could be extracted from the document")
-                
-                # Upload to S3 (for persistence) - works for all file types
-                file_url = upload_file_to_s3(
-                    file_data=file_data,
-                    filename=file.filename,
-                    content_type=file.content_type
-                )
-                
-                if file_url:
-                    uploaded_file_infos = [{
-                        "url": file_url,
-                        "filename": file.filename or "uploaded_file",
-                        "type": "image" if file.content_type and file.content_type.startswith("image/") else "document",
-                        "content_type": file.content_type,
-                    }]
-                    logger.info(f"✅ S3 upload successful: {file_url}")
-                else:
-                    logger.warning("⚠️  S3 upload failed, but continuing with extracted content")
-                    
-            except ValueError as e:
-                # Known file processing errors
-                raise HTTPException(status_code=400, detail=str(e))
-            except Exception as e:
-                logger.error(f"❌ Failed to process file: {e}")
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Failed to process file: {str(e)}"
-                )
-        
-        # If document text was extracted, append it to the message
-        final_message = message
-        if document_text:
-            # Truncate very long documents to bound input size
-            max_doc_chars = 50000  # ~12k tokens
-            if len(document_text) > max_doc_chars:
-                document_text = document_text[:max_doc_chars] + "\n\n[Document truncated - showing first 50,000 characters]"
-            
-            final_message = f"{message}\n\n--- Document Content ---\n{document_text}"
-            logger.info(f"📄 Message augmented with document text: {len(final_message)} total chars")
-        
-        logger.info(f"Chat request: mode={mode}, user_id={user_id or 'anonymous'}, session_id={session_id}, pending_id={pending_id}, has_file={file is not None}, has_image={image_base64 is not None}, has_doc_text={document_text is not None}")
-        
-        # Get response from chatbot service
-        # Run in thread pool to allow cancel requests to be processed in parallel
-        result = await asyncio.to_thread(
-            get_chatbot_response,
-            message=final_message,  # Full message with doc content for LLM
-            mode=mode,
-            conversation_length=0,  # For now, stateless (no session history)
-            session_id=session_id,  # Pass session_id for logging
-            user_id=user_id,  # Pass user_id for tracking
-            conversation_id=conversation_id,  # Pass conversation_id for multi-conversation support
-            image_base64=image_base64,  # Pass base64-encoded image for Vision
-            image_inputs=[{
-                "data": image_base64,
-                "content_type": file.content_type or "image/jpeg",
-            }] if image_base64 else None,
-            image_url=file_url,  # Pass S3 URL for logging (works for all file types)
-            file_urls=uploaded_file_infos,
-            pending_id=pending_id,  # Pass pending_id for cancel tracking
-            original_message=message,  # Original user message for logging/display
-            intent=intent,
-            learning_topic_id=learning_topic_id
-        )
-        
-        # Check if the request was cancelled - if so, return a cancelled response
-        if result.get("cancelled"):
-            logger.info(f"⚠️  Message {pending_id} was cancelled, returning empty response")
-            return ChatResponse(
-                response="Message was cancelled.",
-                mode=mode,
-                sources=[],
-                used_rag=False,
-                used_web_search=False,
-                saved=result.get("saved"), save_warning=result.get("save_warning"),
-                response_time=result["response_time"]
-            )
-        
-        logger.info(f"Chatbot service called successfully with image_base64={'present' if image_base64 else 'None'}, doc_text={'present' if document_text else 'None'}")
-        
-        # Convert sources to SourceInfo models
-        sources = [
-            SourceInfo(**s)
-            for s in result["sources"]
-        ]
-        
-        logger.info(f"Chat response: used_rag={result['used_rag']}, used_web_search={result['used_web_search']}, response_time={result['response_time']:.2f}s")
-        
-        return ChatResponse(
-            response=result["response"],
-            mode=mode,
-            sources=sources,
-            used_rag=result["used_rag"],
-            used_web_search=result["used_web_search"],
-            saved=result.get("saved"), save_warning=result.get("save_warning"),
-            response_time=result["response_time"]
-        )
-        
-    except HTTPException:
-        raise
-    except TurnFailed as failure:
-        # The turn was not stored; the learner's message stays theirs to resend.
-        raise HTTPException(status_code=failure.status_code, detail=failure.message)
-    except Exception as e:
-        provider_failure = report_if_provider_error(e, source="chat_endpoint")
-        if provider_failure is not None:
-            raise HTTPException(status_code=503, detail=provider_failure.message)
-        logger.error("Error in chat endpoint: %s", type(e).__name__, exc_info=True)
-        raise HTTPException(status_code=500, detail="Internal server error")
+@app.post("/api/chat", tags=["Chat"], deprecated=True)
+async def chat():
+    """Closed. Our page streams its replies from /api/chat/stream."""
+    raise HTTPException(status_code=410,
+        detail="This page is out of date. Reload it to keep using the tutor.")
 
 
 # --- Cancel Message Endpoint ---
@@ -1529,10 +1302,11 @@ async def chat_stream(
         # The scheduled upload belongs to this HTTP dispatch, not merely its
         # logical ID. A rejected retry must never append files to the winning
         # dispatch's transcript or create orphaned storage objects.
-        upload_dispatch = {'claimed': False}
+        counted = CountedSend(reserve_member_use, user_id, conversation_id, pending_id,
+            logical_id=logical_send_id, token=dispatch_token if logical_send_id is not None else None)
 
         def upload_claimed_files(**kwargs):
-            if logical_send_id is None or upload_dispatch['claimed']:
+            if counted.started:
                 upload_file_to_s3_background(**kwargs)
 
         if files_to_upload:
@@ -1569,39 +1343,24 @@ async def chat_stream(
             event_queue: queue.Queue = queue.Queue()
             stream_done = threading.Event()
 
-            def run_sync_generator(logical_send_id=None, dispatch_token=None):
+            def run_sync_generator():
                 """Only one dispatch token may invoke the chatbot for this ID."""
                 tracker = None
                 event_types: list[str] = []
-                started = False
-                provider_started = False
-
-                def on_provider_start():
-                    nonlocal provider_started
-                    provider_started = True
 
                 try:
-                    if logical_send_id is not None:
-                        claim = tutor_reservations.claim_send(
-                            user_id, logical_send_id, dispatch_token, conversation_id)
-                        if not claim['claimed']:
-                            event_queue.put({'type': 'error', 'code': 'send_already_started',
-                                'status': claim['status'], 'conversation_id': claim['conversation_id'],
-                                'content': 'Checking your earlier send. Please wait a moment.'})
-                            return
-                        started = True
-                        upload_dispatch['claimed'] = True
+                    refusal = counted.begin()
+                    if refusal:
+                        event_queue.put(refusal)
+                        return
                     if chat_requests.valid_pending_id(pending_id):
                         tracker = chat_requests.RequestTracker(
                             pending_id, user_id, conversation_id,
                             on_cancel=lambda: cancel_pending_message(pending_id),
                         )
-                        if logical_send_id is not None:
-                            # Finish registration before a refundable attempt can
-                            # end, so a late starter cannot overwrite its retry.
-                            tracker.start()
-                        else:
-                            tracker.start_in_background()
+                        # Finish registration before a refundable attempt can
+                        # end, so a late starter cannot overwrite its retry.
+                        tracker.start()
                     for event in get_chatbot_response_stream(
                         message=final_message,
                         mode=mode,
@@ -1617,7 +1376,7 @@ async def chat_stream(
                         skill_level=skill_level,
                         intent=intent,
                         learning_topic_id=learning_topic_id,
-                        **({'on_provider_start': on_provider_start} if logical_send_id is not None else {}),
+                        on_provider_start=counted.model_asked,
                     ):
                         if event.get("type") in ("done", "cancelled", "error"):
                             # A generated reply is not a saved reply until committed.
@@ -1638,19 +1397,11 @@ async def chat_stream(
                                 tracker.finish(chat_requests.terminal_status(event_types))
                             finally:
                                 cleanup_cancelled_message(pending_id)
-                        if started:
-                            try:
-                                tutor_reservations.finish_send(user_id, logical_send_id,
-                                    chat_requests.terminal_status(event_types),
-                                    provider_started=provider_started, expected_token=dispatch_token)
-                            except Exception as error:
-                                # An unknown terminal write never authorizes a retry.
-                                logger.warning("TUTOR_SEND finish_failed=%s", type(error).__name__)
+                        counted.finish(chat_requests.terminal_status(event_types))
                     finally:
                         stream_done.set()
 
-            thread = threading.Thread(target=run_sync_generator,
-                kwargs={'logical_send_id': logical_send_id, 'dispatch_token': dispatch_token}, daemon=True)
+            thread = threading.Thread(target=run_sync_generator, daemon=True)
             thread.start()
             async for frame in queue_sse_events(event_queue, stream_done):
                 yield frame
@@ -1706,7 +1457,7 @@ async def eval_chat(
     This endpoint is for automated testing and evaluation only.
     It bypasses authentication to allow automated test suites to run.
     
-    **DO NOT USE THIS IN PRODUCTION CLIENT** - Use `/api/chat` instead.
+    **DO NOT USE THIS IN PRODUCTION CLIENT** - Use `/api/chat/stream` instead.
     
     **Modes:**
     - `english`: General conversation (default)
@@ -2071,137 +1822,160 @@ async def regenerate_conversation_message(
 ) -> StreamingResponse:
     """Generate an owned edit and commit its complete replacement atomically."""
     user_id = await verify_user(authorization)
-    if 'application/json' in request.headers.get('content-type', ''):
-        body = await request.json()
-        message = body.get('message')
-        mode = body.get('mode', 'english')
-        session_id = body.get('session_id')
-        body_conversation_id = body.get('conversation_id')
-        pending_id = body.get('pending_id')
-        edit_revision = body.get('edit_revision')
-        skill_level = body.get('skill_level')
-        intent = body.get('intent')
-        learning_topic_id = body.get('learning_topic_id')
-        files = []
-        file = None
-    elif file and file.filename:
-        files = [file] + list(files)
-    if body_conversation_id is not None and body_conversation_id != conversation_id:
-        raise HTTPException(status_code=400, detail="Conversation ID does not match the edit route")
-    if not isinstance(message, str) or not message.strip():
-        raise HTTPException(status_code=400, detail="Message is required")
-    mode = mode or 'english'
-    if mode not in ('english', 'chamorro', 'learn'):
-        raise HTTPException(status_code=400, detail="Invalid chat mode")
-    if skill_level is not None and skill_level not in ('beginner', 'intermediate', 'advanced'):
-        raise HTTPException(status_code=400, detail="Invalid skill level")
-    from api.tutor_intent import normalize_tutor_intent
     try:
-        intent = normalize_tutor_intent(intent)
-    except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error))
-    if learning_topic_id is not None and (not isinstance(learning_topic_id, str) or len(learning_topic_id) > 160):
-        raise HTTPException(status_code=400, detail="Invalid learning topic")
-    if not isinstance(pending_id, str) or not pending_id or len(pending_id) > 200:
-        raise HTTPException(status_code=400, detail="A pending message ID is required")
-    snapshot = await run_in_threadpool(conversations.get_regeneration_snapshot, conversation_id, message_id, user_id)
-    if snapshot is None:
-        raise HTTPException(status_code=404, detail="Conversation message not found")
-    if not isinstance(edit_revision, str) or edit_revision != snapshot.revision:
-        raise HTTPException(status_code=409, detail="This conversation changed. Reopen it before editing.")
-    if len(files) > MAX_UPLOAD_FILES:
-        raise HTTPException(status_code=400, detail=f"Maximum {MAX_UPLOAD_FILES} files allowed")
-    prepared_files: list[dict[str, Any]] = []
-    images: list[dict[str, Any]] = []
-    documents: list[str] = []
-    total_bytes = 0
-    for uploaded in files:
-        if not uploaded.filename:
-            continue
+        if 'application/json' in request.headers.get('content-type', ''):
+            body = await request.json()
+            message = body.get('message')
+            mode = body.get('mode', 'english')
+            session_id = body.get('session_id')
+            body_conversation_id = body.get('conversation_id')
+            pending_id = body.get('pending_id')
+            edit_revision = body.get('edit_revision')
+            skill_level = body.get('skill_level')
+            intent = body.get('intent')
+            learning_topic_id = body.get('learning_topic_id')
+            files = []
+            file = None
+        elif file and file.filename:
+            files = [file] + list(files)
+        if body_conversation_id is not None and body_conversation_id != conversation_id:
+            raise HTTPException(status_code=400, detail="Conversation ID does not match the edit route")
+        if not isinstance(message, str) or not message.strip():
+            raise HTTPException(status_code=400, detail="Message is required")
+        mode = mode or 'english'
+        if mode not in ('english', 'chamorro', 'learn'):
+            raise HTTPException(status_code=400, detail="Invalid chat mode")
+        if skill_level is not None and skill_level not in ('beginner', 'intermediate', 'advanced'):
+            raise HTTPException(status_code=400, detail="Invalid skill level")
+        from api.tutor_intent import normalize_tutor_intent
         try:
-            data = await read_upload_with_limit(uploaded)
-            total_bytes += len(data)
-            if total_bytes > MAX_UPLOAD_TOTAL_BYTES:
-                raise ValueError(f"Files exceed the {MAX_UPLOAD_TOTAL_SIZE_MB}MB combined upload limit")
-            processed = await run_in_threadpool(process_uploaded_file, data, uploaded.content_type, uploaded.filename)
-            prepared_files.append({"data": data, "filename": safe_upload_filename(uploaded.filename), "content_type": uploaded.content_type})
-            if processed.get("image_base64"):
-                images.append({"data": processed["image_base64"], "content_type": uploaded.content_type})
-            if processed.get("text_content"):
-                documents.append(f"[{uploaded.filename}]\n{processed['text_content']}")
+            intent = normalize_tutor_intent(intent)
         except ValueError as error:
             raise HTTPException(status_code=400, detail=str(error))
-    full_message = message
-    if documents:
-        full_message += "\n\n--- Document Content ---\n" + "\n\n".join(documents)[:50000]
-    history = await run_in_threadpool(conversation_rows_to_history, conversations.regeneration_prefix_rows(snapshot))
-    aborted = threading.Event()
-    committed = threading.Event()
-
-    def cancelled() -> bool:
-        return aborted.is_set() or is_message_cancelled(pending_id)
-
-    def upload_files() -> list[dict[str, Any]]:
-        stored = []
-        for attachment in prepared_files:
-            if cancelled():
-                raise conversations.RegenerationCancelled()
-            reference = upload_file_to_s3(attachment["data"], attachment["filename"], attachment["content_type"])
-            if not reference:
-                raise RuntimeError("Private attachment persistence unavailable")
-            stored.append({"url": reference, "filename": attachment["filename"], "content_type": attachment["content_type"],
-                           "type": "image" if attachment["content_type"].startswith("image/") else "document"})
-        return stored
-
-    def replace(response: str, metadata: dict[str, Any], attachments: list[dict[str, Any]]) -> int:
-        persisted_id = conversations.replace_regenerated_exchange(
-            snapshot, message, response, mode, metadata.get("sources", []), bool(metadata.get("used_rag")),
-            bool(metadata.get("used_web_search")), metadata.get("response_time", 0), session_id, pending_id,
-            attachments, cancelled, tutor_intent=intent,
-        )
-        committed.set()
-        return persisted_id
-
-    async def generate_sse() -> AsyncIterator[str]:
-        # A closed client must not start a fast producer that can commit before
-        # the first queued frame gives the consumer another cancellation check.
-        if await request.is_disconnected():
-            aborted.set()
-            return
-        events: queue.Queue = queue.Queue()
-        finished = threading.Event()
-
-        def produce() -> None:
+        if learning_topic_id is not None and (not isinstance(learning_topic_id, str) or len(learning_topic_id) > 160):
+            raise HTTPException(status_code=400, detail="Invalid learning topic")
+        if not isinstance(pending_id, str) or not pending_id or len(pending_id) > 200:
+            raise HTTPException(status_code=400, detail="A pending message ID is required")
+        snapshot = await run_in_threadpool(conversations.get_regeneration_snapshot, conversation_id, message_id, user_id)
+        if snapshot is None:
+            raise HTTPException(status_code=404, detail="Conversation message not found")
+        if not isinstance(edit_revision, str) or edit_revision != snapshot.revision:
+            raise HTTPException(status_code=409, detail="This conversation changed. Reopen it before editing.")
+        if len(files) > MAX_UPLOAD_FILES:
+            raise HTTPException(status_code=400, detail=f"Maximum {MAX_UPLOAD_FILES} files allowed")
+        prepared_files: list[dict[str, Any]] = []
+        images: list[dict[str, Any]] = []
+        documents: list[str] = []
+        total_bytes = 0
+        for uploaded in files:
+            if not uploaded.filename:
+                continue
             try:
-                def generate() -> Iterator[dict[str, Any]]:
-                    return get_chatbot_response_stream(
-                        message=full_message, original_message=message, mode=mode, session_id=session_id,
-                        user_id=user_id, conversation_id=conversation_id, image_inputs=images,
-                        pending_id=pending_id, skill_level=skill_level, intent=intent,
-                        learning_topic_id=learning_topic_id, history_override=history, persist=False,
-                    )
-                for event in atomic_regeneration_events(generate, upload_files, replace, cancelled):
-                    events.put(event)
-            finally:
-                cleanup_cancelled_message(pending_id)
-                finished.set()
+                data = await read_upload_with_limit(uploaded)
+                total_bytes += len(data)
+                if total_bytes > MAX_UPLOAD_TOTAL_BYTES:
+                    raise ValueError(f"Files exceed the {MAX_UPLOAD_TOTAL_SIZE_MB}MB combined upload limit")
+                processed = await run_in_threadpool(process_uploaded_file, data, uploaded.content_type, uploaded.filename)
+                prepared_files.append({"data": data, "filename": safe_upload_filename(uploaded.filename), "content_type": uploaded.content_type})
+                if processed.get("image_base64"):
+                    images.append({"data": processed["image_base64"], "content_type": uploaded.content_type})
+                if processed.get("text_content"):
+                    documents.append(f"[{uploaded.filename}]\n{processed['text_content']}")
+            except ValueError as error:
+                raise HTTPException(status_code=400, detail=str(error))
+        full_message = message
+        if documents:
+            full_message += "\n\n--- Document Content ---\n" + "\n\n".join(documents)[:50000]
+        history = await run_in_threadpool(conversation_rows_to_history, conversations.regeneration_prefix_rows(snapshot))
+        aborted = threading.Event()
+        committed = threading.Event()
 
-        threading.Thread(target=produce, daemon=True).start()
-        try:
-            async for frame in queue_sse_events(events, finished):
-                if await request.is_disconnected():
-                    aborted.set()
-                    return
-                yield frame
-        finally:
-            if not committed.is_set():
+        def cancelled() -> bool:
+            return aborted.is_set() or is_message_cancelled(pending_id)
+
+        def upload_files() -> list[dict[str, Any]]:
+            stored = []
+            for attachment in prepared_files:
+                if cancelled():
+                    raise conversations.RegenerationCancelled()
+                reference = upload_file_to_s3(attachment["data"], attachment["filename"], attachment["content_type"])
+                if not reference:
+                    raise RuntimeError("Private attachment persistence unavailable")
+                stored.append({"url": reference, "filename": attachment["filename"], "content_type": attachment["content_type"],
+                               "type": "image" if attachment["content_type"].startswith("image/") else "document"})
+            return stored
+
+        def replace(response: str, metadata: dict[str, Any], attachments: list[dict[str, Any]]) -> int:
+            persisted_id = conversations.replace_regenerated_exchange(
+                snapshot, message, response, mode, metadata.get("sources", []), bool(metadata.get("used_rag")),
+                bool(metadata.get("used_web_search")), metadata.get("response_time", 0), session_id, pending_id,
+                attachments, cancelled, tutor_intent=intent,
+            )
+            committed.set()
+            return persisted_id
+
+        generating = threading.Event()
+
+        async def generate_sse() -> AsyncIterator[str]:
+            # A closed client must not start a fast producer that can commit before
+            # the first queued frame gives the consumer another cancellation check.
+            if await request.is_disconnected():
                 aborted.set()
-                if not finished.is_set():
-                    cancel_pending_message(pending_id)
+                return
+            events: queue.Queue = queue.Queue()
+            finished = threading.Event()
 
-    return StreamingResponse(generate_sse(), media_type="text/event-stream", headers={
-        "Cache-Control": "no-cache", "X-Accel-Buffering": "no",
-    })
+            def produce() -> None:
+                counted = CountedSend(reserve_member_use, user_id, conversation_id, pending_id)
+                event_types: list[str] = []
+                try:
+                    refusal = counted.begin()
+                    if refusal:
+                        events.put(refusal)
+                        return
+
+                    def generate() -> Iterator[dict[str, Any]]:
+                        return get_chatbot_response_stream(
+                            message=full_message, original_message=message, mode=mode, session_id=session_id,
+                            user_id=user_id, conversation_id=conversation_id, image_inputs=images,
+                            pending_id=pending_id, skill_level=skill_level, intent=intent,
+                            learning_topic_id=learning_topic_id, history_override=history, persist=False,
+                            on_provider_start=counted.model_asked,
+                        )
+                    for event in atomic_regeneration_events(generate, upload_files, replace, cancelled):
+                        event_types.append(event["type"])
+                        events.put(event)
+                except Exception as error:
+                    logger.error("Edited reply failed: %s", type(error).__name__, exc_info=True)
+                    events.put({"type": "error", "content": "Could not update this message. Your saved conversation is unchanged. Please try again."})
+                finally:
+                    try:
+                        cleanup_cancelled_message(pending_id)
+                        counted.finish(chat_requests.terminal_status(event_types))
+                    finally:
+                        finished.set()
+
+            threading.Thread(target=produce, daemon=True).start()
+            generating.set()
+            try:
+                async for frame in queue_sse_events(events, finished):
+                    if await request.is_disconnected():
+                        aborted.set()
+                        return
+                    yield frame
+            finally:
+                if not committed.is_set():
+                    aborted.set()
+                    if not finished.is_set():
+                        cancel_pending_message(pending_id)
+
+        return AnswerStream(user_id, generating, generate_sse(), media_type="text/event-stream", headers={
+            "Cache-Control": "no-cache", "X-Accel-Buffering": "no",
+        })
+    except Exception:
+        # Refused before a model was asked, so the count the page just made isn't spent.
+        await run_in_threadpool(give_back_unused, user_id)
+        raise
 
 
 @app.get("/api/conversations/{conversation_id}/messages/{message_id}/files/{file_index}", tags=["Conversations"])
@@ -2772,18 +2546,11 @@ async def generate_flashcards(
     """
     import time
     start_time = time.time()
-    logger.info(f"🎴 [FLASHCARDS] Request received - topic: {topic}, count: {count}, variety: {variety}")
+    logger.info("🎴 [FLASHCARDS] Request received - count: %s", count)
     
     try:
         await verify_user(authorization)
-        # Parse previous cards if provided
-        previous_cards_list = []
-        try:
-            previous_cards_list = json.loads(previous_cards)
-            if previous_cards_list:
-                logger.info(f"🎴 [FLASHCARDS] Received {len(previous_cards_list)} previous cards to avoid duplicates")
-        except json.JSONDecodeError:
-            logger.warning(f"🎴 [FLASHCARDS] Failed to parse previous_cards, ignoring")
+        previous_cards_list = read_earlier_cards(previous_cards)
         
         # Validate topic
         valid_topics = ["greetings", "family", "food", "numbers", "verbs", "common-phrases"]
@@ -2852,7 +2619,8 @@ async def generate_flashcards(
 - Include idiomatic or cultural expressions"""
         }
         
-        variety_instruction = variety_instructions.get(variety, variety_instructions["basic"])
+        variety = variety if variety in variety_instructions else "basic"
+        variety_instruction = variety_instructions[variety]
         
         # Build previous cards section if any exist
         previous_cards_section = ""
@@ -2966,11 +2734,16 @@ Generate exactly {count} flashcards. Return only the JSON array, no other text."
         
         unique_flashcards_data = []
         duplicates_found = 0
+        too_long = 0  # The page sends its cards back for the next batch, which would refuse these.
         
         for card_data in flashcards_data:
             front_lower = (card_data.get('front') or '').lower().strip()
             back_lower = (card_data.get('back') or '').lower().strip()
-            
+
+            if not fits(card_data):
+                too_long += 1
+                continue
+
             # Check if we've seen this card before (in previous batches OR current batch)
             if front_lower and back_lower and front_lower not in seen_fronts and back_lower not in seen_backs:
                 seen_fronts.add(front_lower)
@@ -2980,7 +2753,7 @@ Generate exactly {count} flashcards. Return only the JSON array, no other text."
                 duplicates_found += 1
                 logger.warning(f"🎴 [FLASHCARDS] ❌ Skipping duplicate card: '{card_data.get('front', '')}' = '{card_data.get('back', '')}'")
         
-        logger.info(f"🎴 [FLASHCARDS] ✅ Kept {len(unique_flashcards_data)} unique cards out of {len(flashcards_data)} generated ({duplicates_found} duplicates removed)")
+        logger.info(f"🎴 [FLASHCARDS] ✅ Kept {len(unique_flashcards_data)} unique cards out of {len(flashcards_data)} generated ({duplicates_found} duplicates and {too_long} too long removed)")
         
         # Validate and convert to FlashcardResponse objects
         flashcards = []
@@ -4335,6 +4108,17 @@ async def get_today_usage(
         )
 
 
+def reserve_member_use(user_id: str, usage_type: str, logical_id: str, **options) -> dict:
+    """Count one use for a member, against the free limit unless a plan or the promotion lifts it."""
+    options.update(today=get_guam_date(), limit=FREE_TIER_LIMITS[usage_type])
+    promo = is_promo_active_from_db() if get_site_setting("promo_enabled") else is_promo_active()
+    result = tutor_reservations.reserve_usage(user_id, usage_type, logical_id, is_premium=promo, **options)
+    # 'retryable' here means only the free limit said no.
+    if not result["success"] and result["status"] == "retryable" and paid_plans.has_paid_plan(user_id, clerk):
+        result = tutor_reservations.reserve_usage(user_id, usage_type, logical_id, is_premium=True, **options)
+    return result
+
+
 @app.post("/api/usage/increment/{usage_type}", response_model=UsageIncrementResponse, tags=["Usage"])
 async def increment_usage(
     usage_type: str,
@@ -4365,25 +4149,22 @@ async def increment_usage(
         # Verify user
         user_id = await verify_user(authorization)
         
-        # The promotion counts for everyone. A paid plan is checked below, once the free limit says no.
-        is_premium = is_promo_active_from_db() if get_site_setting("promo_enabled") else is_promo_active()
-
         if logical_send_id is not None:
-            if not tutor_reservations.valid_logical_id(logical_send_id):
+            if not tutor_reservations.from_page(logical_send_id):
                 raise HTTPException(status_code=400, detail="Invalid logical send ID")
-            result = await run_in_threadpool(tutor_reservations.reserve_usage,
-                user_id, usage_type, logical_send_id, today=get_guam_date(),
-                limit=FREE_TIER_LIMITS[usage_type], is_premium=is_premium)
-            # 'retryable' here means only the free limit said no.
-            if (not result["success"] and result["status"] == "retryable"
-                    and await run_in_threadpool(paid_plans.has_paid_plan, user_id, clerk)):
-                result = await run_in_threadpool(tutor_reservations.reserve_usage,
-                    user_id, usage_type, logical_send_id, today=get_guam_date(),
-                    limit=FREE_TIER_LIMITS[usage_type], is_premium=True)
+            result = await run_in_threadpool(reserve_member_use, user_id, usage_type, logical_send_id)
             # Explicit response preserves additive fields; legacy response_model
             # intentionally describes the unchanged unkeyed contract.
             return JSONResponse(result)
+
+        if usage_type == "chat":
+            # The page sends its message next; that send uses up this count instead of adding one.
+            result = await run_in_threadpool(reserve_member_use, user_id, usage_type, tutor_reservations.prepaid_id())
+            return UsageIncrementResponse(**{name: result[name] for name in UsageIncrementResponse.model_fields})
         
+        # The promotion counts for everyone. A paid plan is checked below, once the free limit says no.
+        is_premium = is_promo_active_from_db() if get_site_setting("promo_enabled") else is_promo_active()
+
         # Get database connection
         conn = conversations.get_db_connection_with_retry()
         cursor = conn.cursor()
