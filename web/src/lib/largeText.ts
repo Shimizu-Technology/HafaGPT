@@ -33,12 +33,13 @@ export function watchLargeText() {
   new ResizeObserver(update).observe(ruler);
 }
 
+/** How many letters the longest word has. A word never breaks, so this is what has to fit. */
+export const longestPart = (text: string) => Math.max(1, ...text.split(/[\s-]+/).map(part => part.length));
+
 /**
  * For a word set in large type: the size at which its longest part still fits a narrow screen, as `--fit`.
  * Use it with large text only: `bigtext:!text-[min(2.25rem,var(--fit))]`.
  */
-export const longestPart = (text: string) => Math.max(1, ...text.split(/[\s-]+/).map(part => part.length));
-
 export function fitWord(text: string) {
   return { '--fit': `${Math.round(1200 / longestPart(text)) / 10}vw` } as CSSProperties;
 }
