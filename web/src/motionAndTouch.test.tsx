@@ -50,6 +50,7 @@ describe('touch baseline in index.css', () => {
       expect(body.replace(/transform:[^;]*;|opacity:[^;]*;/g, '')).not.toMatch(/(top|left|right|bottom|width|height|margin|padding)\s*:/);
     }
     const reduced = css.slice(css.lastIndexOf('@media (prefers-reduced-motion: reduce)'));
+    expect(reduced).toMatch(/transition-duration:\s*1ms !important/);
     expect(reduced).toMatch(/\.overlay-panel\[data-state="open"\][^}]*animation-name:\s*overlay-fade-in/);
     expect(reduced).toMatch(/\.story-word-popover[^}]*animation-name:\s*overlay-fade-in/);
     expect(reduced).toMatch(/\.overlay-panel\[data-state="closed"\][^}]*animation-name:\s*overlay-fade-out/);

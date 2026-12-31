@@ -68,7 +68,7 @@ export function RatingPanel({ turned, days, saving, saved = false, error, resend
             onClick={() => { if (!busy) onRate(quality); }}
             className={`group flex min-h-[4.75rem] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border px-1 py-2 text-ink disabled:border-cream-300 disabled:text-muted dark:disabled:border-brown-700 lg:min-h-16 lg:flex-row lg:justify-start lg:gap-4 lg:px-4 lg:text-left short:!min-h-12 short:!flex-row short:!gap-1.5 short:!py-1 [@media(hover:hover)]:hover:enabled:border-coral-600 [@media(hover:hover)]:hover:enabled:bg-coral-50 ${saving === quality ? 'border-coral-600 bg-coral-100' : 'border-brown-300 bg-surface-subtle dark:border-brown-500'}`}
           >
-            <span aria-hidden="true" className="flex-none group-disabled:opacity-45 tiny:hidden"><Bloom petals={petals} className="h-7 w-7 lg:h-9 lg:w-9" /></span>
+            <span aria-hidden="true" className="flex-none group-disabled:opacity-45 dark:group-disabled:opacity-70 tiny:hidden"><Bloom petals={petals} className="h-7 w-7 lg:h-9 lg:w-9" /></span>
             <span className="min-w-0 lg:flex-1">
               <span className="block text-base font-bold leading-tight">{label}</span>{' '}
               {/* A phone has room for a word or two. Their place is there before the card is turned, so nothing moves. */}
