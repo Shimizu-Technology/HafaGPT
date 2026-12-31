@@ -17,7 +17,6 @@ import {
 import { LessonRoute, OpenRoute } from './components/OpenRoute';
 import { AccountGate } from './components/AccountGate';
 import { ProtectedRoute } from './components/ProtectedRoute';
-import { AdminRoute } from './components/admin/AdminRoute';
 import { BottomNav } from './components/BottomNav';
 import { PageLoading, PageNotice } from './components/PageState';
 import { useUser } from '@clerk/clerk-react';
@@ -71,6 +70,7 @@ const PricingPage = lazyNamed(() => import('./components/PricingPage'), 'Pricing
 const AboutPage = lazyNamed(() => import('./components/AboutPage'), 'AboutPage');
 const SharedConversation = lazyNamed(() => import('./components/SharedConversation'), 'SharedConversation');
 const SettingsPage = lazyNamed(() => import('./components/SettingsPage'), 'SettingsPage');
+const AdminRoute = lazy(async () => ({ default: (await loadRoute(() => import('./components/admin/AdminRoute'))).AdminRoute }));
 const AdminDashboard = lazyNamed(() => import('./components/admin/AdminDashboard'), 'AdminDashboard');
 const AdminUsers = lazyNamed(() => import('./components/admin/AdminUsers'), 'AdminUsers');
 const AdminUserDetail = lazyNamed(() => import('./components/admin/AdminUserDetail'), 'AdminUserDetail');

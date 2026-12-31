@@ -1,7 +1,10 @@
-import { ReactNode } from 'react';
+import { lazy, Suspense, type ComponentType, type ReactNode } from 'react';
 import { usePromoStatus } from '../hooks/useSubscription';
-import { Snowfall } from './Snowfall';
-import { Fireworks } from './Fireworks';
+
+/** Loaded only in its season. It is decoration around the whole site, so without it the site just goes on. */
+const effect = (load: () => Promise<ComponentType>) => lazy(() => load().catch(() => () => null).then(shown => ({ default: shown })));
+const Snowfall = effect(() => import('./Snowfall').then(({ Snowfall }) => () => <Snowfall count={25} />));
+const Fireworks = effect(() => import('./Fireworks').then(({ Fireworks }) => () => <Fireworks />));
 
 interface ChristmasThemeWrapperProps {
   children: ReactNode;
@@ -24,11 +27,10 @@ export function ChristmasThemeWrapper({ children }: ChristmasThemeWrapperProps) 
   
   return (
     <>
-      {/* Global Snowfall Effect - Christmas theme */}
-      <Snowfall active={isChristmasTheme} count={25} />
-      
-      {/* Global Fireworks Effect - New Year theme */}
-      <Fireworks active={isNewYearTheme} />
+      <Suspense fallback={null}>
+        {isChristmasTheme && <Snowfall />}
+        {isNewYearTheme && <Fireworks />}
+      </Suspense>
       
       {/* Render children (the actual app) */}
       {children}
