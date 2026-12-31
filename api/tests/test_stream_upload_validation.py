@@ -189,8 +189,6 @@ def _configure_valid_stream_upload(chat_stream):
     chat_stream.__globals__.update({
         "verify_user": verify_user,
         "conversations": SimpleNamespace(conversation_belongs_to_user=lambda *_: True),
-        "set_user_context": lambda **_: None,
-        "set_request_context": lambda **_: None,
         "os": os,
         "logger": logging.getLogger(__name__),
         "read_upload_with_limit": read_upload_with_limit,

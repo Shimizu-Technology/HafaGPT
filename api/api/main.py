@@ -168,14 +168,11 @@ logging.getLogger('httpx').setLevel(logging.WARNING)
 
 # Initialize Sentry for error tracking (if configured)
 try:
-    from src.utils.sentry_config import init_sentry, set_user_context, set_request_context
+    from src.utils.sentry_config import init_sentry
     sentry_enabled = init_sentry()
 except ImportError as e:
     logger.warning(f"⚠️  Sentry not available: {e}")
     sentry_enabled = False
-    # Create dummy functions if Sentry not available
-    def set_user_context(*args, **kwargs): pass
-    def set_request_context(*args, **kwargs): pass
 
 # Initialize Clerk client (if available and configured)
 clerk = None
@@ -1237,14 +1234,6 @@ async def chat_stream(
                 or pending_id != logical_send_id
                 or not isinstance(dispatch_token, str) or not dispatch_token or len(dispatch_token) > 200):
                 raise HTTPException(status_code=400, detail="A valid send reservation is required")
-        
-        # Set Sentry context for this request
-        set_user_context(user_id=user_id)
-        set_request_context(
-            conversation_id=conversation_id,
-            mode=mode,
-            model=os.getenv("CHAT_MODEL", "gpt-5.6-luna")
-        )
         
         # Process files if present
         image_base64 = None  # Legacy first image for backwards compatibility

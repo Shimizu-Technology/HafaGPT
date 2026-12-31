@@ -77,7 +77,9 @@ def init_sentry():
             # Set to 0 to disable profiling
             # profiles_sample_rate=0.1,  # Uncomment if you want profiling
             
-            # Integrations
+            # Only the ones listed here and the SDK's basics. The rest would switch themselves
+            # on, and the AI ones can record what was asked.
+            auto_enabling_integrations=False,
             integrations=[
                 # FastAPI/Starlette integration for request tracking
                 FastApiIntegration(
@@ -87,19 +89,21 @@ def init_sentry():
                     transaction_style="endpoint",
                 ),
                 
-                # Capture logs as breadcrumbs (for context on errors)
-                LoggingIntegration(
-                    level=logging.INFO,  # Capture INFO and above as breadcrumbs
-                    event_level=logging.ERROR,  # Send ERROR and above as events
-                ),
+                # ERROR logs become events. Nothing is kept of the logs before them.
+                LoggingIntegration(level=None, event_level=logging.ERROR),
                 
                 # Track outgoing HTTP requests (OpenAI, OpenRouter, etc.)
                 HttpxIntegration(),
             ],
             
-            # Send default PII (personally identifiable information)
-            # Set to False in production if you have privacy concerns
-            send_default_pii=True,
+            # No personal data: not collected here, and cleaned again before sending.
+            send_default_pii=False,
+            include_local_variables=False,
+            include_source_context=False,
+            max_request_body_size="never",
+            max_breadcrumbs=0,
+            before_breadcrumb=lambda crumb, hint: None,
+            before_send_transaction=without_personal_data,
             
             # Attach stack traces to log messages
             attach_stacktrace=True,
@@ -119,9 +123,66 @@ def init_sentry():
         return False
 
 
+# What an event may hold. Anything else is dropped, including what a later SDK version adds.
+EVENT_FIELDS = ("event_id", "type", "timestamp", "start_timestamp", "platform", "level", "logger",
+    "environment", "release", "sdk", "fingerprint")
+TRACE_FIELDS = ("trace_id", "span_id", "parent_span_id", "op", "status", "origin", "start_timestamp", "timestamp")
+FRAME_FIELDS = ("filename", "abs_path", "function", "module", "lineno", "colno", "in_app")
+
+
+def _only(value, fields):
+    return {key: value[key] for key in fields if value.get(key) is not None}
+
+
+def _place(stacktrace):
+    return {"frames": [_only(frame, FRAME_FIELDS) for frame in (stacktrace or {}).get("frames") or []]}
+
+
+def without_personal_data(event, hint):
+    """Keep the kind of error, where it happened and the route. Drop who, what they sent and every message text."""
+    kept = _only(event, EVENT_FIELDS)
+    contexts = event.get("contexts") or {}
+    if contexts.get("trace"):
+        kept["contexts"] = {"trace": _only(contexts["trace"], TRACE_FIELDS)}
+
+    # The route's own name, never the address that was asked for: that can hold an ID.
+    if (event.get("transaction_info") or {}).get("source") in ("component", "route", "task"):
+        kept["transaction"] = event.get("transaction")
+        kept["transaction_info"] = event["transaction_info"]
+    method = (event.get("request") or {}).get("method")
+    if method:
+        kept["request"] = {"method": method}
+
+    errors = (event.get("exception") or {}).get("values") or []
+    if errors:
+        kept["exception"] = {"values": [{
+            **_only(error, ("type", "module")),
+            "mechanism": _only(error.get("mechanism") or {}, ("type", "handled")),
+            "stacktrace": _place(error.get("stacktrace")),
+        } for error in errors]}
+    threads = (event.get("threads") or {}).get("values") or []
+    if threads:
+        kept["threads"] = {"values": [{"stacktrace": _place(thread.get("stacktrace"))} for thread in threads]}
+    if event.get("spans"):
+        kept["spans"] = [_only(span, TRACE_FIELDS) for span in event["spans"]]
+
+    record = hint.get("log_record")
+    if record is not None:
+        # Log texts are often already filled in, so say where it was logged instead.
+        kept["message"] = f"{record.name}:{record.funcName}:{record.lineno}"
+
+    # provider_errors.py builds these itself, from a provider's name and an error code.
+    alert = (event.get("tags") or {}).get("provider_alert")
+    if alert:
+        kept["tags"] = {"provider_alert": alert}
+        kept["message"] = event.get("message")
+        kept.setdefault("contexts", {})["provider_alert"] = contexts.get("provider_alert")
+    return kept
+
+
 def filter_events(event, hint):
     """
-    Filter out events we don't want to send to Sentry.
+    Filter out events we don't want to send to Sentry, and clean the rest.
     
     This reduces noise and saves quota.
     """
@@ -143,122 +204,4 @@ def filter_events(event, hint):
             if pattern in error_message:
                 return None  # Don't send this event
     
-    return event
-
-
-def set_user_context(user_id: str = None, email: str = None, is_premium: bool = False):
-    """
-    Set user context for Sentry events.
-    
-    This helps identify which users are affected by issues.
-    
-    Args:
-        user_id: Clerk user ID
-        email: User's email (optional)
-        is_premium: Whether user is premium subscriber
-    """
-    if user_id:
-        sentry_sdk.set_user({
-            "id": user_id,
-            "email": email,
-            "is_premium": is_premium,
-        })
-
-
-def set_request_context(
-    conversation_id: str = None,
-    mode: str = None,
-    token_count: int = None,
-    model: str = None,
-):
-    """
-    Set additional context for the current request.
-    
-    This helps debug issues by providing context about what was happening.
-    
-    Args:
-        conversation_id: Current conversation ID
-        mode: Chat mode (english, chamorro, learn)
-        token_count: Total input tokens
-        model: LLM model being used
-    """
-    sentry_sdk.set_context("chat_request", {
-        "conversation_id": conversation_id,
-        "mode": mode,
-        "token_count": token_count,
-        "model": model,
-    })
-
-
-def capture_token_overflow(
-    input_tokens: int,
-    budget: int,
-    model: str,
-    conversation_id: str = None,
-):
-    """
-    Capture a token overflow event (even if handled gracefully).
-    
-    This helps track how often users hit token limits.
-    """
-    sentry_sdk.set_context("token_overflow", {
-        "input_tokens": input_tokens,
-        "budget": budget,
-        "overflow_amount": input_tokens - budget,
-        "model": model,
-        "conversation_id": conversation_id,
-    })
-    
-    # Capture as a warning-level message (not an error)
-    sentry_sdk.capture_message(
-        f"Token overflow: {input_tokens} tokens exceeds budget of {budget}",
-        level="warning"
-    )
-
-
-def capture_rag_error(error: Exception, query: str = None):
-    """
-    Capture a RAG-related error with context.
-    """
-    sentry_sdk.set_context("rag_error", {
-        "query": query[:200] if query else None,  # Truncate for privacy
-    })
-    sentry_sdk.capture_exception(error)
-
-
-def capture_database_error(error: Exception, operation: str = None):
-    """
-    Capture a database error with context.
-    """
-    sentry_sdk.set_context("database_error", {
-        "operation": operation,
-    })
-    sentry_sdk.capture_exception(error)
-
-
-# Performance monitoring helpers
-def start_transaction(name: str, op: str = "task"):
-    """
-    Start a Sentry transaction for performance monitoring.
-    
-    Usage:
-        with start_transaction("process_chat", op="llm") as transaction:
-            # ... do work ...
-            transaction.set_data("tokens", token_count)
-    """
-    return sentry_sdk.start_transaction(name=name, op=op)
-
-
-def add_breadcrumb(message: str, category: str = "info", data: dict = None):
-    """
-    Add a breadcrumb for debugging.
-    
-    Breadcrumbs are shown in Sentry when an error occurs,
-    providing context about what happened before the error.
-    """
-    sentry_sdk.add_breadcrumb(
-        message=message,
-        category=category,
-        data=data or {},
-    )
-
+    return without_personal_data(event, hint)

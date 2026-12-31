@@ -19,7 +19,7 @@ from api.account_deletion import ACTED, DELETED_ACCOUNT, OWNED, delete_account_d
 
 API = Path(__file__).resolve().parents[1]
 GONE, STAYS = 'user_gone_1', 'user_stays_1'
-LISTED = {(table, 'user_id') for table in (*OWNED, 'speech_daily_usage')} | set(ACTED)
+LISTED = {(table, 'user_id') for table in (*OWNED, 'speech_daily_usage')} | {('members', 'member_id')} | set(ACTED)
 SOMEONE = r'(user_id|owner_id|member_id|account_id|\w+_by)'
 
 
@@ -132,7 +132,7 @@ def fill(connection, user):
     chat, word = f'{user}-chat', f'word-{user[5]}'  # The site's own records don't carry the ID in their names
     columns = {}
     for table, column, kind, needed in run('''SELECT table_name, column_name, data_type,
-            is_nullable = 'NO' AND column_default IS NULL FROM information_schema.columns
+            is_nullable = 'NO' AND is_identity = 'NO' AND column_default IS NULL FROM information_schema.columns
             WHERE table_schema = 'public' ''').fetchall():
         columns.setdefault(table, {})[column] = (kind, needed)
 
@@ -176,6 +176,8 @@ def fill(connection, user):
         native_review_confirmed=True, reviewer_name='Demo Reviewer', dialect='Guam', reviewed_at='2026-12-31')
     candidate = run('SELECT id FROM audio_candidates WHERE word = %s', (word,)).fetchone()[0]
     add('audio_publications', word=word, candidate_id=candidate, published_by=user)
+    add('members', member_id=user, is_admin=True)
+    add('member_changes', changed_by=user, member_id=user, field='is_admin', old_value=False, new_value=True)
 
 
 def rows(connection):
@@ -211,7 +213,8 @@ def test_nothing_of_the_members_is_left_and_nothing_of_anyone_elses_is_touched(m
     assert [(table, row) for table, found in after.items() for row in found if GONE in row] == []
     # Only the site's own records and the day's speech total differ from a site that never had the member.
     differs = {table for table in after if after[table] != others[table]}
-    assert differs == {'site_settings', 'audio_pilot_items', 'audio_candidates', 'audio_publications', 'speech_daily_usage'}
+    assert differs == {'site_settings', 'audio_pilot_items', 'audio_candidates', 'audio_publications', 'speech_daily_usage',
+        'member_changes'}
     for table, column in ACTED:
         assert members.execute(f'SELECT count(*) FROM {table} WHERE {column} = %s', (DELETED_ACCOUNT,)).fetchone() == (1,)
     assert members.execute('SELECT user_id, characters FROM speech_daily_usage ORDER BY 1').fetchall() == [
