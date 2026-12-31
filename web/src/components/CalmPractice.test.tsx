@@ -22,56 +22,67 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
+/** The minute runs out. */
+const end = () => { for (let second = 0; second < 61; second += 1) act(() => vi.advanceTimersByTime(1000)); };
+
 describe('calm games', () => {
   it('hides answer colors and scores one catch once in Strict Mode', async () => {
     vi.useFakeTimers();
     vi.spyOn(Math, 'random').mockReturnValue(0);
     render(<StrictMode><MemoryRouter><WordCatch /></MemoryRouter></StrictMode>);
-    fireEvent.click(screen.getByRole('button', { name: 'Challenge' }));
+    fireEvent.click(screen.getByRole('button', { name: /Change/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Fast/ }));
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Start Game' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Play' }));
       await Promise.resolve();
     });
     act(() => vi.advanceTimersByTime(500));
     const pair = screen.getByRole('button', { name: /Håfa Adai.*Hello/ });
-    expect(pair.className).toContain('bg-white');
-    expect(pair.className).not.toContain('bg-green-100');
+    for (let tick = 0; tick < 6; tick += 1) act(() => vi.advanceTimersByTime(500));
+    const looks = screen.getAllByRole('button', { name: /=/ }).map(button => button.className);
+    expect(looks).toHaveLength(2);
+    expect(looks[1]).toBe(looks[0]);
     fireEvent.click(pair);
-    expect(screen.getByText('100')).toBeInTheDocument();
-    expect(screen.queryByText('200')).not.toBeInTheDocument();
+    end();
+    expect(screen.getByRole('heading', { name: '1 word caught' })).toBeInTheDocument();
+    expect(screen.getByText(/^100 points/)).toBeInTheDocument();
   });
 
   it('keeps the spawn pace when difficulty changes', async () => {
     vi.useFakeTimers();
     vi.spyOn(Math, 'random').mockReturnValue(0);
     render(<MemoryRouter><WordCatch /></MemoryRouter>);
-    fireEvent.click(screen.getByRole('button', { name: 'Challenge' }));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Start Game' })); await Promise.resolve(); });
+    fireEvent.click(screen.getByRole('button', { name: /Change/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Fast/ }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Play' })); await Promise.resolve(); });
     for (let tick = 0; tick < 3; tick += 1) act(() => vi.advanceTimersByTime(500));
-    expect(screen.getAllByRole('button', { name: /Håfa Adai.*Hello/ })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /=/ })).toHaveLength(1);
     for (let tick = 0; tick < 4; tick += 1) act(() => vi.advanceTimersByTime(500));
-    expect(screen.getAllByRole('button', { name: /Håfa Adai.*Hello/ })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /=/ })).toHaveLength(2);
   });
 
   it('counts two catches before a render with the correct combo bonus', async () => {
     vi.useFakeTimers();
     vi.spyOn(Math, 'random').mockReturnValue(0);
     render(<StrictMode><MemoryRouter><WordCatch /></MemoryRouter></StrictMode>);
-    fireEvent.click(screen.getByRole('button', { name: 'Challenge' }));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Start Game' })); await Promise.resolve(); });
+    fireEvent.click(screen.getByRole('button', { name: /Change/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Fast/ }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Play' })); await Promise.resolve(); });
     for (let tick = 0; tick < 7; tick += 1) act(() => vi.advanceTimersByTime(500));
-    const pairs = screen.getAllByRole('button', { name: /Håfa Adai.*Hello/ });
+    const pairs = screen.getAllByRole('button', { name: /=/ });
     expect(pairs.length).toBeGreaterThanOrEqual(2);
     act(() => { fireEvent.click(pairs[0]); fireEvent.click(pairs[1]); });
-    expect(screen.getByText('210')).toBeInTheDocument();
+    end();
+    expect(screen.getByText('210 points, 2 in a row at best, 1:00')).toBeInTheDocument();
   });
 
   it('resets the combo and counts two wrong catches before a render', async () => {
     vi.useFakeTimers();
     const random = vi.spyOn(Math, 'random').mockReturnValue(0);
     render(<StrictMode><MemoryRouter><WordCatch /></MemoryRouter></StrictMode>);
-    fireEvent.click(screen.getByRole('button', { name: 'Challenge' }));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Start Game' })); await Promise.resolve(); });
+    fireEvent.click(screen.getByRole('button', { name: /Change/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Fast/ }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Play' })); await Promise.resolve(); });
     act(() => vi.advanceTimersByTime(500));
     fireEvent.click(screen.getByRole('button', { name: /Håfa Adai.*Hello/ }));
     random.mockReturnValue(0.999);
@@ -79,27 +90,21 @@ describe('calm games', () => {
     const wrongPairs = screen.getAllByRole('button', { name: /=/ });
     expect(wrongPairs.length).toBeGreaterThanOrEqual(2);
     act(() => { fireEvent.click(wrongPairs[0]); fireEvent.click(wrongPairs[1]); });
-    expect(screen.getByRole('img', { name: '1 lives remaining' })).toBeInTheDocument();
-    // The combo value sits directly above its "Combo" label; the flame is a decorative icon.
-    expect(screen.getByText('Combo').previousElementSibling).toHaveTextContent(/^0$/);
-    expect(screen.getByText('100')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: '1 of 3 hearts left' })).toBeInTheDocument();
+    end();
+    expect(screen.getByText('100 points, 1:00')).toBeInTheDocument();
   });
 
   it('Falling Words keeps keyboard focus on the new answer choices after Next word', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0);
     render(<MemoryRouter><FallingWords /></MemoryRouter>);
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Start Game' }));
-      await Promise.resolve();
-    });
-    await screen.findByRole('button', { name: 'Pause game' });
-    const isAnswerChoice = (el: Element | null) => Boolean(el?.parentElement?.className.includes('grid-cols-2'));
-    const choice = screen.getAllByRole('button').find(button => isAnswerChoice(button) && !button.hasAttribute('disabled'))!;
-    fireEvent.click(choice);
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    const choices = await screen.findByRole('group', { name: /^What does/ });
+    fireEvent.click(choices.querySelector('button')!);
     const next = await screen.findByRole('button', { name: 'Next word' });
-    next.focus();
+    expect(next).toHaveFocus();
     fireEvent.click(next);
-    await waitFor(() => expect(isAnswerChoice(document.activeElement)).toBe(true));
+    await waitFor(() => expect(screen.getByRole('group', { name: /^What does/ })).toContainElement(document.activeElement as HTMLElement));
   });
 });
 it('shows a failed save and retries the exact attempt payload', () => {

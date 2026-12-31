@@ -21,5 +21,8 @@ describe('saved games', () => {
     expect(roundLevel({ game_type: 'memory_match', difficulty: 'hard' })).toBe('Hard');
     expect(roundLevel({ game_type: 'hangman', difficulty: 'medium' })).toBe('');
     expect(roundLevel({ game_type: 'memory_match', difficulty: null })).toBe('');
+    // Without a time limit there is no level to choose, though "medium" is saved.
+    expect(roundLevel({ game_type: 'cultural_trivia', mode: 'practice', difficulty: 'medium' })).toBe('');
+    expect(roundLevel({ game_type: 'cultural_trivia', mode: 'challenge', difficulty: 'hard' })).toBe('Hard');
   });
 });

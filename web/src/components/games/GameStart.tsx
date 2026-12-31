@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Play } from 'lucide-react';
 import { GAME_CONTENT_TRUST } from '../../data/contentTrust';
 import type { GameRun } from '../../hooks/useGameRun';
-import { Spot, topicSpot } from '../SpotArt';
+import { Spot, topicSpot, type SpotName } from '../SpotArt';
 import { mainAction, secondAction } from '../study/DeckFinished';
 import { VoiceNote } from '../study/VoiceNote';
 
@@ -17,7 +17,7 @@ export function Choice({ chosen, disabled, onChoose, className = 'min-h-24', chi
 }
 
 /** The page before a game: its pictures, one line and Play. What can be chosen sits behind "Change". */
-export function GameStart<T extends { id: string; name: string }>({ line, pictures, art, topics, topic, onTopic, note, more, waiting, run, onPlay }: {
+export function GameStart<T extends { id: string; name: string; spot?: SpotName }>({ line, pictures, art, topics, topic, onTopic, note, more, waiting, silent, run, onPlay }: {
   line: string;
   /** Four of the pictures in the game, or one drawing for all of it. */
   pictures?: ReactNode[];
@@ -31,6 +31,8 @@ export function GameStart<T extends { id: string; name: string }>({ line, pictur
   more?: ReactNode;
   /** Why Play can't be used yet. */
   waiting?: string;
+  /** A game without sound says nothing about the voice. */
+  silent?: boolean;
   run: GameRun;
   onPlay: () => void;
 }) {
@@ -51,7 +53,7 @@ export function GameStart<T extends { id: string; name: string }>({ line, pictur
       {(topics.length > 1 || more) && (
         <div>
           <button type="button" aria-expanded={choosing} onClick={() => setChoosing(shown => !shown)} className={`${secondAction} justify-between !px-3`}>
-            <span className="flex min-w-0 items-center gap-3"><Spot name={topicSpot(topic.id)} className="!h-9 !w-9" /> {topic.name}{note && `, ${note}`}</span>
+            <span className="flex min-w-0 items-center gap-3"><Spot name={topic.spot ?? topicSpot(topic.id)} className="!h-9 !w-9" /> {topic.name}{note && `, ${note}`}</span>
             <span className="text-coral-700">{choosing ? 'Close' : 'Change'}</span>
           </button>
           {choosing && more}
@@ -60,7 +62,7 @@ export function GameStart<T extends { id: string; name: string }>({ line, pictur
               {topics.map(one => (
                 <li key={one.id}>
                   <Choice chosen={one.id === topic.id} onChoose={() => { onTopic(one); if (!more) setChoosing(false); }}>
-                    <Spot name={topicSpot(one.id)} className="!h-11 !w-11" /> {one.name}
+                    <Spot name={one.spot ?? topicSpot(one.id)} className="!h-11 !w-11" /> {one.name}
                   </Choice>
                 </li>
               ))}
@@ -68,7 +70,7 @@ export function GameStart<T extends { id: string; name: string }>({ line, pictur
           )}
         </div>
       )}
-      <VoiceNote><p>{GAME_CONTENT_TRUST.summary}</p></VoiceNote>
+      {!silent && <VoiceNote><p>{GAME_CONTENT_TRUST.summary}</p></VoiceNote>}
     </main>
   );
 }

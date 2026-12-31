@@ -23,7 +23,7 @@ const FIELD: Record<AnswerVerdict, string> = {
  * One quiz question, in a lesson or on its own page: choose or type, check, read why, go on.
  * The judging, scoring and saving belong to the page around it.
  */
-export function QuestionPanel({ id, question, wording = question.question, answer, verdict, onAnswer, onCheck, next, focusFirst = false, page = false, above, notes, more }: {
+export function QuestionPanel({ id, question, wording = question.question, answer, verdict, onAnswer, onCheck, next, focusFirst = false, page = false, silent = false, chamorro = answersInChamorro(question.question), timeUp = false, above, notes, more }: {
   /** Starts the element ids, so two quizzes never share one. */
   id: string;
   question: QuizQuestion;
@@ -39,6 +39,12 @@ export function QuestionPanel({ id, question, wording = question.question, answe
   focusFirst?: boolean;
   /** A page of its own: the question and its answers sit side by side on a computer. */
   page?: boolean;
+  /** No sound here: no buttons for it, and nothing about the voice. */
+  silent?: boolean;
+  /** Whether the answers are Chamorro, where the wording of the question doesn't tell. */
+  chamorro?: boolean;
+  /** The answer was taken because the time ran out. */
+  timeUp?: boolean;
   above?: ReactNode;
   /** Behind the line about the voice. */
   notes?: ReactNode;
@@ -56,7 +62,6 @@ export function QuestionPanel({ id, question, wording = question.question, answe
   const [hint, setHint] = useState({ for: question.id, open: false });
   const hintOpen = hint.for === question.id && hint.open;
   const options = plainOptions(question.options ?? []);
-  const chamorro = answersInChamorro(question.question);
   // An empty answer can't be checked, so this one was "I don't know".
   const written = verdict && !answer ? DONT_KNOW : answer;
   const skipped = written === DONT_KNOW;
@@ -79,7 +84,8 @@ export function QuestionPanel({ id, question, wording = question.question, answe
 
   // The field and "I don't know" both go once a question is answered. Focus goes to the next step instead of being lost.
   useEffect(() => {
-    if (!verdict || !justChecked.current) return;
+    if (!verdict || !(justChecked.current || timeUp)) return;
+    if (!justChecked.current) checkedAt.current = performance.now(); // A tap on Check, just as the time ran out
     justChecked.current = false;
     nextButton.current?.focus({ preventScroll: true });
     // The reason is in view already wherever the button is held at the bottom of the screen. Elsewhere, bring it in.
@@ -87,7 +93,7 @@ export function QuestionPanel({ id, question, wording = question.question, answe
     if (!box || box.bottom <= window.innerHeight) return;
     // A reason taller than the screen starts at its first line.
     document.getElementById('root')?.scrollBy({ top: Math.min(box.bottom + 16 - window.innerHeight, box.top - 12), behavior: 'instant' });
-  }, [verdict]);
+  }, [verdict, timeUp]);
 
   const check = (skipped = false) => {
     justChecked.current = true;
@@ -99,7 +105,7 @@ export function QuestionPanel({ id, question, wording = question.question, answe
   const stop = /[.!?]$/.test(question.correctAnswer) ? '' : '.'; // "Håyi na'ån-mu?" has its own
   const status = !verdict ? '' : verdict === 'correct' ? 'Correct.'
     : verdict === 'close' ? `Close, so this one isn't scored. The answer here is ${right}`
-      : skipped ? `Here is the answer: ${right}` : `Incorrect. Correct answer: ${right}`;
+      : skipped ? `${timeUp ? 'Time’s up. The answer is' : 'Here is the answer:'} ${right}` : `Incorrect. Correct answer: ${right}`;
 
   const asked = (
     <div className={page ? 'lg:col-start-1' : 'mt-5'}>
@@ -107,7 +113,7 @@ export function QuestionPanel({ id, question, wording = question.question, answe
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{status}</p>
       <div className="flex items-start justify-between gap-2 bigtext:flex-wrap">
         <Heading id={`${id}-question`} ref={heading} tabIndex={-1} className={`min-w-0 text-balance break-words text-2xl font-bold leading-snug tracking-tight focus:outline-none bigtext:basis-full sm:text-3xl ${page ? 'lg:text-4xl' : ''}`}><QuestionWords question={wording} /></Heading>
-        <PronunciationButton key={question.id} text={wording} label="Hear it" />
+        {!silent && <PronunciationButton key={question.id} text={wording} label="Hear it" />}
       </div>
       <p id={`${id}-instructions`} className="mb-4 mt-1 text-base text-muted">{isChoice ? 'Choose one answer, then check it.' : chamorro ? "Type your answer. You can leave out marks like å and ', unless that makes another word." : 'Type your answer.'}</p>
     </div>
@@ -133,7 +139,7 @@ export function QuestionPanel({ id, question, wording = question.question, answe
                 {isWrong && <X className="h-6 w-6 text-red-700 dark:text-red-300" strokeWidth={3} />}
               </span>
             </button>
-            {chamorro && <div className="flex flex-none items-center pr-1"><PronunciationButton key={`${question.id}:${index}`} text={option} label="Hear it" /></div>}
+            {chamorro && !silent && <div className="flex flex-none items-center pr-1"><PronunciationButton key={`${question.id}:${index}`} text={option} label="Hear it" /></div>}
           </div>
         );
       })}
@@ -182,12 +188,12 @@ export function QuestionPanel({ id, question, wording = question.question, answe
       <div className="min-w-0 flex-1 break-words bigtext:order-last bigtext:basis-full">
         <p>{verdict === 'correct' ? <strong className="text-lg leading-7">Right</strong>
           : verdict === 'close' ? <>Close, so this one isn't scored. The answer here is {words}{stop}</>
-          : skipped ? <><strong className="text-lg leading-7">Here's the answer:</strong> {words}{stop}</>
+          : skipped ? <><strong className="text-lg leading-7">{timeUp ? 'Time’s up. The answer is' : 'Here\'s the answer:'}</strong> {words}{stop}</>
           : <><strong className="text-lg leading-7">Not quite.</strong> The answer is {words}{stop}</>}</p>
         {question.explanation && <p>{plainQuotes(question.explanation)}</p>}
         {more}
       </div>
-      {question.explanation && <div className="-my-2 flex-none"><PronunciationButton text={question.explanation} label="Hear it" /></div>}
+      {question.explanation && !silent && <div className="-my-2 flex-none"><PronunciationButton text={question.explanation} label="Hear it" /></div>}
     </div>
   );
 
@@ -210,7 +216,7 @@ export function QuestionPanel({ id, question, wording = question.question, answe
     </LessonDock>
   );
 
-  const small = notes ? <VoiceNote>{notes}</VoiceNote> : <TTSDisclaimer variant="inline" className="mt-4" />;
+  const small = silent ? null : notes ? <VoiceNote>{notes}</VoiceNote> : <TTSDisclaimer variant="inline" className="mt-4" />;
   if (!page) return <>{asked}{answers}{help}{small}{step}</>;
   return (
     <>
@@ -219,7 +225,7 @@ export function QuestionPanel({ id, question, wording = question.question, answe
         <div className="lg:mb-6">{answers}{help}</div>
         {step}
       </div>
-      <div className="lg:col-start-1">{small}</div>
+      {small && <div className="lg:col-start-1">{small}</div>}
     </>
   );
 }

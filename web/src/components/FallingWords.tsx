@@ -1,762 +1,160 @@
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { ArrowDown, ArrowRight, Check } from 'lucide-react';
 import { useGamePace } from '../hooks/useGamePace';
-import { GamePaceControl } from './games/GamePaceControl';
-import { useGameRoundGuard } from '../hooks/useGameRoundGuard';
-import { useGameReturn } from '../hooks/useGameReturn';
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ArrowDown, Heart, Settings2, Play, Sparkles, BookOpen, Pause, RotateCcw, Zap, Trophy, Star, ThumbsUp, Check, Flame } from 'lucide-react';
-import { useVocabularyCategories } from '../hooks/useVocabularyQuery';
-import { useDictionaryFlashcards } from '../hooks/useFlashcardsQuery';
-import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
+import { useGamePause } from '../hooks/useGamePause';
+import { useGameRun } from '../hooks/useGameRun';
+import { useGameWords } from '../hooks/useGameWords';
+import { petalsFor } from '../lib/deckRatings';
+import { CHOICES, FALL_WORDS, HEARTS, NO_FALL, dealWord, fall, fallStars, isOver, levelOf, speedOf } from '../lib/fallingWords';
 import { frameDistance } from '../lib/gameRound';
-import { GameSaveStatus } from './games/GameSaveStatus';
-import { createClientAttemptId } from '../lib/clientAttemptId';
-import { wrongMeanings, type WordCard } from '../lib/cardMeanings';
-import { useSaveGameResult } from '../hooks/useGamesQuery';
-import { useUser } from '@clerk/clerk-react';
-import { useGameSubscription } from '../hooks/useGameSubscription';
+import { minutes } from '../lib/picturePairs';
+import { sentence } from '../lib/sentence';
+import { Button } from './Button';
+import { LearnerProgress } from './LearnerProgress';
+import { WIDE } from './LearnerPage';
+import { secondAction } from './study/DeckFinished';
 import { UpgradePrompt } from './UpgradePrompt';
+import { GameEnd } from './games/GameEnd';
 import { GamePage, GamePageHeader } from './games/GamePage';
+import { GamePaceControl } from './games/GamePaceControl';
+import { GameSpot } from './games/GameSpot';
+import { GameStart } from './games/GameStart';
+import { FinishRoundButton, PauseButton, WordScene } from './games/WordScene';
+import { WordSourceChoice } from './games/WordSourceChoice';
 
-interface GameSettings {
-  category: string;
-  mode: 'beginner' | 'challenge';
-}
+const DICTIONARY_WORDS = 50;
+const any = () => true;
 
-interface FallingWordData {
-  id: number;
-  chamorro: string;
-  english: string;
-  y: number; // 0-100 percentage from top
-  speed: number; // pixels per frame
-}
-
-const categoryIcons: Record<string, string> = {
-  greetings: '👋',
-  family: '👨‍👩‍👧‍👦',
-  numbers: '🔢',
-  colors: '🎨',
-  food: '🍽️',
-  animals: '🐕',
-  body: '💪',
-  nature: '🌺',
-  places: '🏝️',
-  time: '⏰',
-  verbs: '🏃',
-  phrases: '💬',
-  'common-phrases': '📚',
-};
-
-const categoryDisplayNames: Record<string, string> = {
-  greetings: 'Greetings',
-  family: 'Family',
-  numbers: 'Numbers',
-  colors: 'Colors',
-  food: 'Food',
-  animals: 'Animals',
-  body: 'Body',
-  nature: 'Nature',
-  places: 'Places',
-  time: 'Time',
-  verbs: 'Verbs',
-  phrases: 'Phrases',
-  'common-phrases': 'Common',
-};
-
-const CURATED_CATEGORIES = Object.keys(DEFAULT_FLASHCARD_DECKS);
-
-// Game constants
-const INITIAL_SPEED = 0.15; // Starting fall speed (slower for better playability)
-const SPEED_INCREMENT = 0.03; // Speed increase per level (gentler progression)
-const WORDS_PER_LEVEL = 5; // Words to clear for speed increase
-const MAX_LIVES = 3;
-const ANSWER_OPTIONS = 4;
-const WIN_WORDS = 30; // Complete 30 words to win!
-
+/** A Chamorro word and four meanings. With "Fast", the word falls, and has to be answered before it lands. */
 export function FallingWords() {
   const pace = useGamePace();
-  const gameReturn = useGameReturn();
-  const navigate = useNavigate();
-  const { isSignedIn } = useUser();
-  const saveGameResultMutation = useSaveGameResult();
-  const resultUnresolved = !!(saveGameResultMutation.isPending || saveGameResultMutation.isError);
-  const hasSavedRef = useRef(false);
-  const startingRef = useRef(false);
-  const gameAttemptIdRef = useRef(createClientAttemptId());
-  const { data: categoriesData, isLoading: categoriesLoading } = useVocabularyCategories();
-  const { canUse, tryUse, getCount, getLimit, startStatus, getRoundAttemptId } = useGameSubscription();
-  const [showUpgradePrompt, setShowUpgradePrompt] = useState(false);
+  const falling = pace.challenge;
+  const words = useGameWords({ first: 'greetings', count: DICTIONARY_WORDS, least: CHOICES, fits: any });
+  const { source, topic } = words;
+  const [stage, setStage] = useState<'setup' | 'playing' | 'complete'>('setup');
+  const run = useGameRun({ playing: stage === 'playing', complete: stage === 'complete' });
+  const [game, play] = useReducer(fall, NO_FALL);
+  const [paused, setPaused] = useGamePause(stage === 'playing' && falling);
+  const seconds = useRef(0);
+  const sky = useRef<HTMLDivElement>(null);
+  const tile = useRef<HTMLDivElement>(null);
+  const choices = useRef<HTMLDivElement>(null);
+  const nextButton = useRef<HTMLButtonElement>(null);
+  const fallen = useRef(0); // How far down the word is, from 0 to 100
+  const landedAt = useRef(0);
 
-  // Game state
-  const [gameState, setGameState] = useState<'setup' | 'playing' | 'paused' | 'complete'>('setup');
-  const guard = useGameRoundGuard((gameState === 'playing' || gameState === 'paused') || startStatus.pending,
-    resultUnresolved || (!!isSignedIn && gameState === 'complete' && !saveGameResultMutation.isSuccess),
-    saveGameResultMutation.isError && saveGameResultMutation.variables ? () => saveGameResultMutation.mutate(saveGameResultMutation.variables!) : undefined);
-  const [settings, setSettings] = useState<GameSettings>({
-    category: 'greetings',
-    mode: 'beginner',
-  });
+  const { round, result, right, missed, score } = game;
+  const level = levelOf(right);
+  const over = isOver(game);
+  const moving = stage === 'playing' && !paused && !run.guard.blocked;
 
-  // Active game data
-  const [currentWord, setCurrentWord] = useState<FallingWordData | null>(null);
-  const [answerOptions, setAnswerOptions] = useState<string[]>([]);
-  const [lives, setLives] = useState(MAX_LIVES);
-  const [score, setScore] = useState(0);
-  const [streak, setStreak] = useState(0);
-  const [wordsCompleted, setWordsCompleted] = useState(0);
-  const [currentSpeed, setCurrentSpeed] = useState(INITIAL_SPEED);
-  const [level, setLevel] = useState(1);
-  const [startTime, setStartTime] = useState<number | null>(null);
-  const [elapsedTime, setElapsedTime] = useState(0);
-  const [feedback, setFeedback] = useState<'correct' | 'wrong' | null>(null);
-  const [usedWordIndices, setUsedWordIndices] = useState<Set<number>>(new Set());
-
-  // Animation refs
-  const animationRef = useRef<number | null>(null);
-  const wordElementRef = useRef<HTMLDivElement>(null);
-  const gameAreaRef = useRef<HTMLDivElement>(null);
-  const positionRef = useRef({ id: 0, y: 0 });
-  const answerOptionsRef = useRef<HTMLDivElement>(null);
-  const wordIdRef = useRef(0);
-  const resolvedWordRef = useRef<number | null>(null);
-
-  // Fetch flashcards data
-  const { data: flashcardsData, isLoading: flashcardsLoading } = useDictionaryFlashcards(
-    settings.category,
-    50,
-    true,
-    settings.mode === 'challenge'
-  );
-
-  // Get curated flashcards for beginner mode
-  const curatedFlashcards = useMemo(() => {
-    if (settings.mode !== 'beginner') return null;
-    const deck = DEFAULT_FLASHCARD_DECKS[settings.category];
-    if (!deck) return null;
-    return deck.cards.map(card => ({
-      front: card.front,
-      back: card.back,
-    }));
-  }, [settings.category, settings.mode]);
-
-  // Available categories based on mode
-  const availableCategories = useMemo(() => {
-    if (settings.mode === 'beginner') {
-      return CURATED_CATEGORIES;
-    }
-    return categoriesData?.categories.map(c => c.id) || [];
-  }, [settings.mode, categoriesData]);
-
-  // Word pool for the game
-  const wordPool = useMemo(() => {
-    const sourceCards: readonly WordCard[] | null | undefined = settings.mode === 'beginner'
-      ? curatedFlashcards
-      : flashcardsData?.cards;
-
-    if (!sourceCards || sourceCards.length < ANSWER_OPTIONS) {
-      return [];
-    }
-
-    return sourceCards.map(({ front, back, also_means }) => ({ front, back, also_means }));
-  }, [settings.mode, curatedFlashcards, flashcardsData]);
-
-  // Generate a new falling word with answer options
-  const generateNewWord = useCallback(() => {
-    if (wordPool.length < ANSWER_OPTIONS) return;
-
-    // Get available words (exclude already used words)
-    const availableIndices = wordPool
-      .map((_, index) => index)
-      .filter(index => !usedWordIndices.has(index));
-
-    // If we've used all words, reset and start fresh
-    if (availableIndices.length === 0) {
-      setUsedWordIndices(new Set());
-      // Pick from full pool
-      const randomIndex = Math.floor(Math.random() * wordPool.length);
-      const word = wordPool[randomIndex];
-      setUsedWordIndices(new Set([randomIndex]));
-
-      // Generate wrong answers
-      const wrongAnswers = wrongMeanings(word, wordPool, ANSWER_OPTIONS - 1);
-
-      const options = [word.back, ...wrongAnswers].sort(() => Math.random() - 0.5);
-      wordIdRef.current += 1;
-    positionRef.current = { id: wordIdRef.current, y: 0 };
-      setCurrentWord({
-        id: wordIdRef.current,
-        chamorro: word.front,
-        english: word.back,
-        y: 0,
-        speed: currentSpeed,
-      });
-      setAnswerOptions(options);
-      setFeedback(null);
-      return;
-    }
-
-    // Pick a random word from available (unused) words
-    const randomAvailableIndex = availableIndices[Math.floor(Math.random() * availableIndices.length)];
-    const word = wordPool[randomAvailableIndex];
-
-    // Mark this word as used
-    setUsedWordIndices(prev => new Set([...prev, randomAvailableIndex]));
-
-    // Generate wrong answers (can use any word from pool)
-    const wrongAnswers = wrongMeanings(word, wordPool, ANSWER_OPTIONS - 1);
-
-    const options = [word.back, ...wrongAnswers].sort(() => Math.random() - 0.5);
-
-    wordIdRef.current += 1;
-    positionRef.current = { id: wordIdRef.current, y: 0 };
-    setCurrentWord({
-      id: wordIdRef.current,
-      chamorro: word.front,
-      english: word.back,
-      y: 0,
-      speed: currentSpeed,
-    });
-    setAnswerOptions(options);
-    setFeedback(null);
-  }, [wordPool, currentSpeed, usedWordIndices]);
-
-  // Handle answer selection
-  const handleAnswer = useCallback((answer: string) => {
-    if (gameState !== 'playing' || !currentWord || feedback || resolvedWordRef.current === currentWord.id) return;
-
-    resolvedWordRef.current = currentWord.id;
-    const isCorrect = answer === currentWord.english;
-
-    if (isCorrect) {
-      setFeedback('correct');
-      const streakBonus = streak * 25;
-      setScore(prev => prev + 100 + streakBonus);
-      setStreak(prev => prev + 1);
-      const newCount = wordsCompleted + 1;
-      setWordsCompleted(newCount);
-      if (newCount < WIN_WORDS && newCount % WORDS_PER_LEVEL === 0) {
-        setLevel(level => level + 1);
-        setCurrentSpeed(speed => speed + SPEED_INCREMENT);
-      }
-
-      if (newCount >= WIN_WORDS) setGameState('complete');
-    } else {
-      setFeedback('wrong');
-      setStreak(0);
-      setLives(prev => {
-        const newLives = prev - 1;
-        if (newLives <= 0) {
-          setGameState('complete');
-        }
-        return newLives;
-      });
-
-    }
-  }, [currentWord, feedback, gameState, streak, wordsCompleted]);
-
-  const nextWord = () => {
-    generateNewWord();
-    // The focused "Next word" button unmounts with the feedback; keep keyboard
-    // and screen-reader users on the new answer choices.
-    requestAnimationFrame(() => answerOptionsRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus());
-  };
-
-  // Simulation lives in refs. React only sees a word boundary or a missed word.
-  const currentWordId = currentWord?.id;
+  // The word falls outside React, which only hears that it landed.
   useEffect(() => {
-    if (gameState !== 'playing' || !currentWordId || feedback || !pace.challenge || guard.blocked) return;
-    let previousTime: number | null = null;
-    let height = gameAreaRef.current?.clientHeight || 0;
-    const observer = new ResizeObserver(entries => { height = entries[0].contentRect.height; });
-    if (gameAreaRef.current) observer.observe(gameAreaRef.current);
-    const animate = (timestamp: number) => {
-      const elapsed = previousTime === null ? 0 : timestamp - previousTime;
-      previousTime = timestamp;
-      const position = positionRef.current;
-      position.y = Math.min(85, position.y + frameDistance(currentWord.speed, elapsed));
-      if (wordElementRef.current) wordElementRef.current.style.transform = `translate(-50%, ${position.y * height / 100}px)`;
-      if (position.y >= 85) {
-        if (resolvedWordRef.current !== currentWordId) {
-          resolvedWordRef.current = currentWordId;
-          setFeedback('wrong');
-          setStreak(0);
-          setLives(value => value - 1);
-          if (lives <= 1) setGameState('complete');
-        }
-        return;
-      }
-      animationRef.current = requestAnimationFrame(animate);
+    if (!moving || !falling || !round || result) return;
+    let before: number | null = null;
+    let frame = 0;
+    let way = 0;
+    const measure = () => { way = Math.max(0, (sky.current?.clientHeight ?? 0) - (tile.current?.offsetHeight ?? 0)); };
+    const place = () => { if (tile.current) tile.current.style.transform = `translate(0, ${fallen.current * way / 100}px)`; };
+    const observer = new ResizeObserver(() => { measure(); place(); });
+    if (sky.current) observer.observe(sky.current);
+    measure();
+    const step = (now: number) => {
+      fallen.current = Math.min(100, fallen.current + frameDistance(speedOf(level), before === null ? 0 : now - before));
+      before = now;
+      place();
+      if (fallen.current >= 100) { landedAt.current = Date.now(); play('land'); } else frame = requestAnimationFrame(step);
     };
-    animationRef.current = requestAnimationFrame(animate);
-    return () => { observer.disconnect(); if (animationRef.current) cancelAnimationFrame(animationRef.current); };
-  }, [gameState, currentWordId, currentWord, feedback, pace.challenge, guard.blocked, lives]);
+    frame = requestAnimationFrame(step);
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
+  }, [moving, falling, round, result, level]);
 
   useEffect(() => {
-    const pause = () => { if (document.hidden) setGameState(state => state === 'playing' ? 'paused' : state); };
-    document.addEventListener('visibilitychange', pause);
-    return () => document.removeEventListener('visibilitychange', pause);
-  }, []);
+    if (!moving) return;
+    const clock = setInterval(() => { if (!document.hidden) seconds.current += 1; }, 1000);
+    return () => clearInterval(clock);
+  }, [moving]);
 
-  // Timer
-  useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (gameState === 'playing' && startTime && !guard.blocked) {
-      interval = setInterval(() => {
-        setElapsedTime(time => time + 1);
-      }, 1000);
-    }
-    return () => clearInterval(interval);
-  }, [gameState, startTime, guard.blocked]);
+  useEffect(() => { if (result) nextButton.current?.focus({ preventScroll: true }); }, [result]);
+  const toChoices = useCallback(() => requestAnimationFrame(() => (choices.current?.querySelector('button') ?? nextButton.current)?.focus({ preventScroll: true })), []);
 
-  // Save game result when complete
-  useEffect(() => {
-    if (gameState === 'complete' && isSignedIn && !hasSavedRef.current) {
-      hasSavedRef.current = true;
-      const stars = wordsCompleted >= 10 ? 3 : wordsCompleted >= 5 ? 2 : 1;
-      saveGameResultMutation.mutate({
-        client_attempt_id: gameAttemptIdRef.current,
-        game_type: 'falling_words',
-        mode: settings.mode,
-        category_id: settings.category,
-        score,
-        moves: wordsCompleted,
-        pairs: level,
-        time_seconds: elapsedTime,
-        stars,
-      });
-    }
-  }, [gameState, isSignedIn, wordsCompleted, score, level, elapsedTime, settings, saveGameResultMutation, resultUnresolved]);
-
-  // Start game
-  const startGame = useCallback(async () => {
-    if (startingRef.current || resultUnresolved) return;
-    startingRef.current = true;
-    setShowUpgradePrompt(false);
-    try {
-
-      if (wordPool.length < ANSWER_OPTIONS) {
-        alert('Not enough words in this category. Please try another category.');
-        return;
-      }
-      // Check usage limits before starting (only for signed-in users)
-      if (isSignedIn) {
-        if (!canUse('game')) {
-          setShowUpgradePrompt(true);
-          return;
-        }
-        const allowed = await tryUse('game');
-        if (!allowed) {
-          setShowUpgradePrompt(true);
-          return;
-        }
-      }
-
-      saveGameResultMutation.reset();
-      hasSavedRef.current = false;
-      gameAttemptIdRef.current = getRoundAttemptId();
-      setLives(MAX_LIVES);
-      setScore(0);
-      setStreak(0);
-      setWordsCompleted(0);
-      setCurrentSpeed(INITIAL_SPEED);
-      setLevel(1);
-      setStartTime(Date.now());
-      setElapsedTime(0);
-      setFeedback(null);
-      setUsedWordIndices(new Set()); // Reset used words for new game
-      setGameState('playing');
-      generateNewWord();
-
-    } finally {
-      startingRef.current = false;
-    }
-  }, [wordPool, generateNewWord, isSignedIn, canUse, tryUse, getRoundAttemptId, saveGameResultMutation, resultUnresolved]);
-
-  // Reset to setup
-  const resetGame = () => {
-    if (resultUnresolved) return;
-    if (animationRef.current) {
-      cancelAnimationFrame(animationRef.current);
-    }
-    setGameState('setup');
-    setCurrentWord(null);
-    setAnswerOptions([]);
+  const start = async () => {
+    if (words.waiting || !(await run.begin())) return;
+    seconds.current = 0;
+    fallen.current = 0;
+    setPaused(false);
+    play({ start: dealWord(words.words, NO_FALL) });
+    setStage('playing');
   };
 
-  // Play again
-  const playAgain = () => {
-    startGame();
+  const finish = () => {
+    setStage('complete');
+    run.finish({
+      game_type: 'falling_words', mode: source, category_id: topic.id, category_title: words.title,
+      score, moves: right, pairs: level, time_seconds: seconds.current, stars: fallStars(right),
+    });
   };
 
-  // Pause/Resume
-  const togglePause = () => {
-    if (gameState === 'playing') {
-      setGameState('paused');
-      if (animationRef.current) {
-        cancelAnimationFrame(animationRef.current);
-      }
-    } else if (gameState === 'paused') {
-      setGameState('playing');
-    }
+  const next = () => {
+    if (paused || Date.now() - landedAt.current < 400) return; // A tap meant for a choice, just as the word landed
+    if (over) { finish(); return; }
+    fallen.current = 0;
+    play({ next: dealWord(words.words, game) });
+    toChoices();
   };
 
-  const handleBack = () => navigate(gameReturn.to, { replace: true });
-
-  const isLoading = settings.mode === 'challenge' ? flashcardsLoading : false;
-  const hasEnoughWords = wordPool.length >= ANSWER_OPTIONS;
-
-  // Use the same star thresholds as the saved result.
-  const getStars = () => wordsCompleted >= 10 ? 3 : wordsCompleted >= 5 ? 2 : 1;
-
-  if (categoriesLoading) {
-    return (
-      <GamePage guard={guard} startStatus={startStatus} stage={gameState}>
-        <GamePageHeader title="Falling Words" subtitle={pace.challenge ? "Choose the translation before the word reaches the bottom." : "Choose a meaning at your own pace."} icon={ArrowDown} />
-        <div className="mx-auto max-w-2xl px-4 py-16 text-center">
-          <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-4 border-coral-600 border-t-transparent dark:border-t-transparent" />
-          <p className="text-brown-600 dark:text-brown-300">Loading games...</p>
-        </div>
-      </GamePage>
-    );
-  }
+  const togglePause = () => { if (paused) toChoices(); setPaused(!paused); };
+  const said = right + missed.length;
 
   return (
-    <GamePage guard={guard} startStatus={startStatus} stage={gameState}>
-      <GamePageHeader
-        title="Falling Words"
-        subtitle={gameState === 'setup' ? 'Choose the translation before the word reaches the bottom.' : `Level ${level} · ${score} points`}
-        icon={ArrowDown}
-        onBack={handleBack}
-        trailing={(gameState === 'playing' || gameState === 'paused') ? (
-          <>
-            <button type="button" onClick={togglePause} className="flex h-11 w-11 items-center justify-center rounded-xl text-brown-600 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-100 dark:text-brown-100 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700" aria-label={gameState === 'paused' ? 'Resume game' : 'Pause game'}>
-              {gameState === 'paused' ? <Play className="h-5 w-5" aria-hidden="true" /> : <Pause className="h-5 w-5" aria-hidden="true" />}
-            </button>
-            <button type="button" onClick={() => { guard.requestLeave(resetGame); }} className="flex h-11 w-11 items-center justify-center rounded-xl text-brown-600 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-100 dark:text-brown-100 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700" aria-label="Change game settings">
-              <Settings2 className="h-5 w-5" aria-hidden="true" />
-            </button>
-          </>
-        ) : undefined}
-      />
+    <GamePage guard={run.guard} startStatus={run.startStatus} stage={stage} fit={stage !== 'complete'}>
+      <GamePageHeader title="Falling Words" subtitle={stage === 'setup' ? topic.name : stage === 'playing' ? `${right} right, goal ${FALL_WORDS}` : 'Done'} icon={ArrowDown} maxWidthClassName={WIDE}
+        trailing={stage !== 'playing' || over ? undefined : falling
+          ? <PauseButton paused={paused} onToggle={togglePause} />
+          : <FinishRoundButton onFinish={finish} />}
+        below={stage !== 'setup' && <LearnerProgress value={stage === 'complete' ? 100 : (right / FALL_WORDS) * 100} label="Game progress" />} />
 
-      <main className="max-w-2xl mx-auto px-3 sm:px-4 py-3 sm:py-6">
-        {/* Setup Screen */}
-        {gameState === 'setup' && (
-          <div className="max-w-2xl mx-auto space-y-3 sm:space-y-4">
-            {/* Mode Selection */}
-            <div className="bg-white dark:bg-brown-900 rounded-2xl p-3 sm:p-4 border border-cream-200 dark:border-brown-700">
-              <h3 className="text-sm font-bold text-brown-800 dark:text-cream-100 mb-2">Choose Mode</h3>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  onClick={() => setSettings((s) => ({
-                    ...s,
-                    mode: 'beginner',
-                    category: CURATED_CATEGORIES.includes(s.category) ? s.category : 'greetings'
-                  }))}
-                  aria-pressed={settings.mode === 'beginner'}
-                  className={`
-                    p-2 sm:p-3 rounded-xl text-center transition-colors duration-200
-                    ${settings.mode === 'beginner'
-                      ? 'bg-action text-white'
-                      : 'bg-cream-100 dark:bg-brown-700 text-brown-700 dark:text-brown-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-600'
-                    }
-                  `}
-                >
-                  <Sparkles className={`w-5 h-5 mx-auto mb-1 ${settings.mode === 'beginner' ? 'text-white' : 'text-amber-500'}`} />
-                  <span className="text-xs sm:text-sm font-bold block">Beginner</span>
-                  <span className={`text-xs sm:text-xs ${settings.mode === 'beginner' ? 'text-white' : 'text-brown-500 dark:text-brown-100'}`}>Common phrases</span>
-                </button>
-                <button
-                  onClick={() => setSettings((s) => ({ ...s, mode: 'challenge' }))}
-                  aria-pressed={settings.mode === 'challenge'}
-                  className={`
-                    p-2 sm:p-3 rounded-xl text-center transition-colors duration-200
-                    ${settings.mode === 'challenge'
-                      ? 'bg-action text-white'
-                      : 'bg-cream-100 dark:bg-brown-700 text-brown-700 dark:text-brown-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-600'
-                    }
-                  `}
-                >
-                  <BookOpen className={`w-5 h-5 mx-auto mb-1 ${settings.mode === 'challenge' ? 'text-white' : 'text-coral-700'}`} />
-                  <span className="text-xs sm:text-sm font-bold block">Challenge</span>
-                  <span className={`text-xs sm:text-xs ${settings.mode === 'challenge' ? 'text-white' : 'text-brown-500 dark:text-brown-100'}`}>Dictionary words</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Category Selection */}
-            <div className="bg-white dark:bg-brown-900 rounded-2xl p-3 sm:p-4 border border-cream-200 dark:border-brown-700">
-              <h3 className="text-sm font-bold text-brown-800 dark:text-cream-100 mb-2">Choose Topic</h3>
-              <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Choose a topic">
-                {availableCategories.map((catId) => (
-                  <button
-                    key={catId}
-                    onClick={() => setSettings((s) => ({ ...s, category: catId }))}
-                    aria-pressed={settings.category === catId}
-                    className={`
-                      min-w-20 flex-none p-2 rounded-xl text-center transition-colors duration-200
-                      ${settings.category === catId
-                        ? 'bg-action text-white'
-                        : 'bg-cream-100 dark:bg-brown-700 text-brown-700 dark:text-brown-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-600'
-                      }
-                    `}
-                  >
-                    <span className="text-base sm:text-lg block">{categoryIcons[catId] || '📚'}</span>
-                    <span className="text-xs sm:text-xs font-medium capitalize leading-tight block mt-0.5">
-                      {categoryDisplayNames[catId] || catId}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* How to Play */}
-            <details className="rounded-2xl border border-cream-200 bg-white p-4 dark:border-brown-700 dark:bg-brown-900">
-              <summary className="cursor-pointer text-sm font-bold text-brown-800 dark:text-cream-100">How to play</summary>
-              <ul className="mt-3 space-y-1.5 text-xs text-brown-600 dark:text-brown-300">
-                <li className="flex items-center gap-2">
-                  <ArrowDown className="h-4 w-4 flex-none text-coral-700" aria-hidden="true" /> Words fall from the top
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="h-4 w-4 flex-none text-emerald-700 dark:text-emerald-400" aria-hidden="true" /> Tap the correct English translation
-                </li>
-                <li className="flex items-center gap-2">
-                  <Heart className="h-4 w-4 flex-none fill-red-600 text-red-600 dark:fill-red-400 dark:text-red-400" aria-hidden="true" /> You have 3 lives - don't miss!
-                </li>
-                <li className="flex items-center gap-2">
-                  <Zap className="h-4 w-4 flex-none text-amber-600 dark:text-amber-400" aria-hidden="true" /> Speed increases every 5 words
-                </li>
-              </ul>
-            </details>
-
-            {/* Start Button */}
-            <GamePaceControl {...pace} />
-            <button
-              onClick={startGame}
-              disabled={isLoading || !hasEnoughWords}
-              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-action px-4 font-bold text-white transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {isLoading ? (
-                <>
-                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  Loading...
-                </>
-              ) : !hasEnoughWords ? (
-                'Not enough words'
-              ) : (
-                <>
-                  <Play className="w-5 h-5 sm:w-6 sm:h-6" />
-                  Start Game
-                </>
-              )}
-            </button>
-          </div>
-        )}
-
-        {/* Playing Screen */}
-        {(gameState === 'playing' || gameState === 'paused') && (
-          <div className="relative">
-            {/* Stats Bar */}
-            <div className="flex items-center justify-between mb-3 sm:mb-4 bg-white dark:bg-brown-900 rounded-xl p-3 border border-cream-200 dark:border-brown-700">
-              <div className="flex items-center gap-2">
-                {/* Lives */}
-                <div className="flex items-center gap-0.5">
-                  {Array.from({ length: MAX_LIVES }).map((_, i) => (
-                    <Heart
-                      key={i}
-                      className={`w-5 h-5 sm:w-6 sm:h-6 ${
-                        i < lives ? 'text-red-500 fill-red-500' : 'text-brown-200 dark:text-brown-600'
-                      }`}
-                    />
-                  ))}
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="text-center">
-                  <p className="text-lg sm:text-xl font-bold text-coral-700">{score}</p>
-                  <p className="text-xs text-brown-500 dark:text-brown-300">Score</p>
-                </div>
-                <div className="text-center">
-                  <p className="inline-flex items-center gap-1 text-lg sm:text-xl font-bold text-brown-800 dark:text-cream-100">{streak}<Flame className="h-4 w-4 text-amber-600 dark:text-amber-400" aria-hidden="true" /></p>
-                  <p className="text-xs text-brown-500 dark:text-brown-300">Streak</p>
-                </div>
-                <div className="text-center">
-                  <p className="text-lg sm:text-xl font-bold text-brown-800 dark:text-cream-100">{wordsCompleted}/{WIN_WORDS}</p>
-                  <p className="text-xs text-brown-500 dark:text-brown-300">Words</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Progress Bar */}
-            <div className="mb-3 sm:mb-4">
-              <div className="h-2 bg-cream-200 dark:bg-brown-700 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-action transition-colors duration-300"
-                  style={{ width: '100%', transformOrigin: 'left', transform: `scaleX(${((wordsCompleted / WIN_WORDS) * 100) / 100})` }}
-                />
-              </div>
-              <p className="text-center text-xs text-brown-500 dark:text-brown-300 mt-1">
-                Catch {WIN_WORDS} words to win!
-              </p>
-            </div>
-
-            {/* Game Area */}
-            <div ref={gameAreaRef} className="relative bg-cream-100 dark:bg-brown-900 rounded-2xl border border-cream-300 dark:border-brown-600 h-[50vh] sm:h-[55vh] overflow-hidden">
-              {/* Falling Word */}
-              {currentWord && (
-                <div
-                  ref={wordElementRef}
-                  className={`
-                    absolute left-1/2 top-0 px-4 sm:px-6 py-2 sm:py-3 rounded-xl
-                    font-chamorro text-lg sm:text-2xl font-semibold text-white                     transition-colors duration-200
-                    ${feedback === 'correct' ? 'bg-green-700' : feedback === 'wrong' ? 'bg-red-700' : 'bg-action'}
-                  `}
-                  style={{
-                    top: pace.challenge ? 0 : '35%',
-                    transform: pace.challenge ? `translate(-50%, ${positionRef.current.y * (gameAreaRef.current?.clientHeight || 0) / 100}px)` : 'translateX(-50%)',
-                    transition: 'background-color 0.2s',
-                  }}
-                >
-                  {currentWord.chamorro}
-                </div>
-              )}
-
-              {/* Danger Zone */}
-              {pace.challenge && <div className="absolute bottom-0 left-0 right-0 h-[15%] bg-red-500/30 border-t-2 border-red-500/50 border-dashed" />}
-
-              {/* Paused Overlay */}
-              {gameState === 'paused' && (
-                <div className="absolute inset-0 bg-black/70 dark:bg-black/80 flex items-center justify-center z-10">
-                  <div className="text-center">
-                    <p className="text-2xl font-bold text-white mb-4">Paused</p>
-                    <button
-                      onClick={togglePause}
-                      className="px-6 py-3 rounded-xl bg-action text-white font-bold [@media(hover:hover)_and_(pointer:fine)]:hover:bg-action-hover transition-colors"
-                    >
-                      Resume
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Answer Buttons */}
-            <div ref={answerOptionsRef} className="grid grid-cols-2 gap-2 sm:gap-3 mt-3 sm:mt-4">
-              {answerOptions.map((option, index) => (
-                <button
-                  key={index}
-                  onClick={() => handleAnswer(option)}
-                  disabled={!!feedback || gameState === 'paused'}
-                  className={`
-                    py-3 sm:py-4 px-3 rounded-xl font-bold text-sm sm:text-base
-                    transition-colors duration-200
-                    ${feedback && option === currentWord?.english
-                      ? 'bg-emerald-700 text-white'
-                      : feedback === 'wrong' && option !== currentWord?.english
-                        ? 'bg-cream-200 dark:bg-brown-700 text-brown-500 dark:text-brown-300'
-                        : 'bg-white dark:bg-brown-700 text-brown-800 dark:text-cream-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-100 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-600 border border-cream-200 dark:border-brown-600'
-                    }
-                    disabled:cursor-not-allowed
-                  `}
-                >
-                  {option}
-                </button>
-              ))}
-            </div>
-            {feedback && <div role="status" className="mt-4 rounded-xl bg-white p-4 text-brown-900 dark:bg-brown-900 dark:text-cream-100">
-              <p>{feedback === 'correct' ? 'That’s right!' : `The meaning is: ${currentWord?.english}`}</p>
-              <button type="button" onClick={nextWord} disabled={gameState === 'paused'} className="mt-3 min-h-12 w-full rounded-xl bg-action px-4 font-bold text-white">Next word</button>
-            </div>}
-            {!pace.challenge && <button type="button" onClick={() => setGameState('complete')} className="mt-4 min-h-12 w-full rounded-xl border border-brown-400 px-4 font-semibold text-brown-800 dark:border-brown-500 dark:text-cream-100">Finish round</button>}
-          </div>
-        )}
-
-        {/* Complete Screen */}
-        {gameState === 'complete' && (
-          <div className="max-w-sm mx-auto text-center space-y-4 sm:space-y-6">
-            {/* Game Over */}
-            <div className="relative">
-              <div className="h-20 w-20 sm:h-24 sm:w-24 mx-auto flex items-center justify-center rounded-2xl bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
-                {wordsCompleted >= 10 ? <Trophy className="h-10 w-10 sm:h-12 sm:w-12" aria-hidden="true" /> : wordsCompleted >= 5 ? <Star className="h-10 w-10 sm:h-12 sm:w-12" aria-hidden="true" /> : <ThumbsUp className="h-10 w-10 sm:h-12 sm:w-12" aria-hidden="true" />}
-              </div>
-            </div>
-
-            <div>
-              <h2 className="text-2xl sm:text-3xl font-bold text-brown-800 dark:text-cream-100 mb-1">
-                {wordsCompleted >= WIN_WORDS ? 'You won!' : wordsCompleted >= 10 ? 'Amazing!' : wordsCompleted >= 5 ? 'Great Job!' : 'Nice Try!'}
-              </h2>
-              <p className="text-brown-600 dark:text-brown-300">
-                {wordsCompleted >= WIN_WORDS
-                  ? `Perfect! You caught all ${WIN_WORDS} words!`
-                  : `You caught ${wordsCompleted} ${wordsCompleted === 1 ? 'word' : 'words'}!`}
-              </p>
-            </div>
-
-            {/* Stars */}
-            <div className="flex justify-center gap-2" role="img" aria-label={`${getStars()} out of 3 stars`}>
-              {Array.from({ length: 3 }).map((_, i) => (
-                <Star key={i} aria-hidden="true" className={`h-8 w-8 sm:h-10 sm:w-10 ${i < getStars() ? "fill-amber-400 text-amber-400" : "text-cream-300 dark:text-brown-600"}`} />
-              ))}
-            </div>
-
-            {/* Stats */}
-            <div className="bg-white dark:bg-brown-900 rounded-2xl p-4 border border-cream-200 dark:border-brown-700">
-              <div className="grid grid-cols-3 gap-3 text-center">
-                <div>
-                  <p className="text-2xl sm:text-3xl font-bold text-coral-700">{score}</p>
-                  <p className="text-xs sm:text-xs text-brown-500 dark:text-brown-300">Score</p>
-                </div>
-                <div>
-                  <p className="text-2xl sm:text-3xl font-bold text-brown-800 dark:text-cream-100">{wordsCompleted}</p>
-                  <p className="text-xs sm:text-xs text-brown-500 dark:text-brown-300">Words</p>
-                </div>
-                <div>
-                  <p className="text-2xl sm:text-3xl font-bold text-brown-800 dark:text-cream-100">Lv.{level}</p>
-                  <p className="text-xs sm:text-xs text-brown-500 dark:text-brown-300">Level</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Action Buttons */}
-            <div className="flex gap-2 justify-center">
-              <button
-                onClick={playAgain}
-                disabled={resultUnresolved || startStatus.pending}
-                className="flex-1 py-3 px-4 rounded-xl bg-action text-white font-bold transition-colors duration-200 flex items-center justify-center gap-2"
-              >
-                <RotateCcw className="w-4 h-4 sm:w-5 sm:h-5" />
-                Play Again
-              </button>
-              <button
-                onClick={resetGame}
-                disabled={resultUnresolved || startStatus.pending}
-                className="flex-1 py-3 px-4 rounded-xl bg-cream-100 dark:bg-brown-700 text-brown-700 dark:text-brown-100 font-bold [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-600 transition-colors flex items-center justify-center gap-2"
-              >
-                <Settings2 className="w-4 h-4 sm:w-5 sm:h-5" />
-                Settings
-              </button>
-            </div>
-
-            <Link
-              to={gameReturn.to} replace
-              className="inline-block text-coral-700 [@media(hover:hover)_and_(pointer:fine)]:hover:text-coral-600 [@media(hover:hover)_and_(pointer:fine)]:hover:underline font-medium text-sm"
-            >
-              {gameReturn.label}
-            </Link>
-          </div>
-        )}
-        {gameState === 'complete' && <GameSaveStatus mutation={saveGameResultMutation} />}
-      </main>
-
-      {/* Upgrade Prompt Modal */}
-      {showUpgradePrompt && !startStatus.error && !startStatus.pending && (
-        <UpgradePrompt
-          feature="game"
-          onClose={() => setShowUpgradePrompt(false)}
-          usageCount={getCount('game')}
-          usageLimit={getLimit('game')}
-        />
+      {stage === 'setup' && (
+        <GameStart line={falling ? 'Choose the meaning before the word lands.' : 'Read the word. Choose what it means.'} art={<GameSpot to="/games/falling" />} topics={words.topics} topic={topic} onTopic={one => words.setTopicId(one.id)}
+          note={`${source === 'challenge' ? 'dictionary, ' : ''}${falling ? 'fast' : 'relaxed'}`}
+          more={<><WordSourceChoice words={words} /><GamePaceControl {...pace} fast="The words fall" /></>} waiting={words.waiting} run={run} onPlay={() => void start()} />
       )}
+
+      {stage === 'playing' && round && (
+        <main className={`fall-round mx-auto w-full px-4 ${WIDE}`}>
+          <p role="status" className="sr-only">{result ? `${result === 'right' ? 'Right.' : result === 'landed' ? 'It landed.' : 'Not quite.'} ${sentence(`${round.word.chamorro} means ${round.word.english}`)}` : ''}</p>
+          <WordScene sky={sky} className={falling ? 'items-start' : 'items-center'} hearts={HEARTS - missed.length} of={HEARTS} paused={paused} onResume={togglePause}
+            line={result === 'right' ? 'Bunitu!' : result ? `${result === 'landed' ? 'It landed.' : 'Not quite.'} See the check.` : said === 0 ? 'Choose what it means' : ''}>
+            <div ref={tile} key={said - (result ? 1 : 0)} className="word-card">
+              <h2 lang="ch" className={`break-words font-chamorro font-semibold leading-tight bigtext:!text-[min(1.5rem,9vw)] ${round.word.chamorro.length > 14 ? 'text-2xl lg:text-4xl' : 'text-3xl lg:text-5xl'}`}>{round.word.chamorro}</h2>
+            </div>
+          </WordScene>
+          <div ref={choices} role="group" aria-label={`What does ${round.word.chamorro} mean?`} className="fall-choices">
+            {round.options.map(option => {
+              const isRight = result && option === round.word.english;
+              return (
+                <button key={`${round.at} ${option}`} type="button" aria-disabled={Boolean(result) || paused} onClick={() => { if (!paused) play({ pick: option }); }}
+                  className={`flex min-h-[3.25rem] w-full min-w-0 items-center justify-between gap-3 rounded-2xl border-2 px-4 py-2 text-left font-semibold leading-snug short:min-h-11 short:py-1 ${option.length > 60 ? 'text-base' : 'text-lg'} ${isRight ? 'border-emerald-600 bg-emerald-50 dark:border-emerald-400 dark:bg-emerald-950' : option === game.picked ? 'border-dashed border-brown-500 bg-surface' : `border-cream-300 bg-surface dark:border-brown-700 ${result ? 'text-muted' : ''}`}`}>
+                  <span className="min-w-0 break-words">{option}</span>
+                  <span className="flex h-7 w-7 flex-none items-center justify-center">{isRight && <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-700 text-white"><Check className="h-5 w-5" strokeWidth={3} aria-hidden="true" /></span>}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="fall-next min-h-14 short:min-h-12">
+            {/* A key still held from choosing must not skip the answer. */}
+{result && <Button ref={nextButton} size="large" onKeyDown={event => { if (event.repeat) event.preventDefault(); }} onClick={next} className="min-h-14 w-full text-lg short:min-h-12">{over ? 'Finish' : 'Next word'} <ArrowRight className="h-6 w-6" aria-hidden="true" /></Button>}
+          </div>
+        </main>
+      )}
+
+      {stage === 'complete' && (
+        <GameEnd title={right >= FALL_WORDS ? `You got all ${FALL_WORDS} words` : said ? `${right} of ${said} right` : 'Round finished'} detail={`${score} points, up to level ${level}, ${minutes(seconds.current)}`}
+          petals={petalsFor(right, said)} words={missed} run={run} onAgain={() => void start()}>
+          <button type="button" disabled={run.unresolved} onClick={() => setStage('setup')} className={secondAction}>Choose other words</button>
+        </GameEnd>
+      )}
+      {run.limitReached && <UpgradePrompt feature="game" onClose={run.closeLimit} />}
     </GamePage>
   );
 }

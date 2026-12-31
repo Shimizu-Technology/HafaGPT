@@ -50,9 +50,9 @@ test('a lost Start acknowledgement retries one keyed round and consumes one use'
     else await route.fulfill({ response });
   });
   await page.goto('/games/falling');
-  await page.getByRole('button', { name: 'Start Game', exact: true }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('couldn’t start');
-  await page.getByRole('button', { name: 'Start Game', exact: true }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Finish round' })).toBeVisible();
   expect(approvals).toHaveLength(2);
   expect(approvals[0].key).toMatch(/^[\da-f-]{36}$/);
@@ -67,8 +67,9 @@ test('a lost Start acknowledgement retries one keyed round and consumes one use'
 for (const game of ['falling', 'catch']) {
   test(`${game} defaults to stationary Relaxed play and records a completed zero-score round`, async ({ page }) => {
     await page.goto('/games/' + game);
-    await expect(page.getByRole('button', { name: 'Relaxed', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: 'Start Game', exact: true }).click();
+    await page.getByRole('button', { name: /Change/ }).click();
+    await expect(page.getByRole('button', { name: /^Relaxed/ })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
     const saved = page.waitForResponse(response => response.url().endsWith('/api/games/results') && response.request().method() === 'POST');
     await page.getByRole('button', { name: 'Finish round' }).click();
     const response = await saved;

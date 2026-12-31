@@ -1,16 +1,25 @@
+import { Choice } from './GameStart';
+
 interface Props {
   pace: 'relaxed' | 'challenge';
   setPace: (pace: 'relaxed' | 'challenge') => void;
   reduced: boolean;
+  /** What "Fast" does in this game. */
+  fast: string;
+  /** What the game counts at either pace. */
+  rule?: string;
 }
 
-export function GamePaceControl({ pace, setPace, reduced }: Props) {
-  return <fieldset className="mb-5 rounded-xl border border-cream-300 bg-white p-4 dark:border-brown-600 dark:bg-brown-900">
-    <legend className="px-1 font-bold text-brown-900 dark:text-cream-100">Pace</legend>
-    <div className="grid grid-cols-2 gap-3">
-      {(['relaxed', 'challenge'] as const).map(option => <button type="button" key={option} aria-pressed={pace === option} disabled={reduced && option === 'challenge'} onClick={() => setPace(option)} className={`min-h-12 rounded-xl border-2 px-3 font-semibold disabled:opacity-50 ${pace === option ? 'border-coral-700 bg-action text-white' : 'border-cream-300 text-brown-700 dark:border-brown-600 dark:text-cream-200'}`}>{option === 'relaxed' ? 'Relaxed' : 'Challenge'}</button>)}
-    </div>
-    <p className="mt-3 text-brown-700 dark:text-brown-100">Relaxed lets you take your time. Challenge adds time pressure.</p>
-    {reduced && <p className="mt-2 text-brown-700 dark:text-brown-100">Reduced motion is on. Relaxed keeps the game still.</p>}
-  </fieldset>;
+/** Take your time, or play against it. */
+export function GamePaceControl({ pace, setPace, reduced, fast, rule }: Props) {
+  return (
+    <>
+      <ul className="mt-2 grid grid-cols-2 gap-2" aria-label="How fast">
+        <li><Choice chosen={pace === 'relaxed'} onChoose={() => setPace('relaxed')} className="min-h-14">Relaxed <span className="text-sm font-normal">Take your time</span></Choice></li>
+        <li><Choice chosen={pace === 'challenge'} disabled={reduced} onChoose={() => setPace('challenge')} className="min-h-14">Fast <span className="text-sm font-normal">{fast}</span></Choice></li>
+      </ul>
+      {rule && <p className="mt-2 text-base text-muted">{rule}</p>}
+      {reduced && <p className="mt-2 text-base text-muted">Your device asks for less motion, so this game keeps still.</p>}
+    </>
+  );
 }

@@ -1,7 +1,7 @@
 import './games.css';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Trophy, type LucideIcon } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { LearnerPageHeader, LearnerPageShell } from '../LearnerPage';
 import { TTSDisclaimer } from '../TTSDisclaimer';
 import { getLearningGameReturn, readLearningGameContext } from '../../lib/lessonPractice';
@@ -66,37 +66,5 @@ export function GamePageHeader({ title, subtitle, icon, hasSpeech = false, trail
       below={below}
       trailing={trailingContent}
     />
-  );
-}
-
-interface GameProgressProps {
-  current: number;
-  total: number;
-  score: number;
-  streak?: number;
-}
-
-export function GameProgress({ current, total, score, streak = 0 }: GameProgressProps) {
-  const progress = total > 0 ? Math.min(100, Math.max(0, (current / total) * 100)) : 0;
-
-  return (
-    <section className="mb-6" aria-label={`Round ${current} of ${total}. Score ${score}.`}>
-      <div className="mb-2 flex items-center justify-between gap-3 text-sm">
-        <div className="flex items-center gap-2">
-          <span className="font-semibold text-brown-700 dark:text-cream-200">Round {current} of {total}</span>
-          {streak >= 2 && (
-            <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-bold text-orange-700 dark:bg-orange-950/50 dark:text-orange-300">
-              {streak} in a row
-            </span>
-          )}
-        </div>
-        <span className="flex items-center gap-1 font-bold text-brown-950 dark:text-cream-100">
-          <Trophy className="h-4 w-4 text-amber-500" aria-hidden="true" /> {score}
-        </span>
-      </div>
-      <div className="h-2 overflow-hidden rounded-full bg-cream-200 dark:bg-brown-700">
-        <div className="h-full rounded-full bg-action transition-transform" style={{ width: '100%', transformOrigin: 'left', transform: `scaleX(${(progress) / 100})` }} />
-      </div>
-    </section>
   );
 }

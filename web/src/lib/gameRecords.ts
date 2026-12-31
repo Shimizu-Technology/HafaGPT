@@ -31,7 +31,7 @@ export function roundInWords({ game_type, moves, pairs }: { game_type: string; m
   }
 }
 
-/** The games that ask for a level. The others save one that nobody chose. */
+/** The games that ask for a level. The others save one that nobody chose, and so does Trivia without a time limit. */
 const LEVELED = new Set(['memory_match', 'picture_pairs', 'falling_words', 'word_catch', 'cultural_trivia']);
 const LEVELS: Record<string, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
-export const roundLevel = ({ game_type, difficulty }: { game_type: string; difficulty?: string | null }): string => (LEVELED.has(game_type) && LEVELS[difficulty ?? '']) || '';
+export const roundLevel = ({ game_type, difficulty, mode }: { game_type: string; difficulty?: string | null; mode?: string | null }): string => (LEVELED.has(game_type) && !(game_type === 'cultural_trivia' && mode !== 'challenge') && LEVELS[difficulty ?? '']) || '';

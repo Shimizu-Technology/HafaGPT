@@ -86,6 +86,17 @@ describe('what the server keeps about a learner', () => {
     } finally { onlineManager.setOnline(true); }
   });
 
+  it('tells it also when the request of an earlier page is still waiting for the connection', async () => {
+    vi.stubGlobal('fetch', vi.fn());
+    onlineManager.setOnline(false);
+    try {
+      const wrapper = makeWrapper();
+      renderHook(() => useDeckProgress(), { wrapper });
+      const { result } = renderHook(() => useDeckRecord(), { wrapper });
+      await waitFor(() => expect(result.current).toMatchObject({ data: undefined, isError: true }));
+    } finally { onlineManager.setOnline(true); }
+  });
+
   it.each([{}, { decks: null }, { decks: [] }, null])('does not take %j for a learner who has no decks yet', async body => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => body });
     vi.stubGlobal('fetch', fetchMock);
