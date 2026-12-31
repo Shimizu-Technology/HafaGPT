@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getQuizCategory } from '../data/quizData';
-import { loadStandaloneQuiz, saveStandaloneQuiz, clearStandaloneQuiz, type StandaloneQuizResume } from './standaloneQuizResume';
+import { loadStandaloneQuiz, saveStandaloneQuiz, clearStandaloneQuiz, unfinishedQuizzes, type StandaloneQuizResume } from './standaloneQuizResume';
 const questions = getQuizCategory('greetings')!.questions;
 const saved: StandaloneQuizResume = { version: 1, questions, currentIndex: 1, results: [{ question: questions[0], userAnswer: questions[0].correctAnswer, isCorrect: true }], userAnswer: '', answerState: 'unanswered', attemptId: 'same-attempt', startedAt: Date.now(), updatedAt: Date.now() };
 beforeEach(() => localStorage.clear());
@@ -61,4 +61,17 @@ describe('retired verb quiz migration', () => {
     clock.mockRestore();
     expect(loadStandaloneQuiz('one', 'verbs', 10, allowed)).toEqual({ ...partial, updatedAt: savedAt });
   });
+});
+
+it('finds the quizzes one learner left, the latest first', () => {
+  saveStandaloneQuiz('user_one', 'greetings', 10, saved);
+  vi.spyOn(Date, 'now').mockReturnValueOnce(Date.now() + 5000);
+  saveStandaloneQuiz('user_one', 'dict-numbers', 5, saved);
+  saveStandaloneQuiz('user_two', 'family', 10, saved);
+  saveStandaloneQuiz('user_one', 'family', 10, saved); // Its questions belong to another quiz
+  localStorage.setItem('hafagpt_standalone_quiz_v1_user_one_colors_10', 'broken');
+  expect(unfinishedQuizzes('user_one').map(({ category, count, at, total }) => [category, count, at, total])).toEqual([
+    ['dict-numbers', 5, 2, questions.length], ['greetings', 10, 2, questions.length],
+  ]);
+  expect(unfinishedQuizzes('user')).toEqual([]);
 });

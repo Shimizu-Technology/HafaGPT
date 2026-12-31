@@ -1,6 +1,6 @@
 import { isRetiredQuizQuestion } from '../data/historicalQuizQuestions';
 import { TRUST_LABELS, type ContentTrust } from '../data/contentTrust';
-import type { AnswerVerdict, QuizQuestion } from '../data/quizData';
+import { getQuizCategory, type AnswerVerdict, type QuizQuestion } from '../data/quizData';
 import { browserStorage } from './browserStorage';
 import { createClientAttemptId } from './clientAttemptId';
 export interface QuizResumeResult { question: QuizQuestion; userAnswer: string; isCorrect: boolean; isClose?: boolean }
@@ -17,7 +17,11 @@ export interface StandaloneQuizResume {
 }
 /** A close answer is neither right nor wrong, so it is not one of the scored results. */
 export const verdictOf = (result: Pick<QuizResumeResult, 'isCorrect' | 'isClose'>): AnswerVerdict => result.isClose ? 'close' : result.isCorrect ? 'correct' : 'incorrect';
-const key = (owner: string, category: string, count: number) => `hafagpt_standalone_quiz_v1_${owner}_${category}_${count}`;
+const PREFIX = 'hafagpt_standalone_quiz_v1_';
+const key = (owner: string, category: string, count: number) => `${PREFIX}${owner}_${category}_${count}`;
+/** The questions a guided quiz has now. A dictionary quiz keeps its own, so nothing limits it. */
+export const askedNow = (category: string) => category.startsWith('dict-') ? undefined
+  : new Set(getQuizCategory(category)?.questions.map(question => question.id) ?? []);
 function validTrust(value: unknown) {
   if (value === undefined) return true;
   const trust = value as ContentTrust | null;
@@ -71,6 +75,18 @@ export function loadStandaloneQuiz(owner: string, category: string, count: numbe
 }
 export function saveStandaloneQuiz(owner: string, category: string, count: number, saved: StandaloneQuizResume) {
   return browserStorage.set(key(owner, category, count), JSON.stringify({ ...saved, updatedAt: Date.now() }));
+}
+/** The quizzes this learner left before the end on this browser, the latest first. `at` counts from 1. */
+export function unfinishedQuizzes(owner: string): { category: string; count: number; at: number; total: number; leftAt: number }[] {
+  let keys: string[] = [];
+  try { keys = Object.keys(window.localStorage); } catch { /* No storage, so nothing was kept. */ }
+  return keys.flatMap(name => {
+    const place = name.startsWith(`${PREFIX}${owner}_`) && /^(.+)_(\d+)$/.exec(name.slice(PREFIX.length + owner.length + 1));
+    if (!place) return [];
+    const [, category, count] = place;
+    const saved = loadStandaloneQuiz(owner, category, Number(count), askedNow(category));
+    return saved ? [{ category, count: Number(count), at: saved.currentIndex + 1, total: saved.questions.length, leftAt: saved.updatedAt }] : [];
+  }).sort((one, other) => other.leftAt - one.leftAt);
 }
 /** Only this attempt: another tab may have saved a newer quiz in the same place. */
 export function clearStandaloneQuiz(owner: string, category: string, count: number, attemptId: string) {

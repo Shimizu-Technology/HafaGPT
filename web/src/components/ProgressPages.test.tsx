@@ -309,9 +309,9 @@ describe('progress pages', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText('Keep practicing')).toBeInTheDocument();
-    expect(screen.getByLabelText('Correct')).toBeInTheDocument();
-    expect(screen.getByLabelText('Incorrect')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '1 out of 2 correct' })).toBeInTheDocument();
+    // The missed one comes first, and each says how it went in words too.
+    expect(screen.getAllByRole('listitem').map(item => item.querySelector('.sr-only')?.textContent)).toEqual(['Wrong', 'Right']);
     expect(screen.getByText('It is a common Chamorro greeting.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Try again' })).toHaveAttribute('href', '/quiz/greetings');
     expect(screen.getByRole('link', { name: 'Choose another quiz' })).toHaveAttribute('href', '/quiz');

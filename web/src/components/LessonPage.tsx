@@ -246,7 +246,7 @@ function LessonPageSession() {
   };
 
   return (
-    <LearnerPageShell className="!pb-0">
+    <LearnerPageShell className={`!pb-0 ${currentStep === 'quiz' ? 'flex min-h-[100svh] flex-col' : ''}`}>
       {!resumeStorageAvailable && <p role="status" className="mx-auto max-w-3xl px-4 py-3 text-base">{ownerId ? 'Browser storage is unavailable. Keep this page open until your lesson saves; reload cannot restore this attempt.' : 'Browser storage is unavailable. If you reload, this lesson starts again.'}</p>}
       <LearnerPageHeader
         title={topic.title}
@@ -257,7 +257,7 @@ function LessonPageSession() {
         below={<LearnerProgress value={progress} label="Lesson progress" />}
       />
 
-      <main className="learner-reading mx-auto flex min-h-[calc(100svh-6.5rem)] max-w-3xl flex-col px-4 pt-5 sm:min-h-0 short:!pt-1">
+      <main className={`learner-reading mx-auto flex max-w-3xl flex-col px-4 pt-5 short:!pt-1 ${currentStep === 'quiz' ? 'w-full flex-1' : 'min-h-[calc(100svh-6.5rem)] sm:min-h-0'}`}>
         <h2 ref={stepHeadingRef} tabIndex={-1} className={currentStep === 'intro' ? 'text-3xl font-extrabold tracking-tight focus:outline-none' : 'sr-only'}>{currentStep === 'intro' ? 'You’ll learn to say' : currentStep === 'flashcards' ? 'Practice cards' : currentStep === 'quiz' ? 'Lesson quiz' : 'Lesson results'}</h2>
         {lessonExposureSaveFailed && pendingLessonExposure && (
           <div

@@ -35,30 +35,30 @@ describe('PR5 lesson accessibility regressions', () => {
     const no = within(group).getByRole('button', { name: 'Goodbye' });
     await user.click(no); expect(no).toHaveAttribute('aria-pressed', 'true');
     await user.click(yes); expect(yes).toHaveAttribute('aria-pressed', 'true'); expect(no).toHaveAttribute('aria-pressed', 'false');
-    await user.click(screen.getByRole('button', { name: 'Check Answer' }));
+    await user.click(screen.getByRole('button', { name: 'Check answer' }));
     expect(screen.getAllByRole('status').filter(e => e.textContent === 'Correct.')).toHaveLength(1);
   });
-  it('does not autoplay, and independently plays the prompt, options, hint and feedback', async () => {
+  it('does not autoplay, and independently plays the prompt, hint and feedback', async () => {
     const user = userEvent.setup(); quiz(); expect(mocks.speak).not.toHaveBeenCalled();
-    for (const text of ['Choose a greeting', 'Hello', 'Goodbye']) {
-      await user.click(screen.getByRole('button', { name: `Hear it: ${text}` }));
-      expect(mocks.speak).toHaveBeenLastCalledWith(text);
-    }
+    await user.click(screen.getByRole('button', { name: 'Hear it: Choose a greeting' }));
+    expect(mocks.speak).toHaveBeenLastCalledWith('Choose a greeting');
+    // The voice is for Chamorro. An English answer has no button.
+    expect(screen.queryByRole('button', { name: 'Hear it: Hello' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Show hint' }));
     await user.click(screen.getByRole('button', { name: 'Hear it: The first word' }));
     expect(mocks.speak).toHaveBeenLastCalledWith('The first word');
     await user.click(screen.getByRole('button', { name: 'Hello' }));
-    await user.click(screen.getByRole('button', { name: 'Check Answer' }));
+    await user.click(screen.getByRole('button', { name: 'Check answer' }));
     await user.click(screen.getByRole('button', { name: 'Hear it: Hello greets someone.' }));
     expect(mocks.speak).toHaveBeenLastCalledWith('Hello greets someone.');
   });
   it('focuses the next question and associates typed answers with instructions', async () => {
     const user = userEvent.setup(); quiz();
     await user.click(screen.getByRole('button', { name: 'Hello' }));
-    await user.click(screen.getByRole('button', { name: 'Check Answer' }));
+    await user.click(screen.getByRole('button', { name: 'Check answer' }));
     // The second half of a double tap lands on Next, and must not skip the answer. A key goes on at once.
-    await user.click(screen.getByRole('button', { name: 'Next Question' }));
-    expect(screen.getByRole('button', { name: 'Next Question' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Next question' }));
+    expect(screen.getByRole('button', { name: 'Next question' })).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(screen.getByRole('heading', { name: 'Type a greeting' })).toHaveFocus();
     const input = screen.getByRole('textbox', { name: 'Type a greeting' });

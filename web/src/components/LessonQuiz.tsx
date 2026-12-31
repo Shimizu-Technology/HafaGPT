@@ -1,19 +1,16 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { ArrowRight, Check, Lightbulb, X } from 'lucide-react';
 import { useUser } from '@clerk/clerk-react';
 import { LearningTopic } from '../data/learningPath';
-import { QUIZ_CATEGORIES, judgeAnswer, type AnswerVerdict, type QuizQuestion } from '../data/quizData';
+import { QUIZ_CATEGORIES, judgeAnswer, type QuizQuestion } from '../data/quizData';
 import { HISTORICAL_QUIZ_QUESTIONS, isRetiredQuizQuestion, getHistoricalQuestionConceptId } from '../data/historicalQuizQuestions';
 import { getQuestionConceptId } from '../data/conceptEvidence';
 import { verdictOf } from '../lib/standaloneQuizResume';
 import { browserStorage, tabStorage } from '../lib/browserStorage';
 import { createClientAttemptId } from '../lib/clientAttemptId';
-import { usePlaceholder } from '../hooks/usePlaceholder';
 import { Button } from './Button';
 import { LessonDock } from './LessonDock';
 import { LearnerProgress } from './LearnerProgress';
-import { PronunciationButton } from './PronunciationButton';
-import { TTSDisclaimer } from './TTSDisclaimer';
+import { QuestionPanel } from './study/QuestionPanel';
 import { useSaveQuizResult } from '../hooks/useQuizQuery';
 
 interface LessonQuizProps {
@@ -27,12 +24,6 @@ const STORAGE_KEY_PREFIX = 'hafagpt_quiz_';
 /** A close answer is neither right nor wrong, so it stays out of the score. */
 interface LessonAnswer { userAnswer: string; isCorrect: boolean; isClose?: boolean }
 
-const TYPED_ANSWER_CLASS: Record<AnswerVerdict, string> = {
-  correct: '!border-emerald-500 border-emerald-500 !bg-emerald-50 dark:!bg-emerald-950',
-  close: '!border-amber-500 border-amber-500 !bg-amber-50 dark:!bg-amber-950',
-  incorrect: '!border-red-500 border-red-500 !bg-red-50 dark:!bg-red-950',
-};
-
 interface SavedQuizState {
   topicId: string;
   attemptId?: string;
@@ -45,8 +36,6 @@ interface SavedQuizState {
 }
 
 const GUEST = 'anonymous';
-/** Next takes Check's place, so the second half of a double tap would skip the answer. A key press has no `detail` and is never held back. */
-const isSecondTap = (detail: number, checkedAt: number) => detail > 0 && performance.now() - checkedAt < 500;
 const storeFor = (ownerId: string) => ownerId === GUEST ? tabStorage : browserStorage;
 
 function getStorageKey(topicId: string, ownerId: string) {
@@ -185,11 +174,6 @@ function LessonQuizSession({
   ownerId,
 }: LessonQuizSessionProps) {
   const saveQuizResult = useSaveQuizResult();
-  const questionRef = useRef<HTMLHeadingElement>(null);
-  const answerField = usePlaceholder('Type your answer...', 'Type here');
-  const nextRef = useRef<HTMLButtonElement>(null);
-  const justChecked = useRef(false);
-  const checkedAt = useRef(-Infinity);
   const active = useRef(true);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   // Try to restore saved state first
@@ -267,28 +251,13 @@ function LessonQuizSession({
   );
   const [isAnswered, setIsAnswered] = useState(Boolean(restoredCurrentAnswer));
   const [correctCount, setCorrectCount] = useState(savedState?.correctCount ?? 0);
-  const [showHint, setShowHint] = useState(false);
   const [answeredQuestions, setAnsweredQuestions] = useState<Record<string, LessonAnswer>>(
     savedState?.answeredQuestions ?? {}
   );
-  const [showResumePrompt, setShowResumePrompt] = useState(
-    savedState !== null && savedState.currentIndex > 0
-  );
+  const askedToResume = savedState !== null && savedState.currentIndex > 0;
+  const [showResumePrompt, setShowResumePrompt] = useState(askedToResume);
   const [isSavingResult, setIsSavingResult] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-
-  const previousQuestion = useRef({ index: currentIndex, prompt: showResumePrompt });
-  useEffect(() => {
-    const changed = previousQuestion.current.index !== currentIndex || previousQuestion.current.prompt !== showResumePrompt;
-    previousQuestion.current = { index: currentIndex, prompt: showResumePrompt };
-    if (changed && !showResumePrompt) questionRef.current?.focus();
-  }, [currentIndex, showResumePrompt]);
-
-  // The field and "I don't know" both go once a question is answered. Focus goes to the next step instead of being lost.
-  useEffect(() => {
-    if (isAnswered && justChecked.current) nextRef.current?.focus();
-    justChecked.current = false;
-  }, [isAnswered]);
 
   // Save state whenever it changes
   const persistState = useCallback(() => {
@@ -332,9 +301,9 @@ function LessonQuizSession({
   const progress = ((currentIndex + 1) / allQuestions.length) * 100;
   const isLastQuestion = currentIndex === allQuestions.length - 1;
 
+  const isChoice = currentQuestion?.type === 'multiple_choice';
   const recordedAnswer = isAnswered && currentQuestion ? answeredQuestions[currentQuestion.id] : undefined;
   const verdict = recordedAnswer ? verdictOf(recordedAnswer) : null;
-  const isCorrect = verdict === 'correct';
 
   const handleStartFresh = () => {
     clearQuizState(topic.id, ownerId);
@@ -354,7 +323,7 @@ function LessonQuizSession({
   if (showResumePrompt && savedState) {
     return (
       <>
-        <h3 id="lesson-quiz-question" ref={questionRef} tabIndex={-1} className="pt-4 text-3xl font-extrabold tracking-tight focus:outline-none">Continue Quiz?</h3>
+        <h3 className="pt-4 text-3xl font-extrabold tracking-tight">Continue Quiz?</h3>
         <p className="mt-2 text-lg">
           You were on question {savedState.currentIndex + 1} of {allQuestions.length} with {savedState.correctCount} correct answer{savedState.correctCount !== 1 ? 's' : ''}.
         </p>
@@ -375,6 +344,7 @@ function LessonQuizSession({
       ? selectedAnswer ?? ''
       : skip ? '' : typedAnswer.trim();
     const result = judgeAnswer(currentQuestion, userAnswer);
+    if (skip) setTypedAnswer('');
 
     if (result === 'correct') {
       setCorrectCount(prev => prev + 1);
@@ -383,8 +353,6 @@ function LessonQuizSession({
       ...prev,
       [currentQuestion.id]: { userAnswer, isCorrect: result === 'correct', ...(result === 'close' ? { isClose: true } : {}) },
     }));
-    justChecked.current = true;
-    checkedAt.current = performance.now();
     setIsAnswered(true);
   };
 
@@ -454,11 +422,9 @@ function LessonQuizSession({
       setSelectedAnswer(null);
       setTypedAnswer('');
       setIsAnswered(false);
-      setShowHint(false);
     }
   };
 
-  const isChoice = currentQuestion.type === 'multiple_choice';
   return (
     <>
       <div className="mb-2 flex min-h-8 flex-wrap items-center justify-between gap-x-4 text-base text-muted">
@@ -466,113 +432,15 @@ function LessonQuizSession({
         <span>{correctCount} correct</span>
       </div>
       <LearnerProgress value={progress} label="Quiz progress" />
-      <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{!verdict ? '' : isCorrect ? 'Correct.' : verdict === 'close' ? `Close, so this one isn't scored. The answer here is ${currentQuestion.correctAnswer}` : `Incorrect. Correct answer: ${currentQuestion.correctAnswer}`}</p>
-
-      <div className="mt-5 flex items-start justify-between gap-2 bigtext:flex-wrap">
-        <h3 id="lesson-quiz-question" ref={questionRef} tabIndex={-1} className="min-w-0 text-balance break-words text-2xl bigtext:basis-full font-bold leading-snug tracking-tight focus:outline-none sm:text-3xl">{currentQuestion.question}</h3>
-        <PronunciationButton key={currentQuestion.id} text={currentQuestion.question} label="Hear it" />
-      </div>
-      <p id="lesson-quiz-instructions" className="mb-4 mt-1 text-base text-muted">{isChoice ? 'Choose one answer, then check it.' : 'Type your answer. Marks like å are nice to have, not needed.'}</p>
-
-      {isChoice ? (
-        <div role="group" aria-labelledby="lesson-quiz-question" aria-describedby="lesson-quiz-instructions" className="space-y-3">
-          {currentQuestion.options?.map((option, idx) => {
-            const isSelected = selectedAnswer === option;
-            const isRight = isAnswered && option === currentQuestion.correctAnswer;
-            const isWrong = isAnswered && isSelected && !isRight;
-            const look = isRight ? 'border-emerald-600 bg-emerald-50 dark:border-emerald-400 dark:bg-emerald-950'
-              : isWrong ? 'border-red-600 bg-red-50 dark:border-red-400 dark:bg-red-950'
-              : isSelected ? 'border-coral-600 bg-coral-100'
-              : 'border-brown-300 bg-surface dark:border-brown-500';
-            return (
-              // One row: the answer, and its sound beside it, inside the same frame.
-              <div key={idx} className={`flex items-stretch rounded-2xl border-2 transition-colors bigtext:flex-col ${look}`}>
-                <button
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => !isAnswered && setSelectedAnswer(option)}
-                  disabled={isAnswered}
-                  className="selectable flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-l-2xl px-4 py-2 text-left text-lg font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-role disabled:cursor-default"
-                >
-                  <span className="min-w-0 break-words">{option}</span>
-                  <span className="flex h-6 w-6 flex-none items-center justify-center" aria-hidden="true">
-                    {isRight && <Check className="h-6 w-6 text-emerald-700 dark:text-emerald-300" strokeWidth={3} />}
-                    {isWrong && <X className="h-6 w-6 text-red-700 dark:text-red-300" strokeWidth={3} />}
-                  </span>
-                </button>
-                <div className="flex flex-none items-center pr-1"><PronunciationButton key={`${currentQuestion.id}:${idx}`} text={option} label="Hear it" /></div>
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <div>
-          <input
-            type="text"
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            aria-labelledby="lesson-quiz-question"
-            aria-describedby="lesson-quiz-instructions"
-            value={typedAnswer}
-            onChange={(e) => setTypedAnswer(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key !== 'Enter') return;
-              // Without this the same press would also land on Next Question, which takes the focus.
-              e.preventDefault();
-              if (!isAnswered && typedAnswer.trim()) checkAnswer();
-            }}
-            disabled={isAnswered}
-            {...answerField}
-            className={`field min-h-14 border-2 text-lg font-semibold ${verdict ? TYPED_ANSWER_CLASS[verdict] : ''}`}
-          />
-          {/* The same height before and after the answer, so nothing below it moves. */}
-          <div className="flex min-h-14 items-center">
-            {!isAnswered && (
-              <button type="button" onClick={() => { setTypedAnswer(''); checkAnswer(true); }} className="min-h-11 text-left text-base font-semibold text-coral-700 underline underline-offset-4">
-                I don't know — show me the answer
-              </button>
-            )}
-            {verdict === 'close' && <p className="text-base">Close, so this one isn't scored. The answer here is <strong>{currentQuestion.correctAnswer}</strong>.</p>}
-            {verdict === 'incorrect' && <p className="text-base">Correct answer: <strong>{currentQuestion.correctAnswer}</strong></p>}
-          </div>
-        </div>
-      )}
-
-      <div className="mt-4 min-h-24">
-        {currentQuestion.hint && !isAnswered && (
-          <>
-            <button type="button" onClick={() => setShowHint(!showHint)} aria-label={showHint ? 'Hide hint' : 'Show hint'} aria-expanded={showHint} aria-controls="lesson-quiz-hint" className="inline-flex min-h-11 items-center gap-2 text-base font-semibold text-coral-700">
-              <Lightbulb className="h-5 w-5" aria-hidden="true" /> {showHint ? 'Hide hint' : 'Hint'}
-            </button>
-            {showHint && (
-              <div id="lesson-quiz-hint" className="flex items-center justify-between gap-2 bigtext:flex-wrap text-base">
-                <p>{currentQuestion.hint}</p>
-                <PronunciationButton text={currentQuestion.hint} label="Hear it" />
-              </div>
-            )}
-          </>
-        )}
-        {isAnswered && currentQuestion.explanation && (
-          <div className="flex items-center justify-between gap-2 bigtext:flex-wrap rounded-2xl bg-surface-subtle py-3 pl-4 pr-1 text-base">
-            <p>{currentQuestion.explanation}</p>
-            <PronunciationButton text={currentQuestion.explanation} label="Hear it" />
-          </div>
-        )}
-      </div>
-      <TTSDisclaimer variant="inline" className="mt-4" />
-
-      <LessonDock>
-        {saveError && <p role="alert" className="mb-3 text-base font-semibold text-danger">{saveError}</p>}
-        {!isAnswered ? (
-          <Button size="large" onClick={() => checkAnswer()} disabled={isChoice ? !selectedAnswer : !typedAnswer.trim()} className="min-h-[3.25rem] w-full text-[1.0625rem]">Check Answer</Button>
-        ) : (
-          <Button ref={nextRef} size="large" onClick={event => { if (!isSecondTap(event.detail, checkedAt.current)) void handleNext(); }} disabled={isSavingResult} className="min-h-[3.25rem] w-full text-[1.0625rem]">
-            {isSavingResult ? 'Saving Result…' : saveError ? 'Retry Saving Result' : isLastQuestion ? 'See Results' : 'Next Question'}
-            <ArrowRight className="h-5 w-5" aria-hidden="true" />
-          </Button>
-        )}
-      </LessonDock>
+      <QuestionPanel
+        id="lesson-quiz" question={currentQuestion} focusFirst={askedToResume}
+        answer={isChoice ? selectedAnswer ?? '' : typedAnswer} verdict={verdict}
+        onAnswer={isChoice ? setSelectedAnswer : setTypedAnswer} onCheck={checkAnswer}
+        next={{
+          label: isSavingResult ? 'Saving result…' : saveError ? 'Retry saving result' : isLastQuestion ? 'See results' : 'Next question',
+          go: () => void handleNext(), busy: isSavingResult, error: saveError,
+        }}
+      />
     </>
   );
 }

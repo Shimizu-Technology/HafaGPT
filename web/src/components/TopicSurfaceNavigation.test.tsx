@@ -18,6 +18,7 @@ import {
   getCuratedDeckConceptIds,
   getQuestionConceptId,
 } from '../data/conceptEvidence';
+import { questionParts } from '../lib/quizWords';
 import { getQuizCategory } from '../data/quizData';
 import { withConceptReview } from '../lib/conceptReview';
 import { createCardIdentity } from '../lib/cardIdentity';
@@ -171,26 +172,28 @@ const topicQuery = 'topic=greetings&return_to=%2Flearning%2Fgreetings';
 const learningQuery = `topic=greetings&category=greetings&source=topic&return_to=%2Flearning%2Fgreetings`;
 const todayQuery = 'topic=greetings&category=greetings&source=today&return_to=%2F';
 
+const check = () => fireEvent.click(screen.getByRole('button', { name: 'Check answer' }));
+/** The question on the page. The Chamorro it quotes stands out by its type, without the quotes. */
+const spoken = (question: string) => questionParts(question).map(part => part.text).join('');
+const isAsked = (question: string) => Boolean(screen.queryByRole('heading', { name: spoken(question) }));
+
 function completeCuratedGreetingQuiz() {
   const quiz = getQuizCategory('greetings')!;
   for (let questionNumber = 0; questionNumber < quiz.questions.length; questionNumber += 1) {
-    const question = quiz.questions.find((candidate) =>
-      screen.queryByText(candidate.question),
-    );
+    const question = quiz.questions.find((candidate) => isAsked(candidate.question));
     expect(question).toBeDefined();
     if (question?.type === 'multiple_choice') {
-      const answerText = screen.getByText(question.correctAnswer);
-      fireEvent.click(answerText.closest('button')!);
+      fireEvent.click(screen.getByText(question.correctAnswer).closest('button')!);
     } else {
       fireEvent.change(screen.getByPlaceholderText('Type your answer...'), {
         target: { value: question?.correctAnswer },
       });
-      fireEvent.click(screen.getByRole('button', { name: 'Submit Answer' }));
     }
+    check();
     fireEvent.click(screen.getByRole('button', {
       name: questionNumber === quiz.questions.length - 1
-        ? 'See Results'
-        : 'Next Question',
+        ? 'See results'
+        : 'Next question',
     }));
   }
 }
@@ -498,15 +501,16 @@ describe('topic surface navigation', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const questions = getQuizCategory('greetings')!.questions;
     const first = renderSurface(<QuizViewer />, '/quiz/:categoryId', '/quiz/greetings');
-    await screen.findByText(questions[0].question);
+    await screen.findByRole('heading', { name: spoken(questions[0].question) });
     fireEvent.click(screen.getByText(questions[0].correctAnswer).closest('button')!);
-    fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
-    const resumedQuestion = questions.find(question => screen.queryByText(question.question))!;
+    check();
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+    const resumedQuestion = questions.find(question => isAsked(question.question))!;
     expect(resumedQuestion).toBeDefined();
     first.unmount();
     vi.mocked(Math.random).mockReturnValue(0.01);
     renderSurface(<QuizViewer />, '/quiz/:categoryId', '/quiz/greetings');
-    expect(await screen.findByText(resumedQuestion.question)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: spoken(resumedQuestion.question) })).toBeInTheDocument();
     expect(screen.getByText('Resumed your quiz on this browser.')).toBeInTheDocument();
     expect(mocks.tryUse).toHaveBeenCalledOnce();
   });
@@ -521,9 +525,10 @@ describe('topic surface navigation', () => {
     try {
       const first = renderSurface(<QuizViewer />, '/quiz/:categoryId', '/quiz/dict-numbers');
       fireEvent.click((await screen.findByText('One')).closest('button')!);
-      fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+      check();
+      fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
       fireEvent.change(screen.getByRole('textbox'), { target: { value: 'dos' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Submit Answer' }));
+      check();
       const close = /Close, so this one isn't scored\. The answer here is/;
       // On the page and in the spoken status.
       expect(screen.getAllByText(close)).toHaveLength(2);
@@ -531,10 +536,10 @@ describe('topic surface navigation', () => {
 
       renderSurface(<QuizViewer />, '/quiz/:categoryId', '/quiz/dict-numbers');
       expect(await screen.findAllByText(close)).toHaveLength(2);
-      fireEvent.click(screen.getByRole('button', { name: 'See Results' }));
+      fireEvent.click(screen.getByRole('button', { name: 'See results' }));
       expect(await screen.findByText('1 out of 1 correct')).toBeInTheDocument();
       expect(screen.getByText('1 close answer is not scored.')).toBeInTheDocument();
-      expect(screen.getByText('Your answer: dos (close, not scored)')).toBeInTheDocument();
+      expect(screen.getByText((_, element) => element?.tagName === 'P' && element.textContent === 'You said: dos (close, not scored)')).toBeInTheDocument();
       await waitFor(() => expect(mocks.saveQuizResult).toHaveBeenCalledOnce());
       const saved = mocks.saveQuizResult.mock.calls[0][0];
       expect(saved).toMatchObject({ score: 1, total: 1 });
@@ -553,8 +558,8 @@ describe('topic surface navigation', () => {
     try {
       renderSurface(<QuizViewer />, '/quiz/:categoryId', '/quiz/dict-numbers');
       fireEvent.change(await screen.findByRole('textbox'), { target: { value: 'doss' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Submit Answer' }));
-      fireEvent.click(screen.getByRole('button', { name: 'See Results' }));
+      check();
+      fireEvent.click(screen.getByRole('button', { name: 'See results' }));
       expect(await screen.findByText('No score this time')).toBeInTheDocument();
       expect(mocks.saveQuizResult).not.toHaveBeenCalled();
     } finally {
@@ -567,14 +572,14 @@ describe('topic surface navigation', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     mocks.saveQuizResult.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({});
     const first = renderSurface(<QuizViewer />, '/quiz/:categoryId', '/quiz/greetings');
-    await screen.findByText(getQuizCategory('greetings')!.questions[0].question);
+    await screen.findByRole('heading', { name: spoken(getQuizCategory('greetings')!.questions[0].question) });
     completeCuratedGreetingQuiz();
     await waitFor(() => expect(mocks.saveQuizResult).toHaveBeenCalledOnce());
     const attempt = mocks.saveQuizResult.mock.calls[0][0].client_attempt_id;
     await screen.findByRole('button', { name: 'Retry saving quiz result' });
     first.unmount();
     renderSurface(<QuizViewer />, '/quiz/:categoryId', '/quiz/greetings');
-    fireEvent.click(await screen.findByRole('button', { name: 'See Results' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'See results' }));
     await waitFor(() => expect(mocks.saveQuizResult).toHaveBeenCalledTimes(2));
     expect(mocks.saveQuizResult.mock.calls[1][0].client_attempt_id).toBe(attempt);
     expect(mocks.tryUse).toHaveBeenCalledOnce();
@@ -583,7 +588,7 @@ describe('topic surface navigation', () => {
   it('returns a Today quiz to Today and saves its launch relationship', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     renderSurface(<QuizViewer />, '/quiz/:categoryId', `/quiz/greetings?${todayQuery}`);
-    await screen.findByText(getQuizCategory('greetings')!.questions[0].question);
+    await screen.findByRole('heading', { name: spoken(getQuizCategory('greetings')!.questions[0].question) });
 
     completeCuratedGreetingQuiz();
     await waitFor(() => expect(mocks.saveQuizResult).toHaveBeenCalledOnce());
@@ -605,7 +610,7 @@ describe('topic surface navigation', () => {
       '/quiz/:categoryId',
       `/quiz/greetings?${topicQuery}`,
     );
-    await screen.findByText(getQuizCategory('greetings')!.questions[0].question);
+    await screen.findByRole('heading', { name: spoken(getQuizCategory('greetings')!.questions[0].question) });
 
     completeCuratedGreetingQuiz();
     await waitFor(() => expect(mocks.saveQuizResult).toHaveBeenCalledOnce());
@@ -623,9 +628,9 @@ describe('topic surface navigation', () => {
     expect(first.client_attempt_id).toMatch(/^[0-9a-f-]{36}$/i);
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Try Again' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.queryByText('Quiz complete')).not.toBeInTheDocument());
     completeCuratedGreetingQuiz();
 
@@ -635,7 +640,7 @@ describe('topic surface navigation', () => {
         .not.toBe(first.client_attempt_id);
     });
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Try Again' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
     });
   });
 
@@ -651,19 +656,24 @@ describe('topic surface navigation', () => {
       `/quiz/greetings?${topicQuery}`,
       true,
     );
-    await screen.findByText(getQuizCategory('greetings')!.questions[0].question);
+    await screen.findByRole('heading', { name: spoken(getQuizCategory('greetings')!.questions[0].question) });
 
     completeCuratedGreetingQuiz();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Quiz result has not saved yet.',
     );
+    const kept = () => Object.entries(window.localStorage).find(([name]) => name.startsWith('hafagpt_standalone_quiz_v1_'))?.[1];
+    expect(JSON.parse(kept()!)).toMatchObject({ attemptId: mocks.saveQuizResult.mock.calls[0][0].client_attempt_id }); // It survives a reload
+    expect(screen.queryByText('Your result is saved.')).not.toBeInTheDocument();
     const firstPayload = mocks.saveQuizResult.mock.calls[0][0];
-    expect(screen.getByRole('button', { name: 'Try Again' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Other Quizzes' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Try Dictionary Mode' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Other quizzes' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'New questions from the dictionary' })).toBeDisabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Greetings & Basics' }));
+    const [headerBack, nextStep] = screen.getAllByRole('button', { name: 'Back to Greetings & Basics' });
+    expect(nextStep).toBeDisabled();
+    fireEvent.click(headerBack);
     expect(screen.getByTestId('current-location')).toHaveTextContent(
       `/quiz/greetings?${topicQuery}`,
     );
@@ -684,14 +694,25 @@ describe('topic surface navigation', () => {
     expect(screen.getByRole('button', { name: 'Retry saving quiz result' }))
       .toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Retry saving quiz result' }));
+    const retry = screen.getByRole('button', { name: 'Retry saving quiz result' });
+    retry.focus();
+    const store = vi.spyOn(Storage.prototype, 'setItem');
+    act(() => { retry.click(); retry.click(); });
+    expect(retry).toHaveFocus();
+    expect(retry).toHaveTextContent('Saving…');
 
     await waitFor(() => expect(mocks.saveQuizResult).toHaveBeenCalledTimes(2));
     expect(mocks.saveQuizResult.mock.calls[1][0]).toEqual(firstPayload);
     await waitFor(() => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Try Again' })).toBeEnabled();
+      expect(screen.getByText('Your result is saved.')).toHaveAttribute('role', 'status');
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
     });
+    expect(mocks.saveQuizResult).toHaveBeenCalledTimes(2); // One for two quick taps
+    expect(screen.getByText('Your result is saved.')).toHaveFocus();
+    // Nothing puts the finished quiz back, or it would come up under "Continue"
+    expect(store.mock.calls.filter(([name]) => name.startsWith('hafagpt_standalone_quiz_v1_'))).toEqual([]);
+    expect(kept()).toBeUndefined();
   });
 
   it('returns a related story to its workspace', () => {
@@ -793,6 +814,7 @@ describe('topic surface navigation', () => {
       '/quiz/dict-greetings',
     );
     fireEvent.click((await screen.findByText('One')).closest('button')!);
+    check();
 
     expect(screen.getByRole('link', { name: 'Open dictionary entry' }))
       .toHaveAttribute(
@@ -820,8 +842,9 @@ describe('topic surface navigation', () => {
       ] } as unknown as typeof dictionaryQuiz;
       const quiz = renderSurface(<QuizViewer />, '/quiz/:categoryId', '/quiz/dict-numbers');
       fireEvent.click((await screen.findByText('One')).closest('button')!);
+      check();
       expect(credit()).toHaveTextContent('From the Revised dictionary');
-      fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
       expect(credit()).toHaveTextContent('From Chamoru.info');
       quiz.unmount();
 
@@ -862,6 +885,7 @@ describe('topic surface navigation', () => {
       '/quiz/dict-greetings',
     );
     fireEvent.click((await screen.findByText('One')).closest('button')!);
+    check();
 
     const confirm = vi.spyOn(window, 'confirm');
     confirm.mockReturnValueOnce(false).mockReturnValueOnce(true);
@@ -875,6 +899,7 @@ describe('topic surface navigation', () => {
       '/words/revised-word-v1-quiz?return_to=%2Fquiz%2Fdict-greetings',
     );
     expect(confirm).toHaveBeenCalledTimes(2);
+    expect(confirm).toHaveBeenLastCalledWith('Leave this quiz? Your answers stay on this browser, so you can go on later.');
   });
 
   it('keeps a validated topic return when quiz startup fails', async () => {
