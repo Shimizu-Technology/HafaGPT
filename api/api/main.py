@@ -5819,10 +5819,11 @@ def member_facts(users: list) -> dict[str, dict[str, Any]]:
                 is_banned=row.banned and user.id not in owners, is_owner=user.id in owners,
                 plan_name=None, subscription_status=None)
         else:
+            standing = paid_plans.recorded_standing(record)
             facts[user.id] = dict(
-                is_premium=bool(record.get('is_premium')),
+                is_premium=standing.premium,
                 is_whitelisted=bool(record.get('whitelisted') or record.get('is_whitelisted')),
-                given_premium=paid_plans.recorded_standing(record).why == 'given', role=record.get('role'),
+                given_premium=standing.why == 'given', role=record.get('role'),
                 is_banned=user.id not in owners and (row.banned if our_bans else bool(record.get('is_banned'))),
                 is_owner=user.id in owners,
                 plan_name=record.get('plan_name'), subscription_status=record.get('subscription_status'))

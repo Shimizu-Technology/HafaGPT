@@ -233,6 +233,8 @@ def me(web):
     return {key: value for key, value in answer.items() if value is not None or key == 'premium'}
 
 
+# A free plan that was written down as Premium.
+FREE_RECORD = {'is_premium': True, 'subscription_status': 'active', 'plan_name': 'Free'}
 PLAIN = dict(admin=False, owner=False, banned=False, premium=False)
 
 
@@ -243,11 +245,25 @@ PLAIN = dict(admin=False, owner=False, banned=False, premium=False)
     ({'is_premium': True, 'updated_by': 'x'}, {'premium': True, 'premium_from': 'given'}),
     ({'is_premium': True, 'subscription_status': 'active', 'plan_name': 'Premium'},
         {'premium': True, 'premium_from': 'plan', 'plan_name': 'Premium'}),
+    (FREE_RECORD, {}),
+    (FREE_RECORD | {'role': 'admin'}, {'admin': True}),
 ])
 def test_me_says_what_clerk_says_until_the_switch(web, table, record, said):
     table.rows = {ME: Member(is_admin=True, given_premium=True)}  # Doesn't decide yet
     web.clerk(plan(), record=record)
     assert me(web) == PLAIN | said
+
+
+@pytest.mark.parametrize('change,why', [
+    ({'updated_by': 'x'}, 'given'), ({'premium_source': 'admin'}, 'given'), ({'premium_source': 'billing'}, 'plan'),
+    ({'premium_source': 'someone'}, 'plan'), ({'subscription_status': None}, 'given'),
+    ({'is_whitelisted': True}, 'friends_family'), ({'whitelisted': True}, 'friends_family'),
+    ({'plan_name': 'Premium'}, 'plan'), ({'plan_name': 'free'}, 'plan'), ({'plan_name': 'Free trial'}, 'plan'), ({'plan_name': None}, 'plan'),
+])
+def test_only_a_free_plan_nobody_else_touched_is_left_out(change, why):
+    assert paid_plans.recorded_standing(FREE_RECORD) == paid_plans.Standing(False)
+    kept = paid_plans.recorded_standing(FREE_RECORD | change)
+    assert (kept.premium, kept.why) == (True, why)
 
 
 @pytest.mark.parametrize('row,items,said', [
