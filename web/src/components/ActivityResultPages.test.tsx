@@ -100,6 +100,18 @@ describe('activity result pages', () => {
     expect(mocks.useGameHistory).toHaveBeenLastCalledWith(1, 20, 'memory_match');
   });
 
+  it('lists games in the order the server sends them, newest first', () => {
+    const { data, ...rest } = mocks.useGameHistory();
+    const titles = ['Food', 'Animals', 'Colors'];
+    mocks.useGameHistory.mockReturnValue({
+      ...rest,
+      data: { ...data, results: titles.map((category_title, i) => ({ ...data.results[0], id: `${RESULT_ID.slice(0, -1)}${i}`, category_title, created_at: `2026-08-2${8 - i}T00:00:00Z` })) },
+    });
+    render(<MemoryRouter initialEntries={['/dashboard/game-history?page=2']}><GameHistory /></MemoryRouter>);
+
+    expect(screen.getAllByRole('listitem').map(row => titles.find(title => row.textContent?.includes(title)))).toEqual(titles);
+  });
+
   it('repairs an out-of-range game-history page using the last known page', () => {
     render(
       <MemoryRouter initialEntries={['/dashboard/game-history?page=99&game=memory_match']}>

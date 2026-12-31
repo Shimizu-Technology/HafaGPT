@@ -134,7 +134,7 @@ export function AboutPage() {
         <p className="mx-auto mt-2 max-w-xl text-brown-600 dark:text-brown-100">Ask a question, translate a message, or choose a guided learning activity.</p>
         <Link to="/" className="pressable mt-5 inline-flex min-h-12 items-center justify-center rounded-xl bg-action px-6 font-semibold text-white hover:bg-action-hover">Explore HåfaGPT</Link>
         <p className="mt-4 text-xs text-brown-500 dark:text-brown-300">
-          Built by <a href="https://shimizutechnology.com" target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-2">Shimizu Technology</a>
+          Built by <a href="https://shimizu-technology.com" target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-2">Shimizu Technology</a>
         </p>
       </section>
     </PublicPage>
