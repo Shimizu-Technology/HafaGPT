@@ -6,8 +6,8 @@ test('settings draft survives navigation and browser Back until deliberately dis
   const wasSelected = await choice.getAttribute('aria-pressed') === 'true';
   const target = wasSelected ? /Learning with a child/ : /Helping family/;
   await page.getByRole('button', { name: target }).click();
-  await page.getByRole('link', { name: 'Library', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible();
+  await page.getByRole('link', { name: 'Dictionary', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Dictionary' })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('button', { name: target })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText(/Unsaved choices stay here/)).toBeVisible();

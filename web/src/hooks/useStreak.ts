@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@clerk/clerk-react';
+import { failsWhenOffline } from '../lib/readState';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
@@ -16,10 +17,10 @@ export interface StreakData {
 }
 
 export function useStreak() {
-  const { getToken, isSignedIn } = useAuth();
+  const { getToken, isSignedIn, userId } = useAuth();
 
   const { data, isLoading, error, refetch } = useQuery<StreakData>({
-    queryKey: ['streak'],
+    queryKey: ['streak', userId], // One member's streak never stands in for another's
     queryFn: async () => {
       const token = await getToken();
       const response = await fetch(`${API_URL}/api/streaks/me`, {
@@ -34,10 +35,10 @@ export function useStreak() {
 
       return response.json();
     },
-    enabled: isSignedIn,
+    enabled: Boolean(isSignedIn && userId),
+    ...failsWhenOffline,
     staleTime: 1000 * 60 * 5, // 5 minutes - streak doesn't change that often
     refetchOnWindowFocus: true,
-    placeholderData: (previousData) => previousData, // Keep previous data while refetching
   });
 
   return {

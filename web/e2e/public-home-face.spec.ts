@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// The signed-out Home leads with the Chamorro greeting and one live public word. No accounts.
+// The signed-out Home is the family's day; today's word lives on the dictionary's front page. No accounts.
 const WORD = {
   word_id: 'word-1',
   chamorro: 'Nuebi',
@@ -19,32 +19,62 @@ const WORD = {
 };
 
 async function mockPublicApis(page: Page, wordHandler?: Parameters<Page['route']>[1]) {
+  await page.route('**/api/vocabulary/categories', route => route.fulfill({ json: { total_words: 1, categories: [{ id: 'numbers', title: 'Numbers', icon: '', description: '', word_count: 1 }] } }));
   await page.route('**/api/promo/status', route => route.fulfill({ json: { active: false, theme: 'default', theme_active: false } }));
   await page.route('**/api/audio/manifest', route => route.fulfill({ json: { words: {} } }));
   await page.route('**/api/vocabulary/word-of-the-day', wordHandler ?? (route => route.fulfill({ json: WORD })));
 }
 
-test('Home greets in Chamorro, keeps its one h1, and shows today\'s word with its source label', async ({ page }) => {
+test('Home shows the day, says who checked the words, and never promises more than is free', async ({ page }) => {
   await mockPublicApis(page);
   await page.goto('/');
+  await expect(page.locator('h1:visible')).toHaveText('Learn Chamorro at home');
+  for (const phrase of ['Buenas dias', 'Nihi ta hånåo', "Månnge'", 'Buenas noches']) {
+    const heading = page.getByRole('heading', { level: 2, name: phrase });
+    await expect(heading).toHaveClass(/font-chamorro/);
+    await expect(heading).toHaveAttribute('lang', 'ch');
+  }
+  await expect(page.getByText('No fluent speaker has checked these words yet.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Start the lesson' })).toHaveAttribute('href', '/learn/greetings');
+});
 
-  const greeting = page.getByText('Håfa Adai', { exact: true }).first();
-  await expect(greeting).toBeVisible();
-  await expect(greeting).toHaveClass(/font-chamorro/);
-  await expect(greeting).toHaveAttribute('lang', 'ch');
-  await expect(page.locator('h1:visible')).toHaveText('Learn a little Chamorro every day.');
+test('the phone picture shows its whole roof and palm, under the words', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockPublicApis(page);
+  await page.goto('/');
+  for (const id of ['morning', 'school', 'dinner', 'bedtime']) {
+    const gap = await page.locator(`section[data-m="${id}"]`).evaluate(section => {
+      const frame = section.querySelector('.day-window')!.getBoundingClientRect();
+      const shapes = [...section.querySelectorAll('.day-figures *')].filter(node => node.tagName !== 'g' && !node.classList.contains('day-lamplight') && node.getBoundingClientRect().height > 0);
+      return Math.min(...shapes.map(node => node.getBoundingClientRect().top)) - frame.top;
+    });
+    expect(gap, id).toBeGreaterThanOrEqual(0);
+  }
+});
 
-  const card = page.getByRole('region', { name: "Today's word" });
-  await expect(card.getByText('Nuebi')).toHaveClass(/font-chamorro/);
-  await expect(card.getByText('Nuebi')).toHaveAttribute('lang', 'ch');
-  await expect(card.getByText('Nine')).not.toHaveAttribute('lang', 'ch');
-  await expect(card.getByText('Nine')).toBeVisible();
-  await expect(card.getByRole('button', { name: /from a published source/i })).toBeVisible();
-  await expect(card.getByRole('link', { name: /see the full entry/i })).toHaveAttribute('href', '/words/word-1');
-
-  // The existing actions stay.
-  await expect(page.getByRole('button', { name: 'Start learning free' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Ask or translate', exact: true })).toBeVisible();
+test('a visitor finishes the first lesson without an account, a paid voice or a write', async ({ page }) => {
+  const calls: string[] = [];
+  page.on('request', request => {
+    if (request.method() !== 'GET' && /\/api\//.test(request.url())) calls.push(`${request.method()} ${request.url()}`);
+    if (/\/api\/tts/.test(request.url())) calls.push(request.url());
+  });
+  await mockPublicApis(page);
+  await page.goto('/learn/greetings');
+  await page.getByRole('button', { name: 'Start the cards' }).click();
+  await page.getByRole('button', { name: /^Hear it/ }).first().click();
+  const quiz = page.getByRole('button', { name: 'Continue to Quiz' });
+  while (!(await quiz.isVisible())) await page.getByRole('button', { name: 'Next card' }).click();
+  await quiz.click();
+  for (let question = 1; question <= 5; question += 1) {
+    await expect(page.getByText(`Question ${question} of 5`)).toBeVisible();
+    const typed = page.locator('main').getByRole('textbox');
+    if (await typed.count()) await typed.fill('a guess');
+    else await page.locator('main button.selectable').first().click();
+    await page.getByRole('button', { name: 'Check Answer' }).click();
+    await page.getByRole('button', { name: /Next|See|Finish/ }).press('Enter');
+  }
+  await expect(page.getByText(/Your result was not saved/)).toBeVisible();
+  expect(calls).toEqual([]);
 });
 
 test('audio starts only when Hear it is tapped, and no account dialog opens', async ({ page }) => {
@@ -53,7 +83,7 @@ test('audio starts only when Hear it is tapped, and no account dialog opens', as
     if (/\.mp3(\?|$)|\/api\/tts/.test(request.url())) mediaRequests.push(request.url());
   });
   await mockPublicApis(page);
-  await page.goto('/');
+  await page.goto('/vocabulary');
   const card = page.getByRole('region', { name: "Today's word" });
   await expect(card.getByText('Nuebi')).toBeVisible();
   await page.waitForTimeout(500);
@@ -71,12 +101,10 @@ test('the page below the word card stays put while an ordinary word loads', asyn
     await held;
     await route.fulfill({ json: WORD });
   });
-  await page.goto('/');
+  await page.goto('/vocabulary');
   const card = page.getByRole('region', { name: "Today's word" });
   await expect(card).toHaveAttribute('aria-busy', 'true');
-  // What a visitor notices is the page below moving, not the card's own height: on wide
-  // screens the taller left column absorbs a wrapped row inside the card.
-  const below = page.getByRole('heading', { name: 'Public learning tools' });
+  const below = page.getByRole('heading', { name: 'Browse by topic' });
   await expect(below).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const before = (await below.boundingBox())!.y;
@@ -100,8 +128,8 @@ test('a long word with an example moves the page below by no more than the accep
     await held;
     await route.fulfill({ json: long });
   });
-  await page.goto('/');
-  const below = page.getByRole('heading', { name: 'Public learning tools' });
+  await page.goto('/vocabulary');
+  const below = page.getByRole('heading', { name: 'Browse by topic' });
   await expect(below).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const before = (await below.boundingBox())!.y;
@@ -116,17 +144,25 @@ test('a long word with an example moves the page below by no more than the accep
 
 test('an unavailable word leaves a retry and the dictionary instead of a blank card', async ({ page }) => {
   await mockPublicApis(page, route => route.fulfill({ status: 500, body: 'unavailable' }));
-  await page.goto('/');
+  await page.goto('/vocabulary');
   const card = page.getByRole('region', { name: "Today's word" });
   await expect(card.getByText("Today's word is not loading right now.")).toBeVisible();
   await expect(card.getByRole('button', { name: 'Try again' })).toBeVisible();
   await expect(card.getByRole('link', { name: /open the dictionary/i })).toHaveAttribute('href', '/vocabulary');
 });
 
-test('the Home hero does not scroll sideways on a narrow phone', async ({ page }) => {
+test('the dictionary front page does not scroll sideways on a narrow phone', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await mockPublicApis(page, route => route.fulfill({ json: { ...WORD, chamorro: "Na'fåna i addeng-mu!", english: 'Show your foot!' } }));
-  await page.goto('/');
+  await page.goto('/vocabulary');
   await expect(page.getByText("Na'fåna i addeng-mu!")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+for (const width of [320, 360]) test(`Home does not scroll sideways at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 740 });
+  await mockPublicApis(page);
+  await page.goto('/');
+  await expect(page.locator('h1:visible')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

@@ -33,7 +33,7 @@ export function QuizList() {
         subtitle="Check what you know and learn from every answer"
         icon={Brain}
         trailing={(
-          <Link to="/dashboard/quiz-history" aria-label="Open quiz history" className="pressable flex min-h-11 items-center gap-2 rounded-xl px-3 font-semibold text-coral-700 hover:bg-coral-100">
+          <Link to="/dashboard/quiz-history" aria-label="Open quiz history" className="pressable flex min-h-11 items-center gap-2 rounded-full px-3 text-base font-semibold text-ink">
             <History className="h-5 w-5" aria-hidden="true" />
             <span className="hidden sm:inline">History</span>
           </Link>
@@ -85,14 +85,14 @@ export function QuizList() {
         {quizMode === 'curated' && (
           <div className="mb-7">
             <p className="mb-2 text-sm font-bold text-brown-800 dark:text-cream-100">Choose your level</p>
-            <div className="grid max-w-xl grid-cols-3 gap-2" aria-label="Quiz difficulty">
+            <div className="grid max-w-xl grid-cols-[repeat(3,auto)] gap-2" aria-label="Quiz difficulty">
               {QUIZ_LEVELS.map((level) => (
                 <button
                   key={level}
                   type="button"
                   onClick={() => setQuizLevel(level)}
                   aria-pressed={quizLevel === level}
-                  className={`min-h-11 rounded-xl border px-2 text-sm font-semibold transition-colors ${quizLevel === level
+                  className={`min-h-11 rounded-xl border px-2 text-sm font-semibold tracking-tight transition-colors ${quizLevel === level
                     ? 'bg-action text-white'
                     : 'border-cream-200 bg-white text-brown-600 hover:border-coral-300 dark:border-brown-700 dark:bg-brown-900 dark:text-brown-100'
                   }`}
@@ -105,11 +105,11 @@ export function QuizList() {
         )}
 
         <div className="mb-7 grid grid-cols-2 gap-3">
-          <div className="flex items-center gap-3 rounded-2xl border border-cream-200 bg-white p-4 dark:border-brown-700 dark:bg-brown-900">
+          <div className="flex items-center gap-3 rounded-2xl border border-cream-200 bg-white p-4 max-[359px]:flex-col max-[359px]:items-start dark:border-brown-700 dark:bg-brown-900">
             <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-coral-100 text-coral-700"><ListChecks className="h-5 w-5" aria-hidden="true" /></span>
             <span className="text-sm font-semibold text-brown-800 dark:text-cream-100">Choose an answer</span>
           </div>
-          <div className="flex items-center gap-3 rounded-2xl border border-cream-200 bg-white p-4 dark:border-brown-700 dark:bg-brown-900">
+          <div className="flex items-center gap-3 rounded-2xl border border-cream-200 bg-white p-4 max-[359px]:flex-col max-[359px]:items-start dark:border-brown-700 dark:bg-brown-900">
             <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-coral-100 text-coral-700"><Keyboard className="h-5 w-5" aria-hidden="true" /></span>
             <span className="text-sm font-semibold text-brown-800 dark:text-cream-100">Type what you know</span>
           </div>

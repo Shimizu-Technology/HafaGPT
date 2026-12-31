@@ -9,14 +9,14 @@ const mocks = vi.hoisted(() => ({
   chats: {} as Record<string, unknown>, quizzes: {} as Record<string, unknown>, games: {} as Record<string, unknown>,
   decks: {} as Record<string, unknown>, retry: vi.fn(),
 }));
-vi.mock('../hooks/useVocabularyQuery', () => ({ useVocabularySearch: () => mocks.search, useVocabularyCategories: () => mocks.categories }));
+vi.mock('../hooks/useVocabularyQuery', () => ({ useWordOfTheDay: () => ({ isPending: true, refetch: vi.fn() }), useVocabularySearch: () => mocks.search, useVocabularyCategories: () => mocks.categories }));
 vi.mock('../hooks/useConversationsQuery', () => ({ useInitUserData: () => mocks.chats }));
 vi.mock('../hooks/useQuizQuery', () => ({ useQuizStats: () => mocks.quizzes }));
 vi.mock('../hooks/useGamesQuery', () => ({ useGameStats: () => mocks.games }));
 vi.mock('../hooks/useFlashcardsQuery', () => ({ useUserDecks: () => mocks.decks }));
 vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ isLoaded: true, user: { id: 'learner' } }) }));
 vi.mock('../hooks/useSubscription', () => ({ usePromoStatus: () => ({}), useSubscription: () => ({}) }));
-vi.mock('./LearnerPage', () => ({ LearnerPageShell: ({ children }: {children: React.ReactNode}) => <div>{children}</div>, LearnerPageHeader: ({ title }: {title: string}) => <h1>{title}</h1> }));
+vi.mock('./LearnerPage', () => ({ WIDE: '', LearnerPageShell: ({ children }: {children: React.ReactNode}) => <div>{children}</div>, LearnerPageHeader: ({ title, below }: {title: string; below?: React.ReactNode}) => <><h1>{title}</h1>{below}</> }));
 vi.mock('./StreakWidget', () => ({ StreakWidget: () => null }));
 function view(element: React.ReactNode, path = '/') {
   return render(<MemoryRouter initialEntries={[path]}>{element}</MemoryRouter>);
@@ -33,13 +33,13 @@ beforeEach(() => {
   mocks.decks = { ...success, data: { decks: [] } };
 });
 describe('dictionary unavailable vs empty', () => {
-  it('keeps the query and offers Retry instead of claiming zero matches', () => {
+  it('keeps the query and offers Try again instead of claiming zero matches', () => {
     mocks.search = { ...mocks.search, data: undefined, isError: true, isSuccess: false };
     view(<VocabularyList />, '/vocabulary?q=known');
     expect(screen.getByRole('alert')).toHaveTextContent(/search is unavailable/i);
     expect(screen.getByRole('textbox')).toHaveValue('known');
     expect(screen.queryByText(/no words found|0 results found/i)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(mocks.retry).toHaveBeenCalledOnce();
   });
   it('retains last loaded search results during a failed refresh', () => {
@@ -53,6 +53,18 @@ describe('dictionary unavailable vs empty', () => {
     view(<VocabularyList />, '/vocabulary?q=known');
     expect(screen.getByText(/no words found/i)).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+  it('answers a phrase the dictionary has no entry for, or points to the tutor and says it needs an account', () => {
+    mocks.search = { ...mocks.search, data: { query: 'thank you', results: [] } };
+    const found = view(<VocabularyList />, '/vocabulary?q=thank+you');
+    expect(screen.getByRole('heading', { name: 'A phrase you can say' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Ask the tutor/ })).not.toBeInTheDocument();
+    found.unmount();
+    mocks.search = { ...mocks.search, data: { query: 'my car is broken', results: [] } };
+    view(<VocabularyList />, '/vocabulary?q=my+car+is+broken');
+    expect(screen.queryByRole('heading', { name: /you can say/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Ask the tutor/ })).toHaveAttribute('href', '/chat?intent=translate');
+    expect(screen.getByText(/It needs a free account/)).toBeInTheDocument();
   });
   it('offers category retry without inventing a word count', () => {
     mocks.categories = { ...mocks.categories, data: undefined, isError: true, isSuccess: false };
@@ -76,7 +88,7 @@ describe('dashboard independent panel truth', () => {
     expect(screen.getByText('7')).toBeInTheDocument();
     expect(screen.getByText('3')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(/last loaded/i);
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(mocks.retry).toHaveBeenCalledOnce();
   });
   it('does not display an empty record while a section is loading', () => {

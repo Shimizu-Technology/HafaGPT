@@ -6,9 +6,9 @@ const PRECACHE_ASSETS = [
   '/',
   '/manifest.json',
   '/favicon.ico',
-  '/pwa-192x192.png',
-  '/pwa-512x512.png',
-  '/apple-touch-icon-180x180.png'
+  '/icon-192.png',
+  '/icon-512.png',
+  '/icon-180.png'
 ];
 
 // Install event - cache essential assets

@@ -1540,7 +1540,7 @@ End of Export
         <header
           data-testid="chat-header"
           hidden={compactKeyboard}
-          className={`${compactKeyboard ? 'hidden' : ''} relative z-40 flex-shrink-0 border-b border-cream-300 bg-cream-50/95 backdrop-blur-xl max-sm:safe-area-top sm:pt-[env(safe-area-inset-top)] transition-[color,background-color,border-color,opacity,transform,scale] duration-200 dark:border-brown-900 dark:bg-brown-950/95`}
+          className={`${compactKeyboard ? 'hidden' : ''} relative z-40 flex-shrink-0 border-b border-cream-300 bg-cream-50 max-sm:safe-area-top sm:pt-[env(safe-area-inset-top)] transition-[color,background-color,border-color,opacity,transform,scale] duration-200 dark:border-brown-900 dark:bg-brown-950`}
         >
           <div className="mx-auto flex min-h-14 w-full max-w-5xl items-center gap-2 px-3 py-1 sm:min-h-12 sm:px-5 sm:py-1.5">
             <div className="flex min-w-0 flex-1 basis-0 items-center gap-2">
@@ -1550,7 +1550,7 @@ End of Export
                 className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-2 text-brown-700 hover:bg-cream-200 dark:text-brown-100 dark:hover:bg-brown-900">
                 <Menu className="h-5 w-5" aria-hidden="true" /><span className="hidden text-sm font-medium sm:inline">Chats</span>
               </button>}
-              {!linkedTopic && <Link to="/" aria-label="HåfaGPT Today" className="flex h-11 w-9 shrink-0 items-center justify-center sm:hidden">
+              {!linkedTopic && <Link to="/" aria-label="HåfaGPT home" className="flex h-11 w-11 shrink-0 items-center justify-center sm:hidden">
                 <BrandMark className="h-8 w-8" seasonal={isChristmasTheme ? 'christmas' : isNewYearTheme ? 'newyear' : null} />
               </Link>}
               <h1 className="min-w-0 flex-1 truncate text-base font-semibold text-brown-900 dark:text-cream-100" title={headerTitle}>
@@ -1742,7 +1742,7 @@ End of Export
             <button type="button" onClick={handleRetry} disabled={preparingSend || loading || replyPending} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg bg-red-700 px-3 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50">
               <RefreshCw className="h-4 w-4" aria-hidden="true" />{failedAttempt.edit ? 'Retry' : 'Send again'}
             </button>
-            <button type="button" onClick={dismissFailure} aria-label="Dismiss" className="-mr-1 inline-flex h-11 w-9 shrink-0 items-center justify-center rounded-lg text-red-800 hover:bg-red-100 dark:text-red-200 dark:hover:bg-red-900/40">
+            <button type="button" onClick={dismissFailure} aria-label="Dismiss" className="-mr-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-red-800 hover:bg-red-100 dark:text-red-200 dark:hover:bg-red-900/40">
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
@@ -1784,7 +1784,7 @@ End of Export
           <button type="button" disabled={messages.length === 0} onClick={() => { setShowOptions(false); setShowExportModal(true); }}
             className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-left hover:bg-cream-200 disabled:opacity-40 dark:hover:bg-brown-900"><Download className="h-4 w-4" />Export chat</button>
           {isSignedIn && <Link to="/settings" onClick={() => setShowOptions(false)} className="flex min-h-11 items-center gap-3 rounded-xl px-3 hover:bg-cream-200 dark:hover:bg-brown-900"><Settings className="h-4 w-4" />Settings</Link>}
-          <Link to="/" onClick={() => setShowOptions(false)} className="flex min-h-11 items-center gap-3 rounded-xl px-3 hover:bg-cream-200 dark:hover:bg-brown-900"><ArrowLeft className="h-4 w-4" />Back to Today</Link>
+          <Link to="/" onClick={() => setShowOptions(false)} className="flex min-h-11 items-center gap-3 rounded-xl px-3 hover:bg-cream-200 dark:hover:bg-brown-900"><ArrowLeft className="h-4 w-4" />Back to My day</Link>
         </div>
       </ResponsiveSheet>
 

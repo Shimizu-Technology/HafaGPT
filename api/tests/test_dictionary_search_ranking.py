@@ -43,6 +43,39 @@ def test_search_strips_whitespace_and_preserves_exact_chamorro_priority():
     assert service.search('chacha')[0]['chamorro'] == 'chacha'
 
 
+@pytest.mark.parametrize('query,leads,same_spelling', [
+    ('no', ["åhe'", "åhi'"], 'no'),
+    ('ten', ['dies'], 'ten'),
+    ('mango', ['mångga'], "mango'"),
+])
+def test_an_everyday_english_word_leads_with_its_chamorro(query, leads, same_spelling):
+    """"no" is also spelled like a Chamorro word. That word follows the ones that mean no."""
+
+    found = [word['chamorro'] for word in DictionaryService().search(query)]
+    assert found[:len(leads)] == leads
+    assert same_spelling in found[len(leads):]
+
+
+@pytest.mark.parametrize('query,lead', [
+    ('mom', 'nåna'), ('son', 'låhi'), ('buy', 'fåhan'), ('love', 'guaiya'), ('help', 'åyuda'), ('White', "å'paka'"),
+])
+def test_each_english_word_a_lesson_lists_leads_with_the_word_it_teaches(query, lead):
+    """The lessons list "Mother / mom" together, and "I buy" as *Hu fåhan*."""
+
+    assert DictionaryService().search(query)[0]['chamorro'] == lead
+
+
+@pytest.mark.parametrize('query', ["mango'", 'mango’', " Mango' "])
+def test_a_glottal_stop_means_the_chamorro_word(query):
+    """*mango'* is turmeric. Only plain "mango" is the English word."""
+
+    assert DictionaryService().search(query)[0]['chamorro'] == "mango'"
+
+
+def test_a_chamorro_word_no_lesson_teaches_in_english_still_leads():
+    assert DictionaryService().search('chat')[0]['chamorro'] == 'chat'
+
+
 def test_a_search_reads_the_prepared_forms(monkeypatch):
     """Each search used to read all 20,000 entries again, which took most of a second."""
 

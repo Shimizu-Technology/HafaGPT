@@ -453,7 +453,7 @@ export const DAILY_WORDS: DailyWord[] = [
   {
     chamorro: 'Åttilung',
     english: 'Black',
-    pronunciation: 'Awt-tee-loong',
+    pronunciation: 'Aht-tee-loong',
     category: 'Colors',
     difficulty: 'beginner'
   },
@@ -578,7 +578,7 @@ export const DAILY_WORDS: DailyWord[] = [
   {
     chamorro: 'Håfa bidåda-mu?',
     english: 'What are you doing?',
-    pronunciation: 'HAW-fah bee-DAW-dah-moo',
+    pronunciation: 'HAH-fah bee-DAH-dah-moo',
     example: {
       chamorro: 'Håfa bidåda-mu på\'go?',
       english: 'What are you doing now?'

@@ -59,13 +59,13 @@ function SidebarHarness() {
 }
 
 describe('shared navigation and modal accessibility', () => {
-  it('groups learning tools under Library and keeps four named destinations', () => {
+  it('marks the area you are in and keeps four named destinations', () => {
     render(<MemoryRouter initialEntries={['/vocabulary']}><BottomNav /></MemoryRouter>);
     const primary = screen.getByRole('navigation', { name: 'Primary' });
     expect(within(primary).getAllByRole('link')).toHaveLength(4);
     expect(screen.getByRole('link', { name: 'HåfaGPT home' })).toHaveAttribute('href', '/');
-    expect(screen.getByRole('link', { name: 'Today' })).not.toHaveAttribute('aria-current');
-    expect(screen.getByRole('link', { name: 'Library' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'My day' })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', { name: 'Dictionary' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Tutor' })).toHaveAttribute('href', '/chat');
   });
 
@@ -118,7 +118,7 @@ describe('shared navigation and modal accessibility', () => {
     trigger.focus();
     fireEvent.click(trigger);
 
-    expect(screen.getByRole('note')).toHaveTextContent(/native-speaker review pending/i);
+    expect(screen.getByRole('note')).toHaveTextContent(/No fluent speaker has checked it yet/);
     fireEvent.keyDown(document, { key: 'Escape' });
 
     expect(screen.queryByRole('note')).not.toBeInTheDocument();

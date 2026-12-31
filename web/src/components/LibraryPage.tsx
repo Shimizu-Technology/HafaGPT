@@ -1,51 +1,38 @@
-import { Link} from 'react-router-dom';
-import { ArrowRight, Book, BookMarked, Brain, Gamepad2, Layers, Library, MessagesSquare, Volume2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { useUser } from '@clerk/clerk-react';
 import { useUserPreferences } from '../hooks/useUserPreferences';
-import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
-
-const tools = [
-  { to: '/vocabulary', title: 'Dictionary', description: 'Look up a word, meaning, or example.', icon: Book },
-  { to: '/stories', title: 'Stories', description: 'Read a short story and check your understanding.', icon: BookMarked },
-  { to: '/flashcards', title: 'Flashcards & review', description: 'Learn words and revisit the ones you need.', icon: Layers },
-  { to: '/quiz', title: 'Quizzes', description: 'Check what you remember at your own pace.', icon: Brain },
-  { to: '/games', title: 'Games', description: 'Practice with pictures, listening, and word games.', icon: Gamepad2 },
-  { to: '/practice', title: 'Conversation practice', description: 'Try a guided, typed conversation with useful phrases.', icon: MessagesSquare },
-];
+import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
+import { Spot } from './SpotArt';
+import { PRACTICE_TOOLS, ToolLinks, TOOLS } from './ToolLinks';
 
 export function LibraryPage() {
   const { preferences } = useUserPreferences();
   const together = preferences.learner_mode === 'with_child';
   const audioFirst = preferences.reading_support === 'audio_pictures';
+  const { user } = useUser();
   return (
     <LearnerPageShell>
-      <LearnerPageHeader title="Library" subtitle="All your learning tools" icon={Library} backLabel="Back to Today" backTo="/" />
-      <main className="mx-auto max-w-5xl px-4 py-6 sm:py-8">
-        <p className="mb-6 max-w-xl text-brown-600 dark:text-brown-100">Choose a tool for what you need now. Your guided learning session is on Today.</p>
+      <LearnerPageHeader title="All the tools" subtitle="Practice a different way, or find what you saved" backLabel="Back to lessons" backTo="/learning" maxWidthClassName={WIDE} />
+      <main className={`mx-auto px-4 py-6 sm:py-8 ${WIDE}`}>
         {(together || audioFirst) && (
-          <section aria-labelledby="listening-heading" className="mb-6 rounded-2xl border border-teal-200 bg-teal-50 p-5 dark:border-ocean-800 dark:bg-ocean-950">
-            <h2 id="listening-heading" className="flex items-center gap-2 text-lg font-bold"><Volume2 aria-hidden="true" className="h-5 w-5" />{together ? 'Learn together' : 'Listen and look first'}</h2>
-            <p className="mt-2 text-base text-brown-600 dark:text-brown-100">{together ? 'Take turns listening and choosing a picture. An adult can replay audio and help with instructions.' : 'Start with a picture or sound activity. Replay audio whenever you need.'}</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Link to="/games/sound-match" className="pressable inline-flex min-h-11 items-center rounded-xl bg-teal-700 px-4 font-semibold text-white hover:bg-teal-800">Sound Match</Link>
-              <Link to="/games/picture-pairs" className="inline-flex min-h-11 items-center rounded-xl border border-teal-300 px-4 font-semibold dark:border-ocean-700">Picture Pairs</Link>
+          <section aria-labelledby="listening-heading" className="mb-8 flex items-center gap-5 rounded-3xl bg-surface-subtle p-5 sm:p-6">
+            <Spot name="family" className="!h-20 !w-20 max-sm:hidden" />
+            <div>
+              <h2 id="listening-heading" className="text-2xl font-bold tracking-tight">{together ? 'Learn together' : 'Listen and look first'}</h2>
+              <p className="mt-1 text-base text-muted">{together ? 'Take turns listening and choosing a picture. An adult can replay audio and help with instructions.' : 'Start with a picture or sound activity. Replay audio whenever you need.'}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Link to="/games/sound-match" className="action-button action-primary min-h-12">Sound Match</Link>
+                <Link to="/games/picture-pairs" className="action-button action-secondary min-h-12">Picture Pairs</Link>
+              </div>
             </div>
           </section>
         )}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {tools.map(({ to, title, description, icon: Icon }) => (
-            <Link key={to} to={to} className="flex min-h-28 items-center gap-4 rounded-2xl border border-cream-200 bg-white p-5 hover:border-coral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 dark:border-brown-700 dark:bg-brown-900">
-              <Icon className="h-6 w-6 flex-none text-teal-700 dark:text-ocean-300" aria-hidden="true" />
-              <span className="min-w-0 flex-1 break-words"><span className="block font-bold">{title}</span><span className="mt-1 block text-base text-brown-600 dark:text-brown-100">{description}</span></span>
-              <ArrowRight aria-hidden="true" className="h-4 w-4 flex-none text-brown-500 dark:text-brown-300" />
-            </Link>
+        <ToolLinks guest={!user} descriptions tools={[TOOLS.dictionary, ...PRACTICE_TOOLS]} className="sm:grid-cols-2" />
+        {user && <nav aria-label="What you saved" className="mt-6 flex flex-wrap gap-x-6 text-base font-semibold text-coral-700">
+          {[['/flashcards/my-decks', 'Saved decks'], ['/dashboard/quiz-history', 'Quiz history'], ['/dashboard/game-history', 'Game history'], ['/settings', 'Learning settings']].map(([to, label]) => (
+            <Link key={to} to={to} className="inline-flex min-h-11 items-center underline underline-offset-4">{label}</Link>
           ))}
-        </div>
-        <div className="mt-6 flex flex-wrap gap-4 text-sm font-semibold text-teal-700 dark:text-ocean-300">
-          <Link to="/flashcards/my-decks" className="inline-flex min-h-11 items-center">Saved decks</Link>
-          <Link to="/dashboard/quiz-history" className="inline-flex min-h-11 items-center">Quiz history</Link>
-          <Link to="/dashboard/game-history" className="inline-flex min-h-11 items-center">Game history</Link>
-          <Link to="/settings" className="inline-flex min-h-11 items-center">Learning settings</Link>
-        </div>
+        </nav>}
       </main>
     </LearnerPageShell>
   );

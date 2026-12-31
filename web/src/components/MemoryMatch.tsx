@@ -461,7 +461,7 @@ export function MemoryMatch() {
               <div className="flex items-center gap-3 rounded-xl border border-coral-200 bg-coral-50 p-3 text-left">
                 <BookOpen className="h-5 w-5 flex-none text-coral-700" aria-hidden="true" />
                 <p className="text-sm text-brown-700 dark:text-cream-200">
-                  Practicing <span className="font-semibold">{learningContext.topicTitle}</span> from {learningContext.source === 'today' ? 'Today' : 'your lesson'}.
+                  Practicing <span className="font-semibold">{learningContext.topicTitle}</span> from {learningContext.source === 'today' ? 'My day' : 'your lesson'}.
                 </p>
               </div>
             )}

@@ -21,7 +21,11 @@ for (const theme of ['light', 'dark'] as const) {
     await page.addInitScript((theme) => localStorage.setItem('theme', theme), theme);
     await page.goto('/pricing');
     const summary = page.getByRole('region', { name: 'Plans at a glance' });
-    await expect(page.getByText('You can read stories, take their quizzes, and look up words without an account.')).toBeVisible();
+    const noAccount = page.getByText(/^With no account you can /);
+    await expect(noAccount).toBeVisible();
+    // Each thing on its own, so taking one away or adding one that isn't free is noticed.
+    for (const promise of ['look up words', 'read stories', 'and take their quizzes', 'play the picture games in My day', 'do the Greetings lesson', 'with its quiz.']) await expect.soft(noAccount).toContainText(promise);
+    for (const account of ['Chat', 'the other lessons', 'the games in Games', 'the other quizzes']) await expect.soft(noAccount).toContainText(new RegExp(`${account}[^.]* need a free account\\.`));
     await expect(summary).toBeVisible();
     const free = summary.getByRole('article', { name: 'Free' });
     const premium = summary.getByRole('article', { name: 'Premium' });
@@ -73,9 +77,13 @@ for (const failure of ['500', 'offline']) {
 }
 test('Home discloses the account step and links Translate, Support and Plans', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Start learning free' })).toHaveAccessibleDescription(/free account needed/i);
-  const translate = page.getByRole('link', { name: 'Ask or translate', exact: true });
-  await expect(translate).toHaveAccessibleDescription(/free account needed/i);
+  for (const name of [/^Flashcards/, /^Quizzes/, /^Games/, /^Conversation practice/]) {
+    await expect(page.getByRole('main').getByRole('link', { name })).toContainText('Free account');
+  }
+  await expect(page.getByRole('main').getByRole('link', { name: /^Stories/ })).toContainText('Free, no account');
+  // Each of these needs an account, and says so in its own name for a screen reader.
+  await expect(page.getByRole('link', { name: 'Explain a phrase (free account)', exact: true })).toBeVisible();
+  const translate = page.getByRole('link', { name: 'Translate (free account)', exact: true });
   await translate.click();
   await expect(page).toHaveURL(/\/chat\?intent=translate$/);
   await expect(page.getByPlaceholder('Paste a phrase, message, or notice…')).toBeVisible();
@@ -104,11 +112,7 @@ test('tall share image keeps Close in landscape bounds and restores keyboard foc
   await expect(trigger).toBeFocused();
 });
 
-test('public cards stay still on hover and reduced-motion plan actions never move', async ({ page }) => {
-  await page.goto('/');
-  const dictionary = page.getByRole('link', { name: /Search the dictionary/ });
-  await dictionary.hover();
-  await expect(dictionary.locator('svg').last()).toHaveCSS('transform', 'none');
+test('reduced-motion plan actions never move', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/pricing');
   // Reduced motion removes movement, not feedback: colour and opacity may

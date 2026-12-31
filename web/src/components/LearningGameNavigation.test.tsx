@@ -61,7 +61,7 @@ const launchCases: LaunchCase[] = [
     source: 'today',
     path: '/games/memory?topic=greetings&category=greetings&source=today&return_to=%2F',
     destination: '/',
-    label: 'Back to Today',
+    label: 'Back to My day',
   },
   {
     component: MemoryMatch,
@@ -93,7 +93,7 @@ const launchCases: LaunchCase[] = [
     source: 'today',
     path: '/games/scramble?topic=greetings&category=greetings&source=today&return_to=%2F',
     destination: '/',
-    label: 'Back to Today',
+    label: 'Back to My day',
   },
   {
     component: WordScramble,

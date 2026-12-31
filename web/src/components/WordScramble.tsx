@@ -420,7 +420,7 @@ export function WordScramble() {
               <div className="flex items-center gap-3 rounded-xl border border-teal-200 bg-teal-50 p-3 text-left dark:border-teal-700/40 dark:bg-teal-900/20">
                 <BookOpen className="h-5 w-5 flex-none text-teal-700 dark:text-teal-300" aria-hidden="true" />
                 <p className="text-sm text-brown-700 dark:text-cream-200">
-                  Practicing <span className="font-semibold">{learningContext.topicTitle}</span> from {learningContext.source === 'today' ? 'Today' : 'your lesson'}.
+                  Practicing <span className="font-semibold">{learningContext.topicTitle}</span> from {learningContext.source === 'today' ? 'My day' : 'your lesson'}.
                 </p>
               </div>
             )}

@@ -8,7 +8,7 @@ describe('LessonComplete level copy', () => {
   it('names the topic destination on a topic-launched completion', () => {
     render(<MemoryRouter initialEntries={['/learn/greetings?topic=greetings&category=greetings&source=topic&return_to=%2Flearning%2Fgreetings']}><LessonComplete topic={BEGINNER_PATH[0]} topicIndex={1} totalTopics={7} quizScore={90} onNextTopic={vi.fn()} /></MemoryRouter>);
     expect(screen.getByRole('link', { name: 'Back to Greetings & Basics' })).toHaveAttribute('href', '/learning/greetings');
-    expect(screen.queryByRole('link', { name: 'Back to learning path' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Back to lessons' })).not.toBeInTheDocument();
   });
   it.each(['topic', 'today'])('ignores a valid but mismatched %s context for every completion action', source => {
     const topic = BEGINNER_PATH[1];
@@ -16,8 +16,8 @@ describe('LessonComplete level copy', () => {
     render(<MemoryRouter initialEntries={[`/learn/${topic.id}?topic=greetings&category=greetings&source=${source}&return_to=${returnTo}`]}>
       <LessonComplete topic={topic} topicIndex={2} totalTopics={7} quizScore={90} onNextTopic={vi.fn()} />
     </MemoryRouter>);
-    expect(screen.getByRole('link', { name: 'Back to learning path' })).toHaveAttribute('href', '/learning');
-    expect(screen.queryByRole('link', { name: 'Continue Today' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to lessons' })).toHaveAttribute('href', '/learning');
+    expect(screen.queryByRole('link', { name: 'Continue my day' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Back to Greetings & Basics' })).not.toBeInTheDocument();
     const practice = screen.getByRole('link', { name: `Practice ${topic.title}` });
     expect(practice).toHaveAttribute('href', expect.stringContaining('source=lesson&return_to=%2Flearning'));

@@ -54,6 +54,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@clerk/clerk-react', () => ({
+  useClerk: () => ({ openSignUp: vi.fn() }),
   useAuth: () => ({
     getToken: async () => mocks.userId ? 'test-token' : null,
     isSignedIn: Boolean(mocks.userId),
@@ -211,7 +212,7 @@ describe('topic surface navigation', () => {
     mocks.saveQuizResult.mockReset();
     mocks.saveQuizResult.mockResolvedValue({});
     mocks.userId = 'user_123';
-    window.localStorage.clear();
+    window.localStorage.clear(); sessionStorage.clear();
   });
 
   afterEach(() => {
@@ -229,9 +230,9 @@ describe('topic surface navigation', () => {
   it('records the exact completed lesson deck before advancing to its quiz', async () => {
     renderSurface(<LessonPage />, '/learn/:topicId', '/learn/greetings');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start Flashcards' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start the cards' }));
     for (let cardNumber = 2; cardNumber <= 14; cardNumber += 1) {
-      fireEvent.click(screen.getByRole('button', { name: `View card ${cardNumber}` }));
+      fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
     }
     fireEvent.click(screen.getByRole('button', { name: 'Continue to Quiz' }));
 
@@ -258,9 +259,9 @@ describe('topic surface navigation', () => {
       '/learn/greetings',
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start Flashcards' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start the cards' }));
     for (let cardNumber = 2; cardNumber <= 14; cardNumber += 1) {
-      fireEvent.click(screen.getByRole('button', { name: `View card ${cardNumber}` }));
+      fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
     }
     fireEvent.click(screen.getByRole('button', { name: 'Continue to Quiz' }));
 
@@ -312,9 +313,9 @@ describe('topic surface navigation', () => {
       '/learn/greetings',
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start Flashcards' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start the cards' }));
     for (let cardNumber = 2; cardNumber <= 14; cardNumber += 1) {
-      fireEvent.click(screen.getByRole('button', { name: `View card ${cardNumber}` }));
+      fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
     }
     fireEvent.click(screen.getByRole('button', { name: 'Continue to Quiz' }));
     await waitFor(() => expect(mocks.recordLessonExposure).toHaveBeenCalledOnce());
@@ -323,7 +324,7 @@ describe('topic surface navigation', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Card activity has not saved yet',
     );
-    expect(screen.getByRole('button', { name: 'Start Flashcards' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start the cards' })).toBeInTheDocument();
 
     await act(async () => {
       mocks.recordLessonExposure.mock.calls[0][1].onSuccess({});
@@ -358,15 +359,15 @@ describe('topic surface navigation', () => {
       '/learn/greetings',
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start Flashcards' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start the cards' }));
     for (let cardNumber = 2; cardNumber <= 14; cardNumber += 1) {
-      fireEvent.click(screen.getByRole('button', { name: `View card ${cardNumber}` }));
+      fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
     }
     fireEvent.click(screen.getByRole('button', { name: 'Continue to Quiz' }));
     fireEvent.click(screen.getByRole('button', { name: 'Open family lesson' }));
 
     expect(screen.getByRole('alert')).toHaveTextContent('Card activity has not saved yet');
-    expect(screen.getByRole('button', { name: 'Start Flashcards' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start the cards' })).toBeInTheDocument();
     act(() => {
       vi.advanceTimersByTime(100);
     });
@@ -382,9 +383,9 @@ describe('topic surface navigation', () => {
     mocks.userId = null;
     renderSurface(<LessonPage />, '/learn/:topicId', '/learn/greetings');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start Flashcards' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start the cards' }));
     for (let cardNumber = 2; cardNumber <= 14; cardNumber += 1) {
-      fireEvent.click(screen.getByRole('button', { name: `View card ${cardNumber}` }));
+      fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
     }
     fireEvent.click(screen.getByRole('button', { name: 'Continue to Quiz' }));
 
@@ -410,7 +411,7 @@ describe('topic surface navigation', () => {
   it('returns Today listening flashcards to Today', async () => {
     renderSurface(<FlashcardViewer />, '/flashcards/:topic', `/flashcards/greetings?${todayQuery}`);
 
-    fireEvent.click(await screen.findByRole('link', { name: 'Back to Today' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Back to My day' }));
     expect(screen.getByTestId('current-location')).toHaveTextContent('/');
   });
 
@@ -593,9 +594,9 @@ describe('topic surface navigation', () => {
       source: 'today',
     });
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Back to Today' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Back to My day' })).toBeEnabled();
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Today' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to My day' }));
     expect(screen.getByTestId('current-location')).toHaveTextContent('/');
   });
 
@@ -724,7 +725,7 @@ describe('topic surface navigation', () => {
       `/learn/family?${learningQuery}`,
     );
 
-    fireEvent.click(screen.getByRole('link', { name: 'Back to learning path' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Back to lessons' }));
     expect(screen.getByTestId('current-location')).toHaveTextContent('/learning');
   });
 

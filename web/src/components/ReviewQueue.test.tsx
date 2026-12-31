@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@clerk/clerk-react', () => ({ useAuth: () => ({ userId: mocks.owner }) }));
 
+vi.mock('../hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }) }));
+
 vi.mock('../hooks/useSpacedRepetition', () => ({
   useDueCards: () => ({
     data: {

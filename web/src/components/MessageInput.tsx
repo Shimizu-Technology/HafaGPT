@@ -115,9 +115,12 @@ export function MessageInput({ draftScope, onSend, completedSend, disabled, inpu
     // Check if device is likely desktop (has fine pointer like mouse)
     const isDesktop = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: fine)').matches;
     if (isDesktop && textareaRef.current && !disabled) {
+      const before = document.activeElement;
       // Small delay to ensure component is fully rendered
       const timer = setTimeout(() => {
         const active = document.activeElement;
+        // Someone who has just moved to a link or button keeps their place.
+        if (active !== before && active?.matches('a[href], button')) return;
         if (active !== textareaRef.current && active instanceof HTMLElement
           && (active.matches('textarea, input, [contenteditable="true"], [data-image-preview]')
             || active.closest('[aria-modal="true"], dialog[open]'))) return;

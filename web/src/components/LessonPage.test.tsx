@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LessonPage } from './LessonPage';
 const mocks = vi.hoisted(() => ({ mutate: vi.fn(), update: vi.fn(), exposure: vi.fn(), xp: vi.fn(), completeStep: vi.fn(), owner: 'lesson-learner' }));
-vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ user: { id: mocks.owner } }) }));
+vi.mock('@clerk/clerk-react', () => ({ useClerk: () => ({ openSignUp: vi.fn() }), useUser: () => ({ user: mocks.owner ? { id: mocks.owner } : null }) }));
 vi.mock('../hooks/useLearningPath', () => ({ useUpdateProgress: () => ({ mutate: mocks.mutate, mutateAsync: mocks.update }), useAllProgress: () => ({ data: { topics: [] } }) }));
 vi.mock('../hooks/useConceptEvidence', () => ({ useRecordLessonExposure: () => ({ mutateAsync: mocks.exposure, isPending: false }) }));
 vi.mock('../hooks/useXP', () => ({ useAwardXP: () => ({ mutateAsync: mocks.xp }) }));
@@ -16,7 +16,7 @@ vi.mock('./XPDisplay', () => ({ XPToast: () => <p>XP award notification</p> }));
 const tree = () => (<MemoryRouter initialEntries={['/learn/greetings?topic=greetings&category=greetings&source=today&return_to=%2F']}><Routes><Route path="/learn/:topicId" element={<LessonPage />} /></Routes></MemoryRouter>);
 const view = () => render(tree());
 beforeEach(() => {
-  localStorage.clear(); vi.clearAllMocks(); mocks.owner = 'lesson-learner';
+  localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks(); mocks.owner = 'lesson-learner';
   mocks.update.mockResolvedValue({}); mocks.exposure.mockResolvedValue({}); mocks.xp.mockResolvedValue({ xp_earned: 10 });
 });
 describe('lesson continuity and save recovery', () => {
@@ -60,7 +60,7 @@ describe('lesson continuity and save recovery', () => {
     mocks.update.mockResolvedValue({}); await user.click(screen.getByRole('button', { name: 'Retry saving lesson' }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Lesson complete' })).toBeInTheDocument());
     expect(mocks.completeStep).toHaveBeenCalledWith('learn');
-    expect(screen.getByRole('link', { name: 'Continue Today' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'Continue my day' })).toHaveAttribute('href', '/');
   });
   it('does not start another progress write when exposure resolves after an account switch', async () => {
     const user = userEvent.setup();
@@ -95,4 +95,23 @@ describe('lesson continuity and save recovery', () => {
     expect(mocks.xp.mock.calls.filter(([payload]) => payload.activity_type === 'topic_complete')).toHaveLength(1);
   });
 
+  it('lets a visitor finish the lesson, sends nothing, and keeps the place in this tab until the lesson is done', async () => {
+    mocks.owner = '';
+    const user = userEvent.setup();
+    const first = view();
+    await user.click(screen.getByRole('button', { name: 'Start cards' }));
+    first.unmount();
+    const second = view();
+    await user.click(screen.getByRole('button', { name: 'Finish cards' }));
+    second.unmount();
+    const third = view();
+    await user.click(screen.getByRole('button', { name: 'Finish quiz' }));
+    expect(await screen.findByText(/Your result was not saved/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create a free account' })).toBeInTheDocument();
+    third.unmount();
+    for (const write of [mocks.mutate, mocks.update, mocks.exposure, mocks.xp]) expect(write).not.toHaveBeenCalled();
+    for (const store of [localStorage, sessionStorage]) expect(Object.keys(store).filter(key => key.startsWith('hafagpt'))).toEqual([]);
+    view();
+    expect(screen.getByRole('button', { name: 'Start cards' })).toBeInTheDocument();
+  });
 });

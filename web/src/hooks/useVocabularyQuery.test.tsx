@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCategoryWordPages, useVocabularyWordById, useVocabularySearch } from './useVocabularyQuery';
+import { NotFoundError } from '../lib/readState';
 
 
 describe('stable vocabulary record query', () => {
@@ -74,7 +75,7 @@ describe('stable vocabulary record query', () => {
     );
     await waitFor(() => expect(result.current.isError).toBe(true));
 
-    expect(result.current.error).toEqual(new Error('Dictionary word not found'));
+    expect(result.current.error).toBeInstanceOf(NotFoundError);
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 });

@@ -30,7 +30,7 @@ vi.mock('./components/VocabularyWordPage', () => ({
 describe('App topic workspace route', () => {
   beforeEach(() => {
     auth.isSignedIn = true;
-    window.history.replaceState({}, '', '/learning/greetings');
+    window.history.replaceState({}, '', '/learning/family');
   });
 
   afterEach(() => {
@@ -48,10 +48,18 @@ describe('App topic workspace route', () => {
     auth.isSignedIn = false;
     render(<App />);
 
-    expect(await screen.findByRole('heading', { name: 'Greetings & Basics' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Family Members' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create a free account' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Connected topic workspace' }))
       .not.toBeInTheDocument();
+  });
+
+  it('opens the first topic to a signed-out visitor', async () => {
+    auth.isSignedIn = false;
+    window.history.replaceState({}, '', '/learning/greetings');
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { name: 'Connected topic workspace' })).toBeInTheDocument();
   });
 
   it('keeps stable word records public', async () => {

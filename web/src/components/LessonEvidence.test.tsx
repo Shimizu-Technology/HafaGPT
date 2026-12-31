@@ -57,7 +57,7 @@ describe('lesson concept evidence', () => {
     mocks.saveQuizResult.mockReset();
     mocks.saveQuizResult.mockResolvedValue({});
     mocks.userId = 'user_123';
-    window.localStorage.clear();
+    window.localStorage.clear(); sessionStorage.clear();
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
   });
 
@@ -76,7 +76,7 @@ describe('lesson concept evidence', () => {
     );
 
     for (let cardNumber = 2; cardNumber <= 14; cardNumber += 1) {
-      fireEvent.click(screen.getByRole('button', { name: `View card ${cardNumber}` }));
+      fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
     }
     fireEvent.click(screen.getByRole('button', { name: 'Continue to Quiz' }));
 
@@ -97,9 +97,9 @@ describe('lesson concept evidence', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'View card 2' }));
-    fireEvent.click(screen.getByRole('button', { name: 'View card 3' }));
-    expect(screen.getByRole('button', { name: 'View all cards first' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
+    expect(screen.queryByRole('button', { name: 'Continue to Quiz' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Skip to Quiz' }));
     expect(onSkip).toHaveBeenCalledOnce();
@@ -464,7 +464,7 @@ describe('lesson concept evidence', () => {
 
 
 describe('retired embedded quiz history', () => {
-  beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); mocks.userId = 'user_123'; mocks.saveQuizResult.mockResolvedValue({}); });
+  beforeEach(() => { localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks(); mocks.userId = 'user_123'; mocks.saveQuizResult.mockResolvedValue({}); });
   it('retries a fully answered pre-retirement attempt with the original IDs after reload', async () => {
     const { HISTORICAL_QUIZ_QUESTIONS } = await import('../data/historicalQuizQuestions');
     const { getQuizCategory } = await import('../data/quizData');
@@ -493,7 +493,7 @@ describe('retired embedded quiz history', () => {
 
 
 it('drops unanswered retired embedded items without transferring answers, and starts fresh from active questions', async () => {
-  localStorage.clear(); vi.clearAllMocks(); mocks.userId = 'user_123';
+  localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks(); mocks.userId = 'user_123';
   const state = { topicId: 'verbs', attemptId: 'partial-original', questionIds: ['verb-1', 'verb-2', 'verb-3', 'verb-4', 'verb-5'],
     currentIndex: 1, correctCount: 1, answeredQuestions: { 'verb-1': { userAnswer: 'stored answer', isCorrect: true } }, timestamp: Date.now() };
   localStorage.setItem('hafagpt_quiz_user_123_verbs', JSON.stringify(state));

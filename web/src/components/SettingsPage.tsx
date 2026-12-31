@@ -227,7 +227,7 @@ export function SettingsPage() {
         subtitle="Choose how HåfaGPT supports your learning."
         icon={SlidersHorizontal}
         backTo="/"
-        backLabel="Back home"
+        backLabel="Back to My day"
         maxWidthClassName="max-w-3xl"
         trailing={<AuthButton />}
         showThemeToggle={false}
@@ -251,7 +251,7 @@ export function SettingsPage() {
         >
           <fieldset>
             <legend className="mb-2 text-sm font-bold text-brown-800 dark:text-cream-100">How you are learning</legend>
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div className="grid gap-2 md:grid-cols-3">
               {LEARNER_MODE_OPTIONS.map((option) => (
                 <SettingsChoice
                   key={option.id}
@@ -267,7 +267,7 @@ export function SettingsPage() {
 
           <fieldset>
             <legend className="mb-2 text-sm font-bold text-brown-800 dark:text-cream-100">Reading support</legend>
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div className="grid gap-2 md:grid-cols-3">
               {READING_SUPPORT_OPTIONS.map((option) => (
                 <SettingsChoice
                   key={option.id}
@@ -289,7 +289,7 @@ export function SettingsPage() {
         >
           <fieldset>
             <legend className="mb-2 text-sm font-bold text-brown-800 dark:text-cream-100">Chamorro confidence</legend>
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div className="grid gap-2 md:grid-cols-3">
               {CONFIDENCE_OPTIONS.map((option) => (
                 <SettingsChoice
                   key={option.id}
@@ -321,7 +321,7 @@ export function SettingsPage() {
 
           <fieldset>
             <legend className="mb-2 text-sm font-bold text-brown-800 dark:text-cream-100">Preferred daily session</legend>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <div className="grid gap-2 sm:grid-cols-2">
               {DAILY_GOAL_OPTIONS.map((option) => (
                 <SettingsChoice
                   key={option.id}
@@ -361,13 +361,13 @@ export function SettingsPage() {
             <span className="text-sm font-semibold text-amber-800 group-hover:underline dark:text-amber-200">View</span>
           </Link>
         ) : isLoadingXP ? (
-          <div className="h-24 animate-pulse rounded-2xl bg-cream-200 motion-reduce:animate-none dark:bg-brown-900" aria-label="Loading learning progress" />
+          <div className="h-24 animate-pulse rounded-2xl bg-cream-200 motion-reduce:animate-none dark:bg-brown-900" role="status" aria-label="Loading learning progress" />
         ) : null}
 
         <section className="rounded-3xl border border-cream-200 bg-white p-4 dark:border-brown-700 dark:bg-brown-900 sm:p-6">
           <h2 className="text-xl font-bold text-brown-950 dark:text-cream-100">Appearance</h2>
           <p className="mt-2 text-base text-brown-600 dark:text-brown-100">Follow your device or choose an appearance. Changes save automatically.</p>
-          <div className="mt-4 grid gap-2 sm:grid-cols-3" role="group" aria-label="Appearance">
+          <div className="mt-4 grid gap-2 md:grid-cols-3" role="group" aria-label="Appearance">
             {([
               { value: 'system', title: 'System', icon: Monitor },
               { value: 'light', title: 'Light', icon: Sun },
@@ -404,7 +404,7 @@ export function SettingsPage() {
       </main>
 
       {(hasChanges || draft) && (
-        <div className="fixed above-bottom-nav left-0 right-0 z-40 border-t border-cream-200 bg-white/95 p-3 sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(69,47,37,0.08)] backdrop-blur-xl dark:border-brown-700 dark:bg-brown-950/95">
+        <div className="fixed above-bottom-nav left-0 right-0 z-40 border-t border-cream-200 bg-surface p-3 sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-brown-700">
           <div className="mx-auto max-w-3xl">
             <p role="status" className="mb-2 text-sm text-brown-700 dark:text-cream-200">Unsaved choices stay here as you move around the app. Save before closing or reloading.</p>
             {saveError && <p role="alert" className="mb-2 text-sm font-semibold text-red-700 dark:text-red-300">{saveError}</p>}

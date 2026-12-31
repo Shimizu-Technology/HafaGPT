@@ -4,11 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TopicWorkspacePage } from './TopicWorkspacePage';
 
 const mocks = vi.hoisted(() => ({
+  user: { id: 'learner' } as { id: string } | null,
   useTopicWorkspace: vi.fn(),
   useTopicConversations: vi.fn(),
   useTopicActivityResults: vi.fn(),
   refetchTopicResults: vi.fn(),
 }));
+
+vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ user: mocks.user }) }));
 
 vi.mock('../hooks/useLearningPath', () => ({
   useTopicWorkspace: mocks.useTopicWorkspace,

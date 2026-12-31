@@ -1,3 +1,4 @@
+import { PageLoading } from './PageState';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useUser } from '@clerk/clerk-react';
 import {
@@ -7,7 +8,6 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Loader2,
   RotateCw,
 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -187,13 +187,7 @@ function SavedDeckSession({ deckId }: { deckId: string | undefined }) {
             action="Back to saved decks"
           />
         ) : !isLoaded || isLoading ? (
-          <section
-            className="flex min-h-64 flex-col items-center justify-center rounded-3xl border border-cream-200 bg-white p-6 text-center dark:border-brown-700 dark:bg-brown-900"
-            aria-live="polite"
-          >
-            <Loader2 className="h-8 w-8 animate-spin text-coral-700 motion-reduce:animate-none" aria-hidden="true" />
-            <p className="mt-4 font-medium text-brown-600 dark:text-brown-100">Loading your deck…</p>
-          </section>
+          <PageLoading label="Loading your deck…" className="min-h-64" />
         ) : isError ? (
           <DeckState
             title="This deck is unavailable"

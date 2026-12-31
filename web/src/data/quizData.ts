@@ -79,7 +79,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
         question: 'What does "Håfa tatatmånu hao?" mean?',
         options: ['What is your name?', 'How are you?', 'Where are you from?', 'How old are you?'],
         correctAnswer: 'How are you?',
-        explanation: '"Håfa tatatmånu hao?" means "How are you?" — a formal Chamorro greeting.'
+        explanation: '"Håfa tatatmånu hao?" means "How are you?"'
       },
       {
         id: id('greet', 6),

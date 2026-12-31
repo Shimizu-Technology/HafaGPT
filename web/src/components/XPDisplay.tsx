@@ -98,7 +98,7 @@ export function XPDisplay({ compact = false, xpData: passedXpData }: XPDisplayPr
         </div>
       </div>
 
-      <Link to="/" className="inline-flex min-h-11 items-center text-sm font-semibold text-amber-800 underline-offset-4 hover:underline dark:text-amber-200">Continue your Today session</Link>
+      <Link to="/" className="inline-flex min-h-11 items-center text-sm font-semibold text-amber-800 underline-offset-4 hover:underline dark:text-amber-200">Continue your session for today</Link>
     </div>
   );
 }

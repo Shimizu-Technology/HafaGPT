@@ -1,6 +1,7 @@
+import { PageLoading } from './PageState';
 import { useEffect, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { BookOpen, Calendar, ExternalLink, Eye, FileText, File, Loader2, MessageSquare, RefreshCw, Search, X } from 'lucide-react';
+import { BookOpen, Calendar, ExternalLink, Eye, FileText, File, MessageSquare, RefreshCw, Search, X } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { SourceInfo } from '../types/source';
@@ -118,10 +119,7 @@ export function SharedConversation() {
   if (loading) {
     return (
       <PublicPage title="Shared conversation" subtitle="A read-only conversation from HåfaGPT" icon={MessageSquare} showFooter={false}>
-        <div role="status" className="flex min-h-64 flex-col items-center justify-center gap-4 text-center">
-          <Loader2 className="h-9 w-9 animate-spin text-coral-700 motion-reduce:animate-none" aria-hidden="true" />
-          <p className="font-medium text-brown-600 dark:text-brown-100">Loading conversation…</p>
-        </div>
+        <PageLoading label="Loading conversation…" className="min-h-64" />
       </PublicPage>
     );
   }

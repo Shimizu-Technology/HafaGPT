@@ -174,6 +174,34 @@ def test_today_word_never_uses_a_word_with_lost_meanings(service, monkeypatch):
     assert folded.isdisjoint(dictionary_service._partial_headword_keys())
 
 
+def test_today_word_is_an_everyday_word_and_agrees_with_its_entry(service, monkeypatch):
+    """Two years of words come from family, food, home and greetings, and say one thing about their source."""
+
+    import datetime
+
+    from api import dictionary_service
+
+    seen = {}
+    in_order = []
+    for offset in range(730):
+        day = datetime.date(2027, 1, 1) + datetime.timedelta(days=offset)
+        monkeypatch.setattr(dictionary_service, "get_guam_date", lambda moment=None, day=day: day)
+        word = service.get_word_of_the_day()
+        seen[word["chamorro"]] = word
+        in_order.append(word["chamorro"].casefold())
+    # The pool is small, so a word waits its turn before it comes back.
+    assert all(len(set(in_order[start:start + 14])) == 14 for start in range(len(in_order) - 13))
+    # A goose, two swords, blood (spelled almost like daughter), and spellings we don't teach.
+    assert seen.keys().isdisjoint({"gånsu", "espåda", "sapble", "håga'", "Nana", "Mannok"})
+    assert {"Nåna", "Guihan", "kuåttu", "Buenas noches"} <= seen.keys()
+    linked = [word for word in seen.values() if word.get("word_id")]
+    assert len(linked) > 30
+    for word in linked:
+        entry = service.get_word_by_id(word["word_id"])
+        assert entry["chamorro"].lower() == word["chamorro"].strip(" !?.").lower()
+        assert word["trust"] == entry["trust"]
+
+
 def test_numbers_count_from_one_to_ten_first(service):
     words = service.get_category_words("numbers", limit=100)["words"]
     assert [word["definition"] for word in words[:10]] == [

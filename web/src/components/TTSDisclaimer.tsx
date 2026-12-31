@@ -32,8 +32,8 @@ export function TTSDisclaimer({ variant = 'tooltip', className = '' }: TTSDiscla
     return () => document.removeEventListener('keydown', handleEscape);
   }, [showTooltip]);
 
-  const shortText = "Synthetic AI audio — native-speaker review pending";
-  const disclosure = "HåfaGPT pronunciation audio is generated with AI, and no fluent speaker has checked it yet. Use it as a listening aid, not as the pronunciation authority.";
+  const shortText = "The voice is made by AI. No fluent speaker has checked it yet.";
+  const disclosure = "The sound on HåfaGPT is made by AI, and no fluent Chamorro speaker has checked it yet. Use it to get an idea, and trust a fluent speaker over the recording.";
   
   if (variant === 'banner') {
     return (
@@ -44,7 +44,7 @@ export function TTSDisclaimer({ variant = 'tooltip', className = '' }: TTSDiscla
           </div>
           <div className="flex-1">
             <h4 className="text-sm font-semibold text-amber-800 dark:text-amber-300 mb-1">
-              About Audio Pronunciation
+              About the voice
             </h4>
             <p className="text-xs text-amber-700 dark:text-amber-400 leading-relaxed mb-2">
               {disclosure}
@@ -57,8 +57,8 @@ export function TTSDisclaimer({ variant = 'tooltip', className = '' }: TTSDiscla
 
   if (variant === 'inline') {
     return (
-      <div className={`flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400 ${className}`}>
-        <Volume2 className="w-3.5 h-3.5 flex-shrink-0" />
+      <div className={`flex items-start gap-2 text-base leading-snug text-muted ${className}`}>
+        <Volume2 className="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />
         <span>{shortText}</span>
       </div>
     );
@@ -94,7 +94,7 @@ export function TTSDisclaimer({ variant = 'tooltip', className = '' }: TTSDiscla
                 <div className="flex items-start justify-between gap-2 mb-2">
                   <div className="flex items-center gap-2">
                     <Volume2 className="w-4 h-4 text-amber-500" />
-                    <span className="text-sm font-medium text-amber-700 dark:text-amber-300">Audio Note</span>
+                    <span className="text-sm font-medium text-amber-700 dark:text-amber-300">About the voice</span>
                   </div>
                   <button 
                     onClick={() => setShowTooltip(false)}
@@ -149,7 +149,7 @@ export function TTSDisclaimer({ variant = 'tooltip', className = '' }: TTSDiscla
                   <div className="p-1.5 bg-amber-100 dark:bg-amber-900/40 rounded-lg">
                     <Volume2 className="w-4 h-4 text-amber-700 dark:text-amber-400" />
                   </div>
-                  <span className="text-sm font-semibold text-amber-800 dark:text-amber-300">About Audio Pronunciation</span>
+                  <span className="text-sm font-semibold text-amber-800 dark:text-amber-300">About the voice</span>
                 </div>
                 <button 
                   onClick={(e) => { e.stopPropagation(); setShowTooltip(false); }}

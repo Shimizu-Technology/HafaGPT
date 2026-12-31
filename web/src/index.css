@@ -120,6 +120,15 @@
     box-shadow: none;
   }
 
+  /* Fields on pages that set no colors of their own still match .field. 16px
+     also keeps a phone from zooming in when one is tapped. */
+  :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), textarea, select) {
+    font-size: max(1rem, 1em);
+    background-color: rgb(var(--surface));
+    color: rgb(var(--ink));
+  }
+  :where(input, textarea)::placeholder { color: rgb(var(--muted)); opacity: 1; }
+
   * {
     @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 dark:focus-visible:ring-ocean-300 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-brown-950;
   }
@@ -136,12 +145,36 @@
     background-color: rgb(var(--surface));
   }
 
+  /* With large text a long word breaks instead of pushing a button off the edge. */
+  :where(main) { overflow-wrap: anywhere; }
+  :where(main button, main label, main select) { overflow-wrap: break-word; }
+  :where(main.grid > *, main .grid > *, main li) { min-width: 0; }
+
   html, body, #root {
     height: 100%;
     margin: 0;
     padding: 0;
     overflow-x: hidden;
   }
+
+  /* The page scrolls here. Holding what's placed by position inside it stops hidden text from stretching the window below the page. */
+  #root {
+    position: relative;
+    /* Keyboard focus stops clear of the bar above, and of the lesson footer or menu below. */
+    scroll-padding: 7rem 0 8rem;
+  }
+  /* A field that is part-way under the bar stays where it is while someone types in it. */
+  #root:has(input:focus, textarea:focus) { scroll-padding-top: 0; }
+  /* Reaching a field still brings it clear of the bar; only typing leaves the page alone. */
+  #root :is(input, textarea) { scroll-margin-top: 7rem; }
+  /* With large text the bars above and the footer scroll with the page; only the menu stays. */
+  [data-large-text] #root { scroll-padding: 1rem 0 7.5rem; }
+  /* On a phone held sideways the bars scroll away too; only a lesson's footer stays. */
+  @media (min-width: 500px) and (max-width: 1023px) and (max-height: 500px) { #root#root { scroll-padding: 1rem 0 6rem; } }
+  /* The space around the words doesn't grow with them, so a long word has the most room there is. */
+  [data-large-text] :is(.px-3, .px-4, .px-5, .px-6) { padding-inline: 14px; }
+  [data-large-text] :is(.p-4, .p-5, .p-6) { padding: 14px; }
+  [data-large-text] .-mx-4 { margin-inline: -14px; }
 }
 
 @layer components {
@@ -150,14 +183,60 @@
     touch-action: manipulation;
   }
   .action-button > svg { flex-shrink: 0; }
+
+  /* Every part of the site has its own sky, taken from the day on Home. The
+     bar is the top of that sky, solid, so nothing shows through it. */
+  [data-area] { --sky-top: #f5e6d3; --sky-low: #fdf3e6; --sky-sea: #88d5d6; --sky-ink: #1c1512; }
+  [data-area='dictionary'] { --sky-top: #a3dbe1; --sky-low: #d9f1f0; --sky-sea: #5dafb0; }
+  [data-area='lessons'] { --sky-top: #ffcea4; --sky-low: #ffe9cf; --sky-sea: #7cc4c4; }
+  [data-area='practice'] { --sky-top: #fad889; --sky-low: #fdefc6; --sky-sea: #6bc3c4; }
+  [data-area='stories'] { --sky-top: #1a3049; --sky-low: #35597a; --sky-sea: #4a8e8f; --sky-ink: #fff8f0; }
+  [data-area='tutor'] { --sky-top: #f9b9a4; --sky-low: #fde0cf; --sky-sea: #5dafb0; }
+  .dark [data-area] { --sky-top: #3a2a1d; --sky-low: #453428; --sky-sea: #2f5f61; --sky-ink: #fff8f0; }
+  .dark [data-area='dictionary'] { --sky-top: #143c45; --sky-low: #1f5059; --sky-sea: #2f6e70; }
+  .dark [data-area='lessons'] { --sky-top: #54352c; --sky-low: #6b4836; --sky-sea: #2f5f61; }
+  .dark [data-area='practice'] { --sky-top: #4a3a17; --sky-low: #5f4b20; --sky-sea: #2f5f61; }
+  .dark [data-area='stories'] { --sky-top: #0f1e2e; --sky-low: #223c55; --sky-sea: #2f5f61; }
+  .dark [data-area='tutor'] { --sky-top: #5c2a30; --sky-low: #743c38; --sky-sea: #2f5f61; }
+  .page-bar { background: var(--sky-top); color: var(--sky-ink); }
+  .page-sky { background: linear-gradient(180deg, var(--sky-top), var(--sky-low)); color: var(--sky-ink); }
+  .page-shore { display: block; width: 100%; height: 14px; }
+  .bar-controls :where(a, button) { background: rgb(var(--surface)); border-radius: 999px; }
+  .page-sea { fill: var(--sky-sea); }
+
+  /* Waiting: the hibiscus breathes. Reduced motion leaves it still. */
+  @keyframes state-bloom { 50% { opacity: .45; transform: scale(.94) rotate(6deg); } }
+  .state-bloom { animation: state-bloom 1.6s var(--ease-in-out) infinite; }
+
+  /* The small drawings: each one a die-cut sticker with a cream edge. */
+  .spot { display: block; width: 100%; height: 100%; overflow: visible; flex: none; filter: drop-shadow(0 1.5px 1.5px rgb(42 31 26 / 0.28)); }
+  .spot-cut * { fill: #fff8f0; stroke: #fff8f0; stroke-width: 11px; }
+  .spot-cut [fill="none"] { fill: none; }
+
+  /* What PronunciationButton says about the voice. Only a problem is shown, over the page, so nothing moves. */
+  .sound-note:not([data-note='error'], [data-note='device']) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .sound-note[data-note='error'], .sound-note[data-note='device'] {
+    position: fixed; inset: auto 1rem calc(5rem + env(safe-area-inset-bottom)); z-index: 40; max-width: 30rem; margin-inline: auto;
+    padding: .875rem 1rem; border-radius: .875rem; background: rgb(var(--ink)); color: rgb(var(--surface)); font-size: 1rem; font-weight: 400; line-height: 1.4; text-align: left;
+    pointer-events: none; animation: sound-note 6s linear forwards;
+  }
+  [data-large-text] .sound-note:is([data-note='error'], [data-note='device']) { inset-inline: 14px; padding: 14px; }
+  @keyframes sound-note { 0%, 90% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
+
+  .big-sound button { width: 4rem; height: 4rem; border-radius: 999px; background: rgb(var(--action)); color: #fff !important; }
+  [data-large-text] .big-sound button { width: 84px; height: 84px; }
+  .big-sound button svg { width: 1.75rem; height: 1.75rem; }
+  /* One look for anything you type in. */
+  .field { @apply min-h-12 w-full appearance-none rounded-xl border border-brown-400 bg-surface px-4 text-base text-ink placeholder:text-muted dark:border-brown-400; }
   .action-primary { @apply bg-action text-on-action; }
   .action-secondary { @apply border border-brown-300 bg-surface-subtle text-ink dark:border-brown-500; }
   .action-quiet { @apply text-muted; }
   .action-danger { @apply bg-danger text-white; }
   @media (hover: hover) and (pointer: fine) {
-    .action-primary:enabled:hover { @apply bg-action-hover; }
-    .action-secondary:enabled:hover, .action-quiet:enabled:hover { @apply bg-cream-200 dark:bg-brown-700; }
-    .action-danger:enabled:hover { @apply bg-danger-hover; }
+    .big-sound button:hover { background: rgb(var(--action-hover)); }
+    .action-primary:not(:disabled):hover { @apply bg-action-hover; }
+    .action-secondary:not(:disabled):hover, .action-quiet:not(:disabled):hover { @apply bg-cream-200 dark:bg-brown-700; }
+    .action-danger:not(:disabled):hover { @apply bg-danger-hover; }
   }
   /* Scoped body floor: metadata may stay 12px; lesson/story/practice prose is 16px. */
   .learner-reading .text-sm, .learner-reading p.text-xs { font-size: 1rem; }
@@ -380,7 +459,10 @@
   .backface-hidden {
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
+    transition: visibility 0s linear 150ms;
   }
+  /* WebKit can draw the far side mirrored, so the side that faces away is also hidden, halfway through the turn. */
+  .backface-hidden[aria-hidden='true'] { visibility: hidden; }
 
   .rotate-y-180 {
     transform: rotateY(180deg);

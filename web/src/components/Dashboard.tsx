@@ -142,7 +142,7 @@ export function Dashboard() {
         subtitle="See what you have practiced and choose what to do next."
         icon={TrendingUp}
         backTo="/"
-        backLabel="Back home"
+        backLabel="Back to My day"
         maxWidthClassName="max-w-5xl"
       />
 

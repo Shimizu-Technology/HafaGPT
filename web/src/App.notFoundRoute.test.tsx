@@ -32,7 +32,7 @@ describe('App unknown routes', () => {
     render(<App />);
 
     expect(await screen.findByRole('heading', { name: "We couldn't find that page." })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Go to Today' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'Go to My day' })).toHaveAttribute('href', '/');
     expect(screen.getByRole('link', { name: 'Search the dictionary' })).toHaveAttribute('href', '/vocabulary');
   });
 });

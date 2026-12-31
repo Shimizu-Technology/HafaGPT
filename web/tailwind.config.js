@@ -1,3 +1,5 @@
+import plugin from 'tailwindcss/plugin.js';
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
@@ -9,6 +11,12 @@ export default {
   },
   theme: {
     extend: {
+      // Nothing on the site is smaller than 14px. The two small names keep
+      // working on every page, at sizes a parent can read on a phone.
+      fontSize: {
+        xs: ['0.875rem', { lineHeight: '1.25rem' }],
+        sm: ['0.9375rem', { lineHeight: '1.375rem' }],
+      },
       fontFamily: {
         // Chamorro language text (words, phrases, stories). English UI text
         // stays in the platform sans-serif face set on <body>.
@@ -120,5 +128,12 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // Text that is large for the width of the screen. Set by src/lib/largeText.ts.
+    plugin(({ addVariant }) => addVariant('bigtext', '[data-large-text] &')),
+    // A phone held sideways: no height to spare. Put `!` on these, because sm: and lg: come after them.
+    plugin(({ addVariant }) => addVariant('short', '@media (min-width: 500px) and (max-width: 1023px) and (max-height: 500px)')),
+    // The same, when the text also leaves room for a picture beside the words.
+    plugin(({ addVariant }) => addVariant('beside', '[data-beside] &')),
+  ],
 };

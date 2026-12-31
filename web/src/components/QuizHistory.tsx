@@ -1,6 +1,7 @@
+import { PageLoading } from './PageState';
 import { useCallback, useEffect } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Brain, Calendar, ChevronLeft, ChevronRight, Clock, History, Loader2, RefreshCw, Trophy } from 'lucide-react';
+import { Brain, Calendar, ChevronLeft, ChevronRight, Clock, History, RefreshCw, Trophy } from 'lucide-react';
 import { useQuizHistory } from '../hooks/useQuizQuery';
 import { appRoutes, currentAppPath, positivePageFromSearch } from '../lib/routes';
 import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
@@ -76,16 +77,7 @@ export function QuizHistory() {
 
       <main className="mx-auto max-w-4xl px-4 py-5 sm:py-8">
         {isLoading ? (
-          <section
-            className="flex min-h-64 flex-col items-center justify-center rounded-3xl border border-cream-200 bg-white p-6 text-center dark:border-brown-700 dark:bg-brown-900"
-            aria-live="polite"
-          >
-            <Loader2
-              className="h-8 w-8 animate-spin text-coral-700 motion-reduce:animate-none"
-              aria-hidden="true"
-            />
-            <p className="mt-4 font-medium text-brown-600 dark:text-brown-100">Loading your quiz history…</p>
-          </section>
+          <PageLoading label="Loading your quiz history…" className="min-h-64" />
         ) : error ? (
           <section className="rounded-3xl border border-red-200 bg-white p-6 text-center dark:border-red-900 dark:bg-brown-900">
             <h2 className="text-xl font-bold text-brown-950 dark:text-cream-100">Quiz history is unavailable</h2>

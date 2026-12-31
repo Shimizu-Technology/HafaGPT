@@ -9,6 +9,9 @@ const AUDIO_LOAD_TIMEOUT_MS = 8000;
 const TTS_REQUEST_TIMEOUT_MS = 15000;
 const playbackStillCurrent = () => true;
 
+/** For a visitor, the device voice reads English with an English voice, and Chamorro with the nearest it has. */
+const looksEnglish = (text: string) => /\b(?:what|does|the|is|means?|how|you|say|type|goodbye|hello|thanks?|good|are|your|where|from|word|yes|please|used|to)\b/i.test(text);
+
 export type SpeechPlaybackSource = 'recording' | 'generated' | 'device';
 
 // Pre-generated audio manifest (loaded from S3)
@@ -39,12 +42,12 @@ async function loadStaticAudioManifest(): Promise<void> {
           try {
             const fallback = await fetch('/audio_manifest.json', { signal: fallbackController.signal });
             if (fallback.ok) applyManifest(await fallback.json());
-          } finally { window.clearTimeout(fallbackTimeout); }
+          } finally { clearTimeout(fallbackTimeout); }
         } catch { /* Device/generated fallback remains available. */ }
       }
       // Retry on the next interaction after a short cooldown.
       manifestLoadedAt = Date.now() - 50000;
-    } finally { window.clearTimeout(timeout); manifestLoading = null; }
+    } finally { clearTimeout(timeout); manifestLoading = null; }
   })();
   return manifestLoading;
 }
@@ -69,11 +72,15 @@ function applyManifest(manifest: { words?: Record<string, { file: string; url?: 
  */
 let manifestLoadTime = Date.now();
 
+/** Exact text first, then lowercase, then the same words recorded with an exclamation mark. */
+function findRecording(text: string) {
+  return staticAudioManifest?.[text] || staticAudioManifest?.[text.toLowerCase()] || staticAudioManifest?.[`${text.toLowerCase()}!`];
+}
+
 function getStaticAudioUrl(text: string): string | null {
   if (!staticAudioManifest) return null;
   
-  // Try exact match first, then lowercase
-  const entry = staticAudioManifest[text] || staticAudioManifest[text.toLowerCase()];
+  const entry = findRecording(text);
   const filename = entry?.file;
   if (filename) {
     // Add cache-buster to ensure we get the latest audio after regeneration
@@ -377,7 +384,7 @@ export function useSpeech() {
     const utterance = new SpeechSynthesisUtterance(cleanText);
     
     // Configure voice settings
-    utterance.lang = 'es-ES';  // Spanish approximation for Chamorro
+    utterance.lang = !canUseLiveSpeech() && looksEnglish(cleanText) ? 'en-US' : 'es-ES';  // Spanish approximation for Chamorro
     utterance.rate = 0.85;     // Slightly slower for clarity
     utterance.pitch = 1.0;
     utterance.volume = 1.0;
@@ -412,7 +419,7 @@ export function useSpeech() {
    * Returns a promise that resolves when preload is complete
    */
   const preload = useCallback((text: string, voice: string = 'shimmer'): Promise<boolean> => {
-    // Has static audio - no need to preload
+    // Has static audio, or may only use static audio - no need to preload
     if (getStaticAudioUrl(text)) {
       return Promise.resolve(true);
     }
@@ -538,7 +545,7 @@ export function useSpeech() {
     try {
       console.log(`🎯 Playing pre-generated audio: "${text}"`);
       setIsSpeaking(true);
-      const entry = staticAudioManifest?.[text] || staticAudioManifest?.[text.toLowerCase()];
+      const entry = findRecording(text);
       setPlaybackSource(entry?.human ? 'recording' : 'generated');
       
       // Stop any currently playing audio

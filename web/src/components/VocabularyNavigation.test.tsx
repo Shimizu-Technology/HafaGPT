@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { VocabularyCategory } from './VocabularyCategory';
@@ -9,6 +9,7 @@ import { VocabularyWordPage } from './VocabularyWordPage';
 const mocks = vi.hoisted(() => ({
   categoryWords: null as unknown,
   searchResults: null as unknown,
+  byQuery: {} as Record<string, unknown>,
   searchUpdating: false,
   wordById: null as unknown,
 }));
@@ -27,7 +28,7 @@ vi.mock('../hooks/useVocabularyQuery', () => ({
     },
     isLoading: false,
   }),
-  useVocabularySearch: () => ({ data: mocks.searchResults, isLoading: false, isPlaceholderData: mocks.searchUpdating }),
+  useVocabularySearch: (query: string) => ({ data: query in mocks.byQuery ? mocks.byQuery[query] : mocks.searchResults, isLoading: false, isPlaceholderData: mocks.searchUpdating }),
   useCategoryWordPages: () => ({ data: { pages: [mocks.categoryWords] }, isLoading: false, error: null }),
   useVocabularyWordById: () => mocks.wordById,
 }));
@@ -112,6 +113,21 @@ describe('stable vocabulary records', () => {
     expect(screen.getByRole('heading', { name: '1 result found' })).toBeInTheDocument();
   });
 
+  it('offers the main word of a sentence it does not have, once the dictionary has that word', () => {
+    const asked = 'where is the bathroom';
+    const show = () => render(<MemoryRouter initialEntries={[`/vocabulary?q=${encodeURIComponent(asked)}`]}><VocabularyList /></MemoryRouter>);
+    mocks.byQuery = { [asked]: { results: [], query: asked, total: 0 }, bathroom: { results: [word], query: 'bathroom', total: 1 } };
+    const { unmount } = show();
+    expect(screen.getByText("We don't have that phrase yet.")).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'bathroom' })).toHaveAttribute('href', '/vocabulary?q=bathroom');
+    unmount();
+    mocks.byQuery.bathroom = { results: [], query: 'bathroom', total: 0 };
+    show();
+    expect(screen.queryByRole('link', { name: 'bathroom' })).toBeNull();
+    expect(screen.getByText('Try the most important word on its own.')).toBeInTheDocument();
+    mocks.byQuery = {};
+  });
+
   it('links category words to the same record with a category return path', () => {
     render(
       <MemoryRouter initialEntries={['/vocabulary/greetings?q=water#words']}>
@@ -150,7 +166,7 @@ describe('stable vocabulary records', () => {
     expect(screen.getByText('Gimen hånum.')).toBeInTheDocument();
     expect(screen.getByLabelText('Content source status')).toHaveTextContent('From a published dictionary');
 
-    fireEvent.click(screen.getByRole('link', { name: 'Back to where you were' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Back to results' }));
     expect(screen.getByText('Restored dictionary search')).toBeInTheDocument();
   });
 
@@ -169,7 +185,7 @@ describe('stable vocabulary records', () => {
       more_meanings_url: url,
     });
     expect(screen.getByRole('heading', { name: 'It can also mean' })).toBeInTheDocument();
-    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['juice', 'sap(Chamoru.info dictionary)']);
+    expect(within(screen.getByRole('heading', { name: 'It can also mean' }).parentElement!).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['juice', 'sap(Chamoru.info dictionary)']);
     expect(screen.getByText(/This word has other meanings/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /See them in the Revised Dictionary/ })).toHaveAttribute('href', url);
     partial.unmount();
@@ -218,5 +234,17 @@ describe('stable vocabulary records', () => {
 
     expect(screen.getByText('hånum')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /hånum/ })).not.toBeInTheDocument();
+  });
+
+  it('offers the next word of the topic you came from, and nothing when you came from elsewhere', () => {
+    mocks.wordById = { data: word, isLoading: false };
+    mocks.categoryWords = { words: [word, { ...word, word_id: 'next', chamorro: 'harina', definition: 'flour' }], total: 2 };
+    const at = (path: string) => render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/words/:wordId" element={<VocabularyWordPage />} /></Routes></MemoryRouter>);
+    const { unmount } = at('/words/revised-word-v1-stable?return_to=%2Fvocabulary%2Ffood');
+    expect(screen.getByRole('link', { name: /^Next word\s*harina\s*flour/ })).toHaveAttribute('href', '/words/next?return_to=%2Fvocabulary%2Ffood');
+    unmount();
+    mocks.categoryWords = { words: [], total: 0 };
+    at('/words/revised-word-v1-stable');
+    expect(screen.queryByText('Next word')).not.toBeInTheDocument();
   });
 });

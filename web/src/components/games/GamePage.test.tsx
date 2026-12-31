@@ -82,9 +82,9 @@ describe('shared game page UI', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getAllByRole('link', { name: 'Back to Today' })[0]).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: 'Back to Today' })[0]).toHaveAttribute('href', '/');
-    fireEvent.click(screen.getAllByRole('link', { name: 'Back to Today' })[0]);
+    expect(screen.getAllByRole('link', { name: 'Back to My day' })[0]).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Back to My day' })[0]).toHaveAttribute('href', '/');
+    fireEvent.click(screen.getAllByRole('link', { name: 'Back to My day' })[0]);
     expect(screen.getByText('/')).toBeInTheDocument();
   });
 
@@ -118,7 +118,7 @@ describe('shared game page UI', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getAllByRole('link', { name: 'Back to Today' })[0]).toHaveAttribute('href', '/');
+    expect(screen.getAllByRole('link', { name: 'Back to My day' })[0]).toHaveAttribute('href', '/');
   });
 
   it('supports guarded navigation and a focused in-game action', () => {

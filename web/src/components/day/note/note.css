@@ -1,0 +1,394 @@
+/* The school part of the day: the note on the fridge, the bag, the words to keep.
+   Everything is scoped to .nk.
+   The page is a kitchen: a teal fridge door with the note on it, a cream wall
+   beside it. Text is 14px or larger and every control is at least 44px. */
+.nk {
+  --nk-fridge: #b4dedd;
+  --nk-fridge-light: #cdeceb;
+  --nk-fridge-dark: #6fb3b4;
+  --nk-wall: #fff8f0;
+  --nk-paper: #fefdfb;
+  --nk-rule: #e8d4bc;
+  --nk-ink: rgb(var(--ink));
+  --nk-soft: #5a4430;
+  --nk-pencil: #304e4f;
+  --nk-mark: #fbe08a;
+  --nk-shelf: #3d7273;
+  --nk-chrome: linear-gradient(90deg, #8fa7a7, #f4fbfb 38%, #b9cccc 70%, #7f9797);
+  container: nk / inline-size;
+  min-height: 100vh;
+  background: var(--nk-wall);
+  color: var(--nk-ink);
+  overflow-wrap: break-word;
+}
+.dark .nk {
+  --nk-fridge: #21403f;
+  --nk-fridge-light: #2b5150;
+  --nk-fridge-dark: #122a2a;
+  --nk-wall: #1c1512;
+  --nk-paper: #2a1f1a;
+  --nk-rule: #5a4430;
+  --nk-soft: #e8ded6;
+  --nk-pencil: #b8e6e6;
+  --nk-mark: #5b4716;
+  --nk-shelf: #4a8e8f;
+  --nk-chrome: linear-gradient(90deg, #3c5454, #a9bfbf 38%, #6c8585 70%, #334a4a);
+}
+
+/* ---------- Shared pieces ---------- */
+.nk h1 { font-weight: 800; letter-spacing: -0.022em; line-height: 1.12; text-wrap: balance; }
+.nk h2 { font-size: 1.375rem; font-weight: 800; letter-spacing: -0.015em; line-height: 1.2; }
+
+.nk-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: max(0.5rem, env(safe-area-inset-top)) 1rem 0.5rem;
+}
+
+.nk-primary {
+  display: inline-flex;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1.25rem;
+  border-radius: 0.75rem;
+  background: rgb(var(--action));
+  color: rgb(var(--on-action));
+  font-weight: 700;
+  transition: background-color 150ms var(--ease-out), scale 160ms var(--ease-out);
+}
+.nk-primary:active { scale: 0.97; }
+.nk-primary-cream { background: #fff8f0; color: #7b2b2c; }
+.nk-toggle {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0 0.875rem;
+  border: 1.5px solid currentColor;
+  border-radius: 0.75rem;
+  color: var(--nk-pencil);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.nk-toggle[aria-pressed="true"] { background: var(--nk-pencil); color: var(--nk-paper); border-color: var(--nk-pencil); }
+@media (hover: hover) and (pointer: fine) {
+  .nk-primary:hover { background: rgb(var(--action-hover)); }
+  .nk-primary-cream:hover { background: #f5e6d3; }
+}
+
+/* The shared sound button, as one round coral control. day.css hides its
+   source label, which the page says once in full. */
+.nk-sound { width: 3.25rem; height: 3.25rem; flex: none; }
+.nk-sound > div { display: block; }
+.nk .nk-sound button { width: 3.25rem; height: 3.25rem; padding: 0; border-radius: 999px; background: rgb(var(--action)); color: rgb(var(--on-action)); }
+.nk-sound button svg { width: 1.5rem; height: 1.5rem; }
+@media (hover: hover) and (pointer: fine) { .nk .nk-sound button:hover { background: rgb(var(--action-hover)); } }
+
+.nk-honest { font-size: 1rem; line-height: 1.5; color: var(--nk-ink); }
+.nk-honest strong { font-weight: 700; }
+
+/* ---------- Home: the fridge ---------- */
+.nk-room { position: relative; display: flex; flex-direction: column; isolation: isolate; }
+.nk-fridge { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: linear-gradient(100deg, var(--nk-fridge-light), var(--nk-fridge) 34%); }
+.nk-seam { position: absolute; left: 0; right: 0; top: calc(max(0.5rem, env(safe-area-inset-top)) + 9.75rem); height: 5px; background: var(--nk-fridge-dark); box-shadow: 0 2px 0 var(--nk-fridge-light); }
+.nk-handle { position: absolute; right: 0.875rem; width: 0.75rem; border-radius: 0.375rem; background: var(--nk-chrome); box-shadow: 0 3px 5px rgb(23 51 52 / 0.35); }
+.nk-handle-top { top: calc(max(0.5rem, env(safe-area-inset-top)) + 4.75rem); height: 4.25rem; }
+.nk-handle-door { display: none; }
+
+.nk-title { box-sizing: border-box; min-height: 6.25rem; padding: 0.125rem 2.75rem 0 1rem; }
+.nk-title h1 { font-size: 1.625rem; min-height: 2.24em; }
+.nk-title p { margin-top: 0.125rem; font-size: 1rem; line-height: 1.4; }
+
+.nk-door { padding: 2.5rem 1rem 1.5rem; }
+.nk-paper {
+  position: relative;
+  max-width: 38rem;
+  margin: 0 auto;
+  padding: 2.25rem 1rem 0.75rem;
+  border-radius: 3px;
+  background:
+    linear-gradient(transparent 0, transparent calc(50% - 7px), rgb(76 50 30 / 0.055) 50%, transparent calc(50% + 1px)),
+    var(--nk-paper);
+  box-shadow: 0 1px 1px rgb(23 51 52 / 0.2), 0 12px 22px -8px rgb(23 51 52 / 0.38);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+.nk-magnet { position: absolute; top: -1.75rem; left: 50%; margin-left: -1.75rem; filter: drop-shadow(0 3px 3px rgb(42 31 26 / 0.4)); }
+.nk-paper-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding-bottom: 0.625rem; border-bottom: 2px solid var(--nk-ink); font-weight: 800; }
+.nk-stamp { flex: none; padding: 0.0625rem 0.5rem; border: 2px solid currentColor; border-radius: 4px; color: rgb(var(--coral-700)); font-size: 0.875rem; font-weight: 700; rotate: -3deg; }
+.nk-body { padding: 0.25rem 0 0.375rem; }
+.nk-line { display: grid; grid-template-columns: minmax(0, 1fr) 3rem; align-items: center; column-gap: 0.5rem; padding: 0.375rem 0; }
+.nk-paper ul { border-top: 1px solid var(--nk-rule); border-bottom: 1px solid var(--nk-rule); margin-bottom: 0.25rem; }
+.nk-paper li + li { border-top: 1px solid var(--nk-rule); }
+.nk-paper-foot { display: flex; min-height: 2.75rem; align-items: center; justify-content: space-between; gap: 0.75rem; }
+
+.nk-word {
+  display: inline-grid;
+  max-width: 100%;
+  min-height: 2.875rem;
+  margin: 0 -0.125rem;
+  padding: 0 0.25rem;
+  border-radius: 0.5rem;
+  text-align: left;
+  white-space: nowrap;
+  transition: background-color 150ms var(--ease-out), scale 160ms var(--ease-out);
+}
+.nk-word-ch { width: max-content; max-width: 100%; white-space: normal; font-size: min(1.3125rem, 10vw); font-weight: 650; line-height: 1.625rem; color: rgb(var(--coral-700)); border-bottom: 2.5px solid currentColor; }
+.nk-word-en { height: 1.25rem; font-size: 0.9375rem; font-weight: 650; line-height: 1.25rem; color: var(--nk-pencil); visibility: hidden; }
+.nk-word-en > span { position: relative; display: inline-block; padding: 0 0.125rem; }
+.nk-word[data-open] .nk-word-ch { color: var(--nk-ink); border-color: transparent; }
+.nk-word[data-open] .nk-word-en { visibility: visible; animation: nk-write 320ms var(--ease-out) backwards; }
+.nk-word[data-active] { background: rgb(136 213 214 / 0.3); }
+.nk-paper[data-hidden] .nk-word-en { visibility: hidden; }
+@media (hover: hover) and (pointer: fine) { .nk-word:hover { background: rgb(136 213 214 / 0.3); } }
+
+/* The moment: with the last word open, a marker runs down the note, line by
+   line, over the meanings. The note is now readable from top to bottom. */
+.nk-word-en > span::before { content: ''; position: absolute; inset: 2px 0 1px; z-index: -1; background: var(--nk-mark); border-radius: 3px; transform: scaleX(0); transform-origin: left; }
+.nk-word-en { position: relative; z-index: 0; }
+.nk-paper[data-clear] .nk-word-en > span::before { transform: none; transition: transform 380ms var(--ease-out) calc(300ms + var(--nk-turn, 0) * 170ms); }
+.nk-paper li:nth-child(1) { --nk-turn: 1; }
+.nk-paper li:nth-child(2) { --nk-turn: 2; }
+.nk-paper li:nth-child(3) { --nk-turn: 3; }
+.nk-paper li:nth-child(4) { --nk-turn: 4; }
+.nk-paper ul + .nk-line { --nk-turn: 5; }
+
+.nk-spot { position: relative; display: block; width: 3rem; height: 3rem; }
+.nk-spot::before { content: ''; position: absolute; inset: 0.375rem; border: 1.5px dashed var(--nk-rule); border-radius: 999px; }
+.nk-spot[data-open]::before { visibility: hidden; }
+.nk-spot svg { position: relative; animation: nk-stick 260ms var(--ease-out) backwards; }
+
+@keyframes nk-write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes nk-stick { from { opacity: 0; transform: scale(1.35) rotate(-8deg); } }
+@keyframes nk-pop { from { opacity: 0; transform: scale(0.95); } }
+@keyframes nk-nudge { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.nk-pop { animation: nk-pop 180ms var(--ease-out) backwards; }
+.nk-nudge { animation: nk-nudge 140ms var(--ease-in-out) 2; }
+
+.nk-home-honest { max-width: 38rem; margin: 0 auto; padding: 0.25rem 1.25rem 1.5rem; }
+
+/* The word slip. Docked to the bottom of the screen on a phone while the note
+   is in view; every row in it has a fixed height. */
+.nk-slip {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr) 3.25rem;
+  grid-template-rows: 3.75rem 3rem;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+  box-sizing: content-box;
+  padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+  border-top: 3px solid rgb(var(--action));
+  background: var(--nk-wall);
+  box-shadow: 0 -10px 20px -12px rgb(23 51 52 / 0.45);
+}
+.nk-slip-art { width: 3.5rem; height: 3.5rem; }
+.nk-slip-word { min-width: 0; }
+.nk-slip-prompt { grid-column: 2 / -1; font-size: 1.0625rem; font-weight: 600; line-height: 1.3; }
+.nk-slip-ch { font-size: 1.75rem; font-weight: 650; line-height: 2.125rem; letter-spacing: -0.01em; white-space: nowrap; color: rgb(var(--coral-700)); }
+.nk-slip-ch[data-long] { font-size: 1.5rem; }
+.nk-slip-en { font-size: 1.125rem; font-weight: 600; line-height: 1.5rem; }
+.nk-slip-next { grid-column: 1 / -1; grid-row: 2; }
+.nk-slip-next .nk-primary { width: 100%; }
+.nk-count { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; font-weight: 600; }
+.nk-ticks { display: flex; gap: 0.3125rem; }
+.nk-ticks i { width: 1.375rem; height: 0.5rem; border-radius: 999px; border: 1.5px solid var(--nk-soft); }
+.nk-ticks i[data-on] { background: rgb(var(--action)); border-color: rgb(var(--action)); }
+
+/* ---------- Below the note ---------- */
+.nk-below { max-width: 75rem; margin: 0 auto; padding: 2.5rem 1rem 1.5rem; }
+
+/* ---------- Packing the bag ---------- */
+.nk-pack { --nk-wall: #fbe9c6; display: flex; flex-direction: column; }
+.dark .nk-pack { --nk-wall: #241a12; }
+.nk-pack-main { width: 100%; max-width: 72rem; margin: 0 auto; padding: 0 1rem; }
+.nk-ask { position: relative; }
+.nk-ask h1 { font-size: 1.375rem; }
+.nk-ask-lead { min-height: 1.5rem; margin-top: 0.5rem; font-size: 1.0625rem; line-height: 1.5rem; }
+.nk-ask-word { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding-bottom: 0.25rem; }
+.nk-ask-word > p { font-size: 2.75rem; font-weight: 650; line-height: 3.25rem; letter-spacing: -0.015em; color: rgb(var(--coral-700)); }
+.nk-ask-word > .nk-ask-done { font-weight: 800; letter-spacing: -0.025em; color: var(--nk-ink); }
+.nk-ask-help { display: flex; min-height: 3.25rem; align-items: center; justify-content: space-between; gap: 0.75rem; line-height: 1.4; }
+.nk-ask-help .nk-primary { width: 100%; }
+.nk-ask-help .nk-toggle { flex: none; }
+
+.nk-shelves { padding-top: 0.25rem; }
+.nk-shelf { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0 0.5rem; border-bottom: 10px solid var(--nk-shelf); border-radius: 0 0 4px 4px; box-shadow: 0 11px 6px -8px rgb(42 31 26 / 0.45); }
+.nk-shelf + .nk-shelf { margin-top: 0.625rem; }
+.nk-thing { display: flex; height: 6.25rem; align-items: flex-end; justify-content: center; border-radius: 0.75rem 0.75rem 0 0; }
+.nk-thing svg { width: 5.5rem; height: 5.5rem; margin-bottom: -0.125rem; }
+.nk-thing[aria-disabled] { cursor: default; }
+@media (hover: hover) and (pointer: fine) { .nk-thing:not([aria-disabled]):hover { background: rgb(93 175 176 / 0.22); } }
+
+.nk-bag-wrap { position: relative; margin-top: 0.75rem; }
+.nk-bag { position: relative; z-index: 1; width: min(100%, 19rem); aspect-ratio: 360 / 250; margin: 0 auto; }
+.nk-bag-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.nk-packed { position: absolute; top: 17%; width: 25%; aspect-ratio: 1; }
+.nk-bag-count { position: absolute; z-index: 2; left: 50%; bottom: 14%; translate: -50% 0; padding: 0 0.75rem; border-radius: 999px; background: #fff8f0; color: #3a2a1d; font-weight: 700; line-height: 2rem; }
+.nk-pack-honest { width: 100%; max-width: 72rem; margin: 0 auto; padding: 1.5rem 1rem; }
+
+/* ---------- Ready for Friday ---------- */
+.nk-ready-hero { background: #b83730; color: #fff8f0; }
+.dark .nk-ready-hero { background: #6b2a27; }
+.nk-ready-top { display: grid; gap: 1.25rem; max-width: 75rem; margin: 0 auto; padding: 0.75rem 1rem 0; overflow: hidden; }
+.nk-ready-top h1 { font-size: 2.75rem; }
+.nk-ready-top p { max-width: 34rem; margin: 0.75rem 0 1.25rem; font-size: 1.0625rem; line-height: 1.5; }
+.nk-ready-top .nk-bag { margin-bottom: -1.5rem; }
+.nk-six { margin-top: 0.75rem; border-top: 2px solid var(--nk-ink); }
+.nk-six li { position: relative; display: flex; align-items: center; gap: 0.875rem; padding: 0.875rem 0; border-bottom: 1px solid var(--nk-rule); }
+.nk-next { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; margin-top: 2.5rem; }
+.nk-next .nk-primary { width: 100%; max-width: 26rem; min-height: 3.25rem; }
+.nk-next p { color: var(--nk-soft); }
+.nk-six .spot { width: 4rem; height: 4rem; flex: none; }
+.nk-six-ch { font-size: 1.5rem; font-weight: 650; line-height: 1.25; color: rgb(var(--coral-700)); }
+.nk-six-en { font-weight: 700; line-height: 1.4; }
+.nk-six-when { color: var(--nk-soft); line-height: 1.4; }
+
+/* ---------- Narrow phones ---------- */
+@media (max-width: 359px) {
+  .nk-title h1 { font-size: 1.4375rem; }
+  .nk-title p { font-size: 0.9375rem; }
+  .nk-paper { font-size: 1rem; }
+  .nk-slip-ch[data-long] { font-size: 1.25rem; }
+  .nk-ticks i { width: 1rem; }
+}
+
+/* Widths are in rem and measured by the page itself, so they follow the room the text has: at 200% text a
+   1280px screen counts as 640px and keeps the one-column page. (A media query's em ignores the page's own size.) */
+/* ---------- Tablets ---------- */
+@container nk (min-width: 40rem) {
+  .nk-title h1 { min-height: 0; font-size: 2.25rem; }
+  .nk-title { padding-top: 0.75rem; }
+  .nk-below, .nk-pack-main, .nk-pack-honest { padding-left: 2rem; padding-right: 2rem; }
+}
+
+/* A phone on its side has no room for a docked slip, and neither has a laptop at 200% text (src/lib/largeText.ts).
+   It comes straight after the note there. */
+[data-short-text] .nk-slip { position: relative; order: 1; }
+[data-short-text] .nk-home-honest { order: 2; }
+
+/* ---------- Wide: fridge on the left, the word on the wall ---------- */
+@container nk (min-width: 62.5rem) {
+  .nk-room {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(24rem, 1fr);
+    grid-template-rows: auto 7rem auto 1fr;
+    grid-template-areas: 'head head' 'title slip' 'note slip' 'note honest';
+    min-height: 100vh;
+  }
+  .nk-room > .nk-header { grid-area: head; padding: 1rem 2.5rem 0.75rem; }
+  .nk-fridge { inset: 0 auto 0 0; width: 60%; border-right: 6px solid var(--nk-fridge-dark); border-radius: 0 1.75rem 1.75rem 0; box-shadow: 0 14px 30px -12px rgb(23 51 52 / 0.55); }
+  .nk-seam { top: 11.25rem; }
+  .nk-handle { right: 1.75rem; width: 1rem; border-radius: 0.5rem; }
+  .nk-handle-top { top: 5rem; height: 5.25rem; }
+  .nk-handle-door { display: block; top: 12.75rem; height: 13rem; }
+  .nk-title { grid-area: title; height: auto; padding: 0 4.5rem 0 2.5rem; }
+  .nk-title h1 { font-size: 2.5rem; min-height: 0; white-space: nowrap; }
+  .nk-title p { font-size: 1.125rem; margin-top: 0.25rem; }
+  .nk-door { grid-area: note; padding: 3rem 5rem 3rem 2.5rem; }
+  .nk-paper { max-width: 37rem; padding: 2.5rem 2.25rem 1rem; font-size: 1.1875rem; }
+  .nk-line { grid-template-columns: minmax(0, 1fr) 3.75rem; }
+  .nk-spot { width: 3.75rem; height: 3.75rem; }
+  .nk-word-ch { font-size: 1.5625rem; line-height: 1.9375rem; }
+  .nk-word-en { font-size: 1.0625rem; height: 1.375rem; line-height: 1.375rem; }
+
+  .nk-slip {
+    grid-area: slip;
+    position: relative;
+    align-self: start;
+    grid-template-columns: minmax(0, 1fr) 4rem;
+    grid-template-rows: 11.5rem 7.5rem 3.5rem;
+    padding: 1rem 2.5rem 1.5rem 3rem;
+    border: 0;
+    box-shadow: none;
+    background: none;
+  }
+  .nk-slip-art { grid-column: 1 / -1; width: 10.5rem; height: 10.5rem; }
+  .nk-slip-prompt { font-size: 1.625rem; font-weight: 700; line-height: 1.25; }
+  .nk-slip-ch { font-size: 4rem; line-height: 4.75rem; letter-spacing: -0.02em; }
+  .nk-slip-ch[data-long] { font-size: 2.75rem; }
+  .nk-slip-en { font-size: 1.625rem; line-height: 2.25rem; }
+  .nk-slip-sound, .nk .nk-slip-sound button { width: 4rem; height: 4rem; }
+  .nk-slip-next { grid-row: 3; }
+  .nk-slip-next .nk-primary { width: auto; min-width: 18rem; }
+  .nk-count { justify-content: flex-start; font-size: 1.125rem; }
+  .nk-ticks i { width: 1.75rem; height: 0.625rem; }
+  .nk-home-honest { grid-area: honest; max-width: 27rem; margin: 0; padding: 0.5rem 2.5rem 2rem 3rem; }
+
+  .nk-below { padding: 4rem 2.5rem 2rem; }
+  .nk h2 { font-size: 1.75rem; }
+
+  .nk-pack > .nk-header, .nk-ready-hero > .nk-header { width: 100%; max-width: 75rem; margin: 0 auto; padding: 1rem 2.5rem 0.5rem; }
+  .nk-pack-main { display: grid; max-width: 75rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); grid-template-rows: auto 1fr; column-gap: 4rem; padding: 1rem 2.5rem 0; }
+  .nk-ask { grid-column: 1; }
+  .nk-ask h1 { font-size: 1.75rem; }
+  .nk-ask-lead { margin-top: 1.25rem; font-size: 1.25rem; }
+  .nk-ask-word > p { font-size: 4.25rem; line-height: 5rem; }
+  .nk-ask-help .nk-primary { width: auto; min-width: 18rem; }
+  .nk-shelves { grid-column: 2; grid-row: 1 / 3; }
+  .nk-shelf { padding: 0 1.5rem; border-bottom-width: 14px; }
+  .nk-shelf + .nk-shelf { margin-top: 1.75rem; }
+  .nk-thing { height: 14rem; }
+  .nk-thing svg { width: 11rem; height: 11rem; }
+  .nk-bag-wrap { grid-column: 1; align-self: end; }
+  .nk-bag { width: 25rem; max-width: 100%; }
+  .nk-pack-honest { max-width: 75rem; padding: 2rem 2.5rem; }
+
+  .nk-ready-top { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; padding: 0.5rem 2.5rem 0; }
+  .nk-ready-top > div:first-child { padding-bottom: 2.5rem; }
+  .nk-ready-top h1 { font-size: 4.5rem; }
+  .nk-ready-top p { font-size: 1.25rem; margin: 1rem 0 1.75rem; }
+  .nk-ready-top .nk-bag { width: 27rem; margin-bottom: -2.5rem; }
+  .nk-six { display: grid; grid-template-columns: repeat(2, 1fr); column-gap: 3.5rem; }
+  .nk-six .spot { width: 5.5rem; height: 5.5rem; }
+  .nk-six-ch { font-size: 1.875rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nk *, .nk *::before { animation: none !important; transition: none !important; }
+}
+
+/* Keyboard focus scrolls a word clear of the docked slip. */
+@container nk (max-width: 62.4375rem) { :root:not([data-short-text]) .nk-paper button { scroll-margin-bottom: 11rem; } }
+
+/* Large text (src/lib/largeText.ts): the slip joins the page after the note, so it covers
+   nothing, and every row that would squeeze a word stacks instead. */
+.nk-title-tap { display: none; }
+[data-large-text] .nk-title { height: auto; padding-right: 1rem; }
+[data-large-text] .nk-title h1 { min-height: 0; }
+[data-large-text] .nk-title-tap { display: inline; }
+[data-large-text] .nk-seam, [data-large-text] .nk-handle { display: none; }
+[data-large-text] .nk-door { padding-inline: 0.5rem; }
+[data-large-text] .nk-paper { padding-inline: 0.75rem; }
+[data-large-text] .nk-paper-head, [data-large-text] .nk-paper-foot { flex-wrap: wrap; }
+[data-large-text] .nk-line { grid-template-columns: minmax(0, 1fr); }
+[data-large-text] .nk-line .whitespace-nowrap, [data-large-text] .nk-word, [data-large-text] .nk-toggle { white-space: normal; }
+[data-large-text] .nk-spot:not([data-open]) { display: none; }
+[data-large-text] .nk-word-en { height: auto; }
+[data-large-text] .nk-slip { position: relative; order: 1; display: flex; flex-wrap: wrap; box-shadow: none; }
+[data-large-text] .nk-home-honest { order: 2; padding-top: 1rem; }
+[data-large-text] .nk-slip-word, [data-large-text] .nk-slip-next { flex: 1 0 100%; }
+[data-large-text] .nk-slip-word { order: 1; }
+[data-large-text] .nk-slip-next { order: 2; }
+[data-large-text] .nk-slip-ch { white-space: normal; line-height: 1.2; font-size: min(1.75rem, 13vw); }
+[data-large-text] .nk-count { flex-wrap: wrap; }
+[data-large-text] .nk-ask-word > p { font-size: min(2.75rem, 15vw); line-height: 1.2; }
+[data-large-text] .nk-ask-word, [data-large-text] .nk-ask-help { flex-wrap: wrap; }
+[data-large-text] .nk-thing { min-width: 0; height: auto; }
+[data-large-text] .nk-thing svg { width: min(5.5rem, 26vw); height: min(5.5rem, 26vw); }
+[data-large-text] .nk-ready-top h1 { font-size: min(2.75rem, 15vw); }
+[data-large-text] .nk-six li { flex-wrap: wrap; }
+[data-large-text] .nk-six li > div:not(.nk-sound) { flex: 1 0 100%; order: 1; }
+/* Each picture stays over its own tap area. */
+[data-large-text] .nk-shelf { padding: 0 4px; }
+[data-large-text] .nk-thing { height: 27vw; padding: 0; }
+[data-large-text] .nk-thing svg { width: 100%; height: auto; }

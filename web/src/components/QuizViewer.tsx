@@ -1,7 +1,8 @@
+import { PageLoading } from './PageState';
 import { getHistoricalQuestionConceptId } from '../data/historicalQuizQuestions';
 import { useState, useEffect, useRef } from 'react';
 import { useParams, Link, useLocation, useSearchParams, useNavigate } from 'react-router-dom';
-import { Check, Minus, X, ChevronRight, RotateCcw, Trophy, Brain, Lightbulb, Loader2, HelpCircle, BookOpen } from 'lucide-react';
+import { Check, Minus, X, ChevronRight, RotateCcw, Trophy, Brain, Lightbulb, HelpCircle, BookOpen } from 'lucide-react';
 import { getQuizCategory, shuffleQuestions, judgeAnswer, type AnswerVerdict, type QuizQuestion } from '../data/quizData';
 import { saveQuizAttempt } from '../lib/quizLocalStats';
 import { useSaveQuizResult, type SaveQuizResultParams } from '../hooks/useQuizQuery';
@@ -361,12 +362,7 @@ function QuizViewerSession() {
   // Loading state for dictionary quiz
   if (isDictionaryQuiz && isDictLoading && !savedQuiz) {
     return (
-      <div className="min-h-screen bg-cream-50 dark:bg-brown-950 flex items-center justify-center">
-        <div className="text-center">
-          <Loader2 className="w-8 h-8 animate-spin text-coral-700 mx-auto mb-4" />
-          <h1 className="text-brown-600 dark:text-brown-300">Generating quiz questions...</h1>
-        </div>
-      </div>
+      <main className="min-h-screen bg-surface"><h1 className="sr-only">Generating quiz questions</h1><PageLoading label="Generating quiz questions…" className="min-h-[80vh]" /></main>
     );
   }
 
@@ -417,12 +413,7 @@ function QuizViewerSession() {
   // No questions yet (but not at limit - show loading)
   if (questions.length === 0 && !usageChecked) {
     return (
-      <div className="min-h-screen bg-cream-50 dark:bg-brown-950 flex items-center justify-center">
-        <div className="text-center">
-          <Loader2 className="w-8 h-8 animate-spin text-coral-700 mx-auto mb-4" />
-          <h1 className="text-brown-600 dark:text-brown-300">Loading questions...</h1>
-        </div>
-      </div>
+      <main className="min-h-screen bg-surface"><h1 className="sr-only">Loading questions</h1><PageLoading label="Loading questions…" className="min-h-[80vh]" /></main>
     );
   }
 

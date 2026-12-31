@@ -17,9 +17,9 @@ vi.mock('../data/quizData', async (importOriginal) => ({ ...await importOriginal
   { id: 'choice', type: 'multiple_choice', question: 'Choose a greeting', options: ['Hello', 'Goodbye'], correctAnswer: 'Hello', hint: 'The first word', explanation: 'Hello greets someone.' },
   { id: 'typed', type: 'type_answer', question: 'Type a greeting', correctAnswer: 'Hello', hint: 'Start with H', explanation: 'Hello greets someone.' },
 ] }] }));
-beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); mocks.error = null; mocks.source = null; });
+beforeEach(() => { localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks(); mocks.error = null; mocks.source = null; });
 const quiz = () => {
-  localStorage.setItem('hafagpt_quiz_anonymous_greetings', JSON.stringify({ topicId: 'greetings', questionIds: ['choice', 'typed'], currentIndex: 0, correctCount: 0, answeredQuestions: {}, timestamp: Date.now() }));
+  sessionStorage.setItem('hafagpt_quiz_anonymous_greetings', JSON.stringify({ topicId: 'greetings', questionIds: ['choice', 'typed'], currentIndex: 0, correctCount: 0, answeredQuestions: {}, timestamp: Date.now() }));
   return render(<LessonQuiz topic={BEGINNER_PATH[0]} onComplete={vi.fn()} />);
 };
 describe('PR5 lesson accessibility regressions', () => {
@@ -56,7 +56,10 @@ describe('PR5 lesson accessibility regressions', () => {
     const user = userEvent.setup(); quiz();
     await user.click(screen.getByRole('button', { name: 'Hello' }));
     await user.click(screen.getByRole('button', { name: 'Check Answer' }));
+    // The second half of a double tap lands on Next, and must not skip the answer. A key goes on at once.
     await user.click(screen.getByRole('button', { name: 'Next Question' }));
+    expect(screen.getByRole('button', { name: 'Next Question' })).toHaveFocus();
+    await user.keyboard('{Enter}');
     expect(screen.getByRole('heading', { name: 'Type a greeting' })).toHaveFocus();
     const input = screen.getByRole('textbox', { name: 'Type a greeting' });
     expect(input).toHaveAccessibleDescription(/Type your answer/);
@@ -69,7 +72,7 @@ describe('PR5 lesson accessibility regressions', () => {
     const view = render(<PronunciationButton text="Hello" label="Hear it" showLabel />);
     expect(screen.getByText(/Ask a grown-up to read this with you/)).toBeInTheDocument();
     mocks.error = null; mocks.source = 'generated'; view.rerender(<PronunciationButton text="Hello" label="Hear it" showLabel />);
-    expect(screen.getByText('AI-generated audio · pronunciation may vary')).toBeInTheDocument();
+    expect(screen.getByText('Voice made by AI')).toBeInTheDocument();
   });
   it('announces XP politely and has a keyboard-operable dismiss action', async () => {
     const user = userEvent.setup(); const close = vi.fn();

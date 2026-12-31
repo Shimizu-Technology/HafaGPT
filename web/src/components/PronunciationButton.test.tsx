@@ -47,7 +47,7 @@ describe('PronunciationButton', () => {
     speech.playbackSource = 'device';
     render(<PronunciationButton text="Håfa Adai" showLabel />);
 
-    expect(screen.getByText('Device voice approximation')).toBeInTheDocument();
+    expect(screen.getByText('This is your device’s own voice, so it may sound off.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Stop pronunciation for Håfa Adai' })).toBeInTheDocument();
   });
 });

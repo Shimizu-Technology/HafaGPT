@@ -16,12 +16,7 @@ export function PricingPage() {
   const [showCheckout, setShowCheckout] = useState(false);
 
   return (
-    <PublicPage title="Plans" titleAs="p" subtitle="Compare current access and subscription options" icon={Crown} maxWidthClassName="max-w-5xl" stickyHeader={false}>
-      <div className="mb-6 text-center">
-        <h1 className="text-2xl font-bold text-brown-800 dark:text-cream-100 sm:text-4xl">Plans and prices</h1>
-        <p className="mx-auto mt-3 max-w-xl text-base text-brown-600 dark:text-brown-100">Start free, or choose Premium for unlimited chat, games, and quizzes.</p>
-      </div>
-
+    <PublicPage title="Plans and prices" subtitle="Start free, or choose Premium for unlimited chat, games, and quizzes." icon={Crown} maxWidthClassName="max-w-5xl" stickyHeader={false}>
       <section aria-label="Plans at a glance" className="mb-8">
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3 sm:gap-5">
           <article aria-labelledby="free-plan" className="flex min-w-0 flex-col rounded-2xl border border-cream-200 bg-white p-3 dark:border-brown-700 dark:bg-brown-900 sm:p-5">
@@ -55,7 +50,7 @@ export function PricingPage() {
           </article>
         </div>
         <p className="mx-auto mt-4 max-w-2xl text-center text-base text-brown-600 dark:text-brown-100">Premium is at early-adopter pricing during the beta, and the yearly plan saves {PREMIUM_PRICING.annualSavings} over paying monthly. Your subscription helps cover AI and hosting costs while we continue improving the platform.</p>
-        {!isSignedIn && <p className="mt-3 text-center text-base text-brown-600 dark:text-brown-100">You can read stories, take their quizzes, and look up words without an account. Chat, games, and the other quizzes need a free one.</p>}
+        {!isSignedIn && <p className="mt-3 text-center text-base text-brown-600 dark:text-brown-100">With no account you can look up words, read stories and take their quizzes, play the picture games in My day, and do the Greetings lesson with its quiz. Chat, the other lessons, the games in Games, and the other quizzes need a free account.</p>}
         {isSignedIn && !subscriptionLoading && <p className="mt-3 text-center text-base text-brown-600 dark:text-brown-100">Your current plan: {isPremium ? 'Premium' : 'Free'}</p>}
         {isSignedIn && !isPremium && !subscriptionLoading && showCheckout && (
           <div id="pricing-checkout" className="mt-4 rounded-xl border border-cream-200 bg-white p-3 dark:border-brown-700 dark:bg-brown-900"><div className="pricing-table-compact">
@@ -124,7 +119,7 @@ export function PricingPage() {
             Questions? Contact us at{' '}
             <a 
               href="mailto:support@shimizu-technology.com"
-              className="break-all text-coral-700 [@media(hover:hover)_and_(pointer:fine)]:hover:underline"
+              className="text-coral-700 [@media(hover:hover)_and_(pointer:fine)]:hover:underline"
             >
               support@shimizu-technology.com
             </a>

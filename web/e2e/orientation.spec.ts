@@ -93,7 +93,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(input).toBeFocused();
       await expect.poll(() => page.locator('#root').evaluate(root => root.scrollTop)).toBe(surface.offset);
       await expect(page.locator('html')).toHaveClass(colorScheme === 'dark' ? /dark/ : /^(?!.*dark)/);
-      const back = page.getByRole('link', { name: surface.path.includes('/greetings') ? 'Back to dictionary' : 'Back to Today', exact: true });
+      const back = page.getByRole('link', { name: surface.path.includes('/greetings') ? 'Back to dictionary' : 'Back to My day', exact: true });
       const box = await back.boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(44);
       expect(box?.width).toBeGreaterThanOrEqual(44);

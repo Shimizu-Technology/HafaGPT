@@ -50,7 +50,7 @@ export function PublicPage({
         subtitle={subtitle}
         titleAs={titleAs}
         backTo="/"
-        backLabel="Back home"
+        backLabel="Back to My day"
         maxWidthClassName={maxWidthClassName}
         trailing={trailing}
         sticky={stickyHeader}

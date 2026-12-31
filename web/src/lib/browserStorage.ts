@@ -9,10 +9,10 @@
  * immediate UI state in React and can use the boolean result when persistence
  * status matters.
  */
-export const browserStorage = {
+const safeStorage = (open: () => Storage) => ({
   get(key: string): string | null {
     try {
-      return window.localStorage.getItem(key);
+      return open().getItem(key);
     } catch {
       return null;
     }
@@ -20,7 +20,7 @@ export const browserStorage = {
 
   set(key: string, value: string): boolean {
     try {
-      window.localStorage.setItem(key, value);
+      open().setItem(key, value);
       return true;
     } catch {
       return false;
@@ -29,10 +29,27 @@ export const browserStorage = {
 
   remove(key: string): boolean {
     try {
-      window.localStorage.removeItem(key);
+      open().removeItem(key);
       return true;
     } catch {
       return false;
     }
   },
-};
+});
+
+export const browserStorage = safeStorage(() => window.localStorage);
+
+/**
+ * For someone without an account: kept through a reload, gone when the tab
+ * closes. The next person at a shared computer finds nothing.
+ */
+export const tabStorage = safeStorage(() => window.sessionStorage);
+
+/** A visitor's lesson and typed answers go when someone signs in, so they aren't there after that person signs out. */
+export function clearGuestLessons() {
+  try {
+    Object.keys(window.sessionStorage)
+      .filter(key => /^hafagpt_(lesson_resume_v1_guest|quiz_anonymous)_/.test(key))
+      .forEach(key => tabStorage.remove(key));
+  } catch { /* No storage, so nothing was kept. */ }
+}

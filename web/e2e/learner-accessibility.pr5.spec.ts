@@ -16,7 +16,7 @@ for (const scheme of ['light', 'dark'] as const) {
     const title = await heading.evaluate(el => ({ width: el.getBoundingClientRect().width, scroll: el.scrollWidth, client: el.clientWidth }));
     expect(title.width).toBeGreaterThan(200);
     expect(title.scroll).toBeLessThanOrEqual(title.client + 1);
-    for (const name of ['Today', 'Tutor', 'Learn', 'Library']) {
+    for (const name of ['My day', 'Dictionary', 'Lessons', 'Tutor']) {
       const destination = page.getByRole('navigation', { name: 'Primary', exact: true }).getByRole('link', { name, exact: true });
       const box = await destination.boundingBox();
       expect(box).toBeTruthy();

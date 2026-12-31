@@ -87,11 +87,11 @@ describe('lesson practice handoff', () => {
 
     expect(getLearningGameReturn(today)).toEqual({
       to: '/',
-      label: 'Back to Today',
+      label: 'Back to My day',
     });
     expect(getLearningGameReturn(hostile)).toEqual({
       to: '/',
-      label: 'Back to Today',
+      label: 'Back to My day',
     });
     expect(getLearningGameReturn(null)).toEqual({
       to: '/games',

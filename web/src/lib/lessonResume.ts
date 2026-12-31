@@ -1,4 +1,4 @@
-import { browserStorage } from './browserStorage';
+import { browserStorage, tabStorage } from './browserStorage';
 import { guamDay } from './todaySession';
 import { CURATED_CONCEPT_MANIFEST } from '../data/conceptEvidence';
 export type LessonStep = 'intro' | 'flashcards' | 'quiz' | 'complete';
@@ -13,10 +13,13 @@ export interface LessonResume {
   updatedAt: number;
 }
 export const emptyLessonResume = (): LessonResume => ({ step: 'intro', cardIndex: 0, viewed: [0], score: null, saved: false, updatedAt: Date.now() });
+/** The owner of a lesson done without an account. */
+export const GUEST = 'guest';
+const storeFor = (owner: string) => owner === GUEST ? tabStorage : browserStorage;
 const key = (owner: string, topic: string) => `hafagpt_lesson_resume_v1_${owner}_${topic}`;
 export function loadLessonResume(owner: string, topic: string, cardCount: number): LessonResume {
   try {
-    const raw = browserStorage.get(key(owner, topic));
+    const raw = storeFor(owner).get(key(owner, topic));
     let value = raw ? JSON.parse(raw) as LessonResume : null;
     const sourceIndices = CURATED_CONCEPT_MANIFEST.card_source_indices?.[topic];
     // Earlier saves use the original source positions. Migrate those positions
@@ -49,6 +52,6 @@ export function loadLessonResume(owner: string, topic: string, cardCount: number
   return emptyLessonResume();
 }
 export function saveLessonResume(owner: string, topic: string, value: LessonResume) {
-  return browserStorage.set(key(owner, topic), JSON.stringify({ ...value, cardOrderSignature: CURATED_CONCEPT_MANIFEST.card_source_indices?.[topic]?.join(','), updatedAt: Date.now() }));
+  return storeFor(owner).set(key(owner, topic), JSON.stringify({ ...value, cardOrderSignature: CURATED_CONCEPT_MANIFEST.card_source_indices?.[topic]?.join(','), updatedAt: Date.now() }));
 }
-export function clearLessonResume(owner: string, topic: string) { browserStorage.remove(key(owner, topic)); }
+export function clearLessonResume(owner: string, topic: string) { storeFor(owner).remove(key(owner, topic)); }

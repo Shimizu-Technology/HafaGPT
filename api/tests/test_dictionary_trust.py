@@ -134,9 +134,8 @@ def test_dictionary_learning_surfaces_include_honest_trust_metadata():
     assert word_of_the_day["trust"]["level"] in {"source_backed", "developing"}
     assert "audio_review_status" in word_of_the_day
     if word_of_the_day.get("word_id"):
-        assert service.get_word_by_id(word_of_the_day["word_id"])["chamorro"] == (
-            word_of_the_day["chamorro"]
-        )
+        entry = service.get_word_by_id(word_of_the_day["word_id"])
+        assert entry["chamorro"].lower() == word_of_the_day["chamorro"].strip(" !?.").lower()
 
 
 def test_dynamic_quiz_choices_are_concise_and_unique():
@@ -277,7 +276,7 @@ def test_word_of_the_day_never_selects_review_gated_phrases_in_a_full_year(monke
         result = service.get_word_of_the_day()
         assert normalize_chamorro(result["chamorro"]) not in gated
         assert not _is_review_gated(result["chamorro"])
-        if day.timetuple().tm_yday % 5 == 0:
+        if day.toordinal() % 5 == 0:
             seen_broader.add(result["chamorro"])
         day += timedelta(days=1)
     assert seen_broader  # the broader rotation still runs

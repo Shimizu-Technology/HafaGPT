@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { ADVANCED_PATH, ALL_TOPICS, INTERMEDIATE_PATH, getNextTopic, getTopicIndex } from './learningPath';
 import { DEFAULT_FLASHCARD_DECKS } from './defaultFlashcards';
 import { QUIZ_CATEGORIES } from './quizData';
+import { OPEN_LESSON_CARDS, OPEN_LESSON_ID } from '../lib/openLesson';
+import { hasGreetingArt } from '../components/GreetingArt';
+import canonical from '../../../api/language_content/canonical_vocabulary.json';
 
 describe('learning path continuation', () => {
   it('continues within intermediate and advanced paths', () => {
@@ -45,5 +48,19 @@ describe('learning path continuation', () => {
     expect(monthQuiz?.questions.map((question) => question.correctAnswer)).toEqual(
       expect.arrayContaining(['Ineru', 'Hulio', 'Hunño']),
     );
+  });
+
+  it('tells Home how many cards the open lesson has, and draws each one', () => {
+    const { cards } = DEFAULT_FLASHCARD_DECKS[OPEN_LESSON_ID];
+    expect(cards).toHaveLength(OPEN_LESSON_CARDS);
+    expect(cards.filter(card => !hasGreetingArt(card.front)).map(card => card.front)).toEqual([]);
+  });
+
+  it('writes the sound of å one way, "ah", in every guide', () => {
+    const guides = [
+      ...Object.values(DEFAULT_FLASHCARD_DECKS).flatMap(deck => deck.cards.map(card => [card.front, card.pronunciation])),
+      ...canonical.entries.map(entry => [entry.canonical_chamorro, entry.pronunciation?.guide]),
+    ];
+    expect(guides.filter(([word, guide]) => word?.toLowerCase().includes('å') && /aw/i.test(guide ?? ''))).toEqual([]);
   });
 });

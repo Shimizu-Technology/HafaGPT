@@ -246,7 +246,7 @@ export function ConversationPractice() {
             to="/"
             className="pressable inline-flex items-center gap-2 px-4 py-2 bg-action text-white rounded-lg hover:bg-action-hover transition-colors"
           >
-            ← Back to Home
+            ← Back to My day
           </Link>
         </div>
       </div>

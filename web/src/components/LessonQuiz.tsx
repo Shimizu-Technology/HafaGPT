@@ -1,14 +1,16 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { CheckCircle, XCircle, ArrowRight, HelpCircle, Check, Lightbulb } from 'lucide-react';
+import { ArrowRight, Check, Lightbulb, X } from 'lucide-react';
 import { useUser } from '@clerk/clerk-react';
 import { LearningTopic } from '../data/learningPath';
 import { QUIZ_CATEGORIES, judgeAnswer, type AnswerVerdict, type QuizQuestion } from '../data/quizData';
 import { HISTORICAL_QUIZ_QUESTIONS, isRetiredQuizQuestion, getHistoricalQuestionConceptId } from '../data/historicalQuizQuestions';
 import { getQuestionConceptId } from '../data/conceptEvidence';
 import { verdictOf } from '../lib/standaloneQuizResume';
-import { browserStorage } from '../lib/browserStorage';
+import { browserStorage, tabStorage } from '../lib/browserStorage';
 import { createClientAttemptId } from '../lib/clientAttemptId';
+import { usePlaceholder } from '../hooks/usePlaceholder';
 import { Button } from './Button';
+import { LessonDock } from './LessonDock';
 import { LearnerProgress } from './LearnerProgress';
 import { PronunciationButton } from './PronunciationButton';
 import { TTSDisclaimer } from './TTSDisclaimer';
@@ -26,9 +28,9 @@ const STORAGE_KEY_PREFIX = 'hafagpt_quiz_';
 interface LessonAnswer { userAnswer: string; isCorrect: boolean; isClose?: boolean }
 
 const TYPED_ANSWER_CLASS: Record<AnswerVerdict, string> = {
-  correct: 'bg-emerald-50 dark:bg-emerald-900/30 border-emerald-500 text-emerald-700 dark:text-emerald-300',
-  close: 'bg-amber-50 dark:bg-amber-900/20 border-amber-500 text-amber-800 dark:text-amber-300',
-  incorrect: 'bg-red-50 dark:bg-red-900/30 border-red-500 text-red-700 dark:text-red-300',
+  correct: '!border-emerald-500 border-emerald-500 !bg-emerald-50 dark:!bg-emerald-950',
+  close: '!border-amber-500 border-amber-500 !bg-amber-50 dark:!bg-amber-950',
+  incorrect: '!border-red-500 border-red-500 !bg-red-50 dark:!bg-red-950',
 };
 
 interface SavedQuizState {
@@ -42,13 +44,18 @@ interface SavedQuizState {
   timestamp: number;
 }
 
+const GUEST = 'anonymous';
+/** Next takes Check's place, so the second half of a double tap would skip the answer. A key press has no `detail` and is never held back. */
+const isSecondTap = (detail: number, checkedAt: number) => detail > 0 && performance.now() - checkedAt < 500;
+const storeFor = (ownerId: string) => ownerId === GUEST ? tabStorage : browserStorage;
+
 function getStorageKey(topicId: string, ownerId: string) {
   return `${STORAGE_KEY_PREFIX}${ownerId}_${topicId}`;
 }
 
 function saveQuizState(state: SavedQuizState, ownerId: string) {
   try {
-    browserStorage.set(getStorageKey(state.topicId, ownerId), JSON.stringify(state));
+    storeFor(ownerId).set(getStorageKey(state.topicId, ownerId), JSON.stringify(state));
   } catch (e) {
     console.warn('Failed to save quiz state:', e);
   }
@@ -56,7 +63,7 @@ function saveQuizState(state: SavedQuizState, ownerId: string) {
 
 function loadQuizState(topicId: string, ownerId: string): SavedQuizState | null {
   try {
-    const saved = browserStorage.get(getStorageKey(topicId, ownerId));
+    const saved = storeFor(ownerId).get(getStorageKey(topicId, ownerId));
     if (!saved) return null;
     
     const state: unknown = JSON.parse(saved);
@@ -142,7 +149,7 @@ function loadQuizState(topicId: string, ownerId: string): SavedQuizState | null 
 
 function clearQuizState(topicId: string, ownerId: string) {
   try {
-    browserStorage.remove(getStorageKey(topicId, ownerId));
+    storeFor(ownerId).remove(getStorageKey(topicId, ownerId));
   } catch (e) {
     console.warn('Failed to clear quiz state:', e);
   }
@@ -151,7 +158,7 @@ function clearQuizState(topicId: string, ownerId: string) {
 export function LessonQuiz({ topic, onComplete }: LessonQuizProps) {
   const { isSignedIn, user } = useUser();
   const [generation, setGeneration] = useState(0);
-  const ownerId = user?.id ?? 'anonymous';
+  const ownerId = user?.id ?? GUEST;
   return (
     <LessonQuizSession
       key={`${ownerId}:${topic.id}:${generation}`}
@@ -179,6 +186,10 @@ function LessonQuizSession({
 }: LessonQuizSessionProps) {
   const saveQuizResult = useSaveQuizResult();
   const questionRef = useRef<HTMLHeadingElement>(null);
+  const answerField = usePlaceholder('Type your answer...', 'Type here');
+  const nextRef = useRef<HTMLButtonElement>(null);
+  const justChecked = useRef(false);
+  const checkedAt = useRef(-Infinity);
   const active = useRef(true);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   // Try to restore saved state first
@@ -273,6 +284,12 @@ function LessonQuizSession({
     if (changed && !showResumePrompt) questionRef.current?.focus();
   }, [currentIndex, showResumePrompt]);
 
+  // The field and "I don't know" both go once a question is answered. Focus goes to the next step instead of being lost.
+  useEffect(() => {
+    if (isAnswered && justChecked.current) nextRef.current?.focus();
+    justChecked.current = false;
+  }, [isAnswered]);
+
   // Save state whenever it changes
   const persistState = useCallback(() => {
     if (allQuestions.length === 0) return;
@@ -300,8 +317,8 @@ function LessonQuizSession({
   // Warn user before leaving the page
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      // Only warn if quiz is in progress (not on first or last question after answering)
-      if (currentIndex > 0 || isAnswered) {
+      // Only warn while an account's quiz is in progress. Without one, the place is kept here and nothing is lost.
+      if (isSignedIn && (currentIndex > 0 || isAnswered)) {
         e.preventDefault();
         e.returnValue = '';
       }
@@ -309,7 +326,7 @@ function LessonQuizSession({
 
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [currentIndex, isAnswered]);
+  }, [currentIndex, isAnswered, isSignedIn]);
 
   const currentQuestion = allQuestions[currentIndex];
   const progress = ((currentIndex + 1) / allQuestions.length) * 100;
@@ -326,54 +343,28 @@ function LessonQuizSession({
 
   if (allQuestions.length === 0) {
     return (
-      <div className="text-center py-12">
-        <p className="text-brown-600 dark:text-brown-100">
-          No quiz questions available for this topic.
-        </p>
-        <button
-          onClick={() => onComplete(100)}
-          className="mt-4 px-6 py-2 bg-action text-white rounded-xl"
-        >
-          Continue anyway
-        </button>
-      </div>
+      <>
+        <p className="py-8 text-lg">No quiz questions available for this topic.</p>
+        <LessonDock><Button size="large" onClick={() => onComplete(100)} className="w-full">Continue anyway</Button></LessonDock>
+      </>
     );
   }
 
   // Show resume prompt if there's saved progress
   if (showResumePrompt && savedState) {
     return (
-      <div className="space-y-6">
-        <div className="bg-white dark:bg-brown-900 rounded-2xl p-6 border border-cream-200/50 dark:border-brown-700/50 text-center">
-          <div className="w-16 h-16 bg-coral-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <ArrowRight className="w-8 h-8 text-coral-700" />
+      <>
+        <h3 id="lesson-quiz-question" ref={questionRef} tabIndex={-1} className="pt-4 text-3xl font-extrabold tracking-tight focus:outline-none">Continue Quiz?</h3>
+        <p className="mt-2 text-lg">
+          You were on question {savedState.currentIndex + 1} of {allQuestions.length} with {savedState.correctCount} correct answer{savedState.correctCount !== 1 ? 's' : ''}.
+        </p>
+        <LessonDock>
+          <div className="flex flex-col gap-2 sm:flex-row-reverse">
+            <Button size="large" onClick={() => setShowResumePrompt(false)} className="min-h-[3.25rem] w-full text-[1.0625rem]">Continue Where I Left Off</Button>
+            <Button size="large" variant="secondary" onClick={handleStartFresh} className="w-full">Start Fresh</Button>
           </div>
-          
-          <h3 id="lesson-quiz-question" ref={questionRef} tabIndex={-1} className="text-xl font-bold text-brown-800 dark:text-cream-100 mb-2">
-            Continue Quiz?
-          </h3>
-          
-          <p className="text-brown-600 dark:text-brown-100 mb-6">
-            You were on question {savedState.currentIndex + 1} of {allQuestions.length} with {savedState.correctCount} correct answer{savedState.correctCount !== 1 ? 's' : ''}.
-          </p>
-          
-          <div className="space-y-3">
-            <Button size="large"
-              onClick={() => setShowResumePrompt(false)}
-              className="w-full"
-            >
-              Continue Where I Left Off
-            </Button>
-            
-            <Button size="large" variant="secondary"
-              onClick={handleStartFresh}
-              className="w-full"
-            >
-              Start Fresh
-            </Button>
-          </div>
-        </div>
-      </div>
+        </LessonDock>
+      </>
     );
   }
 
@@ -392,6 +383,8 @@ function LessonQuizSession({
       ...prev,
       [currentQuestion.id]: { userAnswer, isCorrect: result === 'correct', ...(result === 'close' ? { isClose: true } : {}) },
     }));
+    justChecked.current = true;
+    checkedAt.current = performance.now();
     setIsAnswered(true);
   };
 
@@ -465,217 +458,121 @@ function LessonQuizSession({
     }
   };
 
+  const isChoice = currentQuestion.type === 'multiple_choice';
   return (
-    <div className="space-y-6">
-      {/* Progress */}
-      <div className="flex items-center justify-between text-sm text-brown-600 dark:text-brown-100">
+    <>
+      <div className="mb-2 flex min-h-8 flex-wrap items-center justify-between gap-x-4 text-base text-muted">
         <span>Question {currentIndex + 1} of {allQuestions.length}</span>
         <span>{correctCount} correct</span>
       </div>
-      
       <LearnerProgress value={progress} label="Quiz progress" />
-      <TTSDisclaimer variant="inline" className="!text-amber-800 dark:!text-amber-200" />
-      <p className="text-base text-muted">Tap “Hear it” to listen. Ask a grown-up to read this with you if audio is unavailable.</p>
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{!verdict ? '' : isCorrect ? 'Correct.' : verdict === 'close' ? `Close, so this one isn't scored. The answer here is ${currentQuestion.correctAnswer}` : `Incorrect. Correct answer: ${currentQuestion.correctAnswer}`}</p>
 
-      {/* Question card */}
-      <div className="bg-white dark:bg-brown-900 rounded-2xl p-6 border border-cream-200/50 dark:border-brown-700/50">
-        {/* Question type badge */}
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-            currentQuestion.type === 'multiple_choice'
-              ? 'bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300'
-              : currentQuestion.type === 'fill_blank'
-              ? 'bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300'
-              : 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300'
-          }`}>
-            {currentQuestion.type === 'multiple_choice' ? 'Multiple Choice' :
-             currentQuestion.type === 'fill_blank' ? 'Fill in the Blank' : 'Type Answer'}
-          </span>
-          
-          {currentQuestion.hint && !isAnswered && (
-            <button
-              onClick={() => setShowHint(!showHint)}
-              type="button"
-              aria-label={showHint ? 'Hide hint' : 'Show hint'}
-              aria-expanded={showHint}
-              aria-controls="lesson-quiz-hint"
-              className="min-h-11 min-w-11 p-2 rounded-lg text-brown-600 dark:text-brown-100 hover:bg-cream-100 dark:hover:bg-brown-700 transition-colors"
-            >
-              <HelpCircle className="w-5 h-5" aria-hidden="true" />
-            </button>
-          )}
-        </div>
+      <div className="mt-5 flex items-start justify-between gap-2 bigtext:flex-wrap">
+        <h3 id="lesson-quiz-question" ref={questionRef} tabIndex={-1} className="min-w-0 text-balance break-words text-2xl bigtext:basis-full font-bold leading-snug tracking-tight focus:outline-none sm:text-3xl">{currentQuestion.question}</h3>
+        <PronunciationButton key={currentQuestion.id} text={currentQuestion.question} label="Hear it" />
+      </div>
+      <p id="lesson-quiz-instructions" className="mb-4 mt-1 text-base text-muted">{isChoice ? 'Choose one answer, then check it.' : 'Type your answer. Marks like å are nice to have, not needed.'}</p>
 
-        {/* Question */}
-        <h3 id="lesson-quiz-question" ref={questionRef} tabIndex={-1} className="text-xl font-semibold text-brown-800 dark:text-cream-100 mb-6">
-          {currentQuestion.question}
-        </h3>
-
-        <PronunciationButton key={currentQuestion.id} text={currentQuestion.question} label="Hear it" showLabel />
-        <p id="lesson-quiz-instructions" className="my-3 text-base text-muted">{currentQuestion.type === 'multiple_choice' ? 'Choose one answer, then check your answer.' : 'Type your answer, then check it. You can also choose “I don’t know”.'}</p>
-
-        {/* Hint */}
-        {showHint && currentQuestion.hint && !isAnswered && (
-          <div id="lesson-quiz-hint" className="mb-4 p-3 bg-amber-50 dark:bg-amber-900/20 rounded-xl text-amber-700 dark:text-amber-300 text-sm">
-            <p>Hint: {currentQuestion.hint}</p>
-            <PronunciationButton text={currentQuestion.hint} label="Hear it" showLabel />
-          </div>
-        )}
-
-        {/* Answer options */}
-        {currentQuestion.type === 'multiple_choice' ? (
-          <div role="group" aria-labelledby="lesson-quiz-question" aria-describedby="lesson-quiz-instructions" className="space-y-3">
-            {currentQuestion.options?.map((option, idx) => {
-              const isSelected = selectedAnswer === option;
-              const isCorrectAnswer = option === currentQuestion.correctAnswer;
-              
-              let bgClass = 'bg-cream-50 dark:bg-brown-700/50 hover:bg-cream-100 dark:hover:bg-brown-700';
-              let borderClass = 'border-cream-200 dark:border-brown-600';
-              let textClass = 'text-brown-800 dark:text-cream-100';
-              
-              if (isAnswered) {
-                if (isCorrectAnswer) {
-                  bgClass = 'bg-emerald-50 dark:bg-emerald-900/30';
-                  borderClass = 'border-emerald-500 dark:border-emerald-400';
-                  textClass = 'text-emerald-700 dark:text-emerald-300';
-                } else if (isSelected && !isCorrectAnswer) {
-                  bgClass = 'bg-red-50 dark:bg-red-900/30';
-                  borderClass = 'border-red-500 dark:border-red-400';
-                  textClass = 'text-red-700 dark:text-red-300';
-                }
-              } else if (isSelected) {
-                bgClass = 'bg-coral-100';
-                borderClass = 'border-coral-500';
-                textClass = 'text-coral-700';
-              }
-              
-              return (
-                <div key={idx} className="flex flex-col gap-1">
+      {isChoice ? (
+        <div role="group" aria-labelledby="lesson-quiz-question" aria-describedby="lesson-quiz-instructions" className="space-y-3">
+          {currentQuestion.options?.map((option, idx) => {
+            const isSelected = selectedAnswer === option;
+            const isRight = isAnswered && option === currentQuestion.correctAnswer;
+            const isWrong = isAnswered && isSelected && !isRight;
+            const look = isRight ? 'border-emerald-600 bg-emerald-50 dark:border-emerald-400 dark:bg-emerald-950'
+              : isWrong ? 'border-red-600 bg-red-50 dark:border-red-400 dark:bg-red-950'
+              : isSelected ? 'border-coral-600 bg-coral-100'
+              : 'border-brown-300 bg-surface dark:border-brown-500';
+            return (
+              // One row: the answer, and its sound beside it, inside the same frame.
+              <div key={idx} className={`flex items-stretch rounded-2xl border-2 transition-colors bigtext:flex-col ${look}`}>
                 <button
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => !isAnswered && setSelectedAnswer(option)}
                   disabled={isAnswered}
-                  className={`selectable w-full p-4 rounded-xl border-2 text-left transition-colors ${bgClass} ${borderClass} ${
-                    isAnswered ? 'cursor-default' : 'cursor-pointer'
-                  }`}
+                  className="selectable flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-l-2xl px-4 py-2 text-left text-lg font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-role disabled:cursor-default"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className={`font-medium ${textClass}`}>
-                      {option}
-                    </span>
-                    
-                    {isAnswered && isCorrectAnswer && (
-                      <CheckCircle className="w-5 h-5 text-emerald-500" />
-                    )}
-                    {isAnswered && isSelected && !isCorrectAnswer && (
-                      <XCircle className="w-5 h-5 text-red-500" />
-                    )}
-                  </div>
+                  <span className="min-w-0 break-words">{option}</span>
+                  <span className="flex h-6 w-6 flex-none items-center justify-center" aria-hidden="true">
+                    {isRight && <Check className="h-6 w-6 text-emerald-700 dark:text-emerald-300" strokeWidth={3} />}
+                    {isWrong && <X className="h-6 w-6 text-red-700 dark:text-red-300" strokeWidth={3} />}
+                  </span>
                 </button>
-                <PronunciationButton key={`${currentQuestion.id}:${idx}`} text={option} label="Hear it" showLabel />
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          /* Text input for fill_blank and type_answer */
-          <div className="space-y-4">
-            <input
-              type="text"
-              aria-labelledby="lesson-quiz-question"
-              aria-describedby="lesson-quiz-instructions"
-              value={typedAnswer}
-              onChange={(e) => setTypedAnswer(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && !isAnswered && typedAnswer && checkAnswer()}
-              disabled={isAnswered}
-              placeholder="Type your answer..."
-              className={`w-full p-4 rounded-xl border-2 text-lg font-medium transition-colors ${
-                verdict
-                  ? TYPED_ANSWER_CLASS[verdict]
-                  : 'bg-cream-50 dark:bg-brown-700 border-cream-200 dark:border-brown-600 text-brown-800 dark:text-cream-100 placeholder:text-brown-600 dark:placeholder:text-brown-100'
-              }`}
-            />
-            
-            {/* I don't know button - only show when not answered */}
+                <div className="flex flex-none items-center pr-1"><PronunciationButton key={`${currentQuestion.id}:${idx}`} text={option} label="Hear it" /></div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div>
+          <input
+            type="text"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            aria-labelledby="lesson-quiz-question"
+            aria-describedby="lesson-quiz-instructions"
+            value={typedAnswer}
+            onChange={(e) => setTypedAnswer(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter') return;
+              // Without this the same press would also land on Next Question, which takes the focus.
+              e.preventDefault();
+              if (!isAnswered && typedAnswer.trim()) checkAnswer();
+            }}
+            disabled={isAnswered}
+            {...answerField}
+            className={`field min-h-14 border-2 text-lg font-semibold ${verdict ? TYPED_ANSWER_CLASS[verdict] : ''}`}
+          />
+          {/* The same height before and after the answer, so nothing below it moves. */}
+          <div className="flex min-h-14 items-center">
             {!isAnswered && (
-              <button
-                onClick={() => {
-                  setTypedAnswer('');
-                  checkAnswer(true);
-                }}
-                className="w-full py-3 px-4 bg-cream-100 dark:bg-brown-700 text-brown-600 dark:text-brown-100
-                         font-medium rounded-xl hover:bg-cream-200 dark:hover:bg-brown-600 
-                         transition-colors text-sm"
-              >
+              <button type="button" onClick={() => { setTypedAnswer(''); checkAnswer(true); }} className="min-h-11 text-left text-base font-semibold text-coral-700 underline underline-offset-4">
                 I don't know — show me the answer
               </button>
             )}
-            
-            {verdict === 'close' && (
-              <p className="text-base text-amber-800 dark:text-amber-300">
-                Close, so this one isn't scored. The answer here is <strong>{currentQuestion.correctAnswer}</strong>.
-              </p>
-            )}
-            {verdict === 'incorrect' && (
-              <p className="text-sm text-brown-600 dark:text-brown-100">
-                Correct answer: <span className="font-semibold text-emerald-700 dark:text-emerald-400">{currentQuestion.correctAnswer}</span>
-              </p>
-            )}
+            {verdict === 'close' && <p className="text-base">Close, so this one isn't scored. The answer here is <strong>{currentQuestion.correctAnswer}</strong>.</p>}
+            {verdict === 'incorrect' && <p className="text-base">Correct answer: <strong>{currentQuestion.correctAnswer}</strong></p>}
           </div>
-        )}
-
-        {/* Explanation (after answering) */}
-        {isAnswered && currentQuestion.explanation && (
-          <div className={`mt-4 p-4 rounded-xl ${
-            isCorrect 
-              ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300'
-              : 'bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300'
-          }`}>
-            <p className="flex items-start gap-2 text-sm">
-              {isCorrect ? <Check className="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" /> : <Lightbulb className="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />}
-              <span>{currentQuestion.explanation}</span>
-            </p>
-            <PronunciationButton text={currentQuestion.explanation} label="Hear it" showLabel />
-          </div>
-        )}
-      </div>
-
-      {/* Action button */}
-      {saveError && (
-        <div
-          role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300"
-        >
-          {saveError}
         </div>
       )}
 
-      {!isAnswered ? (
-        <Button size="large"
-          onClick={() => checkAnswer()}
-          disabled={currentQuestion.type === 'multiple_choice' ? !selectedAnswer : !typedAnswer.trim()}
-          className="w-full"
-        >
-          Check Answer
-        </Button>
-      ) : (
-        <Button size="large"
-          onClick={handleNext}
-          disabled={isSavingResult}
-          className="w-full"
-        >
-          {isSavingResult
-            ? 'Saving Result…'
-            : saveError
-              ? 'Retry Saving Result'
-              : isLastQuestion
-                ? 'See Results'
-                : 'Next Question'}
-          <ArrowRight className="w-5 h-5" />
-        </Button>
-      )}
-    </div>
+      <div className="mt-4 min-h-24">
+        {currentQuestion.hint && !isAnswered && (
+          <>
+            <button type="button" onClick={() => setShowHint(!showHint)} aria-label={showHint ? 'Hide hint' : 'Show hint'} aria-expanded={showHint} aria-controls="lesson-quiz-hint" className="inline-flex min-h-11 items-center gap-2 text-base font-semibold text-coral-700">
+              <Lightbulb className="h-5 w-5" aria-hidden="true" /> {showHint ? 'Hide hint' : 'Hint'}
+            </button>
+            {showHint && (
+              <div id="lesson-quiz-hint" className="flex items-center justify-between gap-2 bigtext:flex-wrap text-base">
+                <p>{currentQuestion.hint}</p>
+                <PronunciationButton text={currentQuestion.hint} label="Hear it" />
+              </div>
+            )}
+          </>
+        )}
+        {isAnswered && currentQuestion.explanation && (
+          <div className="flex items-center justify-between gap-2 bigtext:flex-wrap rounded-2xl bg-surface-subtle py-3 pl-4 pr-1 text-base">
+            <p>{currentQuestion.explanation}</p>
+            <PronunciationButton text={currentQuestion.explanation} label="Hear it" />
+          </div>
+        )}
+      </div>
+      <TTSDisclaimer variant="inline" className="mt-4" />
+
+      <LessonDock>
+        {saveError && <p role="alert" className="mb-3 text-base font-semibold text-danger">{saveError}</p>}
+        {!isAnswered ? (
+          <Button size="large" onClick={() => checkAnswer()} disabled={isChoice ? !selectedAnswer : !typedAnswer.trim()} className="min-h-[3.25rem] w-full text-[1.0625rem]">Check Answer</Button>
+        ) : (
+          <Button ref={nextRef} size="large" onClick={event => { if (!isSecondTap(event.detail, checkedAt.current)) void handleNext(); }} disabled={isSavingResult} className="min-h-[3.25rem] w-full text-[1.0625rem]">
+            {isSavingResult ? 'Saving Result…' : saveError ? 'Retry Saving Result' : isLastQuestion ? 'See Results' : 'Next Question'}
+            <ArrowRight className="h-5 w-5" aria-hidden="true" />
+          </Button>
+        )}
+      </LessonDock>
+    </>
   );
 }

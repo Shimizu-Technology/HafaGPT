@@ -17,7 +17,8 @@ export interface LearningTopic {
   intro: {
     culturalContext: string;
     keyPhrases: string[];
-    tip: string;
+    /** Left out where we have no published source for one. */
+    tip?: string;
   };
   // Optional: specific game suggestions
   suggestedGames?: string[];
@@ -44,7 +45,6 @@ export const BEGINNER_PATH: LearningTopic[] = [
     intro: {
       culturalContext: 'In Chamorro culture, greetings are more than just words — they\'re a way of showing respect and building connection. "Håfa Adai" is the heart of Chamorro hospitality, used to welcome everyone from friends to strangers.',
       keyPhrases: ['Håfa Adai — Hello/Hi', 'Si Yu\'os Ma\'åse\' — Thank you', 'Adios — Goodbye'],
-      tip: 'When greeting elders, it\'s respectful to use "Ñot" (Mr.) or "Ñora" (Mrs.) before their name.',
     },
     suggestedGames: ['memory', 'scramble'],
   },

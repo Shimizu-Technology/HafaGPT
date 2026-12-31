@@ -8,6 +8,7 @@ import { ChristmasThemeWrapper } from './components/ChristmasThemeWrapper';
 import { StartupErrorBoundary } from './components/StartupErrorBoundary';
 import { maskReplayNetworkRequest, sanitizeAnalyticsEvent } from './lib/analyticsPrivacy';
 import './index.css';
+import { watchLargeText } from './lib/largeText';
 import { registerServiceWorker } from './lib/registerServiceWorker';
 
 // Route imports own stale-build recovery in App. Optional analytics and PWA
@@ -154,6 +155,7 @@ function ClerkWrapper() {
   );
 }
 
+watchLargeText();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <StartupErrorBoundary>

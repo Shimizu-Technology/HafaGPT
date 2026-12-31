@@ -100,7 +100,7 @@ describe('public information pages', () => {
     only(/couldn't find that page/i);
   });
 
-  it('takes Back home to the home route instead of the previous history entry', () => {
+  it('takes Back to My day to the home route instead of the previous history entry', () => {
     render(
       <MemoryRouter initialEntries={['/settings', '/about']} initialIndex={1}>
         <Routes>
@@ -111,7 +111,7 @@ describe('public information pages', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole('link', { name: 'Back home' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Back to My day' }));
 
     expect(screen.getByText('Home destination')).toBeInTheDocument();
     expect(screen.queryByText('Previous destination')).not.toBeInTheDocument();

@@ -167,6 +167,26 @@ def _is_review_gated(term: str) -> bool:
     return normalize_chamorro(term) in folded or _exact_term_key(term) in exact
 
 
+# Today's word is one a family can use that day: these parts of the learning list and
+# the dictionary, plus a few things around the house that have a recording.
+_EVERYDAY_CANONICAL_TOPICS = {"greetings", "basics", "family", "food", "common_phrases"}
+_EVERYDAY_DICTIONARY_TOPICS = ("greetings", "family", "food")
+_EVERYDAY_HOME_WORDS = {"kuåttu", "bintåna", "alunan", "pusuelu", "kichåla", "ténidut"}
+
+
+def _is_everyday(chamorro: str, canonical_entry: dict | None, everyday_headwords: set[str]) -> bool:
+    """Whether a word belongs to family, food, home or greetings. The spelling has to be the taught one."""
+
+    if canonical_entry:
+        taught = {canonical_entry.get("canonical_chamorro"), canonical_entry.get("recommended_teaching_term")}
+        spelled = {term.strip(" !?.").casefold() for term in taught if term}
+        return (
+            canonical_entry.get("id", "").split(".")[0] in _EVERYDAY_CANONICAL_TOPICS
+            and chamorro.strip(" !?.").casefold() in spelled
+        )
+    return chamorro in everyday_headwords or chamorro in _EVERYDAY_HOME_WORDS
+
+
 def _word_of_day_pools(words: list[dict]) -> tuple[list[dict], list[dict]]:
     """Partition daily words without dropping developing canonical entries."""
 
@@ -201,6 +221,31 @@ def _canonical_trust_index() -> dict[str, dict]:
             if term:
                 index.setdefault(normalize_chamorro(term), entry)
     return index
+
+
+@lru_cache(maxsize=1)
+def _taught_words() -> dict[str, set[str]]:
+    """Chamorro words the lessons teach from published sources, by the English they teach.
+
+    "Mother / mom" is two English words. They stay as typed: folding them would read *mango'* as "mango".
+    """
+
+    taught: dict[str, set[str]] = {}
+    for entry in _canonical_trust_index().values():
+        if entry.get("review_status") != "source_backed":
+            continue
+        for english in (entry.get("english") or "").split("/"):
+            if english.strip():
+                # "I buy", *Hu fåhan*: the dictionary lists the verb alone.
+                taught.setdefault(_typed_english(english).removeprefix("i "), set()).update(
+                    normalize_chamorro(term).removeprefix("hu ")
+                    for term in (entry.get("canonical_chamorro"), entry.get("recommended_teaching_term")) if term
+                )
+    return taught
+
+
+def _typed_english(text: str) -> str:
+    return text.strip(" !?.").casefold()
 
 
 def _canonical_trust(entry: dict) -> dict:
@@ -1081,6 +1126,7 @@ class DictionaryService:
         - English search: "water" finds Chamorro words meaning "water"
         
         Priority system ensures best matches appear first:
+        - Below 0: the query is an English word the lessons teach ("no"), so words that mean it lead
         - Priority 0-1: Exact Chamorro matches
         - Priority 1.6-1.8: Complete English glosses
         - Priority 2.5: English definition starts with a whole query word
@@ -1177,6 +1223,19 @@ class DictionaryService:
             elif query_lower in later_lower:
                 results.append((8.5, entry))
         
+        taught = _taught_words().get(_typed_english(query))
+        if taught:
+            # "no" is also a Chamorro word. Someone typing an everyday English word wants its Chamorro first.
+            def lead(rank: float, entry: dict) -> float:
+                begins = bool(starts_with_query.match(entry["definition"].lower()))
+                # Only a whole meaning counts, so a bird that is "white-throated" does not lead for "white".
+                means = begins or 1 < rank < 3 or query_lower in entry["definition"].lower().split(" / ")
+                if means and normalize_chamorro(entry["chamorro"]) in taught:
+                    return rank / 10 - (4 if begins else 3)
+                return rank - 3 if 1.5 <= rank < 2.5 else rank
+
+            results = [(lead(rank, entry), entry) for rank, entry in results]
+
         # Sort by priority, then alphabetically
         results.sort(key=lambda x: (x[0], len(x[1]["chamorro"]), x[1]["chamorro"].lower()))
         
@@ -1376,7 +1435,7 @@ class DictionaryService:
         """
         Get a word of the day based on the current date.
         
-        Uses a deterministic selection based on day of year so everyone
+        Uses a deterministic selection based on the Guam date so everyone
         sees the same word on the same day. ONLY picks from words with
         pre-generated audio for consistent TTS playback.
         """
@@ -1384,12 +1443,9 @@ class DictionaryService:
         import json
         from pathlib import Path
         
-        # Get day of year (1-365/366)
         # One reading of the clock, so the date and server_time can't straddle Guam midnight.
         served_at = datetime.now(timezone.utc)
         today = get_guam_date(served_at)
-        day_of_year = today.timetuple().tm_yday
-        year = today.year
         
         # Load pre-generated audio manifest - this is our ONLY source for Word of the Day
         manifest_path = Path(__file__).parent.parent / "audio_generation" / "manifest.json"
@@ -1414,7 +1470,13 @@ class DictionaryService:
         # Build list of good words directly from manifest
         # This ensures we ONLY use pre-generated audio words
         good_words = []
+        taken = set()
         canonical_index = _canonical_trust_index()
+        everyday_headwords = {
+            entry["chamorro"]
+            for topic in _EVERYDAY_DICTIONARY_TOPICS
+            for entry in getattr(self, "_categories_cache", {}).get(topic, [])
+        }
         for chamorro, word_data in manifest_words.items():
             # Skip blocklisted words
             if chamorro.lower() in blocklist:
@@ -1447,6 +1509,15 @@ class DictionaryService:
                 continue
 
             canonical_entry = canonical_index.get(normalize_chamorro(chamorro))
+            if not _is_everyday(chamorro, canonical_entry, everyday_headwords):
+                continue
+
+            # The recordings hold some words twice, as "Tihu" and "tihu"
+            spelling = chamorro.strip(" !?.").casefold()
+            if spelling in taken:
+                continue
+            taken.add(spelling)
+
             trust = (
                 _canonical_trust(canonical_entry)
                 if canonical_entry
@@ -1493,13 +1564,21 @@ class DictionaryService:
         # broader learning corpus from the rotation. Every fifth Guam calendar day
         # intentionally draws from the broader pool when one is available.
         preferred_words, broader_words = _word_of_day_pools(good_words)
-        use_broader_pool = day_of_year % 5 == 0 and bool(broader_words)
-        selection_pool = broader_words if use_broader_pool else (preferred_words or good_words)
+        day_number = today.toordinal()
+        fifth_days, on_fifth_day = divmod(day_number, 5)
+        if broader_words and (on_fifth_day == 0 or not preferred_words):
+            selection_pool, turn = broader_words, fifth_days if preferred_words else day_number
+        else:
+            selection_pool = preferred_words
+            turn = day_number - fifth_days if broader_words else day_number
 
-        # Use hash of year + day to get a deterministic selection so everyone
-        # sees the same word on the same Guam calendar day.
-        seed = hashlib.md5(f"{year}-{day_of_year}".encode()).hexdigest()
-        index = int(seed, 16) % len(selection_pool)
+        # Walk through the pool in one fixed shuffled order. Everyone sees the same word on
+        # the same Guam day, and no word returns until every other one in its pool has had a turn.
+        selection_pool = sorted(
+            selection_pool,
+            key=lambda entry: hashlib.md5(entry["chamorro"].encode("utf-8")).hexdigest(),
+        )
+        index = turn % len(selection_pool)
         
         word = selection_pool[index]
         
@@ -1516,11 +1595,15 @@ class DictionaryService:
             "trust": word["trust"],
             "audio_review_status": word["audio_review_status"],
         }
-        dictionary_entry = self._words_by_headword.get(
-            unicodedata.normalize("NFC", word["chamorro"]).strip()
+        # The learning list writes "Håga" and "Håfa Adai!"; the dictionary writes "håga" and "håfa adai".
+        headword = unicodedata.normalize("NFC", word["chamorro"]).strip()
+        dictionary_entry = self._words_by_headword.get(headword) or self._words_by_headword.get(
+            headword.strip(" !?.").lower()
         )
         if dictionary_entry:
             response["word_id"] = dictionary_entry["word_id"]
+            # The card links to this entry, so both say the same thing about where the word is from.
+            response["trust"] = dictionary_entry.get("trust", DICTIONARY_TRUST)
         return response
     
     def generate_quiz_questions(self, category_id: str, count: int = 10, question_types: list = None) -> dict:

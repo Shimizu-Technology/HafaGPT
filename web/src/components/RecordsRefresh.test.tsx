@@ -10,7 +10,7 @@ vi.mock('@clerk/clerk-react', () => ({
   useAuth: () => ({ isSignedIn: true, userId: 'refresh-test', sessionId: 'refresh-session', getToken: async () => 'test-token' }),
 }));
 vi.mock('../hooks/useSubscription', () => ({ usePromoStatus: () => ({}), useSubscription: () => ({}) }));
-vi.mock('./LearnerPage', () => ({ LearnerPageShell: ({ children }: {children: React.ReactNode}) => <div>{children}</div>, LearnerPageHeader: ({ title }: {title: string}) => <h1>{title}</h1> }));
+vi.mock('./LearnerPage', () => ({ WIDE: '', LearnerPageShell: ({ children }: {children: React.ReactNode}) => <div>{children}</div>, LearnerPageHeader: ({ title, below }: {title: string; below?: React.ReactNode}) => <><h1>{title}</h1>{below}</> }));
 vi.mock('./StreakWidget', () => ({ StreakWidget: () => null }));
 afterEach(() => vi.unstubAllGlobals());
 function renderPage(child: React.ReactNode, path = '/') {

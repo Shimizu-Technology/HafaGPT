@@ -28,7 +28,7 @@ export function Games() {
         subtitle="Short activities for every kind of learner"
         icon={Gamepad2}
         backTo="/"
-        backLabel="Back home"
+        backLabel="Back to My day"
         maxWidthClassName="max-w-5xl"
       />
 

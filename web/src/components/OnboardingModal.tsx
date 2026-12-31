@@ -283,9 +283,9 @@ export function OnboardingModal({ isOpen, onClose, accountKey }: OnboardingModal
         className="flex max-h-[94dvh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-cream-200 bg-cream-50 shadow-2xl dark:border-brown-700 dark:bg-brown-950"
       >
         <header className="border-b border-cream-200 bg-white px-5 py-5 dark:border-brown-700 dark:bg-brown-900 sm:px-7">
-          <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-coral-100 text-coral-700">
+          <div className="mb-4 flex items-start justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="hidden h-10 w-10 flex-none items-center justify-center rounded-2xl bg-coral-100 sm:flex text-coral-700">
                 <Sparkles className="h-5 w-5" aria-hidden="true" />
               </span>
               <div>

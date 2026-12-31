@@ -2,8 +2,8 @@ import { Component, type ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
-/** Every state of the Home word card holds at least this height, so the hero does not move as the card loads. */
-const CARD_HEIGHT = 'min-h-[17.125rem] sm:min-h-[14.875rem]';
+/** Every state of the word card holds at least this height, so the page does not move as the card loads. */
+const CARD_HEIGHT = 'min-h-[22rem] sm:min-h-[18rem]';
 
 /** Frame shared by the loading, loaded, and unavailable states of the public word of the day. */
 export function PublicWordCardShell({ busy = false, children }: { busy?: boolean; children: ReactNode }) {
@@ -11,7 +11,7 @@ export function PublicWordCardShell({ busy = false, children }: { busy?: boolean
     <section
       aria-labelledby="public-word-heading"
       aria-busy={busy}
-      className={`flex flex-col rounded-3xl border border-cream-200 bg-cream-50 p-5 dark:border-brown-700 dark:bg-brown-950/60 sm:p-6 ${CARD_HEIGHT}`}
+      className={`flex flex-col self-start rounded-3xl bg-surface-subtle p-5 bigtext:p-4 sm:p-6 ${CARD_HEIGHT}`}
     >
       {children}
     </section>
@@ -22,7 +22,7 @@ export function PublicWordCardShell({ busy = false, children }: { busy?: boolean
 export function PublicWordCardSkeleton() {
   return (
     <PublicWordCardShell busy>
-      <h2 id="public-word-heading" className="text-base font-semibold text-brown-950 dark:text-cream-100">Today's word</h2>
+      <h2 id="public-word-heading" className="text-2xl bigtext:text-[min(1.5rem,10.7vw)] font-bold tracking-tight text-ink">Today's word</h2>
       <span className="sr-only">Loading today's word</span>
       <div className="mt-4 animate-pulse space-y-4 motion-reduce:animate-none" aria-hidden="true">
         <div className="h-10 w-40 rounded-lg bg-cream-200 dark:bg-brown-700" />
@@ -36,7 +36,7 @@ export function PublicWordCardSkeleton() {
 export function PublicWordCardUnavailable({ onRetry }: { onRetry?: () => void }) {
   return (
     <PublicWordCardShell>
-      <h2 id="public-word-heading" className="text-base font-semibold text-brown-950 dark:text-cream-100">Today's word</h2>
+      <h2 id="public-word-heading" className="text-2xl bigtext:text-[min(1.5rem,10.7vw)] font-bold tracking-tight text-ink">Today's word</h2>
       <div role="status" className="mt-4">
         <p className="text-base text-brown-700 dark:text-brown-100">Today's word is not loading right now.</p>
       </div>
