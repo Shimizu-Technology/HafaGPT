@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { getCuratedConceptId } from '../data/conceptEvidence';
+import { CURATED_CONCEPT_MANIFEST, getCuratedConceptId, getQuestionConceptId } from '../data/conceptEvidence';
 import {
+  opensExactCard,
   readConceptReview,
   withConceptReview,
   withGameConceptReview,
@@ -35,6 +36,14 @@ describe('concept review navigation', () => {
       to: `/games/results/${resultId}`,
       label: 'Back to game result',
     });
+  });
+
+  it('opens the right card for every quiz question that has one', () => {
+    for (const [questionId, [category, index]] of Object.entries(CURATED_CONCEPT_MANIFEST.question_concepts)) {
+      const path = withConceptReview(category, getQuestionConceptId(questionId)!, resultId);
+      expect([questionId, opensExactCard(path), readConceptReview(path.split('?')[1], category)?.cardIndex]).toEqual([questionId, true, index]);
+    }
+    expect(opensExactCard(withConceptReview('greetings', 'v1:curated:gone', resultId))).toBe(false);
   });
 
   it('rejects cross-deck concepts, malformed IDs, and changed returns', () => {

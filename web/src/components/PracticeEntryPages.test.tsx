@@ -9,7 +9,9 @@ import { QuizList } from './QuizList';
 import { StoryList } from './StoryList';
 
 vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ user: null }) }));
-vi.mock('../hooks/useSpacedRepetition', () => ({ useDueCards: () => ({}) }));
+const plan = vi.hoisted(() => ({ used: undefined as number | undefined, limit: 5 as number | undefined }));
+vi.mock('../hooks/useSubscription', () => ({ useSubscription: () => ({ usage: plan.used === undefined ? undefined : {}, getCount: () => plan.used ?? 0, getLimit: () => plan.limit }) }));
+vi.mock('../hooks/useSpacedRepetition', () => ({ useDueCards: () => ({}), useSRSummary: () => ({}) }));
 vi.mock('../hooks/useFlashcardsQuery', () => ({ useUserDecks: () => ({}) }));
 
 vi.mock('../hooks/useVocabularyQuery', () => ({
@@ -83,6 +85,17 @@ describe('practice entry pages', () => {
     expect(screen.getByTestId('location')).toHaveTextContent(
       '/flashcards?source=dictionary#decks',
     );
+  });
+
+  it.each([
+    [1, 5, 'You have 4 free quizzes left today. Opening a new one uses it.'], [4, 5, 'You have 1 free quiz left today. Opening a new one uses it.'],
+    [5, 5, 'You have used today’s 5 free quizzes.'], [7, 5, 'You have used today’s 5 free quizzes.'],
+    [3, -1, 'Choose or type your answers. Each one is explained.'], [3, undefined, 'Choose or type your answers. Each one is explained.'], [undefined, 5, 'Choose or type your answers. Each one is explained.'],
+  ])('with %s of %s quizzes used, says: %s', (used, limit, line) => {
+    Object.assign(plan, { used, limit });
+    renderPage(<QuizList />);
+    expect(screen.getByText(line)).toBeInTheDocument();
+    Object.assign(plan, { used: undefined, limit: 5 });
   });
 
   it('starts quizzes at a manageable level and keeps every level available', () => {

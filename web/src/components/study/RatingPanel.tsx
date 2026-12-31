@@ -5,11 +5,11 @@ import { Bloom } from '../day/DayScenes';
 import '../day/day.css';
 
 /** The better a word is known, the more of the hibiscus is open. */
-const RATINGS: { quality: QualityRating; label: string; hint: string; petals: number }[] = [
-  { quality: 2, label: 'Again', hint: 'I did not remember', petals: 1 },
-  { quality: 3, label: 'Hard', hint: 'I remembered with help', petals: 2 },
-  { quality: 4, label: 'Good', hint: 'I remembered', petals: 4 },
-  { quality: 5, label: 'Easy', hint: 'I knew it right away', petals: 5 },
+const RATINGS: { quality: QualityRating; label: string; hint: string; short: string; petals: number }[] = [
+  { quality: 2, label: 'Again', hint: 'I did not remember', short: 'I forgot', petals: 1 },
+  { quality: 3, label: 'Hard', hint: 'I remembered with help', short: 'With help', petals: 2 },
+  { quality: 4, label: 'Good', hint: 'I remembered', short: 'I knew it', petals: 4 },
+  { quality: 5, label: 'Easy', hint: 'I knew it right away', short: 'Right away', petals: 5 },
 ];
 
 const arrow = 'flex h-12 w-12 flex-none items-center justify-center rounded-full border border-brown-300 bg-surface-subtle text-ink aria-disabled:cursor-default aria-disabled:opacity-40 dark:border-brown-500';
@@ -44,7 +44,7 @@ export function RatingPanel({ turned, saving, saved = false, error, resend, onRa
         {moves && <button type="button" aria-label={moves.last ? 'Finish this deck' : 'Next card'} aria-disabled={!moves.onNext} onClick={moves.onNext} className={`${arrow} short:order-3`}>{moves.last ? <Check className="h-5 w-5" aria-hidden="true" /> : <ArrowRight className="h-5 w-5" aria-hidden="true" />}</button>}
       </div>
       <div role="group" aria-labelledby={questionId} className="mt-3 grid grid-cols-4 gap-2 bigtext:grid-cols-2 lg:grid-cols-1 short:order-2 short:!mt-0 short:min-w-0 short:flex-1">
-        {RATINGS.map(({ quality, label, hint, petals }) => (
+        {RATINGS.map(({ quality, label, hint, short, petals }) => (
           <button
             key={quality}
             type="button"
@@ -54,9 +54,11 @@ export function RatingPanel({ turned, saving, saved = false, error, resend, onRa
             onClick={() => { if (!busy) onRate(quality); }}
             className={`group flex min-h-[4.75rem] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border px-1 py-2 text-ink disabled:border-cream-300 disabled:text-muted dark:disabled:border-brown-700 lg:min-h-16 lg:flex-row lg:justify-start lg:gap-4 lg:px-4 lg:text-left short:!min-h-12 short:!flex-row short:!gap-1.5 short:!py-1 [@media(hover:hover)]:hover:enabled:border-coral-600 [@media(hover:hover)]:hover:enabled:bg-coral-50 ${saving === quality ? 'border-coral-600 bg-coral-100' : 'border-brown-300 bg-surface-subtle dark:border-brown-500'}`}
           >
-            <span aria-hidden="true" className="flex-none group-disabled:opacity-45"><Bloom petals={petals} className="h-9 w-9 short:!h-7 short:!w-7" /></span>
+            <span aria-hidden="true" className="flex-none group-disabled:opacity-45"><Bloom petals={petals} className="h-7 w-7 lg:h-9 lg:w-9" /></span>
             <span className="min-w-0">
               <span className="block text-base font-bold leading-tight">{label}</span>{' '}
+              {/* A phone has room for two words. Their place is there before the card is turned, so nothing moves. */}
+              <span aria-hidden="true" className={`block text-base leading-tight lg:hidden ${turned ? '' : 'invisible'}`}>{short}</span>
               <span className="sr-only lg:not-sr-only lg:block lg:text-base lg:leading-snug lg:text-muted">{hint}</span>
             </span>
           </button>

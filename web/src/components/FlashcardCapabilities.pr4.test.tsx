@@ -7,12 +7,12 @@ import { FlashcardViewer } from './FlashcardViewer';
 const mocks = vi.hoisted(() => ({ dictionaryError: null as Error | null, userId: 'pr4-fixture-user', review: vi.fn(), refetch: vi.fn(), dictionary: {
   cards: [{ source_id: 'pr4-fixture', front: 'Fixture prompt', back: 'Fixture meaning', example: null }],
   category: { id: 'pr4-long-title', title: 'A very long family practice title that remains available to read in full on a phone' },
-}, due: undefined as { total_due: number } | undefined, dueError: false, saved: undefined as { decks: { id: string }[] } | undefined, savedError: false }));
+}, due: undefined as { total_due: number } | undefined, dueError: false, studied: { has_cards: true } as { has_cards: boolean } | undefined, saved: undefined as { decks: { id: string }[] } | undefined, savedError: false }));
 vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ user: { id: mocks.userId } }), useAuth: () => ({ getToken: async () => 'token' }) }));
 vi.mock('../hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }) }));
 vi.mock('../hooks/useFlashcardsQuery', () => ({ useDictionaryFlashcards: () => ({ data: mocks.dictionaryError ? undefined : mocks.dictionary, error: mocks.dictionaryError, isLoading: false, refetch: mocks.refetch }), useUserDecks: () => ({ data: mocks.saved, isError: mocks.savedError }) }));
 vi.mock('../hooks/useVocabularyQuery', () => ({ useVocabularyCategories: () => ({ data: { categories: [], total_words: 100 } }) }));
-vi.mock('../hooks/useSpacedRepetition', () => ({ useRecordReview: () => ({ mutateAsync: mocks.review, isPending: false }), useDueCards: () => ({ data: mocks.due, isError: mocks.dueError }) }));
+vi.mock('../hooks/useSpacedRepetition', () => ({ useRecordReview: () => ({ mutateAsync: mocks.review, isPending: false }), useDueCards: () => ({ data: mocks.due, isError: mocks.dueError }), useSRSummary: (enabled = true) => ({ data: enabled ? mocks.studied : undefined, isError: enabled && !mocks.studied }) }));
 vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: vi.fn(), stop: vi.fn(), isSpeaking: false }) }));
 vi.mock('./TTSDisclaimer', () => ({ TTSDisclaimer: () => null }));
 vi.mock('./ContentTrustNote', () => ({ ContentTrustNote: () => null }));
@@ -21,7 +21,7 @@ function show(path: string) {
 }
 const initialDictionary = mocks.dictionary;
 const initialCards = initialDictionary.cards;
-beforeEach(() => { vi.clearAllMocks(); mocks.dictionaryError = null; mocks.due = undefined; mocks.dueError = false; mocks.saved = undefined; mocks.savedError = false; mocks.userId = 'pr4-fixture-user'; mocks.dictionary = initialDictionary; mocks.dictionary.cards = initialCards; mocks.review.mockResolvedValue({}); });
+beforeEach(() => { vi.clearAllMocks(); sessionStorage.clear(); mocks.studied = { has_cards: true }; mocks.dictionaryError = null; mocks.due = undefined; mocks.dueError = false; mocks.saved = undefined; mocks.savedError = false; mocks.userId = 'pr4-fixture-user'; mocks.dictionary = initialDictionary; mocks.dictionary.cards = initialCards; mocks.review.mockResolvedValue({}); });
 afterEach(() => { vi.unstubAllGlobals(); });
 it('offers Saved decks only to someone who has one', () => {
   mocks.saved = { decks: [] };
@@ -60,6 +60,30 @@ it('says when nothing is due, and keeps the way to reviews when the count is unk
   show('/flashcards');
   expect(screen.getByRole('link', { name: 'Review due cards' })).toBeInTheDocument();
   expect(screen.queryByText(/No cards are due/)).not.toBeInTheDocument();
+});
+it('gives someone who never studied a card a way to start', () => {
+  mocks.due = { total_due: 0 }; mocks.studied = { has_cards: false };
+  const fresh = show('/flashcards');
+  expect(screen.getByRole('link', { name: 'Start with Greetings' })).toHaveAttribute('href', '/flashcards/greetings?type=curated');
+  expect(screen.queryByText(/No cards are due/)).not.toBeInTheDocument();
+  fresh.unmount();
+  mocks.studied = undefined; // Nobody knows, so nobody is called new
+  show('/flashcards');
+  expect(screen.getByText('No cards are due for review now.')).toBeInTheDocument();
+});
+it('keeps the same random dictionary cards, and the place among them, through a reload', async () => {
+  const two = [...initialCards, { source_id: 'second', front: 'Second prompt', back: 'Second meaning', example: null }];
+  mocks.dictionary = { ...initialDictionary, cards: two };
+  const before = show('/flashcards/pr4-long-title?type=dictionary');
+  fireEvent.click(await screen.findByRole('button', { name: 'Next card' }));
+  before.unmount();
+  mocks.dictionary = { ...initialDictionary, cards: [{ source_id: 'other', front: 'Other prompt', back: 'Other meaning', example: null }] };
+  const after = show('/flashcards/pr4-long-title?type=dictionary');
+  fireEvent.click(await screen.findByRole('button', { name: 'Show the meaning of Second prompt' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Finish this deck' }));
+  after.unmount();
+  show('/flashcards/pr4-long-title?type=dictionary');
+  expect(await screen.findByRole('button', { name: 'Show the meaning of Other prompt' })).toBeInTheDocument();
 });
 it.each(['curated', 'dictionary'])('preserves %s ratings without an ordinary create/save/manage promise', async type => {
   show(`/flashcards/greetings?type=${type}`);

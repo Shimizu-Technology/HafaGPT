@@ -143,7 +143,7 @@ export function useRecordReview() {
 /**
  * Hook to get spaced repetition summary stats
  */
-export function useSRSummary() {
+export function useSRSummary(enabled = true) {
   const { getToken, isSignedIn, userId } = useLearnerAuth();
 
   return useQuery({
@@ -162,7 +162,7 @@ export function useSRSummary() {
 
       return response.json();
     },
-    enabled: isSignedIn && !!userId,
+    enabled: enabled && isSignedIn && !!userId,
     staleTime: 1000 * 60 * 5, // 5 minutes
   });
 }

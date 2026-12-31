@@ -213,6 +213,57 @@ describe('StudyDeck', () => {
   });
 });
 
+describe('a deck that is loaded again', () => {
+  beforeEach(() => sessionStorage.clear());
+  const place = 'me:curated:demo';
+
+  it('opens on the same card, and its end still counts the ratings from before', async () => {
+    const before = show({ place });
+    turn('uno-front'); rate(/^Good/);
+    await screen.findByRole('button', { name: 'Show the meaning of dos-front' });
+    before.unmount();
+    show({ place });
+    expect(front('dos-front')).toBeInTheDocument();
+    for (const name of ['Next card', 'Finish this deck']) fireEvent.click(screen.getByRole('button', { name }));
+    expect(screen.getByText(/^You rated 1 of 3 cards and knew 1\. 1 comes back in about a day\./)).toBeInTheDocument();
+    expect(onRate).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['another learner', { place: 'you:curated:demo' }], ['other cards', { place, cards: [...cards].reverse() }], ['no place to keep', {}],
+  ])('starts from the first card for %s', (_, props) => {
+    const before = show({ place });
+    fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
+    before.unmount();
+    show(props);
+    expect(screen.getByRole('button', { name: 'Previous card' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('starts over once it was finished, or six hours later', () => {
+    const first = show({ place });
+    for (const name of ['Next card', 'Next card', 'Finish this deck']) fireEvent.click(screen.getByRole('button', { name }));
+    first.unmount();
+    const second = show({ place });
+    expect(front('uno-front')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
+    second.unmount();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 6 * 3_600_000 + 1);
+    show({ place });
+    expect(front('uno-front')).toBeInTheDocument();
+    now.mockRestore();
+  });
+
+  it('ignores a kept place it cannot read', () => {
+    const kept = { index: 1, from: 0, rated: [], cards: JSON.stringify(cards.map(card => card.front)), at: Date.now() };
+    for (const bad of ['no', 'null', JSON.stringify({ ...kept, index: 9 }), JSON.stringify({ ...kept, from: 2 }), JSON.stringify({ ...kept, rated: [null] }), JSON.stringify({ ...kept, rated: [{ at: 0, quality: 'good' }] })]) {
+      sessionStorage.setItem(`hafagpt_deck_place_v1_${place}`, bad);
+      const deck = show({ place });
+      expect([bad, Boolean(front('uno-front'))]).toEqual([bad, true]);
+      deck.unmount();
+    }
+  });
+});
+
 describe('what the end of a deck says', () => {
   const saved = (quality: Rated['quality'], days?: number): Rated => ({ quality, days, state: 'saved' });
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TouchEvent } from 'react';
 import type { QualityRating } from '../../hooks/useSpacedRepetition';
+import { clearDeckPlace, deckCardsId, loadDeckPlace, saveDeckPlace } from '../../lib/deckPlace';
 import type { Rated } from '../../lib/deckRatings';
 import { DeckFinished } from './DeckFinished';
 import { RatingPanel } from './RatingPanel';
@@ -14,7 +15,7 @@ const SWIPE = 50;
 interface Sent extends Rated { send: () => Promise<{ days?: number }>; again?: boolean }
 
 /** Go through a deck: turn a card, rate it, and finish with what was really saved. A rating that was refused can be sent again until the page is left. */
-export function StudyDeck({ title, source, cards, set = 0, startAt = 0, backTo, backLabel, trailing, holdWhileSaving = false, onRate, finish }: {
+export function StudyDeck({ title, source, cards, set = 0, startAt = 0, place, backTo, backLabel, trailing, holdWhileSaving = false, onRate, finish }: {
   title: string;
   /** What kind of deck this is, before the card count. */
   source?: string;
@@ -22,6 +23,8 @@ export function StudyDeck({ title, source, cards, set = 0, startAt = 0, backTo, 
   /** Another number for other cards. They start from the first one. */
   set?: number;
   startAt?: number;
+  /** A name for this learner's deck, to come back to the same card after a reload. */
+  place?: string;
   backTo: string; backLabel: string; trailing?: ReactNode;
   /** Stay on the card until its rating is saved. */
   holdWhileSaving?: boolean;
@@ -30,12 +33,13 @@ export function StudyDeck({ title, source, cards, set = 0, startAt = 0, backTo, 
   /** Where to go from the last page. */
   finish: (restart: () => void) => ReactNode;
 }) {
-  const [index, setIndex] = useState(startAt); // One past the last card is the finish page
-  const [from, setFrom] = useState(startAt); // The earliest card reached this time through
+  const [kept] = useState(() => (place ? loadDeckPlace(place, cards) : null));
+  const [index, setIndex] = useState(kept?.index ?? startAt); // One past the last card is the finish page
+  const [from, setFrom] = useState(kept?.from ?? startAt); // The earliest card reached this time through
   const [flipped, setFlipped] = useState(false);
-  const [rated, setRated] = useState<Record<string, Sent>>({});
+  const [rated, setRated] = useState<Record<string, Sent>>(() => Object.fromEntries((kept?.rated ?? []).map(({ at, quality, days }) => [`${set}:${at}`, { quality, days, state: 'saved' as const, send: () => onRate(at, quality) }])));
   const [status, setStatus] = useState('');
-  const page = useRef({ index: startAt, saving: new Set<string>(), live: true, run: 0 });
+  const page = useRef({ index, saving: new Set<string>(), live: true, run: 0 });
   const cardButton = useRef<HTMLButtonElement>(null);
   const finishHeading = useRef<HTMLHeadingElement>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
@@ -49,6 +53,14 @@ export function StudyDeck({ title, source, cards, set = 0, startAt = 0, backTo, 
   };
 
   useEffect(() => { const now = page.current; now.live = true; return () => { now.live = false; }; }, []);
+
+  const cardsId = deckCardsId(cards);
+  useEffect(() => {
+    if (!place) return;
+    const saved = Object.entries(rated).flatMap(([id, { state, old, quality, days }]) => (state === 'saved' && !old && id.startsWith(`${set}:`) ? [{ at: Number(id.split(':')[1]), quality, days }] : []));
+    if (done || (index === 0 && !saved.length)) clearDeckPlace(place);
+    else saveDeckPlace(place, cardsId, { index, from, rated: saved });
+  }, [place, cardsId, set, index, from, rated, done]);
 
   const goTo = useCallback((next: number, said = '') => {
     if (next < 0 || next > cards.length) return;

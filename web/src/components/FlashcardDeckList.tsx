@@ -4,7 +4,7 @@ import { useUser } from '@clerk/clerk-react';
 import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
 import { useUserDecks } from '../hooks/useFlashcardsQuery';
 import { useRestorableViewParam } from '../hooks/useRestorableViewParam';
-import { useDueCards } from '../hooks/useSpacedRepetition';
+import { useDueCards, useSRSummary } from '../hooks/useSpacedRepetition';
 import { useVocabularyCategories, type VocabularyCategory } from '../hooks/useVocabularyQuery';
 import { Button } from './Button';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
@@ -40,6 +40,8 @@ export function FlashcardDeckList() {
   const words = categories.reduce((total, category) => total + cardWords(category), 0);
   const dictionary = source === 'dictionary';
   const dueCount = due?.total_due ?? 0;
+  // Nothing due means two things: caught up, or never started.
+  const { data: studied, isError: studiedUnknown } = useSRSummary(due?.total_due === 0);
 
   return (
     <LearnerPageShell>
@@ -48,7 +50,9 @@ export function FlashcardDeckList() {
           <div className="flex min-h-[3.25rem] flex-wrap items-center gap-x-5 gap-y-2">
             {dueCount > 0 || dueUnknown
               ? <Link to="/flashcards/review" className="action-button action-primary min-h-[3.25rem] px-6 text-[1.0625rem]">{dueUnknown ? 'Review due cards' : `Review ${dueCount} due ${dueCount === 1 ? 'card' : 'cards'}`} <ArrowRight className="h-5 w-5 flex-none" aria-hidden="true" /></Link>
-              : due && <p className="text-base">No cards are due for review now.</p>}
+              : studied?.has_cards === false
+                ? <Link to="/flashcards/greetings?type=curated" className="action-button action-primary min-h-[3.25rem] px-6 text-[1.0625rem]">Start with Greetings <ArrowRight className="h-5 w-5 flex-none" aria-hidden="true" /></Link>
+                : due && (studied || studiedUnknown) && <p className="text-base">No cards are due for review now.</p>}
             {/* If the answer didn't come, the page behind it says so and tries again. */}
             {(savedUnknown || Boolean(saved?.decks.length)) && <Link to="/flashcards/my-decks" className="inline-flex min-h-11 items-center text-base font-semibold underline underline-offset-4">Saved decks</Link>}
           </div>

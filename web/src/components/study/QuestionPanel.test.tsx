@@ -72,3 +72,14 @@ it('opens the hint of a typed question on its own page, and waits to be asked in
   render(<Quiz question={typed} page={false} />);
   expect(screen.queryByText('Like "days"')).not.toBeInTheDocument();
 });
+
+it('says what the marking really forgives, and ends an answer once', () => {
+  const name: QuizQuestion = { id: 'd', type: 'type_answer', question: 'How do you ask "What is your name?" in Chamorro?', correctAnswer: "Håyi na'ån-mu?" };
+  const first = render(<Quiz question={name} />);
+  expect(screen.getByText("Type your answer. You can leave out marks like å and ', unless that makes another word.")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /don't know/ }));
+  expect(screen.getByText('Not quite.').parentElement).toHaveTextContent(/The answer is Håyi na'ån-mu\?$/);
+  first.unmount();
+  render(<Quiz question={{ ...typed, id: 'e', question: 'What does "Ti siña" mean?', type: 'type_answer', correctAnswer: 'Cannot' }} />);
+  expect(screen.getByText('Type your answer.')).toBeInTheDocument();
+});

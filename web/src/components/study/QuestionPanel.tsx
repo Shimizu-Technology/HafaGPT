@@ -89,6 +89,7 @@ export function QuestionPanel({ id, question, answer, verdict, onAnswer, onCheck
   };
 
   const words = <strong lang={chamorro ? 'ch' : undefined} className={chamorro ? 'font-chamorro text-[1.1em]' : ''}>{question.correctAnswer}</strong>;
+  const stop = /[.!?]$/.test(question.correctAnswer) ? '' : '.'; // "Håyi na'ån-mu?" has its own
   const status = !verdict ? '' : verdict === 'correct' ? 'Correct.'
     : verdict === 'close' ? `Close, so this one isn't scored. The answer here is ${question.correctAnswer}` : `Incorrect. Correct answer: ${question.correctAnswer}`;
 
@@ -100,7 +101,7 @@ export function QuestionPanel({ id, question, answer, verdict, onAnswer, onCheck
         <Heading id={`${id}-question`} ref={heading} tabIndex={-1} className={`min-w-0 text-balance break-words text-2xl font-bold leading-snug tracking-tight focus:outline-none bigtext:basis-full sm:text-3xl ${page ? 'lg:text-4xl' : ''}`}><QuestionWords question={question.question} /></Heading>
         <PronunciationButton key={question.id} text={question.question} label="Hear it" />
       </div>
-      <p id={`${id}-instructions`} className="mb-4 mt-1 text-base text-muted">{isChoice ? 'Choose one answer, then check it.' : 'Type your answer. Marks like å are nice to have, not needed.'}</p>
+      <p id={`${id}-instructions`} className="mb-4 mt-1 text-base text-muted">{isChoice ? 'Choose one answer, then check it.' : chamorro ? "Type your answer. You can leave out marks like å and ', unless that makes another word." : 'Type your answer.'}</p>
     </div>
   );
 
@@ -172,8 +173,8 @@ export function QuestionPanel({ id, question, answer, verdict, onAnswer, onCheck
       <VerdictMark verdict={verdict} silent />
       <div className="min-w-0 flex-1 break-words bigtext:order-last bigtext:basis-full">
         <p>{verdict === 'correct' ? <strong className="text-lg leading-7">Right</strong>
-          : verdict === 'close' ? <>Close, so this one isn't scored. The answer here is {words}.</>
-          : <><strong className="text-lg leading-7">Not quite.</strong> The answer is {words}.</>}</p>
+          : verdict === 'close' ? <>Close, so this one isn't scored. The answer here is {words}{stop}</>
+          : <><strong className="text-lg leading-7">Not quite.</strong> The answer is {words}{stop}</>}</p>
         {question.explanation && <p>{question.explanation}</p>}
         {more}
       </div>

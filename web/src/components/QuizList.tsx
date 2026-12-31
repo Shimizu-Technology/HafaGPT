@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useUser } from '@clerk/clerk-react';
 import { getQuizCategory, QUIZ_CATEGORIES } from '../data/quizData';
 import { useRestorableViewParam } from '../hooks/useRestorableViewParam';
+import { useSubscription } from '../hooks/useSubscription';
 import { useVocabularyCategories, type VocabularyCategory } from '../hooks/useVocabularyQuery';
 import { unfinishedQuizzes } from '../lib/standaloneQuizResume';
 import { Button } from './Button';
@@ -28,6 +29,13 @@ export function QuizList() {
   const dictionary = source === 'dictionary';
   const unfinished = unfinishedQuizzes(user?.id ?? 'guest');
   const left = unfinished[0];
+  // Only for someone the free limit applies to, and only once the server has said how many are used.
+  const { usage, getCount, getLimit } = useSubscription();
+  const limit = usage ? getLimit('quiz') ?? -1 : -1;
+  const freeLeft = Math.max(0, limit - getCount('quiz'));
+  const allowance = limit < 0 ? null
+    : freeLeft ? `You have ${freeLeft} free ${freeLeft === 1 ? 'quiz' : 'quizzes'} left today. Opening a new one uses it.`
+      : `You have used today’s ${limit} free quizzes.${left ? ' You can still finish one you started.' : ''}`;
   const topicOf = (quiz: string) => quiz.slice(5);
   const nameOf = (quiz: string) => quiz.startsWith('dict-') ? `${vocabulary?.categories?.find(category => category.id === topicOf(quiz))?.title ?? `${topicOf(quiz)[0]?.toUpperCase()}${topicOf(quiz).slice(1)}`} (dictionary)` : getQuizCategory(quiz)?.title ?? 'your quiz';
   /** Where this quiz was left, or what it holds. */
@@ -53,7 +61,7 @@ export function QuizList() {
       <main className={`mx-auto px-4 py-6 sm:py-8 ${WIDE}`}>
         <div className="flex flex-col gap-x-6 gap-y-2 lg:flex-row lg:items-center">
           <SourceSwitch label="Quiz source" names={SOURCE_NAMES} value={source} onChange={setSource} />
-          <p className="min-h-12 text-base text-muted sm:min-h-0">{dictionary ? `New questions each time${words ? `, from ${words.toLocaleString()} dictionary words` : ', from the dictionary'}.` : 'Choose or type your answers. Each one is explained.'}</p>
+          <p className="min-h-12 text-base text-muted sm:min-h-0">{allowance ?? (dictionary ? `New questions each time${words ? `, from ${words.toLocaleString()} dictionary words` : ', from the dictionary'}.` : 'Choose or type your answers. Each one is explained.')}</p>
         </div>
 
         {!dictionary && (

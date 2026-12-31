@@ -11,6 +11,7 @@ import { useRecordReview, type QualityRating } from '../hooks/useSpacedRepetitio
 import { browserStorage } from '../lib/browserStorage';
 import { createCardIdentity, resolveReviewSourceKind } from '../lib/cardIdentity';
 import { readConceptReview } from '../lib/conceptReview';
+import { keepDeckCards, keptDeckCards } from '../lib/deckPlace';
 import { getLearningReturn, readLearningContext } from '../lib/lessonPractice';
 import { appRoutes, currentAppPath } from '../lib/routes';
 import { readTopicReturn } from '../lib/topicReturn';
@@ -66,6 +67,7 @@ export function FlashcardViewer() {
 }
 
 function FlashcardSession({ topic }: { topic: string }) {
+  const { user } = useUser();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const search = searchParams.toString();
@@ -82,12 +84,15 @@ function FlashcardSession({ topic }: { topic: string }) {
   const recordReview = useRecordReview();
   const { data, error, refetch } = useDictionaryFlashcards(topic, 10, true, cardType === 'dictionary');
   // The set on screen changes only when more cards are asked for, never under a learner's thumb.
-  const [set, setSet] = useState(data);
+  const place = `${user?.id}:${cardType}:${topic}`;
+  const [set, setSet] = useState(() => (cardType === 'dictionary' ? keptDeckCards<NonNullable<typeof data>>(place) : undefined) ?? data);
   const [round, setRound] = useState(0);
   const [studied, setStudied] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
   useEffect(() => { if (data) setSet(current => current ?? data); }, [data]);
+
+  useEffect(() => { if (set) keepDeckCards(place, set); }, [place, set]);
 
   // Cards an older version of this page left behind.
   useEffect(() => { if (topic) browserStorage.remove(`flashcards_temp_${topic}`); }, [topic]);
@@ -176,6 +181,7 @@ function FlashcardSession({ topic }: { topic: string }) {
         ),
       }))}
       startAt={startAt}
+      place={conceptReview ? undefined : place} // A link to one card always opens that card
       backTo={backTo}
       backLabel={backLabel}
       trailing={fromDictionary && (

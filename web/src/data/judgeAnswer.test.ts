@@ -50,6 +50,37 @@ describe('a typed answer in the hand-written quizzes', () => {
     expect(judgeAnswer(guided(id), answer)).toBe(verdict);
   });
 
+  it.each([
+    // The whole sentence with the blank filled in is the same answer.
+    ['greet-4', 'Håfa Adai', 'correct'], ['greet-4', 'hafa  adai!', 'correct'], ['greet-4', 'Hafa Ada', 'close'], ['greet-4', 'Håfa Adios', 'incorrect'], ['greet-4', 'Håfa', 'incorrect'],
+    ['greet-8', 'Buenas dias', 'correct'], ['greet-8', 'Buenas noches', 'incorrect'], ['fam-5', 'bihu yan biha', 'correct'],
+    ['num-4', 'Unu, Dos, Tres', 'correct'], ['num-4', 'unu dos tres', 'correct'], ['num-4', 'Unu, Dos, Tulu', 'close'],
+    ['food-5', "Kao malago' hao hånom?", 'correct'], ['food-5', 'kao malago hao hanom', 'correct'], ['food-5', 'Kao malago hao ågua?', 'close'], ['food-5', 'malago hao hånom', 'incorrect'],
+    ['quest-5', 'Pot håfa un hånao', 'correct'], ['verb-4', 'hu gimen', 'correct'],
+    // Neither the marks, the hyphen nor the punctuation costs the point.
+    ['greet-7', 'Hayi naan mu?', 'correct'], ['greet-7', 'hayi naanmu', 'correct'], ['greet-7', 'Håyi na‘ån‑mu', 'correct'], ['greet-7', 'Hayi naan', 'close'], ['greet-3', 'adios.', 'correct'], ['greet-3', '?', 'incorrect'],
+  ] as const)('%s: %s is %s', (id, answer, verdict) => {
+    expect(judgeAnswer(guided(id), answer)).toBe(verdict);
+  });
+
+  it('takes the whole sentence for every fill-in question', () => {
+    const blanks = typed.filter(question => question.type === 'fill_blank');
+    expect(blanks.length).toBeGreaterThan(20);
+    for (const question of blanks) {
+      const sentence = (/"([^"]*___[^"]*)"/.exec(question.question)?.[1] ?? question.question.split(':')[1]).replace('___', question.correctAnswer);
+      expect([question.id, sentence, judgeAnswer(question, sentence)]).toEqual([question.id, sentence, 'correct']);
+      const plain = sentence.normalize('NFD').replace(/[\u0300-\u036f'?,]/g, '');
+      expect([question.id, plain, judgeAnswer(question, plain)]).toEqual([question.id, plain, 'correct']);
+    }
+  });
+
+  it('never takes a point for a mark that was left out', () => {
+    for (const question of typed) {
+      const plain = question.correctAnswer.normalize('NFD').replace(/[\u0300-\u036f'?-]/g, '');
+      expect([question.id, plain, judgeAnswer(question, plain)]).toEqual([question.id, plain, 'correct']);
+    }
+  });
+
   it('keeps every answer written by hand', () => {
     expect(typed.length).toBeGreaterThan(45);
     for (const question of typed) {

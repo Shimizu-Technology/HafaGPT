@@ -69,6 +69,7 @@ function SavedDeckSession({ deckId }: { deckId: string | undefined }) {
         ),
       }))}
       {...BACK}
+      place={`${user?.id}:saved:${deckId}`}
       holdWhileSaving
       onRate={rate}
       finish={restart => (
