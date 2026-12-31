@@ -82,7 +82,7 @@ test('Wordle submits a truthful zero-star loss with visible and announced letter
   await page.goto('/games');
   await page.evaluate(() => { for (const key of Object.keys(localStorage)) if ((key.startsWith('wordle-') || key.startsWith('hafagpt-wordle-resume-'))) localStorage.removeItem(key); });
   await page.goto('/games/wordle');
-  await page.getByRole('button', { name: 'Start Practice' }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   const input = page.getByRole('textbox', { name: 'Type your guess' });
   await input.fill('ZZZZZ');
   await input.press('Enter');
@@ -90,5 +90,6 @@ test('Wordle submits a truthful zero-star loss with visible and announced letter
   const saved = page.waitForResponse(response => response.url().endsWith('/api/games/results') && response.request().method() === 'POST');
   for (let row = 1; row < 6; row++) { await input.fill('ZZZZZ'); await input.press('Enter'); }
   expect(await (await saved).json()).toMatchObject({ score: 0, stars: 0 });
+  await page.getByRole('button', { name: 'Finish' }).click();
   await expect(page.getByText('Result saved', { exact: true })).toBeVisible();
 });

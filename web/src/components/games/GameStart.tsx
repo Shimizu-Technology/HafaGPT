@@ -7,10 +7,10 @@ import { mainAction, secondAction } from '../study/DeckFinished';
 import { VoiceNote } from '../study/VoiceNote';
 
 /** One of several: a topic, or a size. */
-export function Choice({ chosen, onChoose, className = 'min-h-24', children }: { chosen: boolean; onChoose: () => void; className?: string; children: ReactNode }) {
+export function Choice({ chosen, disabled, onChoose, className = 'min-h-24', children }: { chosen: boolean; disabled?: boolean; onChoose: () => void; className?: string; children: ReactNode }) {
   return (
-    <button type="button" aria-pressed={chosen} onClick={onChoose}
-      className={`flex w-full flex-col items-center justify-center gap-1 rounded-2xl border-2 px-2 py-2 text-base font-semibold ${className} ${chosen ? 'border-coral-600 bg-coral-100' : 'border-cream-300 bg-surface dark:border-brown-700'}`}>
+    <button type="button" aria-pressed={chosen} disabled={disabled} onClick={onChoose}
+      className={`flex w-full flex-col items-center justify-center gap-1 rounded-2xl border-2 px-2 py-2 text-base font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${className} ${chosen ? 'border-coral-600 bg-coral-100' : 'border-cream-300 bg-surface dark:border-brown-700'}`}>
       {children}
     </button>
   );

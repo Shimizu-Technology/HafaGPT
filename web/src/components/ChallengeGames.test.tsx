@@ -57,26 +57,35 @@ describe('challenge game screens', () => {
     storage.remove.mockReset();
   });
 
-  it('gives Wordle a compact, accessible setup and guards an active game exit', async () => {
-
-    render(
-      <MemoryRouter initialEntries={['/games/wordle']}>
-        <ChamorroWordle />
-        <CurrentPath />
-      </MemoryRouter>,
-    );
-
+  it('starts Wordle with the word of the day, and guards an open round', async () => {
+    render(<MemoryRouter initialEntries={['/games/wordle']}><ChamorroWordle /><CurrentPath /></MemoryRouter>);
     expect(screen.getByRole('heading', { name: 'Chamorro Wordle' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Beginner Common words/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('How to play')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Start Practice' }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Start Practice' })).not.toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: 'Back to games' }));
-
+    expect(screen.getByRole('button', { name: /Today’s word, 5 letters/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    expect(await screen.findByRole('group', { name: 'Letters' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Back to games' }));
     expect(screen.getByRole('dialog')).toHaveTextContent('Leave this round?');
     fireEvent.click(screen.getByRole('button', { name: 'Keep playing' }));
     expect(screen.getByText('/games/wordle')).toBeInTheDocument();
+  });
+
+  it.each(['GUMA', "GUMA'"])('takes %s, and shows the word with its glottal stop once it is found', async typed => {
+    storage.get.mockImplementation(key => key.includes('resume') ? JSON.stringify({
+      targetWord: { word: 'GUMA', meaning: 'house' }, guesses: [], currentGuess: '',
+      gameMode: 'practice', difficulty: 'easy', wordMode: 'beginner', category: 'greetings',
+    }) : null);
+    render(<MemoryRouter><ChamorroWordle /></MemoryRouter>);
+    for (const key of [...typed, 'Enter']) fireEvent.keyDown(window, { key });
+    expect(await screen.findByText("Guma'")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    expect(screen.getByRole('heading', { name: 'Found in 1 try' })).toBeInTheDocument();
+  });
+
+  it('offers practice once the word of the day is done', () => {
+    storage.get.mockImplementation(key => (key.startsWith('wordle-daily-') ? 'true' : null));
+    render(<MemoryRouter><ChamorroWordle /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: /Practice, 5 letters/ }));
+    expect(screen.getByRole('button', { name: 'Today’s word is done' })).toBeDisabled();
   });
 
   it('resumes unfinished Wordle and leaves browser shortcuts alone', async () => {
@@ -99,7 +108,7 @@ describe('challenge game screens', () => {
     vi.setSystemTime(new Date('2026-10-05T13:59:00Z'));
     const { rerender } = render(<MemoryRouter><ChamorroWordle /></MemoryRouter>);
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Daily Challenge/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Play' }));
       await Promise.resolve();
     });
     const saved = JSON.parse(storage.set.mock.calls[storage.set.mock.calls.length - 1][1]);
@@ -122,7 +131,7 @@ describe('challenge game screens', () => {
     expect(await screen.findByText('Resumed your unfinished game')).toBeInTheDocument();
     auth.id = 'account-b';
     rerender(<MemoryRouter><ChamorroWordle /></MemoryRouter>);
-    expect(screen.getByRole('button', { name: 'Start Practice' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument();
     expect(storage.set.mock.calls.some(([key]) => key.endsWith('account-b'))).toBe(false);
   });
 

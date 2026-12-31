@@ -1,126 +1,37 @@
-import { WORDLE_FEEDBACK } from './wordleFeedback';
 import { memo } from 'react';
-import { Delete, CornerDownLeft } from 'lucide-react';
+import { CornerDownLeft, Delete } from 'lucide-react';
 import { WORDLE_KEYBOARD_ROWS } from '../../lib/gameLetters';
+import type { Mark } from '../../lib/wordle';
+import { MARK_STYLE, WORDLE_FEEDBACK } from './wordleFeedback';
 
 interface WordleKeyboardProps {
-  onKeyPress: (key: string) => void;
+  onLetter: (letter: string) => void;
   onEnter: () => void;
-  onBackspace: () => void;
-  letterStates: Record<string, 'correct' | 'present' | 'absent' | 'unused'>;
-  disabled?: boolean;
+  onDelete: () => void;
+  marks: Partial<Record<string, Mark>>;
 }
 
-export const WordleKeyboard = memo(function WordleKeyboard({
-  onKeyPress,
-  onEnter,
-  onBackspace,
-  letterStates,
-  disabled = false,
-}: WordleKeyboardProps) {
-  const getKeyStyle = (key: string) => {
-    const state = letterStates[key.toUpperCase()];
+const KEY = 'flex h-12 min-w-0 flex-col items-center justify-center rounded-lg border-2 text-lg font-bold leading-none short:h-11 lg:h-14 lg:text-xl';
 
-    const baseStyle = `
-      font-bold text-base rounded
-
-      flex flex-col items-center justify-center
-      min-w-0 shrink
-    `;
-
-    switch (state) {
-      case 'correct':
-        return `${baseStyle} flex-1 h-11 sm:h-14 bg-green-700 text-white`;
-      case 'present':
-        return `${baseStyle} flex-1 h-11 sm:h-14 bg-yellow-700 text-white`;
-      case 'absent':
-        return `${baseStyle} flex-1 h-11 sm:h-14 bg-gray-600 dark:bg-brown-600 text-white`;
-      default:
-        return `${baseStyle} flex-1 h-11 sm:h-14 bg-cream-200 dark:bg-brown-600 text-brown-800 dark:text-cream-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-300 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-500`;
-    }
-  };
-
-  const getActionKeyStyle = () => {
-    return `
-      font-bold text-sm rounded
-
-      flex flex-col items-center justify-center
-      w-10 sm:w-14 h-11 sm:h-14
-      bg-cream-300 dark:bg-brown-700 text-brown-700 dark:text-cream-200
-      [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-400 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-600
-    `;
-  };
-
-  const handleKeyClick = (key: string) => {
-    if (disabled) return;
-    onKeyPress(key);
-  };
-
+/** The letters in the order of a phone's keyboard, with å, ñ and the glottal stop. A tried letter shows its best mark. */
+export const WordleKeyboard = memo(function WordleKeyboard({ onLetter, onEnter, onDelete, marks }: WordleKeyboardProps) {
   return (
-    <div className="flex flex-col gap-1 sm:gap-1.5 w-full max-w-xl mx-auto">
-      {/* First row - QWERTYUIOP */}
-      <div className="flex gap-[2px] sm:gap-1.5">
-        {WORDLE_KEYBOARD_ROWS[0].map((key) => (
-          <button
-            key={key}
-            onClick={() => handleKeyClick(key)}
-            disabled={disabled}
-            aria-label={`${key}, ${WORDLE_FEEDBACK[letterStates[key] || 'unused'].label}`}
-            className={getKeyStyle(key)}
-          >
-            <span aria-hidden="true">{key}</span><span aria-hidden="true" className="text-xs leading-none">{WORDLE_FEEDBACK[letterStates[key] || 'unused'].mark}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* Second row - AÅSDFGHJKL (slightly indented) */}
-      <div className="flex gap-[2px] sm:gap-1.5 ">
-        {WORDLE_KEYBOARD_ROWS[1].map((key) => (
-          <button
-            key={key}
-            onClick={() => handleKeyClick(key)}
-            disabled={disabled}
-            aria-label={`${key}, ${WORDLE_FEEDBACK[letterStates[key] || 'unused'].label}`}
-            className={getKeyStyle(key)}
-          >
-            <span aria-hidden="true">{key}</span><span aria-hidden="true" className="text-xs leading-none">{WORDLE_FEEDBACK[letterStates[key] || 'unused'].mark}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* Third row - ENTER + letters + BACKSPACE */}
-      <div className="flex gap-[2px] sm:gap-1.5">
-        <button
-          onClick={onEnter}
-          aria-label="Submit guess"
-          disabled={disabled}
-          className={getActionKeyStyle()}
-        >
-          <CornerDownLeft className="w-4 h-4 sm:w-5 sm:h-5" />
-        </button>
-        <div className="flex gap-[2px] sm:gap-1.5 flex-1">
-          {WORDLE_KEYBOARD_ROWS[2].map((key) => (
-            <button
-              key={key}
-              onClick={() => handleKeyClick(key)}
-              disabled={disabled}
-              aria-label={`${key}, ${WORDLE_FEEDBACK[letterStates[key] || 'unused'].label}`}
-            className={getKeyStyle(key)}
-            >
-              <span aria-hidden="true">{key}</span><span aria-hidden="true" className="text-xs leading-none">{WORDLE_FEEDBACK[letterStates[key] || 'unused'].mark}</span>
-            </button>
-          ))}
+    <div role="group" aria-label="Letters" className="mx-auto flex w-full max-w-xl flex-col gap-1 lg:gap-1.5">
+      {WORDLE_KEYBOARD_ROWS.map((row, at) => (
+        <div key={at} className="flex gap-[3px] lg:gap-1.5">
+          {at === 2 && <button type="button" onClick={onEnter} aria-label="Submit guess" className={`${KEY} flex-[1.6] border-action bg-action text-white`}><CornerDownLeft className="h-5 w-5" aria-hidden="true" /></button>}
+          {row.map(letter => {
+            const mark = marks[letter];
+            const { label, mark: sign } = WORDLE_FEEDBACK[mark ?? 'unused'];
+            return (
+              <button key={letter} type="button" onClick={() => onLetter(letter)} aria-label={`${letter}, ${label}`} className={`${KEY} flex-1 ${mark ? MARK_STYLE[mark] : 'border-cream-300 bg-surface dark:border-brown-700'}`}>
+                <span aria-hidden="true">{letter}</span>{sign && <span aria-hidden="true" className="text-xs leading-none">{sign}</span>}
+              </button>
+            );
+          })}
+          {at === 2 && <button type="button" onClick={onDelete} aria-label="Delete letter" className={`${KEY} flex-[1.6] border-cream-300 bg-cream-100 dark:border-brown-700 dark:bg-brown-800`}><Delete className="h-5 w-5" aria-hidden="true" /></button>}
         </div>
-        <button
-          onClick={onBackspace}
-          aria-label="Delete letter"
-          disabled={disabled}
-          className={getActionKeyStyle()}
-        >
-          <Delete className="w-4 h-4 sm:w-5 sm:h-5" />
-        </button>
-      </div>
+      ))}
     </div>
   );
 });
-
