@@ -31,7 +31,7 @@ def create_live_speech_router(*, verify_user: Callable, allow_request: Callable[
         phonetic: bool = Form(default=True),
         provider: str = Form(default='elevenlabs'),
         authorization: str | None = Header(None),
-    ):
+    ) -> dict[str, str]:
         """Generate live ElevenLabs audio; recorded audio stays independent and open to everyone."""
         user_id = await verify_user(authorization)
         if provider != 'elevenlabs':

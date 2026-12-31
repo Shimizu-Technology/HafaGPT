@@ -44,28 +44,21 @@ def _connect() -> Any:
         options='-c statement_timeout=5000 -c lock_timeout=5000')
 
 
-def _lock_day(cursor: Any, day: date) -> None:
-    """One change at a time to a day's count, until the transaction ends."""
-    cursor.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))',
-        (f'speech_daily_usage:{day.isoformat()}',))
-
-
-def forget_member(cursor: Any, user_id: str, *, today: date) -> int:
+def forget_member(cursor: Any, user_id: str) -> int:
     """Remove a member's rows but keep their characters in each day's site total.
 
-    Runs in the caller's transaction, which must commit soon: speech for ``today``
-    (Guam's date) waits for it. Returns how many rows named the member.
+    Runs in the caller's transaction, with no lock: the characters leave and arrive in the
+    same commit, so anyone adding up a day gets the same total before and after. Whatever is
+    removed is what is added. Returns how many days were moved.
     """
-    cursor.execute('SELECT usage_date FROM speech_daily_usage WHERE user_id = %s', (user_id,))
-    # Today is always locked, so a request already on its way can't add a row in between.
-    for day in sorted({today, *(row[0] for row in cursor.fetchall())}):
-        _lock_day(cursor, day)
-    cursor.execute('''INSERT INTO speech_daily_usage (usage_date, user_id, characters)
-        SELECT usage_date, %s, characters FROM speech_daily_usage WHERE user_id = %s AND characters > 0
+    # In date order, so two deletions at once can't each hold a day the other needs.
+    cursor.execute('''WITH gone AS (
+            DELETE FROM speech_daily_usage WHERE user_id = %s RETURNING usage_date, characters)
+        INSERT INTO speech_daily_usage (usage_date, user_id, characters)
+        SELECT usage_date, %s, characters FROM gone WHERE characters > 0 ORDER BY usage_date
         ON CONFLICT (usage_date, user_id) DO UPDATE
         SET characters = speech_daily_usage.characters + EXCLUDED.characters''',
-        (DELETED_ACCOUNTS, user_id))
-    cursor.execute('DELETE FROM speech_daily_usage WHERE user_id = %s', (user_id,))
+        (user_id, DELETED_ACCOUNTS))
     return cursor.rowcount
 
 
@@ -79,7 +72,8 @@ def reserve_speech(user_id: str, characters: int, *, today: date,
         try:
             with closing(conn.cursor()) as cursor:
                 # One reservation at a time for the day, so two processes can't both pass at the edge.
-                _lock_day(cursor, today)
+                cursor.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))',
+                    (f'speech_daily_usage:{today.isoformat()}',))
                 cursor.execute('''SELECT COALESCE(SUM(characters), 0),
                                          COALESCE(SUM(characters) FILTER (WHERE user_id = %s), 0)
                                   FROM speech_daily_usage WHERE usage_date = %s''', (user_id, today))

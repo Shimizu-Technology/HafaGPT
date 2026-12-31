@@ -7,7 +7,7 @@ branch_labels = None
 depends_on = None
 
 
-def upgrade():
+def upgrade() -> None:
     # No text is stored. The key's date-first order also serves the site-wide sum.
     op.execute('''CREATE TABLE speech_daily_usage (
         usage_date DATE NOT NULL,
@@ -17,5 +17,5 @@ def upgrade():
     )''')
 
 
-def downgrade():
+def downgrade() -> None:
     op.drop_table('speech_daily_usage')

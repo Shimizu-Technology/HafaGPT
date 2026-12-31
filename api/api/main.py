@@ -5991,9 +5991,9 @@ async def clerk_webhook(request: Request):
                 delete_optional_user_rows("topic_progress", "topic_progress")
                 delete_optional_user_rows("user_topic_progress", "user_topic_progress")
 
-                # Last, because live speech waits for this until the commit. The site's daily total keeps the count.
+                # The site's daily totals keep the characters; nothing keeps the account ID.
                 if table_exists("speech_daily_usage"):
-                    deleted_counts["speech_usage"] = forget_member(cursor, user_id, today=get_guam_date())
+                    deleted_counts["speech_usage"] = forget_member(cursor, user_id)
                 
                 conn.commit()
                 cursor.close()
