@@ -3,7 +3,8 @@
 Speech is counted in characters, before it is generated, and is not returned if
 generation fails: a request that timed out may still have been completed.
 Only the member, the Guam date and a character count are stored, never the text.
-When an account is deleted, its count moves to one row a day that names nobody.
+When an account is deleted, its count moves to one row a day that names nobody. So does
+everyone's once the day is over.
 """
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_MEMBER_CHARACTERS = 40_000
 DEFAULT_SITE_CHARACTERS = 100_000
 DELETED_ACCOUNTS = 'deleted-accounts'
+ALL_MEMBERS = 'all-members'
 Allowance = Literal['allowed', 'member_limit', 'site_limit']
 
 
@@ -62,6 +64,28 @@ def forget_member(cursor: Any, user_id: str) -> int:
     return cursor.rowcount
 
 
+def total_past_days(today: date, connect: Callable = _connect) -> int:
+    """Turn each day before ``today`` into one total. Returns how many days changed."""
+    with closing(connect()) as conn:
+        try:
+            with closing(conn.cursor()) as cursor:
+                cursor.execute('''WITH past AS (
+                        DELETE FROM speech_daily_usage WHERE usage_date < %s AND user_id <> %s
+                        RETURNING usage_date, characters)
+                    INSERT INTO speech_daily_usage (usage_date, user_id, characters)
+                    SELECT usage_date, %s, SUM(characters) FROM past
+                    GROUP BY usage_date HAVING SUM(characters) > 0 ORDER BY usage_date
+                    ON CONFLICT (usage_date, user_id) DO UPDATE
+                    SET characters = speech_daily_usage.characters + EXCLUDED.characters''',
+                    (today, ALL_MEMBERS, ALL_MEMBERS))
+                changed = cursor.rowcount
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
+    return changed
+
+
 def reserve_speech(user_id: str, characters: int, *, today: date,
                    connect: Callable = _connect) -> Allowance:
     """Check both limits and count the characters in one locked step.
@@ -101,4 +125,10 @@ def reserve_speech(user_id: str, characters: int, *, today: date,
     if first_today:
         logger.warning('LIVE_SPEECH daily %s reached for %s; device voices take over',
             'site limit' if result == 'site_limit' else 'member limit', today.isoformat())
+    if result == 'allowed' and site == 0:  # The day's first speech
+        try:
+            total_past_days(today, connect)
+        except Exception as error:
+            # The next day's first speech tries again.
+            logger.warning('LIVE_SPEECH past days not totalled: %s', type(error).__name__)
     return result

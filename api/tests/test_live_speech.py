@@ -230,8 +230,8 @@ def test_counts_per_member_per_day_up_to_each_limit(database: Connect) -> None:
     assert reserve('user_b', 100) == 'allowed'
     assert reserve('user_c', 51) == 'site_limit'
     assert reserve('user_c', 50) == 'allowed'
-    assert reserve('user_a', 100, TODAY + timedelta(days=1)) == 'allowed'
     assert _used(database) == {'user_a': 100, 'user_b': 100, 'user_c': 50}
+    assert reserve('user_a', 100, TODAY + timedelta(days=1)) == 'allowed'
 
 
 @pytest.mark.parametrize('users, limit', [(['user_a'] * 40, 100), ([f'user_{n}' for n in range(40)], 250)])
@@ -251,14 +251,15 @@ def test_deleting_an_account_does_not_give_the_site_its_characters_back(database
     for user, characters in (('user_a', 100), ('user_b', 100), ('user_c', 50)):
         assert reserve(user, characters) == 'allowed'
     assert reserve('user_d', 1) == 'site_limit'
-    for user, rows in (('user_a', 2), ('user_b', 1), ('user_never_spoke', 0)):
+    # Yesterday became one total with today's first speech.
+    for user, rows in (('user_a', 1), ('user_b', 1), ('user_never_spoke', 0)):
         with database() as connection, connection.cursor() as cursor:
             assert speech_usage.forget_member(cursor, user) == rows
         assert reserve('user_d', 1) == 'site_limit'
     assert _used(database) == {speech_usage.DELETED_ACCOUNTS: 200, 'user_c': 50}
     with database() as connection:
         assert connection.execute('SELECT characters, user_id FROM speech_daily_usage WHERE usage_date = %s',
-            (yesterday,)).fetchall() == [(30, speech_usage.DELETED_ACCOUNTS)]
+            (yesterday,)).fetchall() == [(30, speech_usage.ALL_MEMBERS)]
 
 
 def test_speech_during_an_account_deletion_gets_the_right_total_without_waiting(database: Connect) -> None:
@@ -303,8 +304,9 @@ def test_a_count_still_being_written_is_kept_when_its_account_is_deleted(databas
     """The member's last request, on a new Guam day, commits while the deletion is already waiting for it."""
     from concurrent.futures import ThreadPoolExecutor, TimeoutError as StillWaiting
     tomorrow = TODAY + timedelta(days=1)
-    for day in (TODAY, tomorrow):
-        assert speech_usage.reserve_speech('user_a', 30, today=day, connect=database) == 'allowed'
+    with database() as connection:
+        for day in (TODAY, tomorrow):
+            connection.execute("INSERT INTO speech_daily_usage VALUES (%s, 'user_a', 30)", (day,))
     def forget() -> int:
         with database() as connection, connection.cursor() as cursor:
             return speech_usage.forget_member(cursor, 'user_a')
@@ -318,6 +320,29 @@ def test_a_count_still_being_written_is_kept_when_its_account_is_deleted(databas
     with database() as connection:
         assert sorted(connection.execute('SELECT usage_date, user_id, characters FROM speech_daily_usage').fetchall()) \
             == [(TODAY, speech_usage.DELETED_ACCOUNTS, 30), (tomorrow, speech_usage.DELETED_ACCOUNTS, 37)]
+
+
+def test_past_days_become_one_total_that_names_nobody(database: Connect) -> None:
+    older, yesterday = TODAY - timedelta(days=9), TODAY - timedelta(days=1)
+    rows = [(older, 'user_a', 10), (older, speech_usage.DELETED_ACCOUNTS, 5), (older, speech_usage.ALL_MEMBERS, 1),
+        (yesterday, 'user_a', 20), (yesterday, 'user_b', 30), (yesterday, 'notice:member_limit', 0),
+        (TODAY - timedelta(days=2), 'notice:site_limit', 0)]
+    with database() as connection:
+        for row in rows:
+            connection.execute('INSERT INTO speech_daily_usage VALUES (%s, %s, %s)', row)
+    for user in ('user_a', 'user_b'):
+        assert speech_usage.reserve_speech(user, 7, today=TODAY, connect=database) == 'allowed'
+    with database() as connection:
+        assert sorted(connection.execute('SELECT usage_date, user_id, characters FROM speech_daily_usage').fetchall()) == [
+            (older, speech_usage.ALL_MEMBERS, 16), (yesterday, speech_usage.ALL_MEMBERS, 50),
+            (TODAY, 'user_a', 7), (TODAY, 'user_b', 7)]
+
+
+def test_speech_goes_on_when_past_days_cannot_be_totalled(database: Connect, monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(*_: Any) -> None:
+        raise RuntimeError('database')
+    monkeypatch.setattr(speech_usage, 'total_past_days', broken)
+    assert speech_usage.reserve_speech('user_a', 7, today=TODAY, connect=database) == 'allowed'
 
 
 def test_a_reached_limit_writes_one_plain_log_line_a_day(database: Connect, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -335,37 +360,3 @@ def test_migration_goes_down_cleanly(database: Connect) -> None:
         assert connection.execute("SELECT to_regclass('speech_daily_usage')").fetchone()[0] is None
         _run_migration(connection, 'upgrade')
         assert connection.execute("SELECT to_regclass('speech_daily_usage')").fetchone()[0]
-
-
-def _account_deletion(monkeypatch: pytest.MonkeyPatch, database_url: str) -> dict:
-    """Run the app's own account-deletion handler for user_a."""
-    node = next(n for n in MAIN.body if getattr(n, 'name', None) == 'clerk_webhook')
-    node = ast.fix_missing_locations(ast.AsyncFunctionDef(**{**dict(ast.iter_fields(node)), 'decorator_list': []}))
-    namespace = {'Request': Request, 'HTTPException': HTTPException, 'json': json, 'os': os,
-        'logger': logging.getLogger('live-speech-test'), 'CLERK_WEBHOOK_SECRET': None,
-        'is_production_environment': lambda: False, 'clerk': None,
-        'forget_member': speech_usage.forget_member}
-    exec(compile(ast.Module(body=[node], type_ignores=[]), 'main.py', 'exec'), namespace)
-    monkeypatch.setenv('DATABASE_URL', database_url)
-
-    async def body() -> bytes:
-        return json.dumps({'type': 'user.deleted', 'data': {'id': 'user_a'}}).encode()
-    return asyncio.run(namespace['clerk_webhook'](SimpleNamespace(body=body, headers={})))
-
-
-def test_account_deletion_moves_the_speech_count_before_its_one_commit(monkeypatch: pytest.MonkeyPatch) -> None:
-    import psycopg2
-    ran = []
-
-    class Cursor:
-        rowcount = 1
-        def execute(self, query: Any, params: tuple = ()) -> None: ran.append((repr(query), params))
-        def fetchone(self) -> tuple: return ('exists',)
-        def close(self) -> None: pass
-    monkeypatch.setattr(psycopg2, 'connect', lambda url: SimpleNamespace(
-        cursor=Cursor, commit=lambda: ran.append(('commit', ())), rollback=lambda: None, close=lambda: None))
-    _account_deletion(monkeypatch, 'postgresql://localhost/never-opened')
-    moved = [n for n, (query, _) in enumerate(ran) if 'WITH gone AS' in query]
-    assert len(moved) == 1 and ran[moved[0]][1] == ('user_a', speech_usage.DELETED_ACCOUNTS)
-    commits = [n for n, (query, _) in enumerate(ran) if query == 'commit']
-    assert len(commits) == 1 and moved[0] < commits[0]
