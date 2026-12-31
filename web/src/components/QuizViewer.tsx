@@ -23,7 +23,7 @@ import { createClientAttemptId } from '../lib/clientAttemptId';
 import { getLearningReturn, readLearningContext } from '../lib/lessonPractice';
 import { usePendingNavigationBlocker } from '../hooks/usePendingNavigationBlocker';
 import { useTodaySessionProgress } from '../hooks/useTodaySession';
-import { loadStandaloneQuiz, saveStandaloneQuiz, clearStandaloneQuiz, verdictOf, type QuizResumeResult } from '../lib/standaloneQuizResume';
+import { loadStandaloneQuiz, saveStandaloneQuiz, clearStandaloneQuiz, forgetQuizStart, newQuizStart, unopenedQuizStart, verdictOf, type QuizResumeResult } from '../lib/standaloneQuizResume';
 import { appRoutes, currentAppPath } from '../lib/routes';
 
 type AnswerState = 'unanswered' | AnswerVerdict;
@@ -94,13 +94,14 @@ function QuizViewerSession() {
   const saveQuizResultMutation = useSaveQuizResult();
   const startTimeRef = useRef<number>(Date.now());
   const clientAttemptIdRef = useRef(createClientAttemptId());
-  const { canUse, tryUse, getCount, getLimit, isLoading: subscriptionLoading } = useSubscription();
+  const { canUse, reserveUse, subscription, getCount, getLimit, isLoading: subscriptionLoading } = useSubscription();
   const questionRef = useRef<HTMLHeadingElement>(null);
   const [showUpgradePrompt, setShowUpgradePrompt] = useState(false);
   const [usageChecked, setUsageChecked] = useState(false);
   const [quizError, setQuizError] = useState<string | null>(null);
   const usageCheckRef = useRef(false); // The page asks once by itself; after a failure only the learner asks again
   const requestPendingRef = useRef(false); // One start or restart request at a time
+  const startIdRef = useRef<string | null>(null); // A start that was sent and hasn't opened, when storage can't hold it
   const restartApprovedRef = useRef(false); // An approved restart that still needs its questions
   
   // Check if this is a dictionary quiz (category starts with "dict-")
@@ -154,6 +155,9 @@ function QuizViewerSession() {
       version: 1, questions, currentIndex, results, userAnswer, answerState,
       attemptId: clientAttemptIdRef.current, startedAt: startTimeRef.current, updatedAt: Date.now(),
     }));
+    // These questions are open, so the next start is a new one.
+    startIdRef.current = null;
+    forgetQuizStart(ownerId, categoryId, questionCount);
   }, [ownerId, categoryId, questionCount, questions, currentIndex, results, userAnswer, answerState, showResults, pendingQuizResult]);
 
   const category = !isDictionaryQuiz && categoryId ? getQuizCategory(categoryId) : undefined;
@@ -198,12 +202,27 @@ function QuizViewerSession() {
   }, [isQuizInProgress, isResultNavigationBlocked, storageAvailable]);
   const categoryTitle = isDictionaryQuiz ? dictQuizData?.category ?? actualCategoryId : category?.title;
 
+  /** Whether the server lets this quiz open. It throws when the answer is lost; asking again is then the same start. */
+  const askToStart = async (): Promise<boolean> => {
+    const category = categoryId ?? '';
+    const unanswered = startIdRef.current ?? unopenedQuizStart(ownerId, category, questionCount);
+    // An unanswered start may be the one that used the last quiz of the day, so only the server can tell.
+    if (!unanswered && !canUse('quiz')) return false;
+    startIdRef.current = unanswered ?? newQuizStart(ownerId, category, questionCount);
+    const { success } = await reserveUse('quiz', startIdRef.current);
+    // The server counts free quizzes and knows about promotions, but not about paid plans.
+    if (success || subscription?.is_premium) return true;
+    startIdRef.current = null;
+    forgetQuizStart(ownerId, category, questionCount);
+    return false;
+  };
+
   const startQuiz = async () => {
     if (requestPendingRef.current) return;
     requestPendingRef.current = true;
     setIsStarting(true);
     try {
-      if (!canUse('quiz') || !await tryUse('quiz')) setShowUpgradePrompt(true);
+      if (!await askToStart()) setShowUpgradePrompt(true);
       startTimeRef.current = Date.now();
       setQuizError(null);
       setUsageChecked(true);
@@ -227,21 +246,14 @@ function QuizViewerSession() {
       if (categoryId) clearStandaloneQuiz(ownerId, categoryId, questionCount);
       // Check usage limits before restarting
       if (isSignedIn && !restartApprovedRef.current) {
-        if (!canUse('quiz')) {
-          setShowUpgradePrompt(true);
-          return;
-        }
-
         try {
-          const allowed = await tryUse('quiz');
-          if (!allowed) {
+          if (!await askToStart()) {
             setShowUpgradePrompt(true);
             return;
           }
         } catch (error) {
           console.error('Failed to restart quiz:', error);
           setQuizError('We could not restart the quiz right now. Please try again.');
-          setShowResults(false);
           return;
         }
         restartApprovedRef.current = true;
@@ -253,9 +265,10 @@ function QuizViewerSession() {
         if (result.error) {
           console.error('Failed to fetch new dictionary quiz questions:', result.error);
           setQuizError('We could not load new quiz questions right now. Please try again.');
-          setShowResults(false);
           return;
         }
+        // Put them in directly: a resumed quiz doesn't watch for new ones.
+        if (result.data) setQuestions(result.data.questions.map(convertDictionaryQuestion));
       } else if (category) {
         setQuestions(shuffleQuestions(category.questions));
       }
@@ -286,12 +299,14 @@ function QuizViewerSession() {
       setUsageChecked(true);
       return;
     }
+    // An address with no quiz says so, and uses nothing up. A dictionary quiz is known once its questions arrive.
+    if (isDictionaryQuiz ? !dictQuizData?.questions.length : !category) return;
     // Never cleared: startQuiz changes on every render, so clearing this after
     // a failure would send the request again and again.
     usageCheckRef.current = true;
     void startQuiz();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSignedIn, subscriptionLoading, savedQuiz]);
+  }, [isSignedIn, subscriptionLoading, savedQuiz, category, isDictionaryQuiz, dictQuizData]);
 
   // Initialize questions for curated quiz
   useEffect(() => {
@@ -411,7 +426,8 @@ function QuizViewerSession() {
   }
 
   // No questions yet (but not at limit - show loading)
-  if (questions.length === 0 && !usageChecked) {
+  const nothingToAsk = isDictionaryQuiz && dictQuizData?.questions.length === 0;
+  if (questions.length === 0 && !usageChecked && !nothingToAsk) {
     return (
       <main className="min-h-screen bg-surface"><h1 className="sr-only">Loading questions</h1><PageLoading label="Loading questions…" className="min-h-[80vh]" /></main>
     );
@@ -439,6 +455,7 @@ function QuizViewerSession() {
   }
 
   const currentQuestion = questions[currentIndex];
+  const isResumed = savedQuiz?.attemptId === clientAttemptIdRef.current; // Not after a restart
   const progress = ((currentIndex + 1) / questions.length) * 100;
   // Close answers are neither right nor wrong, so they stay out of the score.
   const scoredResults = results.filter(result => !result.isClose);
@@ -753,7 +770,7 @@ function QuizViewerSession() {
       {/* Question Content - scrollable area */}
       <main className="learner-reading flex-1 overflow-y-auto overscroll-y-contain">
         <div className="max-w-2xl mx-auto w-full px-4 py-4 sm:py-6 pb-safe">
-        <p role="status" className="mb-3 text-xs text-brown-600 dark:text-brown-300">{storageAvailable ? savedQuiz ? 'Resumed your quiz on this browser.' : 'Your quiz resumes on this browser if you leave.' : 'Browser storage is unavailable. Keep this quiz open to retain your progress.'}</p>
+        <p role="status" className="mb-3 text-xs text-brown-600 dark:text-brown-300">{storageAvailable ? isResumed ? 'Resumed your quiz on this browser.' : 'Your quiz resumes on this browser if you leave.' : 'Browser storage is unavailable. Keep this quiz open to retain your progress.'}</p>
         <ContentTrustNote trust={contentTrust} className="mb-4" compact />
         {currentQuestion && (
           <>

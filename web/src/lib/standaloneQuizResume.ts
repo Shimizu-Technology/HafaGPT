@@ -2,6 +2,7 @@ import { isRetiredQuizQuestion } from '../data/historicalQuizQuestions';
 import { TRUST_LABELS, type ContentTrust } from '../data/contentTrust';
 import type { AnswerVerdict, QuizQuestion } from '../data/quizData';
 import { browserStorage } from './browserStorage';
+import { createClientAttemptId } from './clientAttemptId';
 export interface QuizResumeResult { question: QuizQuestion; userAnswer: string; isCorrect: boolean; isClose?: boolean }
 export interface StandaloneQuizResume {
   version: 1;
@@ -73,4 +74,23 @@ export function saveStandaloneQuiz(owner: string, category: string, count: numbe
 }
 export function clearStandaloneQuiz(owner: string, category: string, count: number) {
   browserStorage.remove(key(owner, category, count));
+}
+
+/*
+ * One start, one ID, kept until its questions are on the screen. Asking again
+ * with the same ID counts as the same quiz, after a lost answer or a reload.
+ */
+const startKey = (owner: string, category: string, count: number) => `hafagpt_standalone_quiz_start_v1_${owner}_${category}_${count}`;
+/** The ID of a start that was sent and hasn't opened yet. */
+export function unopenedQuizStart(owner: string, category: string, count: number): string | null {
+  const id = browserStorage.get(startKey(owner, category, count));
+  return id && /^[\w.:-]{8,200}$/.test(id) ? id : null;
+}
+export function newQuizStart(owner: string, category: string, count: number): string {
+  const id = createClientAttemptId();
+  browserStorage.set(startKey(owner, category, count), id);
+  return id;
+}
+export function forgetQuizStart(owner: string, category: string, count: number) {
+  browserStorage.remove(startKey(owner, category, count));
 }
