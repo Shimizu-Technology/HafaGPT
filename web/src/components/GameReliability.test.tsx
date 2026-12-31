@@ -58,7 +58,6 @@ async function start() {
   fireEvent.click(screen.getByRole('button', { name: 'Start Game' }));
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Start Game' })).not.toBeInTheDocument());
 }
-function readingHelp() { const help = screen.queryByRole('button', { name: 'A grown-up read it to me' }); if (help) fireEvent.click(help); }
 async function completeSound() {
   fireEvent.click(screen.getByRole('button', { name: 'Play' }));
   await screen.findByText('1 of 10');
@@ -73,9 +72,9 @@ async function completeSound() {
 
 describe('game result and round reliability', () => {
   it.each([
-    ['Sound Match', SoundMatch, 'Play'], ['Color Touch', ColorTouch, 'Start Game'],
-    ['Number Tap', NumberTap, 'Start Game'], ['Simon Says', SimonSays, 'Start Game'],
-    ['Picture Pairs', PicturePairs, 'Start Game'], ['Memory Match', MemoryMatch, 'Start Game'],
+    ['Sound Match', SoundMatch, 'Play'], ['Color Touch', ColorTouch, 'Play'],
+    ['Number Tap', NumberTap, 'Play'], ['Simon Says', SimonSays, 'Play'],
+    ['Picture Pairs', PicturePairs, 'Play'], ['Memory Match', MemoryMatch, 'Start Game'],
     ['Word Scramble', WordScramble, 'Start Game'], ['Falling Words', FallingWords, 'Start Game'],
     ['Word Catch', WordCatch, 'Start Game'], ['Wordle', ChamorroWordle, 'Start Practice'],
     ['Hangman', Hangman, 'Start Game'], ['Cultural Trivia', CulturalTrivia, 'Start Trivia'],
@@ -96,20 +95,6 @@ describe('game result and round reliability', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
     await screen.findByText('Games destination');
     expect(mocks.save).not.toHaveBeenCalled();
-  });
-
-  it.each([ColorTouch, NumberTap, SimonSays])('keeps an unheard instruction unscored and offers audio retry or reading help', async Component => {
-    const view = render(<GameTestRouter><Component /></GameTestRouter>);
-    await start();
-    mocks.speechError = 'Audio unavailable';
-    view.rerender(<GameTestRouter><Component /></GameTestRouter>);
-    expect(screen.getByRole('alert')).toHaveTextContent('Your round is waiting');
-    fireEvent.click(screen.getByRole('button', { name: 'Retry audio' }));
-    await act(async () => { await Promise.resolve(); });
-    expect(mocks.speak).toHaveBeenCalledOnce();
-    expect(screen.getByRole('region', { name: 'Round 1 of 10. Score 0.' })).toBeInTheDocument();
-    readingHelp();
-    expect(screen.getByText('A grown-up helped. Choose your answer.')).toBeInTheDocument();
   });
 
   it('locks a delayed double Start and recovers a rejected reservation visibly', async () => {
@@ -183,8 +168,8 @@ describe('game result and round reliability', () => {
   });
 
   it.each([
-    [SoundMatch, 'Play'], [ColorTouch, 'Start Game'], [NumberTap, 'Start Game'],
-    [SimonSays, 'Start Game'], [PicturePairs, 'Start Game'], [MemoryMatch, 'Start Game'],
+    [SoundMatch, 'Play'], [ColorTouch, 'Play'], [NumberTap, 'Play'],
+    [SimonSays, 'Play'], [PicturePairs, 'Play'], [MemoryMatch, 'Start Game'],
     [WordScramble, 'Start Game'], [FallingWords, 'Start Game'], [WordCatch, 'Start Game'],
     [ChamorroWordle, 'Start Practice'], [Hangman, 'Start Game'], [CulturalTrivia, 'Start Trivia'],
   ] as const)('keeps a failed Start and its delayed retry out of payment UI (%s)', async (Component, label) => {

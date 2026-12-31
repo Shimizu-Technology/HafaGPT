@@ -13,12 +13,12 @@ export function shuffle<T>(items: readonly T[]): T[] {
 export const askFor = <T,>(word: T, words: readonly T[]): Round<T> => ({ word, options: shuffle([word, ...shuffle(words.filter(other => other !== word)).slice(0, 3)]) });
 
 /** Every word comes once before one comes again, and never twice in a row. */
-export function dealRounds<T>(words: readonly T[], count: number): Round<T>[] {
+export function dealRounds<T>(words: readonly T[], count: number, ask = (word: T) => askFor(word, words)): Round<T>[] {
   const asked: T[] = [];
   while (asked.length < count) {
     const next = shuffle(words);
     if (next[0] === asked[asked.length - 1]) next.push(next.shift()!);
     asked.push(...next);
   }
-  return asked.slice(0, count).map(word => askFor(word, words));
+  return asked.slice(0, count).map(ask);
 }

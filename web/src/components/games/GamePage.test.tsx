@@ -2,7 +2,9 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { Headphones } from 'lucide-react';
 import { describe, expect, it, vi } from 'vitest';
-import { GamePageHeader, GameProgress, GameResult } from './GamePage';
+import type { GameRun } from '../../hooks/useGameRun';
+import { GameEnd } from './GameEnd';
+import { GamePageHeader, GameProgress } from './GamePage';
 
 vi.mock('../../hooks/useTheme', () => ({
   useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }),
@@ -11,6 +13,10 @@ vi.mock('../../hooks/useTheme', () => ({
 vi.mock('../TTSDisclaimer', () => ({
   TTSDisclaimer: () => <button type="button">Audio note</button>,
 }));
+
+const end = (onAgain = vi.fn(), unresolved = false) => (
+  <GameEnd title="8 of 10 right" detail="850 points" petals={4} words={[]} onAgain={onAgain} run={{ save: null, unresolved, startStatus: { pending: false }, allowance: '' } as unknown as GameRun} />
+);
 
 describe('shared game page UI', () => {
   it('provides consistent navigation and speech disclosure', () => {
@@ -34,7 +40,7 @@ describe('shared game page UI', () => {
 
     rerender(
       <MemoryRouter>
-        <GameResult score={850} stars={3} onReplay={onReplay} />
+        {end(onReplay)}
       </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Play again' }));
@@ -44,7 +50,7 @@ describe('shared game page UI', () => {
 
   it('keeps replay disabled while an attempt has not saved', () => {
     const replay = vi.fn();
-    render(<MemoryRouter><GameResult score={400} stars={2} onReplay={replay} replayDisabled /></MemoryRouter>);
+    render(<MemoryRouter>{end(replay, true)}</MemoryRouter>);
     const button = screen.getByRole('button', { name: 'Play again' });
     expect(button).toBeDisabled();
     fireEvent.click(button);
@@ -77,7 +83,7 @@ describe('shared game page UI', () => {
     render(
       <MemoryRouter initialEntries={[contextualGame]}>
         <GamePageHeader title="Memory Match" subtitle="Pair the words" icon={Headphones} />
-        <GameResult score={850} stars={3} onReplay={vi.fn()} />
+        {end()}
         <CurrentLocation />
       </MemoryRouter>,
     );
@@ -98,7 +104,7 @@ describe('shared game page UI', () => {
     render(
       <MemoryRouter initialEntries={[contextualGame]}>
         <GamePageHeader title="Memory Match" subtitle="Pair the words" icon={Headphones} />
-        <GameResult score={850} stars={3} onReplay={vi.fn()} />
+        {end()}
         <CurrentLocation />
       </MemoryRouter>,
     );
@@ -114,7 +120,7 @@ describe('shared game page UI', () => {
   it('falls back safely when contextual return data is hostile', () => {
     render(
       <MemoryRouter initialEntries={['/games/memory?topic=greetings&category=greetings&source=today&return_to=%2F%2Fevil.example']}>
-        <GameResult score={850} stars={3} onReplay={vi.fn()} />
+        {end()}
       </MemoryRouter>,
     );
 
