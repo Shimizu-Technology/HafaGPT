@@ -87,6 +87,8 @@ interface ReviewCardRequest {
   flashcard_id: string;
   confidence: 1 | 2 | 3;
   quality?: 0 | 1 | 2 | 3 | 4 | 5;
+  /** The same when a rating is sent again, so the server counts it once */
+  rating_id: string;
 }
 
 interface ReviewCardResponse {

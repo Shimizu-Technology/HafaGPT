@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 
 from api.learning_concepts import RETIRED_CONCEPT_IDS, curated_concept_id
 from api.models import SpacedRepetitionReviewRequest
-from api.spaced_repetition import upsert_spaced_repetition_review
+from api.spaced_repetition import RatingIdReused, rate_once, upsert_spaced_repetition_review
 
 
 ACTIVE = curated_concept_id('verbs', 0)
@@ -85,7 +85,8 @@ def route_client():
                      HTTPException=HTTPException, os=os, logger=logging.getLogger(__name__),
                      verify_user=verify_user, RETIRED_CONCEPT_IDS=RETIRED_CONCEPT_IDS,
                      SpacedRepetitionReviewRequest=SpacedRepetitionReviewRequest,
-                     upsert_spaced_repetition_review=upsert_spaced_repetition_review)
+                     upsert_spaced_repetition_review=upsert_spaced_repetition_review,
+                     rate_once=rate_once, RatingIdReused=RatingIdReused)
     source = Path(__file__).resolve().parents[1] / 'api' / 'main.py'
     names = {'_fetch_sr_summary', 'get_due_flashcards', 'record_flashcard_review',
              'get_spaced_repetition_summary'}

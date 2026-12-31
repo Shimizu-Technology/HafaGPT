@@ -27,13 +27,19 @@ describe('review account boundaries', () => {
     await act(async () => { finish({ ok: true, json: async () => ({ owner: 'b' }) } as Response); });
     await waitFor(() => expect(result.current.data).toEqual({ owner: 'b' }));
   });
+  it('sends the ID of the rating', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }); vi.stubGlobal('fetch', fetchMock);
+    const { result } = renderHook(() => useRecordReview(), { wrapper: makeWrapper() });
+    await act(async () => { await result.current.mutateAsync({ cardId: 'card', deckId: 'curated:greetings', quality: 4, ratingId: 'one' }); });
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toMatchObject({ card_id: 'card', quality: 4, rating_id: 'one' });
+  });
   it('rejects a review before posting when its token returns after an account switch', async () => {
     let finishToken!: (token: string) => void;
     auth.getToken.mockImplementationOnce(() => new Promise(resolve => { finishToken = resolve; }));
     const fetchMock = vi.fn(); vi.stubGlobal('fetch', fetchMock);
     const { result, rerender } = renderHook(() => useRecordReview(), { wrapper: makeWrapper() });
     let pending!: Promise<unknown>;
-    act(() => { pending = result.current.mutateAsync({ cardId: 'card', deckId: 'curated:greetings', quality: 4 }); });
+    act(() => { pending = result.current.mutateAsync({ cardId: 'card', deckId: 'curated:greetings', quality: 4, ratingId: 'one' }); });
     await waitFor(() => expect(finishToken).toBeDefined());
     auth.userId = 'b'; rerender();
     await act(async () => { finishToken('new-token'); await expect(pending).rejects.toThrow('Learning account changed'); });

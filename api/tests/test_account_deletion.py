@@ -167,7 +167,7 @@ def fill(connection, user):
     card = run('SELECT id FROM flashcards WHERE deck_id = %s', (last('flashcard_decks'),)).fetchone()[0]
     add('user_flashcard_progress', user_id=user, flashcard_id=card)
     for table in ('tutor_usage_reservations', 'user_daily_usage', 'spaced_repetition', 'xp_history', 'user_xp',
-            'lesson_concept_exposures', 'user_topic_progress'):
+            'lesson_concept_exposures', 'user_topic_progress', 'card_ratings'):
         add(table, user_id=user, **({'usage_type': 'chat', 'state': 'reserved'} if table == 'tutor_usage_reservations' else {}))
     add('speech_daily_usage', user_id=user, characters=5)
     add('site_settings', key=word, updated_by=user)

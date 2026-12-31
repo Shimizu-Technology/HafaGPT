@@ -262,6 +262,10 @@ class ReviewCardRequest(BaseModel):
         le=5,
         description="Optional SM-2 quality used by current clients",
     )
+    rating_id: Optional[UUID] = Field(
+        None,
+        description="The page's own ID for this rating. Sending it again returns the first answer and counts once",
+    )
 
 
 class ReviewCardResponse(BaseModel):
@@ -288,6 +292,10 @@ class SpacedRepetitionReviewRequest(BaseModel):
     deck_id: str = Field(..., min_length=1, max_length=255)
     quality: int = Field(..., ge=0, le=5)
     content: Optional[FlashcardReviewContent] = None
+    rating_id: Optional[UUID] = Field(
+        None,
+        description="The page's own ID for this rating. Sending it again returns the first answer and counts once",
+    )
 
 
 # Message Feedback Models

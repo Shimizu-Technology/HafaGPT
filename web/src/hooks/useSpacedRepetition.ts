@@ -111,7 +111,7 @@ export function useRecordReview() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (params: { cardId: string; deckId: string; quality: QualityRating; content?: ReviewCardContent }): Promise<ReviewResult> => {
+    mutationFn: async (params: { cardId: string; deckId: string; quality: QualityRating; /** The same when a rating is sent again, so the server counts it once */ ratingId: string; content?: ReviewCardContent }): Promise<ReviewResult> => {
       const token = await getToken();
       const response = await fetch(`${API_URL}/api/flashcards/review`, {
         method: 'POST',
@@ -123,6 +123,7 @@ export function useRecordReview() {
           card_id: params.cardId,
           deck_id: params.deckId,
           quality: params.quality,
+          rating_id: params.ratingId,
           content: params.content,
         }),
       });

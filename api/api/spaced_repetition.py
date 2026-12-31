@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta, timezone
-from typing import Any, Mapping, Optional
+from typing import Any, Callable, Mapping, Optional
+from uuid import UUID
 
 from .learning_concepts import RETIRED_CONCEPT_IDS
 
@@ -50,6 +52,78 @@ def quality_from_confidence(confidence: int) -> int:
         raise ValueError("confidence must be between 1 and 3") from exc
 
 
+class RatingIdReused(ValueError):
+    """One rating's ID came with another card."""
+
+
+def _lock_card(cursor, user_id: str, card_id: str) -> None:
+    """Ratings of one learner's card wait for each other until the transaction ends.
+
+    Row locks alone cannot protect the first rating because no row exists yet.
+    Ratings of other cards are not held up. Taking the lock twice is harmless.
+    """
+    cursor.execute(
+        "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+        (f"{len(user_id)}:{user_id}{card_id}",),
+    )
+
+
+def rate_once(
+    cursor,
+    *,
+    user_id: str,
+    card_id: str,
+    rating_id: Optional[UUID],
+    write: Callable[[], dict[str, Any]],
+) -> dict[str, Any]:
+    """Save a rating with `write`, or return the first answer when its page sends it again.
+
+    `write` returns the JSON answer. Everything is in the caller's transaction,
+    so the ID is kept only together with the rating. Pages from before the IDs
+    send none, and each of their requests counts.
+    """
+    # First, so that every rating takes its locks in the same order.
+    _lock_card(cursor, user_id, card_id)
+    if rating_id is None:
+        return write()
+
+    key = (user_id, str(rating_id))
+    cursor.execute(
+        "SELECT card_id, answer FROM card_ratings WHERE user_id = %s AND rating_id = %s::uuid", key,
+    )
+    known = cursor.fetchone()
+    if known:
+        if known[0] != card_id:
+            raise RatingIdReused(card_id)
+        return known[1]
+
+    answer = write()
+    # Another card has another lock, so the same ID can still arrive for two at once. The second waits here, then finds it taken.
+    cursor.execute(
+        """
+        INSERT INTO card_ratings (user_id, rating_id, card_id, answer)
+        VALUES (%s, %s::uuid, %s, %s::jsonb)
+        ON CONFLICT DO NOTHING
+        RETURNING rating_id
+        """,
+        (*key, card_id, json.dumps(answer)),
+    )
+    if cursor.fetchone() is None:
+        raise RatingIdReused(card_id)
+    # No page sends a rating again after this long. Several can be saved at once, so each skips what another is deleting.
+    cursor.execute(
+        """
+        DELETE FROM card_ratings WHERE user_id = %s AND rating_id IN (
+            SELECT rating_id FROM card_ratings
+            WHERE user_id = %s AND created_at < now() - interval '30 days'
+            FOR UPDATE SKIP LOCKED
+        )
+        """,
+        (user_id, user_id),
+    )
+    return answer
+
+
 def upsert_spaced_repetition_review(
     cursor,
     *,
@@ -73,14 +147,8 @@ def upsert_spaced_repetition_review(
     reviewed_at = reviewed_at or datetime.now(timezone.utc)
     content = content or {}
 
-    # Serialize reviews for this learner/card pair before reading scheduler
-    # state. Row locks alone cannot protect the first review because no row
-    # exists yet; the transaction-scoped advisory lock covers both insert and
-    # update paths without blocking reviews for unrelated cards.
-    cursor.execute(
-        "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
-        (f"{len(user_id)}:{user_id}{card_id}",),
-    )
+    # Before reading the schedule this rating changes.
+    _lock_card(cursor, user_id, card_id)
 
     cursor.execute(
         """

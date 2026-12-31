@@ -30,7 +30,7 @@ INSIDE = (
 OWNED = (
     'shared_conversations', 'message_feedback', 'conversation_logs', 'conversations', 'chat_requests',
     'quiz_results', 'game_results', 'learning_attempts', 'tutor_usage_reservations', 'user_daily_usage',
-    'user_flashcard_progress', 'spaced_repetition', 'flashcard_decks', 'xp_history', 'user_xp',
+    'user_flashcard_progress', 'spaced_repetition', 'card_ratings', 'flashcard_decks', 'xp_history', 'user_xp',
     'lesson_concept_exposures', 'user_topic_progress',
     # Only in older databases
     'learning_activities', 'topic_progress',
