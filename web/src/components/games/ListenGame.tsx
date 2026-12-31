@@ -43,7 +43,7 @@ interface ListenGameProps {
  * Every sound comes after a tap, and the word stays on the screen for when there is no sound.
  */
 export function ListenGame({ title, game, topics, thing = 'picture', picture = drawn, choices }: ListenGameProps) {
-  const { ask, say, stop, preload, openPlayer, ready, ...sound } = useWordPrompt();
+  const { ask, say, sayRecorded, stop, openPlayer, ready, ...sound } = useWordPrompt();
   const [topic, setTopic] = useState(() => topics.find(one => one.id === tabStorage.get(topicKey(game))) ?? topics[0]);
   const [stage, setStage] = useState<'setup' | 'playing' | 'complete'>('setup');
   const [rounds, setRounds] = useState<Round<HeardWord>[]>([]);
@@ -70,7 +70,6 @@ export function ListenGame({ title, game, topics, thing = 'picture', picture = d
     setAt(0);
     setPicked(null);
     setStage('playing');
-    next.forEach(({ word }) => void preload(heard(word)));
     ask(heard(next[0].word));
   };
 
@@ -80,14 +79,13 @@ export function ListenGame({ title, game, topics, thing = 'picture', picture = d
     setTally(NOTHING);
     setPractice('no');
     open(dealRounds(topic.words, ROUNDS, askAbout));
-    void preload(PRAISE);
   };
 
   const pick = (word: HeardWord) => {
     if (picked || !ready) return;
     setPicked(word);
     const isIt = word === round.word;
-    void say(isIt ? PRAISE : round.word.chamorro);
+    void sayRecorded(isIt ? PRAISE : round.word.chamorro);
     if (practicing) {
       // A word that is still missed comes back at the end.
       if (!isIt) setRounds(all => [...all, askAbout(round.word)]);

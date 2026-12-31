@@ -8,10 +8,10 @@ import { SimonSays } from '../SimonSays';
 import { SoundMatch } from '../SoundMatch';
 import { WordArt } from './WordArt';
 
-const mocks = vi.hoisted(() => ({ speak: vi.fn(), openPlayer: vi.fn(), save: vi.fn(), reserve: vi.fn(), error: null as string | null }));
+const mocks = vi.hoisted(() => ({ speak: vi.fn(), tapped: vi.fn(), openPlayer: vi.fn(), save: vi.fn(), reserve: vi.fn(), error: null as string | null }));
 vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ isSignedIn: true }) }));
 vi.mock('../../hooks/useSubscription', () => ({ useSubscription: () => ({ canUse: () => true, usage: {}, reserveUse: async () => ({ success: await mocks.reserve() }), getCount: () => 3, getLimit: () => 10 }) }));
-vi.mock('../../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: mocks.speak, openPlayer: mocks.openPlayer, stop: vi.fn(), preload: vi.fn(), isSpeaking: false, speechError: mocks.error }) }));
+vi.mock('../../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: mocks.tapped, speakRecorded: mocks.speak, openPlayer: mocks.openPlayer, stop: vi.fn(), isSpeaking: false, speechError: mocks.error }) }));
 vi.mock('../../hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }) }));
 vi.mock('../UpgradePrompt', () => ({ UpgradePrompt: () => <p>Allowance reached</p> }));
 vi.mock('../../hooks/useGamesQuery', async () => {
@@ -25,6 +25,7 @@ vi.mock('../../hooks/useGamesQuery', async () => {
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.speak.mockResolvedValue(undefined);
+  mocks.tapped.mockResolvedValue(undefined);
   mocks.reserve.mockResolvedValue(true);
   mocks.error = null;
   sessionStorage.clear();
@@ -89,7 +90,7 @@ describe('a listening game', () => {
     await play();
     expect(screen.getByRole('status')).toHaveTextContent('No sound. Tap again, or read it out loud.');
     fireEvent.click(screen.getByRole('button', { name: `Hear ${asked().chamorro} again` }));
-    expect(mocks.speak).toHaveBeenCalledTimes(2);
+    expect([mocks.speak.mock.calls.length, mocks.tapped.mock.calls]).toEqual([1, [[asked().chamorro]]]);
     await act(async () => undefined);
     await answer(true);
     expect(screen.getByText('2 of 10')).toBeInTheDocument();
@@ -97,6 +98,7 @@ describe('a listening game', () => {
 
   it('does not wait longer than five seconds for a sound', async () => {
     mocks.speak.mockReturnValue(new Promise(() => undefined));
+    mocks.tapped.mockReturnValue(new Promise(() => undefined));
     open();
     await play();
     expect(pictures()[0]).toHaveAttribute('aria-disabled', 'true');

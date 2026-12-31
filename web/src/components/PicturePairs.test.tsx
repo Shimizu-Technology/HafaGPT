@@ -4,10 +4,10 @@ import { PICTURE_PAIRS_TOPICS } from '../data/listeningWords';
 import { GameTestRouter } from '../test/GameTestRouter';
 import { PicturePairs } from './PicturePairs';
 
-const mocks = vi.hoisted(() => ({ speak: vi.fn(), openPlayer: vi.fn(), save: vi.fn() }));
+const mocks = vi.hoisted(() => ({ speak: vi.fn(), tapped: vi.fn(), openPlayer: vi.fn(), save: vi.fn() }));
 vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ isSignedIn: true }) }));
 vi.mock('../hooks/useSubscription', () => ({ useSubscription: () => ({ canUse: () => true, usage: {}, reserveUse: async () => ({ success: true }), getCount: () => 3, getLimit: () => 10 }) }));
-vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: mocks.speak, openPlayer: mocks.openPlayer, stop: vi.fn(), preload: vi.fn(), isSpeaking: false, speechError: null }) }));
+vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: mocks.tapped, speakRecorded: mocks.speak, openPlayer: mocks.openPlayer, stop: vi.fn(), isSpeaking: false, speechError: null }) }));
 vi.mock('../hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }) }));
 vi.mock('./UpgradePrompt', () => ({ UpgradePrompt: () => null }));
 vi.mock('../hooks/useGamesQuery', async () => {
@@ -21,6 +21,7 @@ vi.mock('../hooks/useGamesQuery', async () => {
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.speak.mockResolvedValue(undefined);
+  mocks.tapped.mockResolvedValue(undefined);
 });
 
 const cards = () => screen.getAllByRole('listitem').map(item => within(item).getByRole('button'));

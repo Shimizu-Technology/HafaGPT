@@ -1,21 +1,12 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { FakePlayer } from '../test/fakePlayer';
 import { useWordPrompt } from './useWordPrompt';
 
-/** The real sound, with a list of one recording whose file fails or never gets there. */
-let file: 'fails' | 'hangs';
-class Player {
-  error = { code: 4 };
-  onerror: (() => void) | null = null;
-  load() { if (file === 'fails') queueMicrotask(() => this.onerror?.()); }
-  pause() { /* nothing to pause */ }
-  removeAttribute() { /* no source */ }
-  play() { return Promise.resolve(); }
-}
-
+/** The real sound, with a list of one recording. */
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal('Audio', Player);
+  FakePlayer.install();
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({ words: { Katu: { file: 'katu.mp3' } } })));
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
@@ -25,7 +16,7 @@ const open = async () => { const view = renderHook(() => useWordPrompt()); await
 const quiet = { silent: false, loading: false, ready: true };
 
 it('forgets a word that failed when the next card has nothing to say', async () => {
-  file = 'fails';
+  FakePlayer.fails = () => true;
   const sound = await open();
   act(() => { void sound.current.sayRecorded('Katu'); });
   await pass(0);
@@ -35,7 +26,7 @@ it('forgets a word that failed when the next card has nothing to say', async () 
 });
 
 it('forgets a word that is still loading, also when its time is up later', async () => {
-  file = 'hangs';
+  FakePlayer.hangs = () => true;
   const sound = await open();
   act(() => { void sound.current.sayRecorded('Katu'); });
   await pass(1000);
@@ -47,7 +38,7 @@ it('forgets a word that is still loading, also when its time is up later', async
 });
 
 it('does not leave a round waiting for a word that was stopped', async () => {
-  file = 'hangs';
+  FakePlayer.hangs = () => true;
   const sound = await open();
   act(() => sound.current.ask('Katu'));
   expect(sound.current.ready).toBe(false);
