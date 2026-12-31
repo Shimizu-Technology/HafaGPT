@@ -23,7 +23,7 @@ type Level = keyof typeof LEVELS;
 /** Cards face down, two of each picture. Every card says its word when it's turned, so it can be played without reading. */
 export function PicturePairs() {
   const sound = useWordPrompt();
-  const { say, stop, preload, openPlayer } = sound;
+  const { say, sayRecorded, stop, openPlayer } = sound;
   const [topic, setTopic] = useState(PICTURE_PAIRS_TOPICS[0]);
   const [level, setLevel] = useState<Level>('easy');
   const { pairs, across } = LEVELS[level];
@@ -47,7 +47,6 @@ export function PicturePairs() {
     openPlayer();
     if (!(await run.begin())) return;
     const words = shuffle(topic.words).slice(0, pairs);
-    words.forEach(word => void preload(word.chamorro));
     setCards(shuffle([...words, ...words]));
     turn('new');
     setShown(null);
@@ -59,7 +58,7 @@ export function PicturePairs() {
   const tap = (at: number) => {
     const word = cards[at];
     setShown(word);
-    void say(word.chamorro);
+    void sayRecorded(word.chamorro);
     turn({ at, cards });
   };
 

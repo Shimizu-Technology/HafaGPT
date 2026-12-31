@@ -8,7 +8,7 @@ const TOO_LATE = 5000;
  * won't: then the word on the screen can still be read out loud.
  */
 export function useWordPrompt() {
-  const { speak, speakRecorded, stop: stopSpeech, preload, openPlayer, isSpeaking, speechError } = useSpeech();
+  const { speak, speakRecorded, stop: stopSpeech, openPlayer, isSpeaking, speechError } = useSpeech();
   const [ready, setReady] = useState(false);
   const [wait, setWait] = useState<'no' | 'loading' | 'late'>('no');
   const turn = useRef(0);
@@ -40,7 +40,7 @@ export function useWordPrompt() {
   }, [stopSpeech]);
 
   /** A new round: nothing can be answered until its word has played. */
-  const ask = useCallback((text: string) => { setReady(false); void say(text); }, [say]);
+  const ask = useCallback((text: string) => { setReady(false); void sayRecorded(text); }, [sayRecorded]);
 
-  return { ask, say, sayRecorded, stop, preload, openPlayer, ready, speaking: isSpeaking, loading: wait === 'loading', silent: wait === 'late' || (wait === 'no' && Boolean(speechError)) };
+  return { ask, say, sayRecorded, stop, openPlayer, ready, speaking: isSpeaking, loading: wait === 'loading', silent: wait === 'late' || (wait === 'no' && Boolean(speechError)) };
 }

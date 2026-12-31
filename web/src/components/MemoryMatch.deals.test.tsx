@@ -21,7 +21,7 @@ vi.mock('../hooks/useVocabularyQuery', () => ({
 vi.mock('../hooks/useFlashcardsQuery', () => ({ useDictionaryFlashcards: () => ({ data: { cards }, isLoading: false }) }));
 
 const sound = vi.hoisted(() => ({ speak: vi.fn(), speakRecorded: vi.fn(), openPlayer: vi.fn() }));
-vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ ...sound, stop: vi.fn(), preload: vi.fn(), isSpeaking: false, speechError: null }) }));
+vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ ...sound, stop: vi.fn(), isSpeaking: false, speechError: null }) }));
 
 beforeEach(() => vi.clearAllMocks());
 
