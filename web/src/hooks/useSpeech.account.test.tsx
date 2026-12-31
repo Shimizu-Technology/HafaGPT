@@ -27,7 +27,6 @@ afterEach(() => { setLiveSpeechAccount(null); vi.useRealTimers(); vi.restoreAllM
 
 async function listen(text: string) {
   const view = renderHook(() => useSpeech());
-  await act(async () => { await view.result.current.preload(text); });
   await act(async () => { await view.result.current.speak(text); });
   return view;
 }
@@ -61,7 +60,7 @@ it.each([401, 413, 429, 503])('falls back to the device voice on %s, with no err
   ttsStatus = status;
   const view = await listen(`Refused with ${status}`);
   expect(spoken).toEqual([`Refused with ${status}`]);
-  expect(view.result.current).toMatchObject({ playbackSource: 'device', speechError: null, isPreloading: false });
+  expect(view.result.current).toMatchObject({ playbackSource: 'device', speechError: null });
 });
 
 it.each([
@@ -81,7 +80,6 @@ it.each([
 const ways: [string, (view: Speech, text: string) => Promise<unknown>][] = [
   ['playing', (view, text) => view.speak(text)],
   ['playing fresh', (view, text) => view.speakFresh(text)],
-  ['preloading', (view, text) => view.preload(text)],
 ];
 it.each(ways.flatMap(([name, ask]) => [[name, 'signs out', null, ask], [name, 'changes to another account', 'user_b', ask]] as const))('sends nothing when the member is %s and %s before the token arrives', async (name, change, nextUser, ask) => {
   let arrive!: (token: string) => void;
@@ -97,6 +95,6 @@ it.each(ways.flatMap(([name, ask]) => [[name, 'signs out', null, ask], [name, 'c
   await act(async () => { arrive('first-member-token'); await asking; });
 
   expect(ttsCalls).toHaveLength(0);
-  expect(spoken).toEqual(name === 'preloading' ? [] : [text]);
-  expect(view.result.current).toMatchObject({ speechError: null, isPreloading: false });
+  expect(spoken).toEqual([text]);
+  expect(view.result.current).toMatchObject({ speechError: null });
 });

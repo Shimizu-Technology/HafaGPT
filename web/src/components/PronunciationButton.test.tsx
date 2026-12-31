@@ -7,7 +7,6 @@ const speech = vi.hoisted(() => ({
   speak: vi.fn(),
   stop: vi.fn(),
   isSpeaking: false,
-  isPreloading: false,
   isSupported: true,
   playbackSource: null as 'recording' | 'generated' | 'device' | null,
   speechError: null as string | null,
@@ -20,7 +19,6 @@ describe('PronunciationButton', () => {
     speech.speak.mockReset();
     speech.stop.mockReset();
     speech.isSpeaking = false;
-    speech.isPreloading = false;
     speech.playbackSource = null;
     speech.speechError = null;
   });

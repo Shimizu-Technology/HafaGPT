@@ -13,7 +13,7 @@ vi.mock('../hooks/useHomepageData', () => ({ useHomepageData: () => ({ isLoading
 vi.mock('../hooks/useSubscription', () => ({ useSubscription: () => ({}) }));
 vi.mock('./AuthButton', () => ({ AuthButton: () => null }));
 vi.mock('../hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }) }));
-vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: vi.fn(), stop: vi.fn(), isSpeaking: false, isPreloading: false, playbackSource: null, speechError: null }) }));
+vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: vi.fn(), stop: vi.fn(), isSpeaking: false, playbackSource: null, speechError: null }) }));
 vi.mock('./TodayPlanCard', () => ({ TodayPlanCard: () => <p>The plan card</p> }));
 vi.mock('./OnboardingModal', () => ({ OnboardingModal: () => null }));
 const clearSessionCookie = () => { document.cookie = '__client_uat=; expires=Thu, 01 Jan 1970 00:00:00 GMT'; };

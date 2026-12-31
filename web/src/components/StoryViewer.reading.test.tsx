@@ -5,7 +5,7 @@ import { getAllStories } from '../data/storyData';
 import { StoryViewer } from './StoryViewer';
 
 const speak = vi.hoisted(() => vi.fn());
-vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak, stop: vi.fn(), isSpeaking: false, isPreloading: false, playbackSource: null, speechError: null }) }));
+vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak, stop: vi.fn(), isSpeaking: false, playbackSource: null, speechError: null }) }));
 vi.mock('../hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }) }));
 
 const Address = () => { const { pathname, search } = useLocation(); return <p data-testid="address">{pathname + search}</p>; };

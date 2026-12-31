@@ -10,7 +10,7 @@ vi.mock('@clerk/clerk-react', () => ({
   SignInButton: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock('../../hooks/useSpeech', () => ({
-  useSpeech: () => ({ speak, stop: vi.fn(), isSpeaking: false, isPreloading: false, playbackSource: null, speechError: null }),
+  useSpeech: () => ({ speak, stop: vi.fn(), isSpeaking: false, playbackSource: null, speechError: null }),
 }));
 
 import { forgetTold } from './DayChrome';

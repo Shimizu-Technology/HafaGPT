@@ -8,7 +8,7 @@ import { PublicWordOfTheDay } from './PublicWordOfTheDay';
 
 const speak = vi.fn().mockResolvedValue(undefined);
 vi.mock('../hooks/useSpeech', () => ({
-  useSpeech: () => ({ speak, stop: vi.fn(), isSpeaking: false, isPreloading: false, playbackSource: null, speechError: null }),
+  useSpeech: () => ({ speak, stop: vi.fn(), isSpeaking: false, playbackSource: null, speechError: null }),
 }));
 
 const WORD: WordOfTheDay = {

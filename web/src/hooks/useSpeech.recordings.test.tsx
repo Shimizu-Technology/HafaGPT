@@ -22,38 +22,31 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); });
 
-/** A signed-in member who taps before the list of recordings has arrived. */
-async function tapEarly(...words: string[]) {
+/** A signed-in member who is here before the list of recordings has arrived. */
+async function early() {
   const { useSpeech } = await import('./useSpeech');
   const { setLiveSpeechAccount } = await import('../lib/liveSpeech');
   setLiveSpeechAccount(async () => 'token');
-  const view = renderHook(() => useSpeech());
-  let ready: Promise<boolean[]>;
-  await act(async () => { ready = Promise.all(words.map(word => view.result.current.preload(word))); });
-  expect(asked).toEqual([]);
-  return { view, ready: ready! };
+  return renderHook(() => useSpeech());
 }
 
 it('waits for the list of recordings before it asks for a clip', async () => {
-  const { view, ready } = await tapEarly('katu', 'babui', 'gapotulu', 'gapotulu');
-  await act(async () => { sendList(Response.json({ words: { katu: { file: 'katu.mp3' }, babui: { file: 'babui.mp3' } } })); await ready; });
-  expect(await ready).toEqual([true, true, true, true]);
-  expect(asked).toEqual(['gapotulu']);
-  expect(view.result.current.isPreloading).toBe(false);
-});
-
-it('asks for nothing ahead of time when the list never arrives', async () => {
-  const { ready } = await tapEarly('katu', 'babui');
-  await act(async () => { sendList(new Response('', { status: 503 })); await ready; });
-  expect(await ready).toEqual([false, false]);
+  const view = await early();
+  let ready!: Promise<void>;
+  await act(async () => { ready = view.result.current.speak('katu'); });
   expect(asked).toEqual([]);
+  await act(async () => { sendList(Response.json({ words: { katu: { file: 'katu.mp3' } } })); await ready; });
+  expect(FakePlayer.played).toEqual([expect.stringContaining('/katu.mp3')]);
+  await act(async () => { await view.result.current.speak('gapotulu'); });
+  expect(asked).toEqual(['gapotulu']);
 });
 
 it('keeps a clip that was paid for when the word before it reports a late error', async () => {
   URL.revokeObjectURL = () => undefined;
-  const { view, ready } = await tapEarly('gapotulu');
-  await act(async () => { sendList(Response.json({ words: {} })); await ready; });
+  const view = await early();
+  await act(async () => { sendList(Response.json({ words: {} })); });
   act(() => view.result.current.openPlayer());
+  await act(async () => { await view.result.current.speak('gapotulu'); });
   await act(async () => { await view.result.current.speak('gapotulu'); });
   act(() => FakePlayer.last.onerror?.());
   expect(view.result.current.isSpeaking).toBe(true);
@@ -62,7 +55,7 @@ it('keeps a clip that was paid for when the word before it reports a late error'
 });
 
 it('plays only a recording for a word nobody asked to hear, and asks for a clip only in a tap on the word', async () => {
-  const { view } = await tapEarly();
+  const view = await early();
   const turnOver = (word: string) => act(async () => { await view.result.current.speakRecorded(word); });
 
   await act(async () => {

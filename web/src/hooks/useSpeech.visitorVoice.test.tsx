@@ -12,7 +12,6 @@ it.each([['Not A Recorded Line', 'es-ES'], ['What does it mean?', 'en-US']])('re
   vi.stubGlobal('speechSynthesis', { cancel: vi.fn(), getVoices: () => [], speak: vi.fn(value => { utterance = value; value.onstart?.(); }) });
   vi.stubGlobal('fetch', fetched);
   const view = renderHook(() => useSpeech());
-  await act(async () => { await view.result.current.preload(text); });
   await act(async () => { await view.result.current.speak(text); });
   await act(async () => { await view.result.current.speakFresh(text); });
   expect(utterance?.lang).toBe(lang);
