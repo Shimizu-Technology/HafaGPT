@@ -139,7 +139,7 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Nuebi',
         back: 'Nine (9)',
-        pronunciation: 'NOO-eh-bee'
+        pronunciation: 'NWEH-bee'
       },
       {
         front: 'Dies',
@@ -197,7 +197,7 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Asagua',
         back: 'Spouse / Husband / Wife',
-        pronunciation: 'ah-sah-GWAH'
+        pronunciation: 'ah-SAH-gwah'
       },
       {
         front: 'Prima',
@@ -245,7 +245,7 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Guihan',
         back: 'Fish',
-        pronunciation: 'gwee-HAHN'
+        pronunciation: 'GWEE-hahn'
       },
       {
         front: 'Paluma',
@@ -255,7 +255,7 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Babui',
         back: 'Pig',
-        pronunciation: 'bah-BOO-ee'
+        pronunciation: 'BAH-bwee'
       },
       {
         front: 'Karabao',
@@ -298,7 +298,7 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Åttilung',
         back: 'Black',
-        pronunciation: 'Aht-tee-loong'
+        pronunciation: 'AHT-tee-loong'
       },
       {
         front: 'Agaga\'',
@@ -323,27 +323,27 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Kulot chukulåti',
         back: 'Brown',
-        pronunciation: 'KOO-loht choo-koo-LAH-tee'
+        pronunciation: 'koo-LOHT choo-koo-LAH-tee'
       },
       {
         front: 'Kulot di rosa',
         back: 'Pink',
-        pronunciation: 'KOO-loht dee ROH-sah'
+        pronunciation: 'koo-LOHT dee ROH-sah'
       },
       {
         front: 'Kulot åpu',
         back: 'Gray',
-        pronunciation: 'KOO-loht AH-poo'
+        pronunciation: 'koo-LOHT AH-poo'
       },
       {
         front: 'Kulot kåhet',
         back: 'Orange',
-        pronunciation: 'KOO-loht KAH-het'
+        pronunciation: 'koo-LOHT KAH-het'
       },
       {
         front: 'Kulot lila',
         back: 'Purple',
-        pronunciation: 'KOO-loht LEE-lah'
+        pronunciation: 'koo-LOHT LEE-lah'
       }
     ]
   },
@@ -366,7 +366,7 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Hu guaiya hao',
         back: 'I love you',
-        pronunciation: 'hoo gwah-EE-dzah how'
+        pronunciation: 'hoo GWAI-dzah how'
       },
       {
         front: 'Dispensa yu\'',
@@ -389,9 +389,9 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
         pronunciation: 'kah-oh SEEN-yah oon ah-DZOO-dah dzoo'
       },
       {
-        front: 'Mångge ginen hao?',
+        front: 'Ginen månu hao?',
         back: 'Where are you from?',
-        pronunciation: 'MAHNG-gheh GEE-nen how'
+        pronunciation: 'GEE-nen MAH-noo how'
       },
       {
         front: 'Ti hu tungo\'',
@@ -401,7 +401,7 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Maila\'',
         back: 'Come here',
-        pronunciation: 'my-LAH'
+        pronunciation: 'MY-lah'
       }
     ]
   },
@@ -420,7 +420,7 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Atgun sumångan ennåo',
         back: 'Say that again / Repeat that',
-        pronunciation: 'AHT-goon soo-MAH-ngan en-NOW',
+        pronunciation: 'AHT-goon soo-MAH-ngan EN-now',
         example: 'When you didn\'t hear or understand'
       },
       {
@@ -438,7 +438,7 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Maila\'',
         back: 'Come here',
-        pronunciation: 'my-LAH',
+        pronunciation: 'MY-lah',
         example: 'Casual invitation to approach'
       },
       {
@@ -450,7 +450,7 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Guahu',
         back: 'Me / I (emphatic)',
-        pronunciation: 'gwah-HOO',
+        pronunciation: 'GWAH-hoo',
         example: 'Used for emphasis: "It\'s me!"'
       },
       {
@@ -502,12 +502,12 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Pachot',
         back: 'Mouth',
-        pronunciation: 'pah-TSOHT'
+        pronunciation: 'PAH-tsoht'
       },
       {
         front: 'Kannai',
         back: 'Hand / Hands',
-        pronunciation: 'kahn-NIGH'
+        pronunciation: 'KAHN-nigh'
       },
       {
         front: 'Bråsu',
@@ -517,7 +517,7 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Addeng',
         back: 'Foot / Feet / Leg',
-        pronunciation: 'ahd-DENG'
+        pronunciation: 'AHD-deng'
       },
       {
         front: 'Kueyu',
@@ -545,7 +545,7 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Nengkanno\'',
         back: 'Food / Nourishment',
-        pronunciation: 'neng-KAHN-noh'
+        pronunciation: 'NENG-kahn-noh'
       },
       {
         front: 'Hineksa\'',
@@ -555,7 +555,7 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Guihan',
         back: 'Fish',
-        pronunciation: 'gwee-HAHN'
+        pronunciation: 'GWEE-hahn'
       },
       {
         front: 'Kåtne',
@@ -590,12 +590,12 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Niyok',
         back: 'Coconut / Coconut palm',
-        pronunciation: 'nee-DZOHK'
+        pronunciation: 'NEE-dzohk'
       },
       {
         front: 'Kelaguen',
         back: 'Citrus-cured meat dish',
-        pronunciation: 'keh-lah-GWEN'
+        pronunciation: 'KEH-lah-gwen'
       },
       {
         front: 'Fina\'denne\'',
@@ -638,7 +638,7 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Hu guaiya',
         back: 'I love',
-        pronunciation: 'hoo gwah-EE-dzah'
+        pronunciation: 'hoo GWAI-dzah'
       },
       {
         front: 'Hu tungo\'',
@@ -676,7 +676,7 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Ngai\'an',
         back: 'When',
-        pronunciation: 'ngai-AHN',
+        pronunciation: 'NGAI-ahn',
         example: 'Ngai\'an un fatto? — When did you come?'
       },
       {
@@ -744,7 +744,7 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Métkoles',
         back: 'Wednesday',
-        pronunciation: 'meht-KOH-lehs',
+        pronunciation: 'MEHT-koh-lehs',
         example: 'From Spanish "Miércoles"'
       },
       {
@@ -812,7 +812,7 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Abrít',
         back: 'April',
-        pronunciation: 'AH-breet',
+        pronunciation: 'ah-BREET',
         example: 'From Spanish "Abril"'
       },
       {
@@ -898,7 +898,7 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Dikike\'',
         back: 'Small / Little',
-        pronunciation: 'dee-KEE-keh',
+        pronunciation: 'DEE-kee-keh',
         example: 'Dikike\' i patgon. — The child is small.'
       },
       {
@@ -910,13 +910,13 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Maipe',
         back: 'Hot (temperature)',
-        pronunciation: 'my-PEH',
+        pronunciation: 'MY-peh',
         example: 'Maipe i tiempo. — The weather is hot.'
       },
       {
         front: 'Manengheng',
         back: 'Cold',
-        pronunciation: 'mah-neng-HENG',
+        pronunciation: 'mah-NENG-heng',
         example: 'Manengheng i hånom. — The water is cold.'
       },
       {
@@ -934,7 +934,7 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Nahong',
         back: 'Enough / Sufficient',
-        pronunciation: 'nah-HONG',
+        pronunciation: 'NAH-hong',
         example: 'Nahong i nengkanno\'. — The food is enough.'
       },
       {
@@ -1092,7 +1092,7 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Atdao',
         back: 'Sun',
-        pronunciation: 'aht-DOW',
+        pronunciation: 'AHT-dow',
         example: 'Maipe i atdao. — The sun is hot.'
       },
       {
@@ -1314,7 +1314,7 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Presiu',
         back: 'Price',
-        pronunciation: 'PREH-see-oo',
+        pronunciation: 'PREH-shoo',
         example: 'Kuåntu i presiu? — How much is the price?'
       },
       {
@@ -1326,7 +1326,7 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Guaguan',
         back: 'Expensive',
-        pronunciation: 'gwah-GWAHN',
+        pronunciation: 'GWAH-gwahn',
         example: 'Guaguan i sapåtos. — The shoes are expensive.'
       },
       {
@@ -1462,7 +1462,7 @@ export const DEFAULT_FLASHCARD_DECKS: Record<string, DefaultFlashcardDeck> = {
       {
         front: 'Inafa\'maolek',
         back: 'Harmony / Getting along',
-        pronunciation: 'ee-nah-fah-MOW-lek',
+        pronunciation: 'ee-NAH-fah-mow-lek',
         example: 'I inafa\'maolek impottånte gi familia. — Harmony is important in family.'
       },
       {

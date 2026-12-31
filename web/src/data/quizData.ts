@@ -407,7 +407,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
       {
         id: id('phrase', 8),
         type: 'fill_blank',
-        question: 'Complete: "Mångge ___ hao?" (Where are you from?)',
+        question: 'Complete: "___ månu hao?" (Where are you from?)',
         correctAnswer: 'ginen',
         acceptableAnswers: ['ginen', 'Ginen', 'GINEN'],
         hint: 'Starts with "G" - means "from"',
@@ -526,7 +526,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
       {
         id: id('color', 4),
         type: 'fill_blank',
-        question: 'Complete: "I kareta ___ " (The yellow car)',
+        question: 'Complete: "I ___ na kareta" (The yellow car)',
         correctAnswer: 'amariyu',
         acceptableAnswers: ['amariyu', 'Amariyu', 'AMARIYU'],
         hint: 'Similar to Spanish "amarillo"',

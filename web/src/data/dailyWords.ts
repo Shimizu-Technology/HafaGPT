@@ -269,7 +269,7 @@ export const DAILY_WORDS: DailyWord[] = [
   {
     chamorro: 'Kelaguen',
     english: 'Citrus-cured meat dish',
-    pronunciation: 'keh-lah-GWEN',
+    pronunciation: 'KEH-lah-gwen',
     example: {
       chamorro: 'Hu cho\'gue kelaguen månnok.',
       english: 'I made chicken kelaguen.'
@@ -298,7 +298,7 @@ export const DAILY_WORDS: DailyWord[] = [
   {
     chamorro: 'Babui',
     english: 'Pig / Pork',
-    pronunciation: 'bah-BOO-ee',
+    pronunciation: 'BAH-bwee',
     example: {
       chamorro: 'I babui dånkolo.',
       english: 'The pig is big.'
@@ -369,7 +369,7 @@ export const DAILY_WORDS: DailyWord[] = [
   {
     chamorro: 'Sais',
     english: 'Six (6)',
-    pronunciation: 'sah-EES',
+    pronunciation: 'SICE',
     category: 'Numbers',
     difficulty: 'beginner'
   },
@@ -390,7 +390,7 @@ export const DAILY_WORDS: DailyWord[] = [
   {
     chamorro: 'Nuebi',
     english: 'Nine (9)',
-    pronunciation: 'NOO-eh-bee',
+    pronunciation: 'NWEH-bee',
     category: 'Numbers',
     difficulty: 'beginner'
   },
@@ -453,21 +453,21 @@ export const DAILY_WORDS: DailyWord[] = [
   {
     chamorro: 'Åttilung',
     english: 'Black',
-    pronunciation: 'Aht-tee-loong',
+    pronunciation: 'AHT-tee-loong',
     category: 'Colors',
     difficulty: 'beginner'
   },
   {
     chamorro: 'Kulot kåhet',
     english: 'Orange (color)',
-    pronunciation: 'KOO-loht KAH-het',
+    pronunciation: 'koo-LOHT KAH-het',
     category: 'Colors',
     difficulty: 'intermediate'
   },
   {
     chamorro: 'Kulot di rosa',
     english: 'Pink',
-    pronunciation: 'KOO-loht dee ROH-sah',
+    pronunciation: 'koo-LOHT dee ROH-sah',
     category: 'Colors',
     difficulty: 'beginner'
   },
@@ -537,7 +537,7 @@ export const DAILY_WORDS: DailyWord[] = [
   {
     chamorro: 'Mångge guma\'-mu?',
     english: 'Where is your house?',
-    pronunciation: 'MAHNG-geh GOO-mah-moo',
+    pronunciation: 'MAHNG-geh goo-MAH-moo',
     category: 'Phrases',
     difficulty: 'intermediate'
   },
@@ -679,7 +679,7 @@ export const DAILY_WORDS: DailyWord[] = [
   {
     chamorro: 'Inafa\'maolek',
     english: 'To make peace / Interdependence',
-    pronunciation: 'ee-nah-fah-MOW-lek',
+    pronunciation: 'ee-NAH-fah-mow-lek',
     example: {
       chamorro: 'I inafa\'maolek importånte gi kuttura-ta.',
       english: 'Interdependence is important in our culture.'
