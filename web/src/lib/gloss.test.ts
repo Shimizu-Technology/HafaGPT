@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { findPhrases, mainWord, SAY_IT } from '../data/sayIt';
 import manifest from '../../public/audio_manifest.json';
-import { colorSample, glosses } from './gloss';
+import { colorSample, shortMeaning, glosses } from './gloss';
 
 describe('meanings', () => {
   it('splits a definition into its short meanings', () => {
@@ -44,3 +44,8 @@ describe('the word to look up from a sentence we do not have', () => {
     ['bathroom', undefined], ['how are you', undefined], ['', undefined],
   ])('%s: %s', (query, word) => expect(mainWord(query)).toBe(word));
 });
+
+it.each([
+  ['fish (generic)', 'fish', '(generic)'], ['stomach, belly, abdomen', 'stomach', 'belly, abdomen'], ['read (antipassive); also say prayers, pray', 'read', '(antipassive); also say prayers, pray'],
+  ['do (something) to each other', 'do (something) to each other', ''], ['one (used with things, not people); a', 'one', '(used with things, not people); a'], ['1,000', '1,000', ''], ['(Rota)', '(Rota)', ''], ['four', 'four', ''],
+])('puts the first meaning of %j in front', (meaning, main, rest) => expect(shortMeaning(meaning)).toEqual({ main, rest }));

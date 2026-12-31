@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { SignInButton, SignUpButton } from '@clerk/clerk-react';
 import { Link, useLocation } from 'react-router-dom';
 import { usePromoStatus } from '../hooks/useSubscription';
@@ -6,11 +7,18 @@ import { BrandMark } from './BrandMark';
 import { getTopic } from '../data/learningPath';
 import { OPEN_LESSON_ID } from '../lib/openLesson';
 import { appRoutes } from '../lib/routes';
+import { lazyNamed } from '../lib/lazyNamed';
 import { GamesPreview } from './GatePreview';
 import { KeyPhrases } from './KeyPhrases';
 import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
 import { topicSpot } from './SpotArt';
 import { TTSDisclaimer } from './TTSDisclaimer';
+
+/** With the decks and questions in it, so only the two pages that show them load it. */
+const PREVIEWS: Record<string, { List: ReturnType<typeof lazyNamed>; subtitle: string }> = {
+  '/flashcards': { List: lazyNamed(() => import('./study/StudyPreview'), 'DecksPreview'), subtitle: 'Look around. Studying a deck needs a free account' },
+  '/quiz': { List: lazyNamed(() => import('./study/StudyPreview'), 'QuizzesPreview'), subtitle: 'Look around. Taking one needs a free account' },
+};
 
 interface FeatureInfo {
   title: string;
@@ -76,6 +84,7 @@ export function SignInGate() {
   const choice = gateChoiceFor(pathname);
   const path = pathname.replace(/\/$/, '');
   const catalogue = !choice && path === '/games';
+  const preview = Object.prototype.hasOwnProperty.call(PREVIEWS, path) ? PREVIEWS[path] : null;
   const topic = getTopic(/^\/learn(?:ing)?\/([^/]+)$/.exec(path)?.[1] ?? '');
   const returnTo = `${pathname}${search}${hash}`;
 
@@ -83,7 +92,7 @@ export function SignInGate() {
     <LearnerPageShell>
       <LearnerPageHeader
         title={choice?.title ?? info.title}
-        subtitle={choice?.meta ?? info.subtitle}
+        subtitle={choice?.meta ?? preview?.subtitle ?? info.subtitle}
         backTo={choice?.backTo ?? '/'}
         backLabel={choice?.backLabel ?? 'Back to My day'}
         spot={topic ? topicSpot(topic.id) : path.startsWith('/quiz') ? 'quiz' : path.startsWith('/flashcards') ? 'cards' : undefined}
@@ -91,6 +100,11 @@ export function SignInGate() {
       />
 
       <main className="mx-auto max-w-3xl px-4 py-6 sm:py-8">
+        {preview && (
+          <div className="mb-8">
+            <Suspense fallback={<div className="min-h-[100svh]" />}><preview.List /></Suspense>
+          </div>
+        )}
         <section
           aria-label="Create a free account"
           className={`rounded-3xl bg-surface-subtle p-5 sm:p-6 ${catalogue ? 'mb-8' : ''}`}

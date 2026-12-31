@@ -20,6 +20,8 @@ export interface DueCard {
   pronunciation: string | null;
   example: string | null;
   source_kind: 'curated' | 'dictionary' | 'saved' | 'custom';
+  /** Older servers leave it out. Read it with `readNextDays`. */
+  next_days?: unknown;
 }
 
 export interface ReviewCardContent {
@@ -135,6 +137,7 @@ export function useRecordReview() {
       // Invalidate due cards and summary
       queryClient.invalidateQueries({ queryKey: ['dueCards'] });
       queryClient.invalidateQueries({ queryKey: ['srSummary'] });
+      queryClient.invalidateQueries({ queryKey: ['deckProgress'] });
       queryClient.invalidateQueries({ queryKey: ['homepageData'] });
     },
   });
@@ -143,7 +146,7 @@ export function useRecordReview() {
 /**
  * Hook to get spaced repetition summary stats
  */
-export function useSRSummary() {
+export function useSRSummary(enabled = true) {
   const { getToken, isSignedIn, userId } = useLearnerAuth();
 
   return useQuery({
@@ -162,7 +165,7 @@ export function useSRSummary() {
 
       return response.json();
     },
-    enabled: isSignedIn && !!userId,
+    enabled: enabled && isSignedIn && !!userId,
     staleTime: 1000 * 60 * 5, // 5 minutes
   });
 }

@@ -8,15 +8,18 @@ import { getFlashcardTrustForCard, type ContentTrust, type FlashcardContentSourc
 import { ALL_TOPICS } from '../data/learningPath';
 import { useDictionaryFlashcards } from '../hooks/useFlashcardsQuery';
 import { useRecordReview, type QualityRating } from '../hooks/useSpacedRepetition';
+import { useNextDays } from '../hooks/useStudyProgress';
 import { browserStorage } from '../lib/browserStorage';
+import { CARD_ART } from '../lib/cardArt';
 import { createCardIdentity, resolveReviewSourceKind } from '../lib/cardIdentity';
 import { readConceptReview } from '../lib/conceptReview';
+import { keepDeckCards, keptDeckCards } from '../lib/deckPlace';
 import { getLearningReturn, readLearningContext } from '../lib/lessonPractice';
 import { appRoutes, currentAppPath } from '../lib/routes';
 import { readTopicReturn } from '../lib/topicReturn';
 import { Button } from './Button';
 import { ContentTrustNote } from './ContentTrustNote';
-import { GreetingArt, hasGreetingArt } from './GreetingArt';
+import { cardArt } from './CardArt';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
 import { PageLoading, PageNotice } from './PageState';
 import { mainAction, secondAction, thirdAction } from './study/DeckFinished';
@@ -49,6 +52,12 @@ const topicTitles: Record<string, string> = {
 const own = <T,>(record: Record<string, T>, key: string | undefined): T | undefined =>
   key && Object.prototype.hasOwnProperty.call(record, key) ? record[key] : undefined;
 
+/** The name a card is reviewed under. */
+const reviewId = (card: FlashcardData, topic: string, index: number) => {
+  const sourceKind = resolveReviewSourceKind(card);
+  return createCardIdentity({ sourceKind, sourceId: card.sourceId ?? `${sourceKind}:${topic}:${index}` });
+};
+
 /** Coordinate curated and dictionary-backed flashcard study with trust context. */
 export function FlashcardViewer() {
   const { user } = useUser();
@@ -66,6 +75,7 @@ export function FlashcardViewer() {
 }
 
 function FlashcardSession({ topic }: { topic: string }) {
+  const { user } = useUser();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const search = searchParams.toString();
@@ -82,12 +92,15 @@ function FlashcardSession({ topic }: { topic: string }) {
   const recordReview = useRecordReview();
   const { data, error, refetch } = useDictionaryFlashcards(topic, 10, true, cardType === 'dictionary');
   // The set on screen changes only when more cards are asked for, never under a learner's thumb.
-  const [set, setSet] = useState(data);
+  const place = `${user?.id}:${cardType}:${topic}`;
+  const [set, setSet] = useState(() => (cardType === 'dictionary' ? keptDeckCards<NonNullable<typeof data>>(place) : undefined) ?? data);
   const [round, setRound] = useState(0);
   const [studied, setStudied] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
   useEffect(() => { if (data) setSet(current => current ?? data); }, [data]);
+
+  useEffect(() => { if (set) keepDeckCards(place, set); }, [place, set]);
 
   // Cards an older version of this page left behind.
   useEffect(() => { if (topic) browserStorage.remove(`flashcards_temp_${topic}`); }, [topic]);
@@ -105,6 +118,9 @@ function FlashcardSession({ topic }: { topic: string }) {
       front: card.front, back: card.back, example: card.example || undefined, trust: card.trust,
     }));
   }, [readyMade, deck, set, topic]);
+
+  const cardIds = useMemo(() => cards.map((card, index) => reviewId(card, topic, index)), [cards, topic]);
+  const { nextDays, askAgain } = useNextDays(cardIds);
 
   if (!readyMade && !set) return <LearnerPageShell><PageLoading label="Loading dictionary flashcards…" className="min-h-[80vh]" /></LearnerPageShell>;
 
@@ -143,7 +159,7 @@ function FlashcardSession({ topic }: { topic: string }) {
     const card = cards[index];
     const sourceKind = resolveReviewSourceKind(card);
     const result = await recordReview.mutateAsync({
-      cardId: createCardIdentity({ sourceKind, sourceId: card.sourceId ?? `${sourceKind}:${topic}:${index}` }),
+      cardId: cardIds[index],
       deckId: `${sourceKind}:${topic}`,
       quality,
       content: { front: card.front, back: card.back, pronunciation: card.pronunciation, example: card.example, source_kind: sourceKind },
@@ -162,7 +178,8 @@ function FlashcardSession({ topic }: { topic: string }) {
       source={fromDictionary ? 'Dictionary' : 'Guided deck'}
       cards={cards.map(card => ({
         ...card,
-        art: hasGreetingArt(card.front) && <GreetingArt phrase={card.front} className="mb-4 !h-24 !w-24 beside:!mb-0 beside:!h-20 beside:!w-20 lg:!h-32 lg:!w-32" />,
+        fromDictionary,
+        art: cardArt({ ...card, colors: topic === 'colors' }, CARD_ART),
         notes: (
           <div className="flex flex-col items-start">
             {notLoaded}
@@ -176,6 +193,7 @@ function FlashcardSession({ topic }: { topic: string }) {
         ),
       }))}
       startAt={startAt}
+      place={conceptReview ? undefined : place} // A link to one card always opens that card
       backTo={backTo}
       backLabel={backLabel}
       trailing={fromDictionary && (
@@ -183,7 +201,9 @@ function FlashcardSession({ topic }: { topic: string }) {
           <RefreshCw className={`h-5 w-5 ${loadingMore ? 'motion-safe:animate-spin' : ''}`} aria-hidden="true" />
         </button>
       )}
+      days={index => nextDays?.[cardIds[index]]}
       onRate={rate}
+      onStartAgain={askAgain}
       finish={restart => (
         <>
           {studied > 0 && <p className="text-base">{studied + cards.length} cards this session.</p>}

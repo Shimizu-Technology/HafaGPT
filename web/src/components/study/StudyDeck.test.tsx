@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { describeRatings, petalsFor, type Rated } from '../../lib/deckRatings';
+import { describeRatings, petalsFor, waitText, type Rated } from '../../lib/deckRatings';
 import { StudyDeck } from './StudyDeck';
 
 vi.mock('../../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: vi.fn(), stop: vi.fn(), isSpeaking: false }) }));
@@ -30,6 +30,71 @@ describe('StudyDeck', () => {
     expect(await screen.findByRole('button', { name: 'Show the meaning of dos-front' })).toHaveFocus();
     expect(screen.getByRole('status')).toHaveTextContent('Saved. Card 2 of 3');
     expect(screen.getByRole('button', { name: /^Good/ })).toBeDisabled();
+  });
+
+  it('counts from the card someone started on, and from an earlier one they went back to', async () => {
+    const deck = show({ startAt: 2 });
+    turn('tres-front'); rate(/^Good/);
+    expect(await screen.findByText(/^You remembered 1 of 1 card\./)).toBeInTheDocument();
+    deck.unmount();
+    show({ startAt: 2 });
+    fireEvent.click(screen.getByRole('button', { name: 'Previous card' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Finish this deck' }));
+    expect(screen.getByText('You looked through 2 cards.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Again from the start' }));
+    for (const name of ['Next card', 'Next card', 'Finish this deck']) fireEvent.click(screen.getByRole('button', { name }));
+    expect(screen.getByText('You looked through 3 cards.')).toBeInTheDocument();
+  });
+
+  it('shows when a card comes back until it is rated, and asks again for another round', async () => {
+    const times = { 2: 1, 3: 15, 4: 16, 5: 17 };
+    const onStartAgain = vi.fn();
+    show({ cards: cards.slice(0, 2), days: (at: number) => (at === 0 ? times : undefined), onStartAgain });
+    expect(screen.queryByText('16 days')).not.toBeInTheDocument();
+    turn('uno-front');
+    expect(screen.getByRole('button', { name: 'Good I remembered Comes back in 16 days' })).toBeEnabled();
+    rate(/^Good/);
+    await screen.findByRole('button', { name: 'Show the meaning of dos-front' });
+    turn('dos-front'); // Nothing is known about this one, so it says nothing, and can still be rated
+    expect(screen.queryByText(/days?$/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Good I remembered' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Previous card' }));
+    turn('uno-front'); // Those times were from before its rating
+    expect(screen.queryByText('16 days')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Finish this deck' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Again from the start' }));
+    expect(onStartAgain).toHaveBeenCalledOnce();
+    turn('uno-front');
+    expect(screen.getByText('16 days')).toBeInTheDocument();
+  });
+
+  it('goes through the missed cards again until each is known, and sends nothing for it', async () => {
+    const user = userEvent.setup();
+    show();
+    for (const [word, rating] of [['uno-front', /^Again/], ['dos-front', /^Good/], ['tres-front', /^Again/]] as const) {
+      await screen.findByRole('button', { name: `Show the meaning of ${word}` });
+      turn(word); rate(rating);
+    }
+    await user.click(await screen.findByRole('button', { name: 'Go through the 2 missed cards again' }));
+    onRate.mockClear();
+    expect(front('uno-front')).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Got it' })).toBeDisabled();
+    fireEvent.keyDown(window, { key: 'ArrowLeft' }); // The deck behind it stays where it is
+    await user.keyboard('{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Not yet' }));
+    expect(front('tres-front')).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Got it' }));
+    expect(screen.getByText(/Practice · 1 card left/)).toBeInTheDocument();
+    await user.click(front('uno-front')!);
+    await user.click(screen.getByRole('button', { name: 'Got it' }));
+    expect(screen.getByRole('heading', { name: 'Deck finished' })).toHaveFocus();
+    expect(screen.getByText('You got the 2 missed cards this time')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /missed/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/^You remembered 1 of 3 cards\./)).toBeInTheDocument();
+    expect(onRate).not.toHaveBeenCalled();
   });
 
   it('says saved only after the server has the rating', async () => {
@@ -67,7 +132,7 @@ describe('StudyDeck', () => {
     expect(screen.queryByText(/ratings? (is|are) saved/)).not.toBeInTheDocument();
     await act(async () => save({ days: 6 }));
     expect(screen.getByRole('status')).toHaveTextContent('Your ratings are saved.');
-    expect(screen.getByText('You rated 2 of 3 cards and knew 1. 1 comes back in about a day.')).toBeInTheDocument();
+    expect(screen.getByText('You rated 2 of 3 cards and remembered 1. 1 comes back in 1 day and 1 in 6 days.')).toBeInTheDocument();
   });
 
   const right = (times: number) => { for (let i = 0; i < times; i += 1) fireEvent.keyDown(window, { key: 'ArrowRight' }); };
@@ -187,7 +252,7 @@ describe('StudyDeck', () => {
     expect(screen.getByText('Card 3 of 3', { selector: 'header p' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Finish this deck' }));
     expect(screen.getByRole('heading', { name: 'Deck finished' })).toHaveFocus();
-    expect(screen.getByText('You looked through 3 cards.')).toBeInTheDocument();
+    expect(screen.getByText('You looked through 1 card.')).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'ArrowRight' });
     expect(screen.getByRole('heading', { name: 'Deck finished' })).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'ArrowLeft' });
@@ -195,6 +260,57 @@ describe('StudyDeck', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Finish this deck' }));
     fireEvent.click(screen.getByRole('button', { name: 'Again from the start' }));
     expect(front('uno-front')).toBeInTheDocument();
+  });
+});
+
+describe('a deck that is loaded again', () => {
+  beforeEach(() => sessionStorage.clear());
+  const place = 'me:curated:demo';
+
+  it('opens on the same card, and its end still counts the ratings from before', async () => {
+    const before = show({ place });
+    turn('uno-front'); rate(/^Good/);
+    await screen.findByRole('button', { name: 'Show the meaning of dos-front' });
+    before.unmount();
+    show({ place });
+    expect(front('dos-front')).toBeInTheDocument();
+    for (const name of ['Next card', 'Finish this deck']) fireEvent.click(screen.getByRole('button', { name }));
+    expect(screen.getByText(/^You rated 1 of 3 cards and remembered 1\. 1 comes back in 1 day\./)).toBeInTheDocument();
+    expect(onRate).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['another learner', { place: 'you:curated:demo' }], ['other cards', { place, cards: [...cards].reverse() }], ['no place to keep', {}],
+  ])('starts from the first card for %s', (_, props) => {
+    const before = show({ place });
+    fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
+    before.unmount();
+    show(props);
+    expect(screen.getByRole('button', { name: 'Previous card' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('starts over once it was finished, or six hours later', () => {
+    const first = show({ place });
+    for (const name of ['Next card', 'Next card', 'Finish this deck']) fireEvent.click(screen.getByRole('button', { name }));
+    first.unmount();
+    const second = show({ place });
+    expect(front('uno-front')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
+    second.unmount();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 6 * 3_600_000 + 1);
+    show({ place });
+    expect(front('uno-front')).toBeInTheDocument();
+    now.mockRestore();
+  });
+
+  it('ignores a kept place it cannot read', () => {
+    const kept = { index: 1, from: 0, rated: [], cards: JSON.stringify(cards.map(card => card.front)), at: Date.now() };
+    for (const bad of ['no', 'null', JSON.stringify({ ...kept, index: 9 }), JSON.stringify({ ...kept, from: 2 }), JSON.stringify({ ...kept, rated: [null] }), JSON.stringify({ ...kept, rated: [{ at: 0, quality: 'good' }] })]) {
+      sessionStorage.setItem(`hafagpt_deck_place_v1_${place}`, bad);
+      const deck = show({ place });
+      expect([bad, Boolean(front('uno-front'))]).toEqual([bad, true]);
+      deck.unmount();
+    }
   });
 });
 
@@ -206,15 +322,25 @@ describe('what the end of a deck says', () => {
   });
 
   it.each([
-    [[saved(5, 6), saved(4, 6)], 'You knew 2 of 2 cards.', '', 'Your ratings are saved.'],
-    [[saved(4, 1), saved(2, 1)], 'You knew 1 of 2 cards.', 'All 2 come back in about a day.', 'Your ratings are saved.'],
-    [[saved(2, 1), saved(3, 6)], 'You rated 2 cards.', '1 comes back in about a day.', 'Your ratings are saved.'],
-    [[saved(4)], 'You rated 1 of 2 cards and knew 1.', '', 'Your rating is saved.'], // No day from the server, so no promise
-    [[saved(4, 6), { quality: 4, state: 'failed' } as Rated], 'You rated 1 of 2 cards and knew 1.', '', '1 rating was not saved.'],
-    [[saved(4, 6), { quality: 4, state: 'failed' } as Rated, { quality: 4, state: 'saving' } as Rated], 'You rated 1 of 2 cards and knew 1.', '', 'Saving your rating… 1 rating was not saved.'],
+    [[saved(5, 6), saved(4, 6)], 'You remembered 2 of 2 cards.', 'All 2 come back in 6 days.', 'Your ratings are saved.'],
+    [[saved(4, 1), saved(2, 1)], 'You remembered 1 of 2 cards.', 'All 2 come back in 1 day.', 'Your ratings are saved.'],
+    [[saved(2, 1), saved(3, 6)], 'You remembered 1 of 2 cards.', '1 comes back in 1 day and 1 in 6 days.', 'Your ratings are saved.'], // With help is remembered, as the server counts it
+    [[saved(2), saved(2)], 'You rated 2 cards.', '', 'Your ratings are saved.'],
+    [[saved(4)], 'You rated 1 of 2 cards and remembered 1.', '', 'Your rating is saved.'], // No day from the server, so no promise
+    [[saved(4, 6), { quality: 4, state: 'failed' } as Rated], 'You rated 1 of 2 cards and remembered 1.', '1 comes back in 6 days.', '1 rating was not saved.'],
+    [[saved(4, 6), { quality: 4, state: 'failed' } as Rated, { quality: 4, state: 'saving' } as Rated], 'You rated 1 of 2 cards and remembered 1.', '1 comes back in 6 days.', 'Saving your rating… 1 rating was not saved.'],
     [[{ ...saved(5, 1), old: true }], 'You looked through 2 cards.', '', 'Your rating is saved.'], // From the time before
     [[], 'You looked through 2 cards.', '', 'Rate a card after you turn it, and it comes back for review.'],
   ])('describes %j', (rated, score, back, saves) => {
     expect(describeRatings(2, rated)).toMatchObject({ score, back, saves });
+  });
+
+  it('names the nearest days first, and no more of them than anybody reads', () => {
+    expect(describeRatings(5, [saved(5, 15), saved(4, 6), saved(4, 6), saved(2, 1), saved(3, 1)]).back).toBe('2 come back in 1 day, 2 in 6 days and 1 in 15 days.');
+    expect(describeRatings(5, [saved(5, 40), saved(4, 6), saved(4, 15), saved(2, 1), saved(3, 1)]).back).toBe('2 come back in 1 day, 1 in 6 days and 2 later.');
+  });
+
+  it.each([[1, '1 day', '1 day'], [45, '45 days', '45 days'], [120, '4 mo.', 'about 4 months'], [364, '12 mo.', 'about 12 months'], [365, '1 yr.', 'about 1 year'], [800, '2 yr.', 'about 2 years']])('puts %i days on a button', (days, shown, said) => {
+    expect(waitText(days)).toEqual({ shown, said });
   });
 });

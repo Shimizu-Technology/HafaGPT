@@ -36,9 +36,12 @@ const HAFAGPT_CANONICAL: ContentTrustSource = {
   name: 'HåfaGPT vocabulary list',
 };
 
-const LOCAL_DICTIONARIES: ContentTrustSource = {
-  name: 'Named Guåhan and CNMI dictionary references',
-};
+/** The dictionaries that the entries of the HåfaGPT vocabulary list cite. */
+const DICTIONARIES: ContentTrustSource[] = [
+  { name: 'Chamorro-English Dictionary by Topping, Ogo, and Dungca' },
+  { name: 'Revised Chamorro dictionary' },
+  { name: 'Chamoru.info dictionary' },
+];
 
 const CHUNG_GRAMMAR: ContentTrustSource = {
   name: 'Chamorro Grammar by Sandra Chung',
@@ -73,9 +76,9 @@ const SOURCE_BACKED_LESSON: ContentTrust = {
   level: 'source_backed',
   label: TRUST_LABELS.source_backed.label,
   summary: 'The main words come from the HåfaGPT vocabulary list and published dictionaries. Guam and CNMI spellings may both appear.',
-  sources: [HAFAGPT_CANONICAL, LOCAL_DICTIONARIES],
-  region: 'Guåhan and CNMI source lineage',
-  orthography: 'Entry-specific',
+  sources: [HAFAGPT_CANONICAL, ...DICTIONARIES],
+  region: 'Guam and the Northern Marianas',
+  orthography: 'Each word as its dictionary spells it',
   independentlyReviewed: false,
   notes: ['No teacher or fluent speaker has checked this lesson yet.'],
 };
@@ -83,7 +86,7 @@ const SOURCE_BACKED_LESSON: ContentTrust = {
 const CURRENT_GUAHAN_LESSON: ContentTrust = {
   level: 'current_source',
   label: TRUST_LABELS.current_source.label,
-  summary: 'Primary teaching forms and lesson framing were checked against current Kumisión Guåhan word lists.',
+  summary: 'We compared the main words with the word lists the Kumisión has published for Guam.',
   sources: [KUMISION_WORD_LISTS],
   region: 'Guåhan',
   orthography: 'Utugrafihan CHamoru, Guåhan',
@@ -95,9 +98,9 @@ const DEVELOPING_LESSON: ContentTrust = {
   level: 'developing',
   label: TRUST_LABELS.developing.label,
   summary: 'No teacher or fluent speaker has checked this lesson’s phrases and examples yet, so some may be wrong.',
-  sources: [LOCAL_DICTIONARIES, GDOE_STANDARDS],
-  region: 'Mixed or not yet fully labeled',
-  orthography: 'Source-specific',
+  sources: [...DICTIONARIES, GDOE_STANDARDS],
+  region: 'Not marked for every word yet',
+  orthography: 'Each word as its source spells it',
   independentlyReviewed: false,
 };
 
@@ -105,7 +108,7 @@ const DEVELOPING_LESSON: ContentTrust = {
 export const SAVED_DECK_CONTENT_TRUST: ContentTrust = {
   ...DEVELOPING_LESSON,
   summary: 'This deck can include cards written by AI. No fluent speaker has checked them, so some may be wrong.',
-  sources: [HAFAGPT_CANONICAL, LOCAL_DICTIONARIES],
+  sources: [HAFAGPT_CANONICAL, ...DICTIONARIES],
   notes: ['Look a word up in the dictionary before you rely on it.'],
 };
 
@@ -162,9 +165,9 @@ export const STORY_CONTENT_TRUST: ContentTrust = {
   level: 'developing',
   label: TRUST_LABELS.developing.label,
   summary: 'HåfaGPT put this story together for reading practice. No fluent speaker has checked its Chamorro, translation or notes yet, so some may be wrong.',
-  sources: [HAFAGPT_CANONICAL, LOCAL_DICTIONARIES],
-  region: 'Mixed or not yet fully labeled',
-  orthography: 'Story-specific',
+  sources: [HAFAGPT_CANONICAL, ...DICTIONARIES],
+  region: 'Not marked for every word yet',
+  orthography: 'Different from story to story',
   independentlyReviewed: false,
 };
 
@@ -173,8 +176,8 @@ export const CONVERSATION_CONTENT_TRUST: ContentTrust = {
   label: TRUST_LABELS.ai_practice.label,
   summary: 'The scenario gives the AI a guided setting and useful phrases, but its replies, translations, suggestions, and scores are generated live.',
   sources: [HAFAGPT_CANONICAL],
-  region: 'Scenario-specific',
-  orthography: 'Best-effort AI output',
+  region: 'Not marked',
+  orthography: 'Not checked',
   independentlyReviewed: false,
   notes: ['Use feedback as a practice suggestion, not as proof that a phrase is correct.'],
 };
@@ -199,9 +202,9 @@ export const GAME_CONTENT_TRUST: ContentTrust = {
   level: 'developing',
   label: TRUST_LABELS.developing.label,
   summary: 'Games use words from the lessons and the dictionary. No fluent speaker has checked the game word sets yet.',
-  sources: [HAFAGPT_CANONICAL, LOCAL_DICTIONARIES],
-  region: 'Game and category-specific',
-  orthography: 'Source-specific',
+  sources: [HAFAGPT_CANONICAL, ...DICTIONARIES],
+  region: 'Different from game to game',
+  orthography: 'Each word as its source spells it',
   independentlyReviewed: false,
   notes: ['A game result measures performance on that activity, not overall language proficiency.'],
 };

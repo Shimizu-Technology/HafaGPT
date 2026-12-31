@@ -13,6 +13,12 @@ export interface StandaloneQuizResume {
   answerState: 'unanswered' | AnswerVerdict;
   attemptId: string;
   startedAt: number;
+  /** How long the quiz was open so far. A quiz kept by an older page has none. */
+  spentMs?: number;
+  /** A dictionary quiz's name, which otherwise comes with its questions. */
+  title?: string;
+  /** Whose quiz this is. A quiz kept by an older page has only its key. */
+  owner?: string;
   updatedAt: number;
 }
 /** A close answer is neither right nor wrong, so it is not one of the scored results. */
@@ -44,7 +50,9 @@ export function loadStandaloneQuiz(owner: string, category: string, count: numbe
     const raw = browserStorage.get(key(owner, category, count));
     if (!raw) return null;
     const saved = JSON.parse(raw) as StandaloneQuizResume;
-    if (saved.version !== 1 || !Array.isArray(saved.questions) || !saved.questions.length || saved.questions.length > 100
+    if (saved.version !== 1 || (saved.owner !== undefined && saved.owner !== owner)
+      || (saved.spentMs !== undefined && !(Number.isFinite(saved.spentMs) && saved.spentMs >= 0)) || !['undefined', 'string'].includes(typeof saved.title)
+      || !Array.isArray(saved.questions) || !saved.questions.length || saved.questions.length > 100
       || !saved.questions.every(question => validQuestion(question) && (!allowedIds || allowedIds.has(question.id) || (category === 'verbs' && isRetiredQuizQuestion(question.id))))
       || new Set(saved.questions.map(question => question.id)).size !== saved.questions.length
       || !Number.isInteger(saved.currentIndex) || saved.currentIndex < 0 || saved.currentIndex >= saved.questions.length
@@ -74,10 +82,10 @@ export function loadStandaloneQuiz(owner: string, category: string, count: numbe
   } catch { return null; }
 }
 export function saveStandaloneQuiz(owner: string, category: string, count: number, saved: StandaloneQuizResume) {
-  return browserStorage.set(key(owner, category, count), JSON.stringify({ ...saved, updatedAt: Date.now() }));
+  return browserStorage.set(key(owner, category, count), JSON.stringify({ ...saved, owner, updatedAt: Date.now() }));
 }
-/** The quizzes this learner left before the end on this browser, the latest first. `at` counts from 1. */
-export function unfinishedQuizzes(owner: string): { category: string; count: number; at: number; total: number; leftAt: number }[] {
+/** The quizzes this learner left before the end on this browser, the latest first. `at` counts from 1. One that was only opened has no answers yet. */
+export function unfinishedQuizzes(owner: string): { category: string; count: number; at: number; total: number; answered: number; leftAt: number }[] {
   let keys: string[] = [];
   try { keys = Object.keys(window.localStorage); } catch { /* No storage, so nothing was kept. */ }
   return keys.flatMap(name => {
@@ -85,7 +93,7 @@ export function unfinishedQuizzes(owner: string): { category: string; count: num
     if (!place) return [];
     const [, category, count] = place;
     const saved = loadStandaloneQuiz(owner, category, Number(count), askedNow(category));
-    return saved ? [{ category, count: Number(count), at: saved.currentIndex + 1, total: saved.questions.length, leftAt: saved.updatedAt }] : [];
+    return saved ? [{ category, count: Number(count), at: saved.currentIndex + 1, total: saved.questions.length, answered: saved.results.length, leftAt: saved.updatedAt }] : [];
   }).sort((one, other) => other.leftAt - one.leftAt);
 }
 /** Only this attempt: another tab may have saved a newer quiz in the same place. */

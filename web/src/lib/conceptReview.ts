@@ -67,6 +67,9 @@ export function withGameConceptReview(
   return withResultConceptReview(categoryId, conceptId, resultId, 'game');
 }
 
+/** Whether a link made here opens one card, or only its deck. */
+export const opensExactCard = (path: string): boolean => path.includes('concept=');
+
 export function readConceptReview(
   search: string,
   categoryId: string,

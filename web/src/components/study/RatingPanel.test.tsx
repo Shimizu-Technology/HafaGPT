@@ -15,6 +15,14 @@ describe('RatingPanel', () => {
     expect(onRate.mock.calls).toEqual([[2], [3], [4], [5]]);
   });
 
+  it('explains each choice in view once the card is turned', () => {
+    const panel = render(<RatingPanel turned={false} onRate={() => undefined} />);
+    const words = ['Forgot', 'Barely', 'Got it', 'At once'];
+    for (const word of words) expect(screen.getByText(word)).toHaveClass('invisible'); // Its place is there already
+    panel.rerender(<RatingPanel turned onRate={() => undefined} />);
+    for (const word of words) expect(screen.getByText(word)).not.toHaveClass('invisible');
+  });
+
   it('is there before the card is turned, and does nothing yet', async () => {
     const user = userEvent.setup();
     const onRate = vi.fn();

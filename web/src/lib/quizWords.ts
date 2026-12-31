@@ -26,3 +26,28 @@ export function questionParts(question: string): { text: string; chamorro: boole
 
 /** What is kept as the answer when a learner asks to be shown it. */
 export const DONT_KNOW = "I don't know";
+
+const PLACE = '(?:in )?(?:Guam|CNMI|Northern Marianas|Rota|Saipan|Tinian)(?:, (?:Guam|CNMI|Northern Marianas|Rota|Saipan|Tinian))*';
+const NOTE_AT_END = new RegExp(`^([^()]+?) \\((?:generic(?: term)?|${PLACE})\\)$`);
+/** A dictionary meaning without its note on where a word is used or how widely. Only to read: the explanation keeps the note, and what is compared and saved stays as it was. */
+export const plainMeaning = (meaning: string): string => meaning.replace(NOTE_AT_END, '$1');
+
+/** The choices of a question, each without its note, unless that would leave two of them the same. */
+export function plainOptions(options: string[]): string[] {
+  const plain = options.map(plainMeaning);
+  return plain.map((option, index) => (plain.filter(other => other === option).length > 1 ? options[index] : option));
+}
+
+const GENERIC = / \(generic(?: term)?\)(?=' in Chamorro\?$)/;
+/** "How do you say 'bee (generic)' in Chamorro?" for each question of a quiz, without that note, unless two of them would then ask the same. Only to read, like the choices. */
+export function plainQuestions(questions: string[]): string[] {
+  const plain = questions.map(question => question.replace(GENERIC, ''));
+  return plain.map((question, index) => (plain.filter((other, at) => other === question && questions[at] !== questions[index]).length ? questions[index] : question));
+}
+
+/** Dictionary questions quote with ', which is also the glotta: 'na'an'. This writes "na'an". */
+export function plainQuotes(text: string): string {
+  return text
+    .replace(/^'(.+)' (means|in Chamorro is) '(.+)'$/, '"$1" $2 "$3"')
+    .replace(/^(What does |How do you say |Starts with )'(.+)'( mean\?| in Chamorro\?|)$/, '$1"$2"$3');
+}

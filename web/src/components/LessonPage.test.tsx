@@ -12,7 +12,6 @@ vi.mock('../hooks/useTodaySession', () => ({ useTodaySessionProgress: () => ({ c
 vi.mock('./LessonIntro', () => ({ LessonIntro: ({ onComplete }: { onComplete: () => void }) => <button onClick={onComplete}>Start cards</button> }));
 vi.mock('./LessonFlashcards', () => ({ LessonFlashcards: ({ onComplete }: { onComplete: (count: number, concepts: string[]) => void }) => <button onClick={() => onComplete(1, ['fixture-concept'])}>Finish cards</button> }));
 vi.mock('./LessonQuiz', () => ({ LessonQuiz: ({ onComplete }: { onComplete: (score: number) => void }) => <button onClick={() => onComplete(80)}>Finish quiz</button> }));
-vi.mock('./XPDisplay', () => ({ XPToast: () => <p>XP award notification</p> }));
 const tree = () => (<MemoryRouter initialEntries={['/learn/greetings?topic=greetings&category=greetings&source=today&return_to=%2F']}><Routes><Route path="/learn/:topicId" element={<LessonPage />} /></Routes></MemoryRouter>);
 const view = () => render(tree());
 beforeEach(() => {
@@ -39,8 +38,19 @@ describe('lesson continuity and save recovery', () => {
     await waitFor(() => expect(finishXP).toBeTypeOf('function'));
     mocks.owner = 'another-learner'; mounted.rerender(tree());
     await act(async () => { finishXP({ xp_earned: 10 }); });
-    expect(screen.queryByText('XP award notification')).not.toBeInTheDocument();
+    expect(screen.queryByText(/XP$/)).not.toBeInTheDocument();
     expect(mocks.xp.mock.calls.filter(([payload]) => payload.activity_type === 'topic_complete')).toHaveLength(0);
+  });
+  it('says what the quiz earned inside the page, where it covers no button', async () => {
+    const user = userEvent.setup();
+    mocks.xp.mockImplementation(async ({ activity_type }: { activity_type: string }) => activity_type === 'quiz_complete' ? { xp_earned: 10, level_up: true, new_level: 3 } : { xp_earned: 0 });
+    view();
+    expect(screen.getByRole('progressbar', { name: 'Lesson progress' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Start cards' })); await user.click(screen.getByRole('button', { name: 'Finish cards' })); await user.click(screen.getByRole('button', { name: 'Finish quiz' }));
+    const earned = await screen.findByText('+10 XP · You reached level 3');
+    expect(screen.getByRole('main')).toContainElement(earned);
+    expect(earned).toHaveAttribute('role', 'status');
+    expect(document.querySelector('.learner-toast-offset')).toBeNull();
   });
   it('resumes the actual stage instead of repeating the introduction', async () => {
     const user = userEvent.setup();

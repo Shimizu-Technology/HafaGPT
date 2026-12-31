@@ -9,13 +9,15 @@ import { browserStorage, tabStorage } from '../lib/browserStorage';
 import { createClientAttemptId } from '../lib/clientAttemptId';
 import { Button } from './Button';
 import { LessonDock } from './LessonDock';
-import { LearnerProgress } from './LearnerProgress';
 import { QuestionPanel } from './study/QuestionPanel';
+import { inSeconds, useOpenTime } from '../hooks/useOpenTime';
 import { useSaveQuizResult } from '../hooks/useQuizQuery';
 
 interface LessonQuizProps {
   topic: LearningTopic;
   onComplete: (score: number) => void;
+  /** How much of the quiz is answered, from 0 to 1. */
+  onProgress?: (done: number) => void;
 }
 
 const QUESTIONS_PER_QUIZ = 5;
@@ -28,6 +30,8 @@ interface SavedQuizState {
   topicId: string;
   attemptId?: string;
   startedAt?: number;
+  /** How long the quiz was open so far. A quiz kept by an older page has none. */
+  spentMs?: number;
   questionIds: string[];  // Preserve the randomized order
   currentIndex: number;
   correctCount: number;
@@ -116,6 +120,7 @@ function loadQuizState(topicId: string, ownerId: string): SavedQuizState | null 
       || ('startedAt' in state && state.startedAt !== undefined && (
         typeof state.startedAt !== 'number' || !Number.isFinite(state.startedAt)
       ))
+      || ('spentMs' in state && state.spentMs !== undefined && !(typeof state.spentMs === 'number' && Number.isFinite(state.spentMs) && state.spentMs >= 0))
     ) {
       clearQuizState(topicId, ownerId);
       return null;
@@ -144,7 +149,7 @@ function clearQuizState(topicId: string, ownerId: string) {
   }
 }
 
-export function LessonQuiz({ topic, onComplete }: LessonQuizProps) {
+export function LessonQuiz({ topic, onComplete, onProgress }: LessonQuizProps) {
   const { isSignedIn, user } = useUser();
   const [generation, setGeneration] = useState(0);
   const ownerId = user?.id ?? GUEST;
@@ -154,6 +159,7 @@ export function LessonQuiz({ topic, onComplete }: LessonQuizProps) {
       onStartFresh={() => setGeneration(value => value + 1)}
       topic={topic}
       onComplete={onComplete}
+      onProgress={onProgress}
       isSignedIn={Boolean(isSignedIn)}
       ownerId={ownerId}
     />
@@ -169,6 +175,7 @@ interface LessonQuizSessionProps extends LessonQuizProps {
 function LessonQuizSession({
   topic,
   onComplete,
+  onProgress,
   isSignedIn,
   onStartFresh,
   ownerId,
@@ -206,6 +213,8 @@ function LessonQuizSession({
   }, [topic.id, topic.quizCategory, ownerId]);
   const attemptIdRef = useRef(savedState?.attemptId ?? createClientAttemptId());
   const startedAtRef = useRef(savedState?.startedAt ?? Date.now());
+  const askedToResume = savedState !== null && savedState.currentIndex > 0;
+  const openTime = useOpenTime(savedState ? savedState.spentMs ?? null : 0, !askedToResume);
   const completionStartedRef = useRef(false);
   
   // Get questions for this topic - preserve order if we have saved state
@@ -254,7 +263,6 @@ function LessonQuizSession({
   const [answeredQuestions, setAnsweredQuestions] = useState<Record<string, LessonAnswer>>(
     savedState?.answeredQuestions ?? {}
   );
-  const askedToResume = savedState !== null && savedState.currentIndex > 0;
   const [showResumePrompt, setShowResumePrompt] = useState(askedToResume);
   const [isSavingResult, setIsSavingResult] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -267,6 +275,7 @@ function LessonQuizSession({
       topicId: topic.id,
       attemptId: attemptIdRef.current,
       startedAt: startedAtRef.current,
+      spentMs: openTime.count() ?? undefined,
       questionIds: allQuestions.map(q => q.id),
       currentIndex,
       correctCount,
@@ -274,7 +283,7 @@ function LessonQuizSession({
       timestamp: Date.now(),
     };
     saveQuizState(state, ownerId);
-  }, [topic.id, ownerId, allQuestions, currentIndex, correctCount, answeredQuestions]);
+  }, [topic.id, ownerId, allQuestions, currentIndex, correctCount, answeredQuestions, openTime]);
 
   // Persist on state changes
   useEffect(() => {
@@ -298,7 +307,8 @@ function LessonQuizSession({
   }, [currentIndex, isAnswered, isSignedIn]);
 
   const currentQuestion = allQuestions[currentIndex];
-  const progress = ((currentIndex + 1) / allQuestions.length) * 100;
+  const done = allQuestions.length ? (currentIndex + (isAnswered ? 1 : 0)) / allQuestions.length : 0;
+  useEffect(() => { onProgress?.(done); }, [onProgress, done]);
   const isLastQuestion = currentIndex === allQuestions.length - 1;
 
   const isChoice = currentQuestion?.type === 'multiple_choice';
@@ -323,14 +333,14 @@ function LessonQuizSession({
   if (showResumePrompt && savedState) {
     return (
       <>
-        <h3 className="pt-4 text-3xl font-extrabold tracking-tight">Continue Quiz?</h3>
+        <h3 className="pt-4 text-3xl font-extrabold tracking-tight">Continue quiz?</h3>
         <p className="mt-2 text-lg">
           You were on question {savedState.currentIndex + 1} of {allQuestions.length} with {savedState.correctCount} correct answer{savedState.correctCount !== 1 ? 's' : ''}.
         </p>
         <LessonDock>
           <div className="flex flex-col gap-2 sm:flex-row-reverse">
-            <Button size="large" onClick={() => setShowResumePrompt(false)} className="min-h-[3.25rem] w-full text-[1.0625rem]">Continue Where I Left Off</Button>
-            <Button size="large" variant="secondary" onClick={handleStartFresh} className="w-full">Start Fresh</Button>
+            <Button size="large" onClick={() => { openTime.run(true); setShowResumePrompt(false); }} className="min-h-[3.25rem] w-full text-[1.0625rem]">Continue where I left off</Button>
+            <Button size="large" variant="secondary" onClick={handleStartFresh} className="w-full">Start fresh</Button>
           </div>
         </LessonDock>
       </>
@@ -360,6 +370,8 @@ function LessonQuizSession({
     if (isLastQuestion) {
       if (completionStartedRef.current) return;
       completionStartedRef.current = true;
+      // The quiz is over: waiting to send a failed result again isn't part of it.
+      openTime.run(false);
       setSaveError(null);
       
       // Calculate final score
@@ -392,10 +404,7 @@ function LessonQuizSession({
               category_title: categoryTitle,
               score: correctCount,
               total: scoredQuestions.length,
-              time_spent_seconds: Math.max(
-                0,
-                Math.round((Date.now() - startedAtRef.current) / 1000),
-              ),
+              time_spent_seconds: inSeconds(openTime.count()),
               answers,
               client_attempt_id: attemptIdRef.current,
               learning_context: {
@@ -431,7 +440,6 @@ function LessonQuizSession({
         <span>Question {currentIndex + 1} of {allQuestions.length}</span>
         <span>{correctCount} correct</span>
       </div>
-      <LearnerProgress value={progress} label="Quiz progress" />
       <QuestionPanel
         id="lesson-quiz" question={currentQuestion} focusFirst={askedToResume}
         answer={isChoice ? selectedAnswer ?? '' : typedAnswer} verdict={verdict}

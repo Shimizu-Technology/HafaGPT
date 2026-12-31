@@ -65,10 +65,31 @@ it('says once on the page that an answer is close', () => {
   expect(shown[0]).toHaveTextContent("The answer here is dias.");
 });
 
-it('opens the hint of a typed question on its own page, and waits to be asked in a lesson', () => {
-  const page = render(<Quiz question={typed} />);
-  expect(screen.getByText('Like "days"')).toBeInTheDocument();
-  page.unmount();
-  render(<Quiz question={typed} page={false} />);
+it.each([true, false])('keeps the hint closed until someone asks (own page: %s)', page => {
+  render(<Quiz question={typed} page={page} />);
   expect(screen.queryByText('Like "days"')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Show hint' }));
+  expect(screen.getByText('Like "days"')).toBeInTheDocument();
+});
+
+it('shows a dictionary choice without its note, and still marks the right one', () => {
+  render(<Quiz question={{ id: 'f', type: 'multiple_choice', question: "What does 'na'an' mean?", options: ['dance (Guam)', 'snail (generic term)', 'smoke (food)'], correctAnswer: 'dance (Guam)', explanation: "'na'an' means 'dance (Guam)'" }} />);
+  expect(screen.getByRole('heading')).toHaveTextContent("What does na'an mean?");
+  expect(within(screen.getByRole('group')).getAllByRole('button').map(button => button.textContent)).toEqual(['dance', 'snail', 'smoke (food)']);
+  fireEvent.click(screen.getByRole('button', { name: 'snail' }));
+  fireEvent.click(check());
+  expect(screen.getByText('Not quite.').parentElement).toHaveTextContent('Not quite. The answer is dance.');
+  expect(screen.getByText('"na\'an" means "dance (Guam)"')).toBeInTheDocument();
+});
+
+it('says what the marking really forgives, and ends an answer once', () => {
+  const name: QuizQuestion = { id: 'd', type: 'type_answer', question: 'How do you ask "What is your name?" in Chamorro?', correctAnswer: "Håyi na'ån-mu?" };
+  const first = render(<Quiz question={name} />);
+  expect(screen.getByText("Type your answer. You can leave out marks like å and ', unless that makes another word.")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /don't know/ }));
+  expect(screen.queryByText('Not quite.')).not.toBeInTheDocument();
+  expect(screen.getByText("Here's the answer:").parentElement).toHaveTextContent(/^Here's the answer: Håyi na'ån-mu\?$/);
+  first.unmount();
+  render(<Quiz question={{ ...typed, id: 'e', question: 'What does "Ti siña" mean?', type: 'type_answer', correctAnswer: 'Cannot' }} />);
+  expect(screen.getByText('Type your answer.')).toBeInTheDocument();
 });

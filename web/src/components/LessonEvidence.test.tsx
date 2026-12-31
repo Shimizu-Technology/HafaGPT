@@ -37,11 +37,12 @@ function answerLessonQuestion(answer: string, typed = false) {
   fireEvent.click(screen.getByRole('button', { name: 'Check answer' }));
 }
 
-function saveResumableGreetingQuiz(attemptId: string, startedAt: number) {
+function saveResumableGreetingQuiz(attemptId: string, startedAt: number, spentMs?: number) {
   window.localStorage.setItem(`hafagpt_quiz_${mocks.userId}_greetings`, JSON.stringify({
     topicId: 'greetings',
     attemptId,
     startedAt,
+    spentMs,
     questionIds: ['greet-1', 'greet-2', 'greet-3', 'greet-4', 'greet-5'],
     currentIndex: 1,
     correctCount: 1,
@@ -78,7 +79,7 @@ describe('lesson concept evidence', () => {
     for (let cardNumber = 2; cardNumber <= 14; cardNumber += 1) {
       fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to Quiz' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to quiz' }));
 
     expect(onComplete).toHaveBeenCalledWith(
       14,
@@ -99,9 +100,9 @@ describe('lesson concept evidence', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
     fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
-    expect(screen.queryByRole('button', { name: 'Continue to Quiz' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Continue to quiz' })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Skip to Quiz' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skip to quiz' }));
     expect(onSkip).toHaveBeenCalledOnce();
     expect(onComplete).not.toHaveBeenCalled();
   });
@@ -114,7 +115,7 @@ describe('lesson concept evidence', () => {
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Adios' } });
     fireEvent.click(screen.getByRole('button', { name: /I don't know/ }));
     expect(screen.getByRole('textbox')).toHaveValue("I don't know");
-    expect(screen.getByText('Not quite.')).toBeInTheDocument();
+    expect(screen.getByText("Here's the answer:")).toBeInTheDocument();
     first.unmount();
     lesson();
     fireEvent.click(screen.getByRole('button', { name: /continue|resume/i }));
@@ -161,14 +162,16 @@ describe('lesson concept evidence', () => {
     ]);
   });
 
-  it('resumes the same assessment identity and preserves its original start time', async () => {
+  it.each([
+    ['the time it was open', 60_000, 60],
+    ['no time when an older page kept none', undefined, undefined],
+  ])('resumes the same assessment identity, and sends %s', async (_, spentMs, seconds) => {
     const attemptId = '018f6a6e-9c3d-7b2a-a1c4-8e9f12345678';
-    const now = 2_000_000;
-    vi.spyOn(Date, 'now').mockReturnValue(now);
-    saveResumableGreetingQuiz(attemptId, now - 60_000);
+    vi.spyOn(performance, 'now').mockReturnValue(5_000);
+    saveResumableGreetingQuiz(attemptId, Date.now() - 7_200_000, spentMs);
 
     render(<LessonQuiz topic={greetings} onComplete={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Continue Where I Left Off' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue where I left off' }));
 
     answerLessonQuestion("Si Yu'os Ma'åse'");
     fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
@@ -182,9 +185,39 @@ describe('lesson concept evidence', () => {
     await waitFor(() => expect(mocks.saveQuizResult).toHaveBeenCalledOnce());
     const saved = mocks.saveQuizResult.mock.calls[0][0];
     expect(saved.client_attempt_id).toBe(attemptId);
-    expect(saved.time_spent_seconds).toBe(60);
+    expect(saved.time_spent_seconds).toBe(seconds);
     expect(saved.answers).toHaveLength(5);
     expect(window.localStorage.getItem('hafagpt_quiz_user_123_greetings')).toBeNull();
+  });
+
+  it('counts neither the wait on "Continue quiz?" nor the wait before a retry', async () => {
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+    mocks.saveQuizResult.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({});
+    saveResumableGreetingQuiz('018f6a6e-9c3d-7b2a-a1c4-8e9f12345678', Date.now(), 60_000);
+
+    render(<LessonQuiz topic={greetings} onComplete={vi.fn()} />);
+    clock.mockReturnValue(600_000);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue where I left off' }));
+
+    clock.mockReturnValue(630_000);
+    answerLessonQuestion("Si Yu'os Ma'åse'");
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+    answerLessonQuestion('Adios', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+    answerLessonQuestion('Adai', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+    answerLessonQuestion('How are you?');
+    fireEvent.click(screen.getByRole('button', { name: 'See results' }));
+
+    const retry = await screen.findByRole('button', { name: 'Retry saving result' });
+    clock.mockReturnValue(1_230_000);
+    // Coming back to the tab doesn't start the time again.
+    document.dispatchEvent(new Event('visibilitychange'));
+    clock.mockReturnValue(1_260_000);
+    fireEvent.click(retry);
+
+    await waitFor(() => expect(mocks.saveQuizResult).toHaveBeenCalledTimes(2));
+    expect(mocks.saveQuizResult.mock.calls.map(([sent]) => sent.time_spent_seconds)).toEqual([90, 90]);
   });
 
   it('restores the recorded correctness of a fuzzy-matched current answer', () => {
@@ -202,7 +235,7 @@ describe('lesson concept evidence', () => {
     }));
 
     render(<LessonQuiz topic={greetings} onComplete={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Continue Where I Left Off' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue where I left off' }));
 
     expect(screen.getByDisplayValue('Adio')).toHaveClass('!border-emerald-500');
     expect(screen.queryByText(/Correct answer:/)).not.toBeInTheDocument();
@@ -226,7 +259,7 @@ describe('lesson concept evidence', () => {
     // It is still close after leaving and coming back.
     unmount();
     render(<LessonQuiz topic={greetings} onComplete={onComplete} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Continue Where I Left Off' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue where I left off' }));
     expect(screen.getByDisplayValue('Adio')).toHaveClass('!border-amber-500');
 
     fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
@@ -244,6 +277,7 @@ describe('lesson concept evidence', () => {
   it('keeps a failed result resumable and retries with the same assessment identity', async () => {
     const onComplete = vi.fn();
     vi.spyOn(Date, 'now').mockReturnValue(2_000_000);
+    vi.spyOn(performance, 'now').mockReturnValue(1_000); // The quiz's own clock: a slow machine must not add a second
     mocks.saveQuizResult
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValueOnce({});
@@ -274,7 +308,7 @@ describe('lesson concept evidence', () => {
 
     unmount();
     render(<LessonQuiz topic={greetings} onComplete={onComplete} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Continue Where I Left Off' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue where I left off' }));
     fireEvent.click(screen.getByRole('button', { name: 'See results' }));
 
     await waitFor(() => expect(onComplete).toHaveBeenCalledWith(100));
@@ -290,7 +324,7 @@ describe('lesson concept evidence', () => {
     saveResumableGreetingQuiz(priorAttemptId, Date.now() - 60_000);
 
     render(<LessonQuiz topic={greetings} onComplete={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Start Fresh' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start fresh' }));
 
     expect(screen.getByText('Question 1 of 5')).toBeInTheDocument();
     await waitFor(() => {
@@ -316,7 +350,7 @@ describe('lesson concept evidence', () => {
 
     render(<LessonQuiz topic={greetings} onComplete={vi.fn()} />);
 
-    expect(screen.queryByText('Continue Quiz?')).not.toBeInTheDocument();
+    expect(screen.queryByText('Continue quiz?')).not.toBeInTheDocument();
     expect(screen.getByText('Question 1 of 5')).toBeInTheDocument();
     await waitFor(() => {
       const replacement = JSON.parse(
@@ -338,7 +372,7 @@ describe('lesson concept evidence', () => {
 
     render(<LessonQuiz topic={greetings} onComplete={vi.fn()} />);
 
-    expect(screen.queryByText('Continue Quiz?')).not.toBeInTheDocument();
+    expect(screen.queryByText('Continue quiz?')).not.toBeInTheDocument();
     expect(screen.getByText('Question 1 of 5')).toBeInTheDocument();
     await waitFor(() => {
       const replacement = JSON.parse(
@@ -375,7 +409,7 @@ describe('lesson concept evidence', () => {
 
     render(<LessonQuiz topic={greetings} onComplete={vi.fn()} />);
 
-    expect(screen.queryByText('Continue Quiz?')).not.toBeInTheDocument();
+    expect(screen.queryByText('Continue quiz?')).not.toBeInTheDocument();
     expect(screen.getByText('Question 1 of 5')).toBeInTheDocument();
     expect(mocks.saveQuizResult).not.toHaveBeenCalled();
     await waitFor(() => {
@@ -401,7 +435,7 @@ describe('lesson concept evidence', () => {
 
     render(<LessonQuiz topic={greetings} onComplete={vi.fn()} />);
 
-    expect(screen.queryByText('Continue Quiz?')).not.toBeInTheDocument();
+    expect(screen.queryByText('Continue quiz?')).not.toBeInTheDocument();
     expect(screen.getByText('Question 1 of 5')).toBeInTheDocument();
     await waitFor(() => {
       const replacement = JSON.parse(
@@ -428,7 +462,7 @@ describe('lesson concept evidence', () => {
 
     render(<LessonQuiz topic={greetings} onComplete={vi.fn()} />);
 
-    expect(screen.queryByText('Continue Quiz?')).not.toBeInTheDocument();
+    expect(screen.queryByText('Continue quiz?')).not.toBeInTheDocument();
     expect(screen.getByText('Question 1 of 5')).toBeInTheDocument();
     await waitFor(() => {
       const replacement = JSON.parse(
@@ -447,12 +481,12 @@ describe('lesson concept evidence', () => {
     const { rerender } = render(
       <LessonQuiz topic={greetings} onComplete={vi.fn()} />,
     );
-    expect(screen.getByText('Continue Quiz?')).toBeInTheDocument();
+    expect(screen.getByText('Continue quiz?')).toBeInTheDocument();
 
     mocks.userId = 'user_456';
     rerender(<LessonQuiz topic={greetings} onComplete={vi.fn()} />);
 
-    expect(screen.queryByText('Continue Quiz?')).not.toBeInTheDocument();
+    expect(screen.queryByText('Continue quiz?')).not.toBeInTheDocument();
     expect(screen.getByText('Question 1 of 5')).toBeInTheDocument();
     expect(window.localStorage.getItem('hafagpt_quiz_user_123_greetings'))
       .not.toBeNull();
@@ -488,13 +522,13 @@ describe('retired embedded quiz history', () => {
     localStorage.setItem('hafagpt_quiz_user_123_verbs', JSON.stringify({ topicId: 'verbs', attemptId: 'original-attempt', startedAt: Date.now(),
       questionIds: questions.map(q => q.id), currentIndex: 4, correctCount: 5, answeredQuestions: answers, timestamp: Date.now() }));
     const view = render(<LessonQuiz topic={getTopic('verbs')!} onComplete={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Continue Where I Left Off' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue where I left off' }));
     mocks.saveQuizResult.mockRejectedValueOnce(new Error('offline'));
     fireEvent.click(screen.getByRole('button', { name: /See results/ }));
     await waitFor(() => expect(mocks.saveQuizResult).toHaveBeenCalledTimes(1));
     view.unmount();
     render(<LessonQuiz topic={getTopic('verbs')!} onComplete={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Continue Where I Left Off' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue where I left off' }));
     fireEvent.click(screen.getByRole('button', { name: /See results/ }));
     await waitFor(() => expect(mocks.saveQuizResult).toHaveBeenCalledTimes(2));
     for (const [payload] of mocks.saveQuizResult.mock.calls) {
@@ -517,7 +551,7 @@ it('drops unanswered retired embedded items without transferring answers, and st
   expect(JSON.parse(localStorage.getItem('hafagpt_quiz_user_123_verbs')!).answeredQuestions).toEqual(state.answeredQuestions);
   first.unmount();
   render(<LessonQuiz topic={getTopic('verbs')!} onComplete={vi.fn()} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Start Fresh' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Start fresh' }));
   await waitFor(() => {
     const fresh = JSON.parse(localStorage.getItem('hafagpt_quiz_user_123_verbs')!);
     expect(fresh.questionIds).toHaveLength(5);

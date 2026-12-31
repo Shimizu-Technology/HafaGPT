@@ -10,7 +10,6 @@ import { LessonFlashcards } from './LessonFlashcards';
 import { LessonQuiz } from './LessonQuiz';
 import { useRecordLessonExposure } from '../hooks/useConceptEvidence';
 import { LessonComplete } from './LessonComplete';
-import { XPToast } from './XPDisplay';
 import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
 import { LearnerProgress } from './LearnerProgress';
 import { ContentTrustNote } from './ContentTrustNote';
@@ -94,7 +93,9 @@ function LessonPageSession() {
   const [progressError, setProgressError] = useState<string | null>(user && resume.step === 'complete' && (!resume.saved || resume.xpPending) ? resume.saved ? 'Your lesson progress is saved, but XP has not synced yet. Retry saving to finish.' : 'Your lesson result has not synced yet. Retry saving to update course progress.' : null);
   const { completeStep } = useTodaySessionProgress();
   const { data: allProgress } = useAllProgress();
-  const [xpToast, setXpToast] = useState<{ xp: number; levelUp?: boolean; newLevel?: number } | null>(null);
+  const [earned, setEarned] = useState<{ xp: number; level?: number } | null>(null);
+  /** How much of the cards or the quiz is done, from 0 to 1. */
+  const [quizDone, setQuizDone] = useState(0);
   const [pendingLessonExposure, setPendingLessonExposure] = useState<PendingLessonExposure | null>(null);
   const [lessonExposureSaveFailed, setLessonExposureSaveFailed] = useState(false);
   const lessonExposureRequestRef = useRef(0);
@@ -165,7 +166,8 @@ function LessonPageSession() {
   }
 
   const currentStepIndex = STEPS.indexOf(currentStep);
-  const progress = ((currentStepIndex + 1) / STEPS.length) * 100;
+  // One bar for the whole lesson, and it moves with every card and question.
+  const progress = { intro: 5, flashcards: 10 + (cardCount ? 40 * resume.viewed.length / cardCount : 0), quiz: 50 + 45 * quizDone, complete: 100 }[currentStep];
   const contentTrust = getLessonTrust(topic.flashcardCategory);
 
   const goToStep = (step: LessonStep) => {
@@ -213,7 +215,7 @@ function LessonPageSession() {
       if (score >= 70) completeStep('learn');
       const data = await awardXP.mutateAsync({ activity_type: 'quiz_complete', activity_id: topicId, quiz_score: score, minutes_spent: 0, deduplicate: true });
       if (lessonExposureScopeRef.current !== requestScope) return;
-      if (data.xp_earned > 0) setXpToast({ xp: data.xp_earned, levelUp: data.level_up, newLevel: data.new_level || undefined });
+      if (data.xp_earned > 0) setEarned({ xp: data.xp_earned, level: data.level_up ? data.new_level || undefined : undefined });
       if (score >= 70) await awardXP.mutateAsync({ activity_type: 'topic_complete', activity_id: topicId, minutes_spent: 0, deduplicate: true });
       if (lessonExposureScopeRef.current === requestScope) setXpPending(false);
     } catch {
@@ -228,7 +230,7 @@ function LessonPageSession() {
   };
   const restartLesson = () => {
     setResume(emptyLessonResume()); setCurrentStep('intro'); setQuizScore(null);
-    setCompletionSaved(false); setXpPending(false); setProgressError(null);
+    setCompletionSaved(false); setXpPending(false); setProgressError(null); setEarned(null); setQuizDone(0);
   };
 
   const handleNextTopic = () => {
@@ -300,7 +302,7 @@ function LessonPageSession() {
         )}
         
         {currentStep === 'quiz' && (
-          <LessonQuiz topic={topic} onComplete={handleQuizComplete} />
+          <LessonQuiz topic={topic} onProgress={setQuizDone} onComplete={handleQuizComplete} />
         )}
         
         {progressError && <div role="alert" className="mb-5 rounded-2xl bg-surface-subtle p-4 text-base">
@@ -313,6 +315,7 @@ function LessonPageSession() {
             completedTopics={allProgress ? getPath(topic.level).filter(candidate => allProgress.topics.some(item => item.topic.id === candidate.id && item.progress.completed_at) || (candidate.id === topic.id && completionSaved && (quizScore ?? 0) >= 70)).length : undefined}
             completionSaved={Boolean(ownerId) && completionSaved}
             isSaving={isSavingCompletion}
+            earned={earned}
             onRestart={restartLesson}
             totalTopics={getPath(topic.level).length}
             quizScore={quizScore || 0}
@@ -322,16 +325,6 @@ function LessonPageSession() {
         )}
         <ContentTrustNote trust={contentTrust} className="py-4" compact />
       </main>
-
-      {/* XP Toast Notification */}
-      {xpToast && (
-        <XPToast 
-          xpEarned={xpToast.xp} 
-          levelUp={xpToast.levelUp} 
-          newLevel={xpToast.newLevel}
-          onClose={() => setXpToast(null)} 
-        />
-      )}
     </LearnerPageShell>
   );
 }

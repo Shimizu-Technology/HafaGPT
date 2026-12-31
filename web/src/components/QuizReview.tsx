@@ -2,7 +2,7 @@ import { ArrowRight } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ALL_TOPICS } from '../data/learningPath';
 import { useQuizResultDetail } from '../hooks/useQuizQuery';
-import { withConceptReview } from '../lib/conceptReview';
+import { opensExactCard, withConceptReview } from '../lib/conceptReview';
 import { quizMinutes, quizWhen } from '../lib/quizWhen';
 import { appRoutes, safeInternalReturnPath } from '../lib/routes';
 import { Button } from './Button';
@@ -49,12 +49,14 @@ export function QuizReview() {
         <p className="mt-1 text-lg">{Math.round(result.percentage)}%</p>
         <p className="text-base text-muted"><time dateTime={result.created_at}>{quizWhen(result.created_at)}</time>{result.time_spent_seconds ? ` · ${quizMinutes(result.time_spent_seconds)}` : ''}</p>
       </>}
-      answers={result.answers.map(({ question_text, user_answer, correct_answer, is_correct, explanation, concept_id }) => ({
-        question: question_text, said: user_answer, answer: correct_answer, verdict: is_correct ? 'correct' : 'incorrect', explanation,
-        action: !is_correct && concept_id && topic?.flashcardCategory && (
-          <Link to={withConceptReview(topic.flashcardCategory, concept_id, result.id)} className="inline-flex min-h-11 items-center font-semibold text-coral-700 underline underline-offset-4">Review this exact card</Link>
-        ),
-      }))}
+      answers={result.answers.map(({ question_text, user_answer, correct_answer, is_correct, explanation, concept_id }) => {
+        const card = !is_correct && concept_id && topic?.flashcardCategory ? withConceptReview(topic.flashcardCategory, concept_id, result.id) : null;
+        return {
+          question: question_text, said: user_answer, answer: correct_answer, verdict: is_correct ? 'correct' : 'incorrect', explanation,
+          // A card that has left its deck since then has only the deck to open.
+          action: card && <Link to={card} className="inline-flex min-h-11 items-center font-semibold text-coral-700 underline underline-offset-4">{opensExactCard(card) ? 'Review this exact card' : 'Review this deck'}</Link>,
+        };
+      })}
       noAnswers={<PageNotice title="Answer details were not saved" headingLevel={3}>Some older quizzes only kept the final score.</PageNotice>}
     >
       <Link to={`/quiz/${result.category_id}`} className={mainAction}>Try again <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>

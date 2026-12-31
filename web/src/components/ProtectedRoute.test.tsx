@@ -57,6 +57,7 @@ function renderAt(initialEntry: string) {
           <Route path="/games" element={<Guarded />} />
           <Route path="/games/:gameId" element={<Guarded />} />
           <Route path="/flashcards" element={<Guarded />} />
+          <Route path="/quiz" element={<Guarded />} />
           <Route path="/dashboard" element={<Guarded />} />
         </Routes>
       </MemoryRouter>
@@ -154,6 +155,22 @@ describe('ProtectedRoute sign-in gate', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Lessons' })).toBeInTheDocument();
     expect(screen.queryAllByRole('link', { name: /Greetings/ })).toHaveLength(0);
     expect(screen.getByTestId('sign-up')).toHaveAttribute('data-return-to', '/learning/not-a-topic');
+  });
+
+  it.each([
+    ['/flashcards', 'Flashcards', '/flashcards/greetings?type=curated', 8],
+    ['/quiz', 'Quizzes', '/quiz/greetings', 20],
+  ])('shows a visitor the real list on %s, above the account box, and asks nothing for it', async (path, title, link, atLeast) => {
+    renderAt(path);
+
+    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
+    const main = screen.getByRole('main');
+    const first = (await within(main).findAllByRole('listitem'))[0];
+    expect(within(main).getAllByRole('listitem').length).toBeGreaterThanOrEqual(atLeast);
+    expect(within(main).getAllByRole('link').map(item => item.getAttribute('href'))).toContain(link);
+    expect(first.compareDocumentPosition(within(main).getByRole('button', { name: 'Create a free account' }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByTestId('sign-up')).toHaveAttribute('data-return-to', path);
+    expect(fetchMock.mock.calls.filter(([url]) => /flashcards|quiz|vocabulary/.test(String(url)))).toEqual([]);
   });
 
   it('keeps routes with nothing to preview short, honest, and pointed at free content', async () => {

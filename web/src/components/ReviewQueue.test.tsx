@@ -134,6 +134,23 @@ describe('ReviewQueue pagination', () => {
     expect(screen.getByRole('button', { name: 'Show the meaning of Buenas' })).toBeInTheDocument();
   });
 
+  it('offers the forgotten cards once more at the end, only as practice', async () => {
+    mocks.cards = [due('card-1', 'Håfa Adai', 'Hello'), due('card-2', 'Adios', 'Goodbye')]; mocks.totalDue = 2; mocks.mutateAsync.mockResolvedValue({}); mocks.refetch.mockResolvedValue({ isError: false });
+    render(<MemoryRouter><ReviewQueue /></MemoryRouter>);
+    turn();
+    await act(async () => { screen.getByRole('button', { name: /^Forgot|^Again/ }).click(); });
+    fireEvent.click(screen.getByRole('button', { name: 'Show the meaning of Adios' }));
+    await act(async () => { screen.getByRole('button', { name: /^Good/ }).click(); });
+    expect(mocks.mutateAsync).toHaveBeenCalledTimes(2);
+    fireEvent.click(await screen.findByRole('button', { name: 'Go through the missed card again' }));
+    expect(screen.getByText('Practice · 1 card left')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show the meaning of Håfa Adai' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    expect(screen.getByText('You got the missed card this time')).toBeInTheDocument();
+    expect(document.activeElement).toHaveTextContent(/^You are caught up/);
+    expect(mocks.mutateAsync).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps focus on the page after the last card', async () => {
     mocks.totalDue = 1; mocks.mutateAsync.mockResolvedValue({});
     render(<MemoryRouter><ReviewQueue /></MemoryRouter>);

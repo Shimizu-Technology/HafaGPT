@@ -2,12 +2,13 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { ArrowRight, Check, Lightbulb, X } from 'lucide-react';
 import type { AnswerVerdict, QuizQuestion } from '../../data/quizData';
 import { usePlaceholder } from '../../hooks/usePlaceholder';
-import { answersInChamorro, DONT_KNOW } from '../../lib/quizWords';
+import { answersInChamorro, DONT_KNOW, plainMeaning, plainOptions, plainQuotes } from '../../lib/quizWords';
 import { Button } from '../Button';
 import { LessonDock } from '../LessonDock';
 import { PronunciationButton } from '../PronunciationButton';
 import { TTSDisclaimer } from '../TTSDisclaimer';
 import { QuestionWords, VerdictMark } from './AnswerList';
+import { VoiceNote } from './VoiceNote';
 
 /** Next takes Check's place, so the second half of a double tap would skip the answer. A key press has no `detail` and is never held back. */
 const isSecondTap = (detail: number, checkedAt: number) => detail > 0 && performance.now() - checkedAt < 500;
@@ -22,10 +23,12 @@ const FIELD: Record<AnswerVerdict, string> = {
  * One quiz question, in a lesson or on its own page: choose or type, check, read why, go on.
  * The judging, scoring and saving belong to the page around it.
  */
-export function QuestionPanel({ id, question, answer, verdict, onAnswer, onCheck, next, focusFirst = false, page = false, above, notes, more }: {
+export function QuestionPanel({ id, question, wording = question.question, answer, verdict, onAnswer, onCheck, next, focusFirst = false, page = false, above, notes, more }: {
   /** Starts the element ids, so two quizzes never share one. */
   id: string;
   question: QuizQuestion;
+  /** The question as it is shown and said, if that isn't how it is kept. */
+  wording?: string;
   answer: string;
   /** Null until the answer is checked. */
   verdict: AnswerVerdict | null;
@@ -36,7 +39,9 @@ export function QuestionPanel({ id, question, answer, verdict, onAnswer, onCheck
   focusFirst?: boolean;
   /** A page of its own: the question and its answers sit side by side on a computer. */
   page?: boolean;
-  above?: ReactNode; notes?: ReactNode;
+  above?: ReactNode;
+  /** Behind the line about the voice. */
+  notes?: ReactNode;
   /** After the explanation. */
   more?: ReactNode;
 }) {
@@ -48,12 +53,14 @@ export function QuestionPanel({ id, question, answer, verdict, onAnswer, onCheck
   const justChecked = useRef(false);
   const field = usePlaceholder('Type your answer...', 'Type here');
   const isChoice = question.type === 'multiple_choice';
-  const hintAtStart = page && !isChoice;
-  const [hint, setHint] = useState({ for: question.id, open: hintAtStart });
-  const hintOpen = hint.for === question.id ? hint.open : hintAtStart;
+  const [hint, setHint] = useState({ for: question.id, open: false });
+  const hintOpen = hint.for === question.id && hint.open;
+  const options = plainOptions(question.options ?? []);
   const chamorro = answersInChamorro(question.question);
   // An empty answer can't be checked, so this one was "I don't know".
   const written = verdict && !answer ? DONT_KNOW : answer;
+  const skipped = written === DONT_KNOW;
+  const right = isChoice ? options[question.options!.indexOf(question.correctAnswer)] : plainMeaning(question.correctAnswer);
   const Heading = page ? 'h2' : 'h3';
 
   useEffect(() => {
@@ -88,19 +95,21 @@ export function QuestionPanel({ id, question, answer, verdict, onAnswer, onCheck
     onCheck(skipped);
   };
 
-  const words = <strong lang={chamorro ? 'ch' : undefined} className={chamorro ? 'font-chamorro text-[1.1em]' : ''}>{question.correctAnswer}</strong>;
+  const words = <strong lang={chamorro ? 'ch' : undefined} className={chamorro ? 'font-chamorro text-[1.1em]' : ''}>{right}</strong>;
+  const stop = /[.!?]$/.test(question.correctAnswer) ? '' : '.'; // "Håyi na'ån-mu?" has its own
   const status = !verdict ? '' : verdict === 'correct' ? 'Correct.'
-    : verdict === 'close' ? `Close, so this one isn't scored. The answer here is ${question.correctAnswer}` : `Incorrect. Correct answer: ${question.correctAnswer}`;
+    : verdict === 'close' ? `Close, so this one isn't scored. The answer here is ${right}`
+      : skipped ? `Here is the answer: ${right}` : `Incorrect. Correct answer: ${right}`;
 
   const asked = (
     <div className={page ? 'lg:col-start-1' : 'mt-5'}>
       {above}
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{status}</p>
       <div className="flex items-start justify-between gap-2 bigtext:flex-wrap">
-        <Heading id={`${id}-question`} ref={heading} tabIndex={-1} className={`min-w-0 text-balance break-words text-2xl font-bold leading-snug tracking-tight focus:outline-none bigtext:basis-full sm:text-3xl ${page ? 'lg:text-4xl' : ''}`}><QuestionWords question={question.question} /></Heading>
-        <PronunciationButton key={question.id} text={question.question} label="Hear it" />
+        <Heading id={`${id}-question`} ref={heading} tabIndex={-1} className={`min-w-0 text-balance break-words text-2xl font-bold leading-snug tracking-tight focus:outline-none bigtext:basis-full sm:text-3xl ${page ? 'lg:text-4xl' : ''}`}><QuestionWords question={wording} /></Heading>
+        <PronunciationButton key={question.id} text={wording} label="Hear it" />
       </div>
-      <p id={`${id}-instructions`} className="mb-4 mt-1 text-base text-muted">{isChoice ? 'Choose one answer, then check it.' : 'Type your answer. Marks like å are nice to have, not needed.'}</p>
+      <p id={`${id}-instructions`} className="mb-4 mt-1 text-base text-muted">{isChoice ? 'Choose one answer, then check it.' : chamorro ? "Type your answer. You can leave out marks like å and ', unless that makes another word." : 'Type your answer.'}</p>
     </div>
   );
 
@@ -118,7 +127,7 @@ export function QuestionPanel({ id, question, answer, verdict, onAnswer, onCheck
           <div key={index} className={`flex items-stretch rounded-2xl border-2 transition-colors ${chamorro ? 'bigtext:flex-col' : ''} ${look}`}>
             <button type="button" aria-pressed={option === answer} disabled={Boolean(verdict)} onClick={() => onAnswer(option)}
               className={`selectable flex min-h-14 min-w-0 flex-1 items-center justify-between gap-3 px-4 py-2 text-left font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-role disabled:cursor-default ${chamorro ? 'rounded-l-2xl text-xl' : 'rounded-2xl text-lg'}`}>
-              <span lang={chamorro ? 'ch' : undefined} className={`min-w-0 break-words ${chamorro ? 'font-chamorro' : ''}`}>{option}</span>
+              <span lang={chamorro ? 'ch' : undefined} className={`min-w-0 break-words ${chamorro ? 'font-chamorro' : ''}`}>{options[index]}</span>
               <span className="flex h-6 w-6 flex-none items-center justify-center" aria-hidden="true">
                 {isRight && <Check className="h-6 w-6 text-emerald-700 dark:text-emerald-300" strokeWidth={3} />}
                 {isWrong && <X className="h-6 w-6 text-red-700 dark:text-red-300" strokeWidth={3} />}
@@ -144,7 +153,7 @@ export function QuestionPanel({ id, question, answer, verdict, onAnswer, onCheck
         }}
         disabled={Boolean(verdict)}
         {...field}
-        className={`field min-h-14 border-2 font-semibold placeholder:font-sans ${chamorro && written !== DONT_KNOW ? 'font-chamorro text-xl' : 'text-lg'} ${verdict ? FIELD[verdict] : ''}`}
+        className={`field min-h-14 border-2 font-semibold placeholder:font-sans ${chamorro && written !== DONT_KNOW ? 'font-chamorro text-xl' : 'text-lg'} ${verdict && !skipped ? FIELD[verdict] : ''}`}
       />
       <button type="button" onClick={() => check(true)} className={`min-h-14 text-left text-base font-semibold text-coral-700 underline underline-offset-4 ${verdict ? 'invisible' : ''}`}>
         I don't know, show me the answer
@@ -160,7 +169,7 @@ export function QuestionPanel({ id, question, answer, verdict, onAnswer, onCheck
       </button>
       {hintOpen && (
         <div id={`${id}-hint`} className="flex items-center justify-between gap-2 text-base bigtext:flex-wrap">
-          <p className="min-w-0 break-words">{question.hint}</p>
+          <p className="min-w-0 break-words">{plainQuotes(question.hint)}</p>
           <PronunciationButton text={question.hint} label="Hear it" />
         </div>
       )}
@@ -169,12 +178,13 @@ export function QuestionPanel({ id, question, answer, verdict, onAnswer, onCheck
 
   const why = verdict && (
     <div className={`flex items-start gap-3 text-base bigtext:flex-wrap ${page ? 'mb-3 lg:mb-0 lg:mt-5' : 'mb-3'}`}>
-      <VerdictMark verdict={verdict} silent />
+      {skipped ? <Lightbulb className="h-7 w-7 flex-none text-coral-700" aria-hidden="true" /> : <VerdictMark verdict={verdict} silent />}
       <div className="min-w-0 flex-1 break-words bigtext:order-last bigtext:basis-full">
         <p>{verdict === 'correct' ? <strong className="text-lg leading-7">Right</strong>
-          : verdict === 'close' ? <>Close, so this one isn't scored. The answer here is {words}.</>
-          : <><strong className="text-lg leading-7">Not quite.</strong> The answer is {words}.</>}</p>
-        {question.explanation && <p>{question.explanation}</p>}
+          : verdict === 'close' ? <>Close, so this one isn't scored. The answer here is {words}{stop}</>
+          : skipped ? <><strong className="text-lg leading-7">Here's the answer:</strong> {words}{stop}</>
+          : <><strong className="text-lg leading-7">Not quite.</strong> The answer is {words}{stop}</>}</p>
+        {question.explanation && <p>{plainQuotes(question.explanation)}</p>}
         {more}
       </div>
       {question.explanation && <div className="-my-2 flex-none"><PronunciationButton text={question.explanation} label="Hear it" /></div>}
@@ -200,7 +210,7 @@ export function QuestionPanel({ id, question, answer, verdict, onAnswer, onCheck
     </LessonDock>
   );
 
-  const small = <><TTSDisclaimer variant="inline" className="mt-4" />{notes}</>;
+  const small = notes ? <VoiceNote>{notes}</VoiceNote> : <TTSDisclaimer variant="inline" className="mt-4" />;
   if (!page) return <>{asked}{answers}{help}{small}{step}</>;
   return (
     <>

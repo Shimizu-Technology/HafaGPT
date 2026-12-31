@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { BEGINNER_PATH } from '../data/learningPath';
 import { LessonQuiz } from './LessonQuiz';
-import { XPToast } from './XPDisplay';
 import { UpgradePrompt } from './UpgradePrompt';
 import { PronunciationButton } from './PronunciationButton';
 
@@ -65,7 +64,7 @@ describe('PR5 lesson accessibility regressions', () => {
     expect(input).toHaveAccessibleDescription(/Type your answer/);
     await user.type(input, 'Hello');
     await user.click(screen.getByRole('button', { name: /I don't know/ }));
-    expect(screen.getByRole('status')).toHaveTextContent('Incorrect. Correct answer: Hello');
+    expect(screen.getByRole('status')).toHaveTextContent('Here is the answer: Hello');
   });
   it('keeps audio provenance and provides an adult-assisted fallback on failure', () => {
     mocks.error = 'Pronunciation audio could not play.';
@@ -73,13 +72,6 @@ describe('PR5 lesson accessibility regressions', () => {
     expect(screen.getByText(/Ask a grown-up to read this with you/)).toBeInTheDocument();
     mocks.error = null; mocks.source = 'generated'; view.rerender(<PronunciationButton text="Hello" label="Hear it" showLabel />);
     expect(screen.getByText('Voice made by AI')).toBeInTheDocument();
-  });
-  it('announces XP politely and has a keyboard-operable dismiss action', async () => {
-    const user = userEvent.setup(); const close = vi.fn();
-    render(<XPToast xpEarned={20} levelUp newLevel={2} onClose={close} />);
-    expect(screen.getByRole('status')).toHaveTextContent('+20 XP');
-    const dismiss = screen.getByRole('button', { name: 'Dismiss XP notification' });
-    dismiss.focus(); await user.keyboard('{Enter}'); expect(close).toHaveBeenCalledOnce();
   });
   it('restores focus after an async quota dialog replaced its vanished trigger', async () => {
     const user = userEvent.setup(); const close = vi.fn();

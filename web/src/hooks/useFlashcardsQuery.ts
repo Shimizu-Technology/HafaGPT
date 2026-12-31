@@ -11,6 +11,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@clerk/clerk-react';
+import { NotFoundError, retryUnlessMissing } from '../lib/readState';
 import type { ContentTrust } from '../data/contentTrust';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
@@ -129,6 +130,7 @@ async function fetchDeckCards(deckId: string, userId: string, token: string | nu
     headers: authHeaders(token),
   });
   
+  if (response.status === 404) throw new NotFoundError('This deck does not exist');
   if (!response.ok) {
     throw new Error('Failed to fetch deck cards');
   }
@@ -181,6 +183,7 @@ export function useDeckCards(deckId: string | undefined, userId: string | undefi
     queryKey: flashcardKeys.deck(deckId || '', userId || ''),
     queryFn: async () => fetchDeckCards(deckId!, userId!, await getToken()),
     enabled: enabled && isSignedIn && !!deckId && !!userId,
+    retry: retryUnlessMissing,
     staleTime: 1000 * 60 * 2, // 2 minutes
   });
 }

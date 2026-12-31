@@ -116,6 +116,7 @@ def test_no_route_writes_new_flashcards_and_saved_decks_stay(main):
         'POST /api/flashcards/decks', 'GET /api/flashcards/decks', 'GET /api/flashcards/decks/{deck_id}/cards',
         'POST /api/flashcards/decks/review', 'POST /api/flashcards/review',
         'GET /api/flashcards/due', 'GET /api/flashcards/stats/summary',
+        'GET /api/flashcards/next-days', 'GET /api/flashcards/stats/decks',
     }
 
 

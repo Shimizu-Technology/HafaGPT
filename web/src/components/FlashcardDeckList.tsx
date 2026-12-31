@@ -1,32 +1,24 @@
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useUser } from '@clerk/clerk-react';
-import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
+import { GUIDED_DECKS } from '../data/guidedDecks';
 import { useUserDecks } from '../hooks/useFlashcardsQuery';
 import { useRestorableViewParam } from '../hooks/useRestorableViewParam';
-import { useDueCards } from '../hooks/useSpacedRepetition';
+import { useDueCards, useSRSummary } from '../hooks/useSpacedRepetition';
+import { useDeckProgress } from '../hooks/useStudyProgress';
 import { useVocabularyCategories, type VocabularyCategory } from '../hooks/useVocabularyQuery';
 import { Button } from './Button';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
 import { PageLoading, PageNotice } from './PageState';
-import { DICTIONARY_SPOTS, topicSpot } from './SpotArt';
-import { DeckTile } from './study/DeckTile';
+import { DICTIONARY_SPOTS } from './SpotArt';
+import { DeckTile, GuidedDeckTile } from './study/DeckTile';
 import { SourceSwitch } from './study/SourceSwitch';
 
 const FLASHCARD_SOURCES = ['curated', 'dictionary'] as const;
 const SOURCE_NAMES = { curated: 'Guided decks', dictionary: 'Dictionary' };
 
-/** The decks that come with the site, in the order a beginner meets them. */
-const GUIDED: { topic: string; title: string; level: string }[] = [
-  { topic: 'greetings', title: 'Greetings & Basics', level: 'Beginner' },
-  { topic: 'family', title: 'Family Members', level: 'Beginner' },
-  { topic: 'numbers', title: 'Numbers 1-10', level: 'Beginner' },
-  { topic: 'colors', title: 'Colors', level: 'Beginner' },
-  { topic: 'food', title: 'Food & Cooking', level: 'Intermediate' },
-  { topic: 'body', title: 'Body Parts', level: 'Beginner' },
-  { topic: 'verbs', title: 'Common Verbs', level: 'Intermediate' },
-  { topic: 'phrases', title: 'Common Phrases', level: 'Beginner' },
-];
+/** The one thing to do first. A long name takes two lines beside "Saved decks", in the same height. */
+const first = 'action-button action-primary min-h-[3.25rem] min-w-0 !py-1 px-4 text-[1.0625rem] leading-tight min-[360px]:px-6';
 
 const cardWords = (category: VocabularyCategory) => category.flashcard_count ?? category.word_count;
 
@@ -39,18 +31,29 @@ export function FlashcardDeckList() {
   const categories = vocabulary?.categories ?? [];
   const words = categories.reduce((total, category) => total + cardWords(category), 0);
   const dictionary = source === 'dictionary';
+  const progress = useDeckProgress();
+  const remembered = (deck: string) => progress?.[deck]?.remembered ?? 0;
   const dueCount = due?.total_due ?? 0;
+  // Nothing to review, so the next deck is the first one without a rating. Unknown progress offers none.
+  const next = progress && GUIDED_DECKS.find(deck => !progress[`curated:${deck.topic}`]?.rated);
+  // Nothing due means two things: caught up, or never started.
+  const { data: studied, isError: studiedUnknown } = useSRSummary(due?.total_due === 0);
+  const nothingDue = due?.total_due === 0 && !dueUnknown && (studied ? studied.has_cards !== false : studiedUnknown);
 
   return (
     <LearnerPageShell>
-      <LearnerPageHeader title="Flashcards" subtitle="Short decks to say out loud" spot="cards" backTo="/learning" backLabel="Back to lessons" maxWidthClassName={WIDE}
+      <LearnerPageHeader title="Flashcards" subtitle={nothingDue && next ? 'No cards are due now' : 'Short decks to say out loud'} spot="cards" backTo="/learning" backLabel="Back to lessons" maxWidthClassName={WIDE}
         below={( // Its height is there from the start, so the decks don't move when the counts arrive.
-          <div className="flex min-h-[3.25rem] flex-wrap items-center gap-x-5 gap-y-2">
+          <div className="flex min-h-[3.25rem] items-center gap-x-5 gap-y-2 bigtext:flex-wrap">
             {dueCount > 0 || dueUnknown
-              ? <Link to="/flashcards/review" className="action-button action-primary min-h-[3.25rem] px-6 text-[1.0625rem]">{dueUnknown ? 'Review due cards' : `Review ${dueCount} due ${dueCount === 1 ? 'card' : 'cards'}`} <ArrowRight className="h-5 w-5 flex-none" aria-hidden="true" /></Link>
-              : due && <p className="text-base">No cards are due for review now.</p>}
+              ? <Link to="/flashcards/review" className={first}>{dueUnknown ? 'Review due cards' : `Review ${dueCount} due ${dueCount === 1 ? 'card' : 'cards'}`} <ArrowRight className="h-5 w-5 flex-none" aria-hidden="true" /></Link>
+              : studied?.has_cards === false
+                ? <Link to="/flashcards/greetings?type=curated" className={first}>Start with Greetings <ArrowRight className="h-5 w-5 flex-none" aria-hidden="true" /></Link>
+                : nothingDue && (next
+                  ? <Link to={`/flashcards/${next.topic}?type=curated`} className={first}>Start {next.title} <ArrowRight className="h-5 w-5 flex-none" aria-hidden="true" /></Link>
+                  : <p className="text-base">No cards are due for review now.</p>)}
             {/* If the answer didn't come, the page behind it says so and tries again. */}
-            {(savedUnknown || Boolean(saved?.decks.length)) && <Link to="/flashcards/my-decks" className="inline-flex min-h-11 items-center text-base font-semibold underline underline-offset-4">Saved decks</Link>}
+            {(savedUnknown || Boolean(saved?.decks.length)) && <Link to="/flashcards/my-decks" className="inline-flex min-h-11 flex-none items-center text-base font-semibold underline underline-offset-4">Saved decks</Link>}
           </div>
         )} />
 
@@ -69,12 +72,9 @@ export function FlashcardDeckList() {
           <ul className="mt-5 grid grid-cols-2 gap-3 bigtext:grid-cols-1 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
             {dictionary
               ? categories.map(category => (
-                <DeckTile key={category.id} to={`/flashcards/${category.id}?type=dictionary`} spot={DICTIONARY_SPOTS[category.id] ?? 'dictionary'} title={category.title} meta={[`${cardWords(category).toLocaleString()} words`]} />
+                <DeckTile key={category.id} to={`/flashcards/${category.id}?type=dictionary`} spot={DICTIONARY_SPOTS[category.id] ?? 'dictionary'} title={category.title} meta={[`${cardWords(category).toLocaleString()} words`, ...(remembered(`dictionary:${category.id}`) ? [`${remembered(`dictionary:${category.id}`)} remembered`] : [])]} />
               ))
-              : GUIDED.map(({ topic, title, level }) => {
-                const { cards } = DEFAULT_FLASHCARD_DECKS[topic];
-                return <DeckTile key={topic} to={`/flashcards/${topic}?type=curated`} spot={topicSpot(topic)} title={title} word={cards.find(card => card.front.length < 13)?.front} meta={[`${cards.length} cards`, level]} />;
-              })}
+              : GUIDED_DECKS.map(deck => <GuidedDeckTile key={deck.topic} deck={deck} remembered={progress?.[`curated:${deck.topic}`]?.remembered} />)}
           </ul>
         )}
       </main>

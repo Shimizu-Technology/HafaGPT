@@ -53,7 +53,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
         question: 'How do you say "Thank you" in Chamorro?',
         options: ['Håfa Adai', 'Adios', 'Si Yu\'os Ma\'åse\'', 'Buenas'],
         correctAnswer: 'Si Yu\'os Ma\'åse\'',
-        explanation: '"Si Yu\'os Ma\'åse\'" is used to say thank you; local sources gloss related variants literally as "God have mercy."'
+        explanation: '"Si Yu\'os Ma\'åse\'" is how people say "Thank you." Local sources say it comes from words that mean "God have mercy."'
       },
       {
         id: id('greet', 3),
@@ -1455,9 +1455,32 @@ export function shuffleQuestions(questions: QuizQuestion[]): QuizQuestion[] {
   return shuffled;
 }
 
-/** The word with its marks: only case, spacing and the kind of apostrophe are evened out. */
+const PUNCTUATION = /^[\s.,!?…:;"“”]+|[\s.,!?…:;"“”]+$/g;
+
+/** The word with its marks: only case, spacing, the punctuation around it and the kind of apostrophe or hyphen are evened out. */
 function writtenForm(text: string): string {
-  return text.normalize('NFC').trim().toLowerCase().replace(/[‘’ʼ`´]/g, "'").replace(/\s+/g, ' ');
+  return text.normalize('NFC').toLowerCase().replace(/[‘’ʼ`´]/g, "'").replace(/\u2011/g, '-').replace(PUNCTUATION, '').replace(/\s+/g, ' ');
+}
+
+/** The word without its marks. A hyphen is one of them, so na'ån-mu can be typed "naan mu" or "naanmu". */
+function plainForms(text: string): string[] {
+  const plain = normalizeChamorro(writtenForm(text));
+  return [plain.replace(/-/g, ' '), plain.replace(/-/g, '')];
+}
+
+const wordsOf = (text: string) => text.split(/\s+/).filter(word => writtenForm(word));
+
+/** The blank's own words, when the whole sentence of a fill-in question was typed: "Håfa Adai" for "Håfa ___". */
+function typedInBlank(question: QuizQuestion, userAnswer: string): string | undefined {
+  if (question.type !== 'fill_blank') return undefined;
+  // The sentence is in quotes, or comes after "Complete the sequence:".
+  const sentence = /"([^"]*___[^"]*)"/.exec(question.question)?.[1] ?? question.question.slice(question.question.indexOf(':') + 1);
+  const [before, after] = sentence.split('___').map(wordsOf);
+  const typed = wordsOf(userAnswer);
+  if (!after || typed.length <= before.length + after.length) return undefined;
+  const end = typed.length - after.length;
+  const same = (words: string[], asked: string[]) => words.every((word, index) => plainForms(word)[0] === plainForms(asked[index])[0]);
+  return same(typed.slice(0, before.length), before) && same(typed.slice(end), after) ? typed.slice(before.length, end).join(' ') : undefined;
 }
 
 export type AnswerVerdict = 'correct' | 'close' | 'incorrect';
@@ -1471,7 +1494,8 @@ const GUIDED_ANSWERS: Partial<Record<string, { right: string[]; close: string[] 
  * meaning, is "close": the page says so, shows the answer and leaves the question out of the score.
  *
  * The word is read as typed first: håga' is blood, so it is close for "daughter" (håga). Missing or
- * wrong marks are forgiven only when what was typed is no other word. The API lists those words for
+ * wrong marks are forgiven only when what was typed is no other word. In a fill-in question the whole
+ * sentence counts the same as the word in the blank. The API lists those words for
  * its dictionary questions. For the questions in this file they come from guidedAnswers.json, which
  * api/scripts/build_guided_answers.py works out with the same rules, beside the answers written here.
  */
@@ -1485,12 +1509,19 @@ export function judgeAnswer(question: QuizQuestion, userAnswer: string): AnswerV
   const guided = fromDictionary ? undefined : GUIDED_ANSWERS[question.id];
   const right = [...written, ...(guided?.right ?? [])];
   const close = question.closeAnswers ?? guided?.close ?? [];
-  const asWritten = (answer: string) => writtenForm(answer) === writtenForm(userAnswer);
-  const withoutMarks = (answer: string) => normalizeChamorro(answer) === normalizeChamorro(userAnswer);
-  if (!userAnswer.trim()) return 'incorrect';
-  if (right.some(asWritten)) return 'correct';
-  if (close.some(asWritten)) return 'close';
-  if (right.some(withoutMarks)) return 'correct';
-  const nearSpelling = right.some(answer => similarityScore(answer, userAnswer) >= 0.75);
-  return nearSpelling || close.some(withoutMarks) ? 'close' : 'incorrect';
+  const judge = (typed: string): AnswerVerdict => {
+    const asWritten = (answer: string) => writtenForm(answer) === writtenForm(typed);
+    const withoutMarks = (answer: string) => plainForms(answer).some((form, index) => form === plainForms(typed)[index]);
+    if (!writtenForm(typed)) return 'incorrect';
+    if (right.some(asWritten)) return 'correct';
+    if (close.some(asWritten)) return 'close';
+    if (right.some(withoutMarks)) return 'correct';
+    const nearSpelling = right.some(answer => similarityScore(answer, typed) >= 0.75);
+    return nearSpelling || close.some(withoutMarks) ? 'close' : 'incorrect';
+  };
+  const verdict = judge(userAnswer);
+  const blank = verdict === 'correct' ? undefined : typedInBlank(question, userAnswer);
+  if (blank === undefined) return verdict;
+  const inBlank = judge(blank);
+  return inBlank === 'incorrect' ? verdict : inBlank;
 }

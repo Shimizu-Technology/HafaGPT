@@ -131,6 +131,12 @@ export default {
   plugins: [
     // Text that is large for the width of the screen. Set by src/lib/largeText.ts.
     plugin(({ addVariant }) => addVariant('bigtext', '[data-large-text] &')),
+    // The smallest phones, held upright
+    // Text a little too large for this width: labels that also have a sign can go. `bigtext` is always this too.
+    plugin(({ addVariant }) => addVariant('snug', '[data-snug-text] &')),
+    // An upright phone about as short as an iPhone SE.
+    plugin(({ addVariant }) => addVariant('small', '@media (max-width: 639px) and (max-height: 700px)')),
+    plugin(({ addVariant }) => addVariant('tiny', '@media (max-width: 639px) and (max-height: 640px)')),
     // A phone held sideways: no height to spare. Put `!` on these, because sm: and lg: come after them.
     plugin(({ addVariant }) => addVariant('short', '@media (min-width: 500px) and (max-width: 1023px) and (max-height: 500px)')),
     // The same, when the text also leaves room for a picture beside the words.

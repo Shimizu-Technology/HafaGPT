@@ -337,7 +337,7 @@ export function DayScene({ id, closeUp = false, lit, lampOff = false, className 
 export function Bloom({ petals, className = 'h-12 w-12' }: { petals: number; className?: string }) {
   return (
     <svg viewBox="-24 -24 48 48" className={`flex-none ${className}`} role="img" aria-label={`${petals} of 5 petals open`}>
-      <g opacity=".2">
+      <g className="opacity-20 dark:opacity-40">
         {[0, 72, 144, 216, 288].map(angle => <path key={angle} d={PETAL} transform={`rotate(${angle})`} fill="currentColor" stroke="rgb(var(--surface))" strokeWidth="1.4" />)}
       </g>
       {[0, 72, 144, 216, 288].map((angle, index) => (

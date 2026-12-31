@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { BookOpenCheck, ChevronDown, ExternalLink, FlaskConical, Sparkles } from 'lucide-react';
 import type { ContentTrust } from '../data/contentTrust';
-import { plainSourceName, plainSourceText } from '../lib/sourceLabels';
+import { plainSourceName, plainSourceNote, plainSourceText } from '../lib/sourceLabels';
 
 interface ContentTrustNoteProps {
   trust: ContentTrust;
@@ -50,8 +50,8 @@ export function ContentTrustNote({ trust, className = '', compact = false }: Con
         <div id={detailId} className="border-l border-current/25 pl-4 py-2 text-base">
           <p className="leading-relaxed">{plainSourceText(trust.summary)}</p>
           <dl className="mt-3 grid gap-3 sm:grid-cols-2">
-            {trust.region && <div><dt className="font-bold">Where it is used</dt><dd className="mt-0.5 text-muted">{trust.region}</dd></div>}
-            {trust.orthography && <div><dt className="font-bold">Spelling</dt><dd className="mt-0.5 text-muted">{trust.orthography}</dd></div>}
+            {trust.region && <div><dt className="font-bold">Where it is used</dt><dd className="mt-0.5 text-muted">{plainSourceNote(trust.region)}</dd></div>}
+            {trust.orthography && <div><dt className="font-bold">Spelling</dt><dd className="mt-0.5 text-muted">{plainSourceNote(trust.orthography)}</dd></div>}
             <div><dt className="font-bold">Checked by a fluent speaker</dt><dd className="mt-0.5 text-muted">{trust.independentlyReviewed ? 'Yes' : 'Not yet'}</dd></div>
           </dl>
           {trust.sources.length > 0 && (

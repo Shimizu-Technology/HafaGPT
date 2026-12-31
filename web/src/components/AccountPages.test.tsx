@@ -1,12 +1,14 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NotFoundError } from '../lib/readState';
 import { MyDecks } from './MyDecks';
 import { SavedDeckViewer } from './SavedDeckViewer';
 
 const accountMocks = vi.hoisted(() => ({
   decksError: false,
-  deckError: false,
+  deckError: false as boolean | Error,
+  dueError: false,
   refetchDecks: vi.fn(),
   refetchDeck: vi.fn(),
   reviewCard: vi.fn(),
@@ -79,7 +81,8 @@ vi.mock('../hooks/useFlashcardsQuery', () => ({
           ],
       },
       isLoading: false,
-      isError: accountMocks.deckError,
+      isError: Boolean(accountMocks.deckError),
+      error: accountMocks.deckError || null,
       refetch: accountMocks.refetchDeck,
     };
   },
@@ -90,7 +93,8 @@ vi.mock('../hooks/useFlashcardsQuery', () => ({
 }));
 
 // What /flashcards and the review page count from
-vi.mock('../hooks/useSpacedRepetition', () => ({ useDueCards: () => ({ data: accountMocks.due }) }));
+vi.mock('../hooks/useStudyProgress', () => ({ useNextDays: () => ({ askAgain: vi.fn() }), useDeckProgress: () => undefined, useLastQuizScores: () => undefined }));
+vi.mock('../hooks/useSpacedRepetition', () => ({ useDueCards: () => ({ data: accountMocks.due, isError: accountMocks.dueError }) }));
 
 vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: vi.fn(), stop: vi.fn(), isSpeaking: false }) }));
 
@@ -108,6 +112,7 @@ describe('saved decks and account utility pages', () => {
   beforeEach(() => {
     accountMocks.decksError = false;
     accountMocks.deckError = false;
+    accountMocks.dueError = false;
     accountMocks.due = { due_cards: [{ deck_id: 'saved:deck-1' }, { deck_id: 'saved:deck-1' }, { deck_id: 'curated:greetings' }], total_due: 3 };
     accountMocks.refetchDecks.mockReset();
     accountMocks.refetchDeck.mockReset();
@@ -135,6 +140,21 @@ describe('saved decks and account utility pages', () => {
     render(<MemoryRouter><MyDecks /></MemoryRouter>);
     expect(screen.getByText('1 deck')).toBeInTheDocument();
     expect(screen.queryByText(/due/i)).not.toBeInTheDocument();
+  });
+
+  it('says nothing about what is due when the count could not be refreshed', () => {
+    accountMocks.dueError = true;
+    render(<MemoryRouter><MyDecks /></MemoryRouter>);
+    expect(screen.getByText('1 deck')).toBeInTheDocument();
+    expect(screen.queryByText(/due/i)).not.toBeInTheDocument();
+  });
+
+  it('says a deleted deck is gone, and leads back', () => {
+    accountMocks.deckError = new NotFoundError();
+    render(<MemoryRouter initialEntries={['/flashcards/my-deck/deck-1']}><Routes><Route path="/flashcards/my-deck/:deckId" element={<SavedDeckViewer />} /></Routes></MemoryRouter>);
+    expect(screen.getByRole('heading', { name: 'This deck is gone' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /try again/i })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Back to saved decks' })).toHaveAttribute('href', '/flashcards/my-decks');
   });
 
   it('agrees with the review page that nothing is due', () => {

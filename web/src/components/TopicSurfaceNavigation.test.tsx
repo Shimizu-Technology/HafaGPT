@@ -92,6 +92,7 @@ vi.mock('../hooks/useFlashcardsQuery', () => ({
   }),
 }));
 
+vi.mock('../hooks/useStudyProgress', () => ({ useNextDays: () => ({ askAgain: vi.fn() }), useDeckProgress: () => undefined, useLastQuizScores: () => undefined }));
 vi.mock('../hooks/useSpacedRepetition', () => ({
   useRecordReview: () => ({ mutateAsync: mocks.recordReview, isPending: false }),
 }));
@@ -236,7 +237,7 @@ describe('topic surface navigation', () => {
     for (let cardNumber = 2; cardNumber <= 14; cardNumber += 1) {
       fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to Quiz' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to quiz' }));
 
     expect(screen.getByText('Question 1 of 5')).toBeInTheDocument();
     await waitFor(() => {
@@ -265,7 +266,7 @@ describe('topic surface navigation', () => {
     for (let cardNumber = 2; cardNumber <= 14; cardNumber += 1) {
       fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to Quiz' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to quiz' }));
 
     await waitFor(() => expect(mocks.recordLessonExposure).toHaveBeenCalledOnce());
     const firstPayload = mocks.recordLessonExposure.mock.calls[0][0];
@@ -319,7 +320,7 @@ describe('topic surface navigation', () => {
     for (let cardNumber = 2; cardNumber <= 14; cardNumber += 1) {
       fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to Quiz' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to quiz' }));
     await waitFor(() => expect(mocks.recordLessonExposure).toHaveBeenCalledOnce());
 
     fireEvent.click(screen.getByRole('button', { name: 'Open family lesson' }));
@@ -365,7 +366,7 @@ describe('topic surface navigation', () => {
     for (let cardNumber = 2; cardNumber <= 14; cardNumber += 1) {
       fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to Quiz' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to quiz' }));
     fireEvent.click(screen.getByRole('button', { name: 'Open family lesson' }));
 
     expect(screen.getByRole('alert')).toHaveTextContent('Card activity has not saved yet');
@@ -389,7 +390,7 @@ describe('topic surface navigation', () => {
     for (let cardNumber = 2; cardNumber <= 14; cardNumber += 1) {
       fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to Quiz' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to quiz' }));
 
     expect(screen.getByText('Question 1 of 5')).toBeInTheDocument();
     await waitFor(() => {
@@ -843,6 +844,9 @@ describe('topic surface navigation', () => {
       const quiz = renderSurface(<QuizViewer />, '/quiz/:categoryId', '/quiz/dict-numbers');
       fireEvent.click((await screen.findByText('One')).closest('button')!);
       check();
+      const more = () => fireEvent.click(screen.getByRole('button', { name: /^The voice is made by AI/ }));
+      expect(screen.queryByLabelText('Content source status')).not.toBeInTheDocument(); // One line, until it is asked for
+      more();
       expect(credit()).toHaveTextContent('From the Revised dictionary');
       fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
       expect(credit()).toHaveTextContent('From Chamoru.info');
@@ -850,6 +854,7 @@ describe('topic surface navigation', () => {
 
       renderSurface(<QuizViewer />, '/quiz/:categoryId', '/quiz/dict-numbers');
       expect(await screen.findByText('Second question')).toBeInTheDocument();
+      more();
       expect(credit()).toHaveTextContent('From Chamoru.info');
     } finally {
       Object.assign(mocks, { dictionaryFlashcards, dictionaryQuiz });

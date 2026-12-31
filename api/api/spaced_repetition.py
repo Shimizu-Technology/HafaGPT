@@ -7,6 +7,9 @@ from typing import Any, Mapping, Optional
 
 from .learning_concepts import RETIRED_CONCEPT_IDS
 
+#: Easiness, interval and repetition of a card that has no rating yet.
+NEW_CARD = (2.5, 1, 0)
+
 
 def calculate_sm2(
     quality: int,
@@ -89,7 +92,7 @@ def upsert_spaced_repetition_review(
     )
     row = cursor.fetchone()
     current_ef, current_interval, current_repetition = (
-        (float(row[0]), row[1], row[2]) if row else (2.5, 1, 0)
+        (float(row[0]), row[1], row[2]) if row else NEW_CARD
     )
 
     new_ef, new_interval, new_repetition = calculate_sm2(

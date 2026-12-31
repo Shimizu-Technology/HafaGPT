@@ -1,5 +1,5 @@
 import { useXP, getLevelInfo } from '../hooks/useXP';
-import { Zap, ChevronRight, X } from 'lucide-react';
+import { Zap, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { XPData } from '../hooks/useHomepageData';
 
@@ -125,35 +125,6 @@ export function XPBadge() {
           ? `${(xpData.total_xp / 1000).toFixed(1)}k` 
           : xpData.total_xp}
       </span>
-    </div>
-  );
-}
-
-// Toast notification for XP earned
-interface XPToastProps {
-  xpEarned: number;
-  levelUp?: boolean;
-  newLevel?: number;
-  onClose: () => void;
-}
-
-export function XPToast({ xpEarned, levelUp, newLevel, onClose }: XPToastProps) {
-  return (
-    <div 
-      className="learner-toast-offset fixed left-1/2 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 z-[80]"
-    >
-      <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl bg-amber-100 px-4 py-2 text-amber-950 shadow-lg dark:bg-amber-950 dark:text-amber-100">
-        <div role="status" aria-live="polite" aria-atomic="true" className="flex flex-wrap items-center gap-2">
-          <Zap className="w-5 h-5" aria-hidden="true" />
-          <span className="font-bold">+{xpEarned} XP</span>
-          {levelUp && newLevel && (
-            <span className="px-2 py-0.5 bg-white/20 rounded-full text-sm font-medium">
-              Level up! → {newLevel}
-            </span>
-          )}
-        </div>
-        <button type="button" onClick={onClose} aria-label="Dismiss XP notification" className="flex min-h-11 min-w-11 items-center justify-center rounded-xl"><X className="h-5 w-5" aria-hidden="true" /></button>
-      </div>
     </div>
   );
 }
