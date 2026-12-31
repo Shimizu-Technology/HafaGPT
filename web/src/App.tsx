@@ -84,10 +84,9 @@ function RouteLoadingFallback() {
   // Home keeps the layout of the first paint, so its chunk arriving doesn't jump.
   if (window.location.pathname === '/') {
     return (
-      <main className="mx-auto max-w-5xl animate-pulse space-y-4 px-4 py-8 motion-reduce:animate-none">
+      <main data-area="lessons" className="pt-[calc(151px+max(50px,44px+env(safe-area-inset-top)))] sm:pt-36">
         <span role="status" className="sr-only">Loading your home page</span>
-        <div className="h-56 rounded-3xl bg-white dark:bg-brown-900" />
-        <div className="grid gap-4 sm:grid-cols-2"><div className="h-36 rounded-2xl bg-white dark:bg-brown-900" /><div className="h-36 rounded-2xl bg-white dark:bg-brown-900" /></div>
+        <div className="page-sky h-[26rem]" />
       </main>
     );
   }

@@ -18,8 +18,8 @@
 /* On a phone the picture loses its empty sky and its road, so the button under
    it is on the first screen. */
 @media (max-width: 1023px) {
-  .day-window { aspect-ratio: 400 / 236; overflow: hidden; }
-  .day-window > svg { margin-top: -13.5%; }
+  .day-window { aspect-ratio: 400 / 257; overflow: hidden; }
+  .day-window > svg { margin-top: -8.25%; }
 }
 
 /* Dark theme: the lights are low, the drawing stays the same. */

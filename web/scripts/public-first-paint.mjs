@@ -11,7 +11,7 @@ export function publicFirstPaint() {
       handler(html, context) {
         let shell = readFileSync(new URL('../src/public-first-paint.html', import.meta.url), 'utf8');
         const colors = palette.theme.extend.colors;
-        for (const [token, value] of Object.entries({ ground: colors.cream[50], card: '#ffffff', ink: colors.brown[950], darkGround: colors.brown[950], darkCard: colors.brown[900], darkInk: colors.cream[100] })) {
+        for (const [token, value] of Object.entries({ ground: colors.cream[50], ink: colors.brown[950], darkGround: colors.brown[950], darkInk: colors.cream[100] })) {
           shell = shell.replaceAll(`{{${token}}}`, value);
         }
         if (!html.includes('<div id="root"></div>')) throw new Error('First paint: <div id="root"></div> is missing from index.html');
