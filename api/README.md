@@ -68,7 +68,7 @@ curl http://localhost:8000/api/health
 |-------|------------|
 | **Backend** | FastAPI + Python 3.12 |
 | **Database** | Neon PostgreSQL + PGVector |
-| **LLM** | GPT-5.6 Luna tutor; GPT-6 Luna flashcards; GPT-6.1 Terra practice (OpenRouter) |
+| **LLM** | GPT-5.6 Luna tutor; GPT-6.1 Terra practice (OpenRouter) |
 | **Embeddings** | OpenAI text-embedding-3-small |
 | **Auth** | Clerk |
 | **Storage** | AWS S3 |
@@ -116,7 +116,7 @@ api/
 # Required
 DATABASE_URL=postgresql://...
 OPENAI_API_KEY=sk-...           # For embeddings
-OPENROUTER_API_KEY=sk-or-...    # For tutor, flashcards, practice, and summaries
+OPENROUTER_API_KEY=sk-or-...    # For tutor, practice, and summaries
 CLERK_SECRET_KEY=sk_...         # For auth
 
 # Optional
@@ -124,21 +124,19 @@ AWS_ACCESS_KEY_ID=...           # For file uploads
 AWS_SECRET_ACCESS_KEY=...
 AWS_S3_BUCKET=...
 CHAT_MODEL=gpt-5.6-luna         # Tutor and photos; unchanged production value
-FLASHCARD_MODEL=gpt-6-luna      # Optional alias; default shown
 PRACTICE_MODEL=gpt-6.1-terra     # Optional alias; default shown
 ```
 
-`CHAT_MODEL`, `FLASHCARD_MODEL`, and `PRACTICE_MODEL` must name an alias in
+`CHAT_MODEL` and `PRACTICE_MODEL` must name an alias in
 `MODEL_CONFIG`: `gpt-5.6-luna`, `gpt-6-luna`, or `gpt-6.1-terra`. Unknown aliases,
 empty values, and missing provider keys fail startup with `ModelConfigurationError`.
 No production environment change is needed: `CHAT_MODEL=gpt-5.6-luna` stays valid.
 
-Flashcards use reasoning `none`, a 6,000-token output cap, and no temperature;
-practice uses reasoning `none`, a 2,000-token cap, JSON object output, and no
-temperature. Both have a 45-second provider timeout with no automatic SDK retries.
+Practice uses reasoning `none`, a 2,000-token cap, JSON object output, and no
+temperature. It has a 45-second provider timeout with no automatic SDK retries.
 Failures return a friendly retry message and use the shared provider alerts.
 
-**Rollback:** set either feature alias to `gpt-5.6-luna` and restart. This retains
+**Rollback:** set `PRACTICE_MODEL` to `gpt-5.6-luna` and restart. This retains
 the new parsing, caps, and error handling. Leave `CHAT_MODEL=gpt-5.6-luna` for the
 established tutor/photo route. The old DeepSeek rollback is removed. A text-only
 chat model routes images explicitly to `gpt-5.6-luna`, or fails clearly if that

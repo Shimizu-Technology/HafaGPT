@@ -101,7 +101,8 @@ const DEVELOPING_LESSON: ContentTrust = {
   independentlyReviewed: false,
 };
 
-export const CUSTOM_FLASHCARD_CONTENT_TRUST: ContentTrust = {
+/** For decks people saved while the app could still write new cards. */
+export const SAVED_DECK_CONTENT_TRUST: ContentTrust = {
   ...DEVELOPING_LESSON,
   summary: 'This deck can include cards written by AI. No fluent speaker has checked them, so some may be wrong.',
   sources: [HAFAGPT_CANONICAL, LOCAL_DICTIONARIES],
@@ -136,7 +137,7 @@ export function getLessonTrust(category: string): ContentTrust {
   return LESSON_TRUST_BY_CATEGORY[category] ?? DEVELOPING_LESSON;
 }
 
-export type FlashcardContentSource = 'curated' | 'dictionary' | 'custom';
+export type FlashcardContentSource = 'curated' | 'dictionary';
 
 /** Resolve flashcard trust from the cards actually loaded rather than the URL mode. */
 export function getFlashcardTrust(
@@ -145,11 +146,10 @@ export function getFlashcardTrust(
   dictionaryTrust?: ContentTrust,
 ): ContentTrust {
   if (source === 'dictionary') return dictionaryTrust ?? DICTIONARY_CONTENT_TRUST;
-  if (source === 'custom') return CUSTOM_FLASHCARD_CONTENT_TRUST;
   return getLessonTrust(category);
 }
 
-/** Resolve trust for one card so mixed decks retain per-card provenance. */
+/** Resolve trust for one card. A dictionary card may carry its own. */
 export function getFlashcardTrustForCard(
   card: { contentSource: FlashcardContentSource; trust?: ContentTrust },
   category: string,
