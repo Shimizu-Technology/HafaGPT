@@ -10,6 +10,7 @@ from typing import Any, Callable
 
 from psycopg import sql
 
+from .accounts import lock_member
 from .database_connections import get_db_connection_with_retry
 from .member_files import addresses, removable
 from .speech_usage import forget_member
@@ -85,6 +86,8 @@ def delete_account_data(user_id: str, connect: Callable[[], Any] = _connect) -> 
                     # Someone else's message stays theirs; it would go with the conversation.
                     cursor.execute('''UPDATE conversation_logs SET conversation_id = NULL WHERE user_id <> %s
                         AND conversation_id IN (SELECT id FROM conversations WHERE user_id = %s)''', (user_id, user_id))
+                if there('members'):
+                    lock_member(cursor, user_id)
                 for table, column, parent in INSIDE:
                     if there(table) and there(parent):
                         run(table, 'DELETE FROM {table} WHERE {column} IN (SELECT id FROM {parent} WHERE user_id = %s)',

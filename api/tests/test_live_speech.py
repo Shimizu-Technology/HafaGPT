@@ -89,14 +89,18 @@ def _server_verify_user(signing_key: dict) -> Callable:
     from api.auth_policy import validate_clerk_session_claims
     from typing import Optional
     from fastapi import Header
-    names = {'_extract_bearer_token', '_key_to_dict', '_decode_clerk_token', 'verify_user'}
+    from starlette.concurrency import run_in_threadpool
+    from api import accounts
+    names = {'_extract_bearer_token', '_key_to_dict', '_decode_clerk_token', 'signed_in_user', '_checked_member', 'verify_user'}
     nodes = [node for node in MAIN.body if getattr(node, 'name', None) in names]
     assert {node.name for node in nodes} == names
     namespace = {'HTTPException': HTTPException, 'Header': Header, 'Optional': Optional,
         'logger': logging.getLogger('live-speech-test'), 'CLERK_ISSUER': None,
         'CLERK_AUTHORIZED_PARTIES': ('https://hafagpt.com',),
         'validate_clerk_session_claims': validate_clerk_session_claims,
-        '_get_clerk_jwks': lambda force_refresh=False: [signing_key]}
+        '_get_clerk_jwks': lambda force_refresh=False: [signing_key], 'run_in_threadpool': run_in_threadpool,
+        'accounts': SimpleNamespace(Member=accounts.Member, allowed=lambda user_id: accounts.Member(),
+            remember=lambda user_id, member: None)}
     exec(compile(ast.Module(body=nodes, type_ignores=[]), 'main.py', 'exec'), namespace)
     return namespace['verify_user']
 

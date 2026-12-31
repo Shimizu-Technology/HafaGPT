@@ -18,7 +18,7 @@ from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 from starlette.concurrency import run_in_threadpool
 
-from api import chat_requests, conversations, provider_errors
+from api import accounts, chat_requests, conversations, provider_errors
 from api.atomic_regeneration import atomic_regeneration_events
 from api.counted_sends import AnswerStream
 from api.sse import queue_sse_events
@@ -193,7 +193,7 @@ def endpoint_namespace(snap: Any = None) -> dict[str, Any]:
         'Optional': Optional, 'List': List, 'Any': Any, 'Iterator': Iterator, 'AsyncIterator': AsyncIterator, 'StreamingResponse': StreamingResponse,
         'HTTPException': HTTPException, 'verify_user': verify, 'run_in_threadpool': run_in_threadpool,
         'threading': threading, 'queue': queue, 'queue_sse_events': queue_sse_events,
-        'atomic_regeneration_events': atomic_regeneration_events, 'MAX_UPLOAD_FILES': 10,
+        'accounts': accounts, 'atomic_regeneration_events': atomic_regeneration_events, 'MAX_UPLOAD_FILES': 10,
         'MAX_UPLOAD_TOTAL_BYTES': 50 * 1024 * 1024, 'MAX_UPLOAD_TOTAL_SIZE_MB': 50,
         'conversations': SimpleNamespace(get_regeneration_snapshot=Mock(return_value=snap), regeneration_prefix_rows=conversations.regeneration_prefix_rows, replace_regenerated_exchange=Mock(return_value=99), RegenerationCancelled=conversations.RegenerationCancelled,
             replaced_uploads=conversations.replaced_uploads, remove_unused_uploads=Mock(),

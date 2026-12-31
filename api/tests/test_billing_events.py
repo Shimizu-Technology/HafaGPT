@@ -18,12 +18,12 @@ from clerk_backend_api.users import Users
 from fastapi import Header, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
-from api import paid_plans
+from api import accounts, paid_plans
 from api.models import AdminUserUpdateRequest
 
 MAIN = Path(__file__).resolve().parents[1] / 'api' / 'main.py'
 DAY = 24 * 60 * 60 * 1000
-ROUTES = ('clerk_webhook', 'update_admin_user', 'reset_user_onboarding', 'update_user_preferences')
+ROUTES = ('clerk_webhook', 'require_edits_on', 'update_admin_user', 'update_clerk_record', 'reset_user_onboarding', 'update_user_preferences')
 BILLED = {'is_premium': True, 'plan_name': 'Premium', 'subscription_status': 'active'}
 OTHERS = {'role': 'teacher', 'is_whitelisted': False, 'is_banned': False, 'updated_by': 'admin_1'}
 
@@ -49,6 +49,9 @@ def merge(record, changes):
 def site(monkeypatch):
     """The real routes against one member; the calls must fit the installed Clerk package."""
     monkeypatch.setattr(paid_plans, '_answers', {})
+    monkeypatch.setattr(accounts, 'any_rows', lambda: False)
+    for name in ('ACCOUNTS_SOURCE', 'ADMIN_EDITS'):
+        monkeypatch.delenv(name, raising=False)
     # Specs keep a call that the package would refuse from passing here.
     users = create_autospec(Users, instance=True)
     site = SimpleNamespace(record={}, choices={}, items=[FREE], users=users)
@@ -65,9 +68,9 @@ def site(monkeypatch):
     route = lambda *_, **__: lambda function: function
     names = dict(app=SimpleNamespace(post=route, patch=route), Optional=Optional, Header=Header, Request=Request,
         HTTPException=HTTPException, json=json, datetime=datetime, run_in_threadpool=run_in_threadpool,
-        paid_plans=paid_plans, clerk=SimpleNamespace(users=users), logger=logging.getLogger(__name__),
+        accounts=accounts, paid_plans=paid_plans, clerk=SimpleNamespace(users=users), logger=logging.getLogger(__name__),
         CLERK_WEBHOOK_SECRET='', is_production_environment=lambda: False, verify_admin=AsyncMock(return_value='admin_2'),
-        get_admin_user=AsyncMock(), AdminUserUpdateRequest=AdminUserUpdateRequest, AdminUserUpdateResponse=Mock)
+        admin_user_info=AsyncMock(), AdminUserUpdateRequest=AdminUserUpdateRequest, AdminUserUpdateResponse=Mock)
     for node in ast.parse(MAIN.read_text()).body:
         if getattr(node, 'name', None) in ROUTES:
             exec(compile(ast.Module(body=[node], type_ignores=[]), str(MAIN), 'exec'), names)
@@ -296,3 +299,10 @@ def test_the_package_sends_a_merge_and_keeps_the_nulls_that_remove_a_key():
     with pytest.raises(Exception):
         clerk.users.update_metadata(user_id='member', public_metadata={'role': None}, **paid_plans.REQUEST)
     assert sent == [('PATCH', '/v1/users/member/metadata', {'public_metadata': {'role': None}})]
+
+
+def test_with_our_own_table_an_event_changes_nothing(site, monkeypatch):
+    monkeypatch.setenv('ACCOUNTS_SOURCE', 'ours')
+    site.items = [item()]
+    assert site.event() == {'received': True, 'processed': False, 'reason': 'not_needed'}
+    assert site.users.mock_calls == []

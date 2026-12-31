@@ -1,17 +1,24 @@
 """Who has paid use: the one rule for the daily count, the page and billing events.
 
+With ACCOUNTS_SOURCE=ours, what an admin gave comes from our members table and a paid
+plan straight from the subscription in Clerk. Nothing is copied. The rest of this note
+is about ACCOUNTS_SOURCE=clerk.
+
 Clerk holds two records. The member's `is_premium` flag is what the website shows; an
 admin or a billing event sets it. The subscription lists the plans themselves, and
 every member has one, since the free plan counts as a plan.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 import logging
 import time
 from datetime import datetime, timezone
 from typing import Any
 
 from clerk_backend_api.models import ClerkBaseError
+
+from . import accounts
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +30,17 @@ REQUEST = {'timeout_ms': 4000, 'retries': None}
 _MAX_REMEMBERED = 5000
 ADMIN, BILLING = 'admin', 'billing'
 
+
+@dataclass(frozen=True)
+class Standing:
+    """Whether someone has Premium, and why. `premium` is None when Clerk can't tell."""
+    premium: bool | None
+    why: str | None = None
+    plan_name: str | None = None
+
+
 _answers: dict[str, tuple[bool, float]] = {}
+_plans: dict[str, tuple[Standing, float]] = {}
 
 
 def _unreachable(error: Exception) -> bool:
@@ -98,6 +115,7 @@ def without_grant(user_id: str, clerk: Any) -> dict:
 def forget(user_id: str) -> None:
     """Ask again next time. Other server processes keep their answer until it runs out."""
     _answers.pop(user_id, None)
+    _plans.pop(user_id, None)
 
 
 def update_flag(user_id: str, clerk: Any) -> str:
@@ -131,8 +149,57 @@ def update_flag(user_id: str, clerk: Any) -> str:
     return 'premium' if paid else 'free'
 
 
+def running_plan(user_id: str, clerk: Any) -> Standing:
+    """The paid plan that runs in Clerk now. Never a guess."""
+    if clerk is None:  # Local and test servers without Clerk have no paid plans.
+        return Standing(False)
+    now = time.monotonic()
+    answer, until = _plans.get(user_id, (None, 0.0))
+    if answer and now < until:
+        return answer
+    try:
+        paid, clear = _paid_item(user_id, clerk)
+        if paid is None and not clear:
+            logger.warning('PLAN_CHECK plan_unnamed')
+        answer = Standing(True, 'plan', paid.plan.name) if paid else Standing(False if clear else None)
+    except Exception as error:
+        paid, answer = None, Standing(None)
+        if isinstance(error, ClerkBaseError) and error.status_code == 404:
+            answer = Standing(False)  # Clerk says there is no subscription
+        else:
+            logger.warning('PLAN_CHECK unread=%s', type(error).__name__)
+    seconds = {True: PAID_SECONDS, False: FREE_SECONDS, None: UNREAD_SECONDS}[answer.premium]
+    if paid is not None and paid.period_end:  # Never past the end of what was paid for
+        left = paid.period_end / 1000 - time.time()
+        seconds = min(seconds, left) if left > 0 else FREE_SECONDS
+    if len(_plans) >= _MAX_REMEMBERED:
+        _plans.clear()
+    _plans[user_id] = (answer, now + seconds)
+    return answer
+
+
+def standing(user_id: str, clerk: Any, member: accounts.Member) -> Standing:
+    """What the page shows: an admin's grant from our table first, which needs no call to Clerk."""
+    if member.friends_family:
+        return Standing(True, 'friends_family')
+    if member.given_premium:
+        return Standing(True, 'given')
+    return running_plan(user_id, clerk)
+
+
+def recorded_standing(record: dict) -> Standing:
+    """The same with ACCOUNTS_SOURCE=clerk: what the flag in Clerk says, as the page reads it today."""
+    if not record.get('is_premium'):
+        return Standing(False)
+    if record.get('is_whitelisted') or record.get('whitelisted'):
+        return Standing(True, 'friends_family')
+    return Standing(True, 'given' if source(record) == ADMIN else 'plan', record.get('plan_name'))
+
+
 def has_paid_plan(user_id: str, clerk: Any) -> bool:
     """Also true when Clerk can't be read: a paying member must not be turned away."""
+    if accounts.ours():
+        return standing(user_id, clerk, accounts.checked(user_id)).premium is not False
     if clerk is None:  # Local and test servers without Clerk have no paid plans.
         return False
     now = time.monotonic()
