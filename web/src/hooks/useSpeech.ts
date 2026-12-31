@@ -9,6 +9,20 @@ const AUDIO_LOAD_TIMEOUT_MS = 8000;
 const TTS_REQUEST_TIMEOUT_MS = 15000;
 const playbackStillCurrent = () => true;
 
+/** A tenth of a second of silence, to start a player with. Safari doesn't play a much shorter one. */
+const silence = () => {
+  const bytes = new Uint8Array(844); // An 8 kHz mono WAV with 800 quiet samples
+  bytes.set([82, 73, 70, 70, 68, 3, 0, 0, 87, 65, 86, 69, 102, 109, 116, 32, 16, 0, 0, 0, 1, 0, 1, 0, 64, 31, 0, 0, 64, 31, 0, 0, 1, 0, 8, 0, 100, 97, 116, 97, 32, 3, 0, 0]);
+  bytes.fill(128, 44);
+  return URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
+};
+
+/** The opened player is used again and again, so nothing that waited for its last sound may still hear from it. */
+const forgetLastSound = (player: HTMLAudioElement) => {
+  player.onloadeddata = player.oncanplaythrough = player.onended = player.onerror = null;
+  player.onstalled = player.onabort = player.onemptied = null;
+};
+
 /** For a visitor, the device voice reads English with an English voice, and Chamorro with the nearest it has. */
 const looksEnglish = (text: string) => /\b(?:what|does|the|is|means?|how|you|say|type|goodbye|hello|thanks?|good|are|your|where|from|word|yes|please|used|to)\b/i.test(text);
 
@@ -111,10 +125,32 @@ export function useSpeech() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const transientAudioUrlRef = useRef<string | null>(null);
   const playbackOwnerRef = useRef(Symbol('speech-playback'));
+  const openedRef = useRef<HTMLAudioElement | null>(null);
+
+  /**
+   * Call this in a tap when a word will play a little later, without another tap. An iPhone lets a player
+   * go on by itself only if that same player was started by a tap, so all later sounds use this one.
+   */
+  const openPlayer = useCallback(() => {
+    if (openedRef.current) return;
+    const url = silence();
+    const player = new Audio(url);
+    openedRef.current = player;
+    void player.play().catch(() => undefined).finally(() => URL.revokeObjectURL(url));
+  }, []);
+
+  const playerFor = useCallback((url: string) => {
+    const player = openedRef.current;
+    if (!player) return new Audio(url);
+    forgetLastSound(player);
+    player.src = url;
+    return player;
+  }, []);
 
   const stopCurrentAudio = useCallback(() => {
     if (!audioRef.current) return;
 
+    forgetLastSound(audioRef.current);
     audioRef.current.pause();
     audioRef.current.removeAttribute('src');
     audioRef.current.load();
@@ -157,8 +193,10 @@ export function useSpeech() {
     return new Promise<void>((resolve, reject) => {
       let settled = false;
 
+      const onReady = () => finish();
       const cleanup = () => {
         window.clearTimeout(timeoutId);
+        if (audio.onloadeddata !== onReady) return; // The opened player is loading a later sound by now
         audio.oncanplaythrough = null;
         audio.onloadeddata = null;
         audio.onerror = null;
@@ -184,12 +222,17 @@ export function useSpeech() {
         finish(new Error(`${label} timed out while loading`));
       }, AUDIO_LOAD_TIMEOUT_MS);
 
-      audio.oncanplaythrough = () => finish();
-      audio.onloadeddata = () => finish();
-      audio.onerror = () => finish(new Error(`${label} failed to load`));
+      audio.oncanplaythrough = onReady;
+      audio.onloadeddata = onReady;
+      audio.onerror = () => {
+        // The opened player can also report its last sound late, when that one was cut off. Then it has no error of its own.
+        if (audio === openedRef.current && !audio.error) return;
+        finish(new Error(`${label} failed to load`));
+      };
       // `stalled` can be transient on mobile/slow networks, so let the timeout handle real hangs.
       audio.onstalled = () => console.debug(`${label} stalled while loading`);
-      audio.onabort = () => finish(new Error(`${label} was aborted before playback`));
+      // The opened player reports the end of its last sound here, and that isn't this one.
+      if (audio !== openedRef.current) audio.onabort = () => finish(new Error(`${label} was aborted before playback`));
       audio.onemptied = () => console.debug(`${label} emptied while loading`);
 
       audio.load();
@@ -255,7 +298,7 @@ export function useSpeech() {
       const cachedUrl = audioCache.get(text);
       if (cachedUrl) {
         console.log(`⚡ Playing from cache: "${text}"`);
-        const audio = new Audio(cachedUrl);
+        const audio = playerFor(cachedUrl);
         audioRef.current = audio;
         
         audio.onended = () => {
@@ -298,14 +341,13 @@ export function useSpeech() {
       
       console.log(`📦 Audio received: ${audioBlob.size} bytes`);
       
-      const audio = new Audio();
+      const audio = playerFor(audioUrl);
       audio.preload = 'auto';
       audioRef.current = audio;
-      audio.src = audioUrl;
       
       await waitForAudioReady(audio, 'Generated audio');
       if (!isCurrent()) {
-        audio.pause();
+        if (audio !== openedRef.current) audio.pause(); // The opened player may be on the next word by now
         return false;
       }
       console.log(`⏱️ Audio ready: ${audio.duration.toFixed(2)}s`);
@@ -354,7 +396,7 @@ export function useSpeech() {
 
       return false;
     }
-  }, [fetchWithTimeout, stopCurrentAudio, waitForAudioReady]);
+  }, [fetchWithTimeout, playerFor, stopCurrentAudio, waitForAudioReady]);
 
   /**
    * Speak using Browser TTS (free, works offline)
@@ -437,11 +479,13 @@ export function useSpeech() {
     
     if (!canUseLiveSpeech()) return Promise.resolve(false);
 
-    // Start new preload
-    setIsPreloading(true);
-    
     const preloadPromise = (async () => {
       try {
+        // A generated clip costs money, so first find out whether the word is recorded.
+        if (!staticAudioManifest) await loadStaticAudioManifest();
+        if (getStaticAudioUrl(text)) return true;
+        if (!staticAudioManifest) return false;
+        setIsPreloading(true);
         const token = await liveSpeechToken();
         if (!token) return false;
         console.log(`📦 Preloading TTS for: "${text}"...`);
@@ -499,7 +543,7 @@ export function useSpeech() {
       setIsSpeaking(true);
       setPlaybackSource('generated');
       
-      const audio = new Audio(cachedUrl);
+      const audio = playerFor(cachedUrl);
       audioRef.current = audio;
       
       audio.onended = () => {
@@ -510,6 +554,7 @@ export function useSpeech() {
       
       audio.onerror = () => {
         if (!isCurrent()) return;
+        if (audio === openedRef.current && !audio.error) return; // The last sound's late error, as in waitForAudioReady
         setIsSpeaking(false);
         stopCurrentAudio();
         // Remove invalid cache entry
@@ -526,7 +571,7 @@ export function useSpeech() {
       stopCurrentAudio();
       return false;
     }
-  }, [stopCurrentAudio]);
+  }, [playerFor, stopCurrentAudio]);
 
   /**
    * Play from pre-generated static audio (S3)
@@ -553,14 +598,14 @@ export function useSpeech() {
         stopCurrentAudio();
       }
       
-      const audio = new Audio(staticUrl);
+      const audio = playerFor(staticUrl);
       audio.crossOrigin = 'anonymous';
       audio.preload = 'auto';
       audioRef.current = audio;
       
       await waitForAudioReady(audio, 'Static audio');
       if (!isCurrent()) {
-        audio.pause();
+        if (audio !== openedRef.current) audio.pause(); // The opened player may be on the next word by now
         return false;
       }
       
@@ -581,9 +626,14 @@ export function useSpeech() {
       console.warn(`⚠️ Static audio failed for "${text}":`, error);
       setIsSpeaking(false);
       stopCurrentAudio();
+      // The browser wants a tap for this one. No other voice would be let through either, and asking for one costs money.
+      if (openedRef.current && error instanceof DOMException && error.name === 'NotAllowedError') {
+        setSpeechError('Tap to hear it.');
+        return true;
+      }
       return false;
     }
-  }, [stopCurrentAudio, waitForAudioReady]);
+  }, [playerFor, stopCurrentAudio, waitForAudioReady]);
 
   /**
    * Main speak function - checks static audio, cache, then generated speech
@@ -678,6 +728,7 @@ export function useSpeech() {
     speak,
     speakFresh,  // Force refresh - clears cache and fetches new
     preload,
+    openPlayer,
     stop,
     clearCache,  // Manual cache control
     extractChamorroText,

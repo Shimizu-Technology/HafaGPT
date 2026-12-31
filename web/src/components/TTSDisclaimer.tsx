@@ -124,7 +124,7 @@ export function TTSDisclaimer({ variant = 'tooltip', className = '' }: TTSDiscla
         onClick={() => setShowTooltip(!showTooltip)}
         onMouseEnter={() => setShowTooltip(true)}
         onMouseLeave={() => setShowTooltip(false)}
-        className="p-1 rounded-full hover:bg-amber-100 dark:hover:bg-amber-900/30 transition-colors group"
+        className="flex items-center justify-center p-1 rounded-full hover:bg-amber-100 dark:hover:bg-amber-900/30 transition-colors group"
         aria-label="Audio quality note"
         aria-expanded={showTooltip}
         aria-controls={showTooltip ? disclosureId : undefined}

@@ -13,7 +13,8 @@ interface LearnerPageShellProps {
 
 export function LearnerPageShell({ children, className = '' }: LearnerPageShellProps) {
   return (
-    <div className={`min-h-screen bg-surface pb-24 text-ink sm:pb-8 ${className}`}>
+    // As tall as what Safari shows between its bars. `min-h-screen` is taller there, so the end of a page that should fit was cut off.
+    <div className={`min-h-[100svh] bg-surface pb-24 text-ink sm:pb-8 ${className}`}>
       {children}
     </div>
   );

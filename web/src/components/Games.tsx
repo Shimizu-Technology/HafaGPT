@@ -1,109 +1,72 @@
+import { ChevronRight, Play } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import {
-  ArrowRight,
-  BookOpen,
-  Gamepad2,
-} from 'lucide-react';
-import { GameCard } from './games/GameCard';
-import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
-import { ContentTrustNote } from './ContentTrustNote';
 import { GAME_CONTENT_TRUST } from '../data/contentTrust';
-import { GAME_GROUP_IDS, gameGroups, games } from '../data/gameCatalog';
+import { GAME_GROUP_IDS, gameGroups, games, type GameDefinition } from '../data/gameCatalog';
 import { useRestorableViewParam } from '../hooks/useRestorableViewParam';
+import { ContentTrustNote } from './ContentTrustNote';
+import { GameSpot } from './games/GameSpot';
+import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
 
-/** Present vocabulary games with the trust level inherited from their content. */
-export function Games() {
-  const [selectedGroup, setSelectedGroup] = useRestorableViewParam(
-    'group',
-    GAME_GROUP_IDS,
-    'all',
+const focus = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
+
+/** A game to pick by its picture, without reading. */
+function PictureGame({ game, first }: { game: GameDefinition; first: boolean }) {
+  return (
+    <li className={first ? 'col-span-2 lg:col-span-3' : ''}>
+      <Link to={game.to} className={`pressable flex h-full min-w-0 rounded-3xl bg-coral-100 text-ink ${focus} ${first ? 'items-center gap-4 p-4 bigtext:flex-col bigtext:items-start sm:p-6' : 'flex-col items-center justify-between gap-2 p-3 text-center sm:p-4'}`}>
+        <GameSpot to={game.to} className={first ? '!h-24 !w-24 flex-none bigtext:!h-[80px] bigtext:!w-[80px] sm:!h-28 sm:!w-28' : '!h-20 !w-20 bigtext:!h-[80px] bigtext:!w-[80px] sm:!h-24 sm:!w-24'} />
+        <span className="min-w-0">
+          <span className={`block break-words font-bold leading-tight ${first ? 'text-2xl' : 'text-lg bigtext:text-[min(1.125rem,8vw)]'}`}>{game.title}</span>{' '}
+          {first && <span className="mt-1 block text-base leading-snug">{game.description}</span>}
+        </span>
+        {first && <span className="ml-auto flex h-14 w-14 flex-none items-center justify-center rounded-full bg-action text-on-action max-[359px]:hidden bigtext:hidden"><Play className="h-7 w-7 fill-current" aria-hidden="true" /></span>}
+      </Link>
+    </li>
   );
-  const visibleGames = selectedGroup === 'all' ? games : games.filter((game) => game.group === selectedGroup);
-  const selectedLabel = gameGroups.find((group) => group.id === selectedGroup)?.label || 'All games';
+}
+
+function GameRow({ game }: { game: GameDefinition }) {
+  return (
+    <li>
+      <Link to={game.to} className={`pressable flex min-h-20 items-center gap-4 rounded-2xl py-2 ${focus}`}>
+        <GameSpot to={game.to} className="!h-14 !w-14 flex-none bigtext:!h-[48px] bigtext:!w-[48px]" />
+        <span className="min-w-0 flex-1"><span className="block break-words text-lg font-bold leading-tight">{game.title}</span> <span className="mt-0.5 block text-base leading-snug text-muted">{game.description}</span></span>
+        <ChevronRight className="h-5 w-5 flex-none text-coral-700" aria-hidden="true" />
+      </Link>
+    </li>
+  );
+}
+
+/** Every game: first the ones to play by ear, picked by their picture, then the ones with reading. */
+export function Games() {
+  const [selected, setSelected] = useRestorableViewParam('group', GAME_GROUP_IDS, 'all');
+  const groups = gameGroups.filter(group => group.id !== 'all' && (selected === 'all' || group.id === selected));
 
   return (
     <LearnerPageShell>
-      <LearnerPageHeader
-        title="Games"
-        subtitle="Short activities for every kind of learner"
-        icon={Gamepad2}
-        backTo="/"
-        backLabel="Back to My day"
-        maxWidthClassName="max-w-5xl"
-      />
-
-      <main className="mx-auto max-w-5xl px-4 py-6 sm:py-8">
-        <ContentTrustNote trust={GAME_CONTENT_TRUST} className="mb-6" />
-        <section className="mb-8 overflow-hidden rounded-3xl border border-coral-200 bg-coral-50 p-5 dark:border-brown-700 dark:bg-brown-900 sm:p-7">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="max-w-xl">
-              <h2 className="text-2xl font-bold tracking-tight text-brown-950 dark:text-cream-100 sm:text-3xl">Listen, choose, and learn</h2>
-              <p className="mt-2 text-brown-600 dark:text-brown-100">
-                Sound Match works without reading, gives every word an audio cue, and takes only a few minutes.
-              </p>
-            </div>
-            <Link
-              to="/games/sound-match"
-              className="pressable flex min-h-12 flex-none items-center justify-center gap-2 rounded-xl bg-action px-5 py-3 font-semibold text-white hover:bg-action-hover"
-            >
-              Play Sound Match <ArrowRight className="h-5 w-5" aria-hidden="true" />
-            </Link>
+      <LearnerPageHeader title="Games" subtitle="Play with Chamorro words" spot="games" backTo="/" backLabel="Back to My day" maxWidthClassName={WIDE} />
+      <main className={`mx-auto px-4 py-5 sm:py-8 ${WIDE}`}>
+        <div className="-mx-4 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+          <div role="group" aria-label="Kinds of games" className="flex min-w-max gap-2">
+            {gameGroups.map(group => (
+              <button key={group.id} type="button" aria-pressed={selected === group.id} onClick={() => setSelected(group.id)}
+                className={`min-h-11 whitespace-nowrap rounded-full border px-4 text-base font-semibold ${selected === group.id ? 'border-transparent bg-ink text-surface' : 'border-brown-300 text-ink dark:border-brown-500'}`}>{group.label}</button>
+            ))}
           </div>
-        </section>
-
-        <section aria-labelledby="game-library-title">
-          <div className="mb-5">
-            <h2 id="game-library-title" className="mt-1 text-2xl font-bold tracking-tight text-brown-950 dark:text-cream-100">Find a game</h2>
-          </div>
-
-          <div className="-mx-4 mb-6 overflow-x-auto px-4 pb-1" aria-label="Filter games by learning style">
-            <div className="flex min-w-max gap-2">
-              {gameGroups.map((group) => (
-                <button
-                  key={group.id}
-                  type="button"
-                  onClick={() => setSelectedGroup(group.id)}
-                  aria-pressed={selectedGroup === group.id}
-                  className={`min-h-11 rounded-full border px-4 text-sm font-semibold transition-colors ${
-                    selectedGroup === group.id
-                      ? 'bg-action text-white'
-                      : 'border-cream-300 bg-white text-brown-700 hover:border-coral-300 hover:bg-cream-50 dark:border-brown-700 dark:bg-brown-900 dark:text-cream-200 dark:hover:bg-brown-700'
-                  }`}
-                >
-                  {group.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="mb-3 flex items-end justify-between gap-4">
-            <div>
-              <h3 className="text-lg font-bold text-brown-950 dark:text-cream-100">{selectedLabel}</h3>
-              <p className="text-sm text-brown-500 dark:text-brown-300">{visibleGames.length} {visibleGames.length === 1 ? 'game' : 'games'}</p>
-            </div>
-            {selectedGroup === 'all' && (
-              <p className="hidden items-center gap-2 text-sm text-brown-500 dark:text-brown-300 sm:flex">
-                <BookOpen className="h-4 w-4" aria-hidden="true" /> Pick by skill, not age
-              </p>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {visibleGames.map((game) => {
-              const Icon = game.icon;
-              return (
-                <GameCard
-                  key={game.to}
-                  to={game.to}
-                  title={game.title}
-                  description={game.description}
-                  icon={<Icon className="h-7 w-7" aria-hidden="true" />}
-                  difficulty={game.difficulty}
-                />
-              );
-            })}
-          </div>
-        </section>
+        </div>
+        {groups.map(group => {
+          const list = games.filter(game => game.group === group.id);
+          const byPicture = group.id === 'listen';
+          return (
+            <section key={group.id} aria-labelledby={`games-${group.id}`} className="mt-6">
+              <h2 id={`games-${group.id}`} className="text-xl font-bold tracking-tight sm:text-2xl">{group.label}{byPicture && <span className="block text-base font-normal tracking-normal text-muted">No reading needed</span>}</h2>
+              <ul className={byPicture ? 'mt-3 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-7' : 'mt-1 grid gap-x-10 sm:grid-cols-2 lg:grid-cols-3'}>
+                {list.map((game, at) => (byPicture ? <PictureGame key={game.to} game={game} first={at === 0} /> : <GameRow key={game.to} game={game} />))}
+              </ul>
+            </section>
+          );
+        })}
+        <ContentTrustNote trust={GAME_CONTENT_TRUST} className="mt-8" />
       </main>
     </LearnerPageShell>
   );

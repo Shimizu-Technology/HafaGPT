@@ -6,3 +6,21 @@
 @media (prefers-reduced-motion: reduce) {
   .game-memory-flip { transition: none !important; }
 }
+
+/* A listening game: the word, four pictures and the way on, all on one screen. On a computer or a phone
+   turned sideways the pictures stand beside the word. */
+.listen-round {
+  display: grid; flex: 1; gap: .75rem; padding-top: .75rem; padding-bottom: max(.75rem, env(safe-area-inset-bottom));
+  grid-template: 'word' auto 'pictures' minmax(15rem, 1fr) 'next' auto / minmax(0, 1fr);
+}
+.listen-word { grid-area: word; }
+.listen-pictures { grid-area: pictures; display: grid; gap: .75rem; grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); min-height: 13rem; max-height: 40rem; }
+.listen-next { grid-area: next; position: sticky; bottom: 0; background: rgb(var(--surface)); }
+@media (min-width: 1024px), (min-width: 500px) and (max-height: 500px) {
+  .listen-round { grid-template: 'word pictures' minmax(min-content, 1fr) 'next pictures' auto / minmax(0, 1fr) minmax(0, 1.2fr); column-gap: 1rem; }
+  .listen-next { position: static; }
+}
+@media (min-width: 1024px) {
+  .listen-round { flex: none; min-height: min(600px, calc(100svh - 190px)); margin-top: 2rem; column-gap: 3rem; }
+  .listen-word { flex-direction: column; justify-content: center; text-align: center; }
+}

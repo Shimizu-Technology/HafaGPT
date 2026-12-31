@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { Games } from './Games';
@@ -25,8 +25,9 @@ describe('Games', () => {
   it('recommends an audio-first starting point and keeps every game available', () => {
     renderGames();
 
-    expect(screen.getByRole('link', { name: /Play Sound Match/ })).toHaveAttribute('href', '/games/sound-match');
-    expect(screen.getByText('12 games')).toBeInTheDocument();
+    const links = within(screen.getByRole('main')).getAllByRole('link');
+    expect(links).toHaveLength(12);
+    expect(links[0]).toHaveAttribute('href', '/games/sound-match');
     expect(screen.getByRole('link', { name: /Cultural Trivia/ })).toBeInTheDocument();
   });
 
@@ -34,12 +35,12 @@ describe('Games', () => {
     renderGames('/games#library');
 
     fireEvent.click(screen.getByRole('button', { name: 'Listen & tap' }));
-    expect(screen.getByText('5 games')).toBeInTheDocument();
+    expect(within(screen.getByRole('main')).getAllByRole('link')).toHaveLength(5);
     expect(screen.getByRole('link', { name: /^Sound Match Hear/ })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Word Scramble/ })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Challenges' }));
-    expect(screen.getByText('2 games')).toBeInTheDocument();
+    expect(within(screen.getByRole('main')).getAllByRole('link')).toHaveLength(2);
     expect(screen.getByRole('link', { name: /Chamorro Wordle/ })).toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent('/games?group=challenge#library');
   });

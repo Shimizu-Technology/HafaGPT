@@ -5,7 +5,7 @@ import css from './index.css?raw';
 import { StoryViewer } from './components/StoryViewer';
 import dictionaryEntryRowSource from './components/DictionaryEntryRow.tsx?raw';
 import questionPanelSource from './components/study/QuestionPanel.tsx?raw';
-import soundMatchSource from './components/SoundMatch.tsx?raw';
+import listenGameSource from './components/games/ListenGame.tsx?raw';
 import memoryCardSource from './components/games/MemoryCard.tsx?raw';
 
 vi.mock('@clerk/clerk-react', () => ({
@@ -33,8 +33,8 @@ describe('touch baseline in index.css', () => {
   it.each([
     ['DictionaryEntryRow', dictionaryEntryRowSource, 'selectable ${rowInteractive}'],
     ['quiz answer', questionPanelSource, 'selectable flex min-h-14 min-w-0 flex-1 items-center'],
-    ['SoundMatch audio word', soundMatchSource, 'selectable w-full py-5 rounded-2xl'],
-    ['SoundMatch answer', soundMatchSource, 'selectable p-6 sm:p-8 rounded-2xl'],
+    ['listening game word', listenGameSource, 'listen-word selectable'],
+    ['listening game picture', listenGameSource, 'listen-picture selectable'],
     ['MemoryCard', memoryCardSource, 'selectable relative w-full aspect-square'],
   ])('keeps learning text in the %s button selectable', (_name, source, classes) => {
     expect(source).toContain(classes);

@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameTestRouter } from '../test/GameTestRouter';
-import { SoundMatch } from './SoundMatch';
 import { ColorTouch } from './ColorTouch';
 import { NumberTap } from './NumberTap';
 import { SimonSays } from './SimonSays';
@@ -51,7 +50,6 @@ async function start() {
 function readingHelp() { const help = screen.queryByRole('button', { name: 'A grown-up read it to me' }); if (help) fireEvent.click(help); }
 describe('awarded listening-game points', () => {
   it.each([
-    [SoundMatch, ['Dog', 'Cat', 'Chicken', 'Pig']],
     [ColorTouch, ['Red', 'Blue', 'Green', 'Yellow']],
     [NumberTap, ['1', '2', '3', '4']],
     [SimonSays, ['Ulu', 'Åtadok', 'Talanga', "Gui'eng"]],

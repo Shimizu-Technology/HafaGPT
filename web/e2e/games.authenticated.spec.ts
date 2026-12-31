@@ -20,11 +20,10 @@ test('Sound Match retains a committed result after a lost acknowledgement and re
     } else await route.fulfill({ response });
   });
   await page.goto('/games/sound-match');
-  await page.getByRole('button', { name: 'Start Game', exact: true }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   for (let round = 1; round <= 10; round++) {
-    await page.getByRole('button', { name: 'A grown-up read it to me' }).click();
-    await page.locator('main button[aria-label]').first().click();
-    await page.getByRole('button', { name: round === 10 ? 'See results' : 'Next round', exact: true }).click();
+    await page.locator('.listen-picture[aria-disabled="false"]').first().click();
+    await page.getByRole('button', { name: round === 10 ? 'Finish' : 'Next', exact: true }).click();
   }
   await expect(page.getByRole('alert')).toContainText('hasn’t saved');
   await expect(page.getByRole('button', { name: 'Play again' })).toBeDisabled();
