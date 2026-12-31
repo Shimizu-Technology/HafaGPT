@@ -245,7 +245,7 @@
     }
     .story-page > .lesson-dock { grid-area: dock; }
   }
-  .story-page--plain { grid-template: 'text dock' auto 'notices dock' 1fr / minmax(0, 1.6fr) minmax(0, 1fr) !important; }
+  .story-page--plain { grid-template: 'text dock' auto 'culture dock' auto 'notices dock' 1fr / minmax(0, 1.6fr) minmax(0, 1fr) !important; }
   .story-view { transform: var(--view); }
   @media (max-width: 639px) and (max-height: 700px) { .story-view { transform: var(--strip); } }
   /* A word in a story you can tap. It reaches halfway into the space on each side and from line to line,
