@@ -38,6 +38,7 @@ OWNED = (
 ACTED = (
     ('site_settings', 'updated_by'), ('audio_pilot_items', 'created_by'), ('audio_candidates', 'created_by'),
     ('audio_candidates', 'reviewed_by'), ('audio_publications', 'published_by'),
+    ('member_changes', 'changed_by'), ('member_changes', 'member_id'),
 )
 DELETED_ACCOUNT = 'deleted-account'
 # A message is the member's when it names them, or names nobody inside their conversation.
@@ -117,6 +118,8 @@ def delete_account_data(user_id: str, connect: Callable[[], Any] = _connect) -> 
                             user_id, table=table, column=column, parent=parent)
                 for table in filter(there, OWNED):
                     run(table, 'DELETE FROM {table} WHERE user_id = %s', user_id, table=table)
+                if there('members'):
+                    run('members', 'DELETE FROM {table} WHERE member_id = %s', user_id, table='members')
                 for table, column in ACTED:
                     if there(table):
                         run('admin_records', 'UPDATE {table} SET {column} = %s WHERE {column} = %s',
