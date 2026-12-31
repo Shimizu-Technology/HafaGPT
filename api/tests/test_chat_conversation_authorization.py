@@ -37,7 +37,6 @@ def _load_endpoint(name: str):
         "app": DummyApp(),
         "Request": object,
         "BackgroundTasks": object,
-        "ChatResponse": object,
         "Optional": Optional,
         "List": List,
         "Header": lambda value=None: value,
@@ -48,7 +47,6 @@ def _load_endpoint(name: str):
         "verify_user": verify_user,
         "conversations": SimpleNamespace(conversation_belongs_to_user=belongs_to_user),
         "read_upload_with_limit": unexpected_access,
-        "get_chatbot_response": unexpected_access,
         "get_chatbot_response_stream": unexpected_access,
         "MAX_UPLOAD_FILES": 10,
     }
@@ -57,9 +55,8 @@ def _load_endpoint(name: str):
     return namespace[name], ownership_checks
 
 
-@pytest.mark.parametrize("endpoint_name", ["chat", "chat_stream"])
-def test_unowned_conversation_is_rejected_before_history_or_private_files(endpoint_name):
-    endpoint, ownership_checks = _load_endpoint(endpoint_name)
+def test_unowned_conversation_is_rejected_before_history_or_private_files():
+    endpoint, ownership_checks = _load_endpoint("chat_stream")
     request = SimpleNamespace(headers={"content-type": "multipart/form-data"})
     kwargs = {
         "request": request,
@@ -69,9 +66,9 @@ def test_unowned_conversation_is_rejected_before_history_or_private_files(endpoi
         "conversation_id": "user-a-conversation",
         "pending_id": "pending-123",
         "file": SimpleNamespace(filename="private-photo.png"),
+        "background_tasks": object(),
+        "files": [],
     }
-    if endpoint_name == "chat_stream":
-        kwargs.update(background_tasks=object(), files=[])
 
     with pytest.raises(HTTPException) as exc_info:
         asyncio.run(endpoint(**kwargs))

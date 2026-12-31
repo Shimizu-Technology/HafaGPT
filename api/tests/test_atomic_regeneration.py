@@ -20,6 +20,7 @@ from starlette.concurrency import run_in_threadpool
 
 from api import chat_requests, conversations, provider_errors
 from api.atomic_regeneration import atomic_regeneration_events
+from api.counted_sends import AnswerStream
 from api.sse import queue_sse_events
 
 ROOT = Path(__file__).resolve().parents[1] / 'api'
@@ -200,7 +201,7 @@ def endpoint_namespace(snap: Any = None) -> dict[str, Any]:
         'upload_file_to_s3': Mock(return_value='s3://approved/new.txt'),
         'get_chatbot_response_stream': Mock(side_effect=lambda **kwargs: iter(COMPLETE)),
         'is_message_cancelled': lambda pending: False, 'cancel_pending_message': Mock(), 'cleanup_cancelled_message': Mock(),
-        'CountedSend': Mock(return_value=Mock(**{'begin.return_value': None})), 'reserve_member_use': Mock(),
+        'AnswerStream': AnswerStream, 'give_back_unused': Mock(), 'CountedSend': Mock(return_value=Mock(**{'begin.return_value': None})), 'reserve_member_use': Mock(),
         'chat_requests': chat_requests, 'logger': logging.getLogger(__name__),
     }
 

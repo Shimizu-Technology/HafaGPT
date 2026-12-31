@@ -6,12 +6,40 @@ direct request), the server makes one here, before anything is asked of a model.
 from __future__ import annotations
 
 import logging
+import threading
 from typing import Callable
 
+from fastapi.responses import StreamingResponse
+from starlette.concurrency import run_in_threadpool
+
 from . import tutor_reservations
+from .time_utils import get_guam_date
 
 logger = logging.getLogger(__name__)
 LIMIT_REACHED = 'daily_limit_reached'
+
+
+def give_back_unused(user_id: str) -> None:
+    """A page counts an edit before it sends it. Refused before a model is asked, it costs nothing."""
+    try:
+        tutor_reservations.release_prepaid(user_id, today=get_guam_date())
+    except Exception as error:
+        logger.warning('TUTOR_SEND give_back_failed=%s', type(error).__name__)
+
+
+class AnswerStream(StreamingResponse):
+    """A reply whose reader can leave before anything is generated, which also costs nothing."""
+
+    def __init__(self, user_id: str, generating: threading.Event, *args, **options):
+        super().__init__(*args, **options)
+        self._user_id, self._generating = user_id, generating
+
+    async def __call__(self, scope, receive, send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            if not self._generating.is_set():
+                await run_in_threadpool(give_back_unused, self._user_id)
 
 
 class CountedSend:
@@ -19,7 +47,8 @@ class CountedSend:
                  pending_id: str | None, *, logical_id: str | None = None, token: str | None = None):
         self._reserve, self._user_id, self._conversation_id = reserve, user_id, conversation_id
         self._logical_id = logical_id or tutor_reservations.counted_id(pending_id)
-        self._token = token
+        self._token, self._counted_by_page = token, token is not None
+        self._tracked_id = pending_id
         self.started = False
         self._asked = False
 
@@ -32,8 +61,14 @@ class CountedSend:
                     'content': f"You've used your {approval['limit']} free messages for today. "
                                "You get more at midnight, Guam time."}
             self._token = approval['dispatch_token'] or ''
-        claim = tutor_reservations.claim_send(
-            self._user_id, self._logical_id, self._token, self._conversation_id)
+        try:
+            claim = tutor_reservations.claim_send(
+                self._user_id, self._logical_id, self._token, self._conversation_id)
+        except Exception:
+            # Nothing will be asked for this count. One that was claimed after all stays as it is.
+            tutor_reservations.reconcile_send(self._user_id, self._logical_id,
+                today=get_guam_date(), expected_token=self._token)
+            raise
         if not claim['claimed']:
             return {'type': 'error', 'code': 'send_already_started', 'status': claim['status'],
                 'conversation_id': claim['conversation_id'],
@@ -47,10 +82,12 @@ class CountedSend:
     def finish(self, status: str) -> None:
         """An answer that ended before a model was asked isn't charged."""
         if not self.started:
+            if not self._counted_by_page:
+                give_back_unused(self._user_id)
             return
         try:
             tutor_reservations.finish_send(self._user_id, self._logical_id, status,
-                provider_started=self._asked, expected_token=self._token)
+                provider_started=self._asked, expected_token=self._token, tracked_id=self._tracked_id)
         except Exception as error:
             # An unknown terminal write never authorizes a retry.
             logger.warning('TUTOR_SEND finish_failed=%s', type(error).__name__)
