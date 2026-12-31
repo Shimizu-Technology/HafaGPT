@@ -30,6 +30,6 @@ describe('story text', () => {
     const text = paragraphs.map((paragraph) => paragraph.chamorro).join(' ');
     expect(text).not.toMatch(/Hu na'an-hu|manelebra|mañetne|haligi i pilon|Manrespeta/);
     const phrases = conversationScenarios.flatMap((scenario) => scenario.usefulPhrases);
-    expect(phrases.filter(({ chamorro, english }) => (chamorro === "agupa'" && english === 'right') || english === 'What do you have?')).toEqual([]);
+    expect(phrases.filter(({ chamorro, english }) => (chamorro === "agupa'" && english === 'right') || english === 'What do you have?' || english === 'straight')).toEqual([]);
   });
 });

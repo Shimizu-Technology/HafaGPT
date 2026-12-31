@@ -7,7 +7,7 @@ describe('ContentTrustNote', () => {
   it('reveals source lineage and review status on request', () => {
     render(<ContentTrustNote trust={getLessonTrust('days')} />);
 
-    const toggle = screen.getByRole('button', { name: /current-source aligned/i });
+    const toggle = screen.getByRole('button', { name: /compared with official word lists/i });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(toggle).not.toHaveAttribute('aria-controls');
     expect(screen.queryByText('Not completed')).not.toBeInTheDocument();

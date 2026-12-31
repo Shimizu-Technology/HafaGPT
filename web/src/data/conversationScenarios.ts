@@ -171,7 +171,6 @@ export const conversationScenarios: ConversationScenario[] = [
       { chamorro: 'Manu nai gaigi...?', english: 'Where is...?', pronunciation: 'MAH-noo nai GYE-gee' },
       { chamorro: 'i guma\' Yu\'os', english: 'the church', pronunciation: 'ee GOO-mah DZOOS' },
       { chamorro: 'akague\'', english: 'left', pronunciation: 'ah-kah-GWAY' },
-      { chamorro: 'tuhu', english: 'straight', pronunciation: 'TOO-hoo' },
     ],
     openingLine: {
       chamorro: 'Håfa Adai! Kao siña hu ayuda hao?',
