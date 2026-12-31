@@ -167,6 +167,26 @@ def _is_review_gated(term: str) -> bool:
     return normalize_chamorro(term) in folded or _exact_term_key(term) in exact
 
 
+# Today's word is one a family can use that day: these parts of the learning list and
+# the dictionary, plus a few things around the house that have a recording.
+_EVERYDAY_CANONICAL_TOPICS = {"greetings", "basics", "family", "food", "common_phrases"}
+_EVERYDAY_DICTIONARY_TOPICS = ("greetings", "family", "food")
+_EVERYDAY_HOME_WORDS = {"kuåttu", "bintåna", "alunan", "pusuelu", "kichåla", "ténidut"}
+
+
+def _is_everyday(chamorro: str, canonical_entry: dict | None, everyday_headwords: set[str]) -> bool:
+    """Whether a word belongs to family, food, home or greetings. The spelling has to be the taught one."""
+
+    if canonical_entry:
+        taught = {canonical_entry.get("canonical_chamorro"), canonical_entry.get("recommended_teaching_term")}
+        spelled = {term.strip(" !?.").casefold() for term in taught if term}
+        return (
+            canonical_entry.get("id", "").split(".")[0] in _EVERYDAY_CANONICAL_TOPICS
+            and chamorro.strip(" !?.").casefold() in spelled
+        )
+    return chamorro in everyday_headwords or chamorro in _EVERYDAY_HOME_WORDS
+
+
 def _word_of_day_pools(words: list[dict]) -> tuple[list[dict], list[dict]]:
     """Partition daily words without dropping developing canonical entries."""
 
@@ -1415,6 +1435,11 @@ class DictionaryService:
         # This ensures we ONLY use pre-generated audio words
         good_words = []
         canonical_index = _canonical_trust_index()
+        everyday_headwords = {
+            entry["chamorro"]
+            for topic in _EVERYDAY_DICTIONARY_TOPICS
+            for entry in getattr(self, "_categories_cache", {}).get(topic, [])
+        }
         for chamorro, word_data in manifest_words.items():
             # Skip blocklisted words
             if chamorro.lower() in blocklist:
@@ -1447,6 +1472,8 @@ class DictionaryService:
                 continue
 
             canonical_entry = canonical_index.get(normalize_chamorro(chamorro))
+            if not _is_everyday(chamorro, canonical_entry, everyday_headwords):
+                continue
             trust = (
                 _canonical_trust(canonical_entry)
                 if canonical_entry
@@ -1516,11 +1543,15 @@ class DictionaryService:
             "trust": word["trust"],
             "audio_review_status": word["audio_review_status"],
         }
-        dictionary_entry = self._words_by_headword.get(
-            unicodedata.normalize("NFC", word["chamorro"]).strip()
+        # The learning list writes "Håga" and "Håfa Adai!"; the dictionary writes "håga" and "håfa adai".
+        headword = unicodedata.normalize("NFC", word["chamorro"]).strip()
+        dictionary_entry = self._words_by_headword.get(headword) or self._words_by_headword.get(
+            headword.strip(" !?.").lower()
         )
         if dictionary_entry:
             response["word_id"] = dictionary_entry["word_id"]
+            # The card links to this entry, so both say the same thing about where the word is from.
+            response["trust"] = dictionary_entry.get("trust", DICTIONARY_TRUST)
         return response
     
     def generate_quiz_questions(self, category_id: str, count: int = 10, question_types: list = None) -> dict:
