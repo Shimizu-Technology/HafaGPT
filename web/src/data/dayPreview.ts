@@ -64,7 +64,7 @@ export const DAY_MOMENTS: (DayMoment | SceneMoment)[] = [
     name: 'School',
     place: 'The note from school',
     phrase: { entryId: 'common_phrases.lets_go', chamorro: 'Nihi ta hånåo', english: "Let's go" },
-    openLabel: 'Open the note from school',
+    openLabel: 'Read the school note',
   },
   {
     id: 'dinner',
