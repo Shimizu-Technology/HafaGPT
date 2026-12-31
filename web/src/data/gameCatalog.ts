@@ -21,7 +21,7 @@ export const games: GameDefinition[] = [
   { to: '/games/sound-match', title: 'Sound Match', description: 'Hear a Chamorro word and tap the matching picture.', difficulty: 'No reading', group: 'listen' },
   { to: '/games/picture-pairs', title: 'Picture Pairs', description: 'Match pictures while hearing and learning each word.', difficulty: 'No reading', group: 'listen' },
   { to: '/games/color-touch', title: 'Color Touch', description: 'Listen for a color, then tap the matching square.', difficulty: 'No reading', group: 'listen' },
-  { to: '/games/number-tap', title: 'Number Tap', description: 'Count the items and choose the number you hear.', difficulty: 'No reading', group: 'listen' },
+  { to: '/games/number-tap', title: 'Number Tap', description: 'Listen for a number, then tap it.', difficulty: 'No reading', group: 'listen' },
   { to: '/games/simon-says', title: 'Simon Says', description: 'Learn body words by listening and following along.', difficulty: 'No reading', group: 'listen' },
   { to: '/games/memory', title: 'Memory Match', description: 'Pair Chamorro words with their English meanings.', difficulty: 'All ages', group: 'words' },
   { to: '/games/scramble', title: 'Word Scramble', description: 'Put mixed-up letters back into Chamorro words.', difficulty: 'Some reading', group: 'words' },
