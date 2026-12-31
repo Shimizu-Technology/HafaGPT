@@ -10,7 +10,7 @@ import { Spot, topicSpot, type SpotName } from '../SpotArt';
 /** A deck that looks like one: the front card over the teal back of the next. */
 export function DeckTile({ to, spot, title, word, meta, done }: {
   to: string; spot: SpotName; title: string; word?: string; meta: string[];
-  /** How many of its cards the learner remembered the last time. It takes the place of `meta`. */
+  /** How many of its cards the learner remembered the last time. It takes the place of `meta`, and the first card opens a petal. */
   done?: { remembered: number; total: number };
 }) {
   return (
@@ -20,7 +20,7 @@ export function DeckTile({ to, spot, title, word, meta, done }: {
         <span className="relative flex h-full min-h-48 flex-col items-start rounded-3xl bg-coral-100 p-4 text-ink max-[359px]:p-3 sm:p-5">
           <span className="flex w-full items-start justify-between">
             <Spot name={spot} className="!h-14 !w-14 sm:!h-16 sm:!w-16" />
-            {done && <span aria-hidden="true"><Bloom petals={petalsFor(done.remembered, done.total)} className="h-10 w-10 sm:h-12 sm:w-12" /></span>}
+            {done && <span aria-hidden="true"><Bloom petals={Math.max(done.remembered ? 1 : 0, petalsFor(done.remembered, done.total))} className="h-10 w-10 sm:h-12 sm:w-12" /></span>}
           </span>
           {word && <span lang="ch" className="mt-3 block max-w-full break-words font-chamorro text-xl font-semibold leading-tight max-[359px]:text-[1.0625rem] [overflow-wrap:anywhere] sm:text-2xl">{word}</span>}{' '}
           <span className={`block max-w-full break-words font-bold leading-snug ${word ? 'mt-0.5 text-base' : 'mt-3 text-lg'}`}>{title}</span>{' '}

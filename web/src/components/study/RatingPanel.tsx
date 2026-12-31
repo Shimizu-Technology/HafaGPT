@@ -50,7 +50,7 @@ export function RatingPanel({ turned, days, saving, saved = false, error, resend
       <div className="flex min-h-12 items-center justify-between gap-2 bigtext:flex-wrap short:!contents">
         {moves && <button type="button" aria-label="Previous card" aria-disabled={!moves.onPrevious} onClick={moves.onPrevious} className={`${arrow} short:order-1`}><ArrowLeft className="h-5 w-5" aria-hidden="true" /></button>}
         {/* A new element for a problem, so it is read out. */}
-        <p key={error ? 'error' : again ? 'again' : 'question'} id={questionId} role={error || again ? 'alert' : undefined} className={`min-w-0 flex-1 text-center text-base font-semibold leading-6 bigtext:order-first bigtext:min-h-[3lh] bigtext:basis-full short:!basis-full short:pb-1 ${error ? 'text-red-700 dark:text-red-300' : ''}`}>
+        <p key={error ? 'error' : again ? 'again' : 'question'} id={questionId} role={error || again ? 'alert' : undefined} className={`min-w-0 flex-1 text-balance text-center text-base font-semibold leading-6 bigtext:order-first bigtext:min-h-[3lh] bigtext:basis-full short:!basis-full short:pb-1 ${error ? 'text-red-700 dark:text-red-300' : ''}`}>
           {again ? (
             <button type="button" data-resend="" aria-disabled={again.busy} onClick={again.go} className="min-h-12 w-full font-semibold text-red-700 underline underline-offset-4 dark:text-red-300">{again.busy ? 'Saving…' : `${again.failed} ${again.failed === 1 ? 'rating' : 'ratings'} not saved. Save again`}</button>
           ) : error ?? (busy ? 'Saving…' : turned ? (days ? 'Did you remember? It comes back in:' : 'How well did you remember?') : saved ? 'Saved. Now turn this card' : 'Turn the card, then rate it')}
