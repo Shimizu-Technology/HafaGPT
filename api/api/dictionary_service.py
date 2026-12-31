@@ -12,7 +12,7 @@ import re
 import threading
 import unicodedata
 from datetime import datetime, timezone
-from functools import cached_property, lru_cache
+from functools import lru_cache
 from typing import NamedTuple, Optional
 from pathlib import Path
 
@@ -819,21 +819,27 @@ def _search_forms(entry: dict) -> _SearchForms:
     )
 
 
+class DictionaryUnavailable(RuntimeError):
+    """The dictionary files could not be read. The next request tries again."""
+
+
 class DictionaryService:
     """Service for loading and querying Chamorro dictionary data."""
     
     _instance = None
-    _loading = threading.Lock()
+    _loading = threading.RLock()
     _dictionary: dict = {}
     _word_list: list = []
     _words_by_id: dict = {}
     _words_by_headword: dict = {}
     _answers_index: _Answers | None = None
+    _search_entries: list[_SearchForms] | None = None
     _records_by_spelling: dict = {}
     _categories_cache: dict = {}
     
     def __new__(cls):
         # Startup loads the dictionary in a thread. A request that comes in meanwhile waits for all of it.
+        # A failed load raises before the service is kept, so the next request tries again.
         with cls._loading:
             if cls._instance is None:
                 instance = super().__new__(cls)
@@ -843,17 +849,12 @@ class DictionaryService:
     
     def _load_dictionary(self):
         """Load the dictionary JSON file into memory."""
-        # Try to find the dictionary file
-        base_path = Path(__file__).parent.parent
-        dict_path = base_path / "dictionary_data" / "revised_and_updated_chamorro_dictionary.json"
-        
-        if not dict_path.exists():
-            logger.error(f"Dictionary file not found: {dict_path}")
-            return
+        dict_path = Path(__file__).parent.parent / "dictionary_data" / "revised_and_updated_chamorro_dictionary.json"
         
         try:
             with open(dict_path, 'r', encoding='utf-8') as f:
                 dictionary = json.load(f)
+            _search_reference_words()
             
             # Validate and build the searchable state before exposing any of it.
             word_list = []
@@ -912,6 +913,7 @@ class DictionaryService:
             self._words_by_id = words_by_id
             self._words_by_headword = words_by_headword
             self._answers_index = None
+            self._search_entries = None
             self._records_by_spelling = {}
             for entry in word_list:
                 self._records_by_spelling.setdefault(_spelling_fold(entry["chamorro"]), []).append(entry)
@@ -922,15 +924,10 @@ class DictionaryService:
             
             logger.info(f"✅ Dictionary loaded: {len(self._word_list)} words")
             
-        except Exception as e:
-            self._dictionary = {}
-            self._word_list = []
-            self._words_by_id = {}
-            self._words_by_headword = {}
-            self._answers_index = None
-            self._records_by_spelling = {}
-            self._categories_cache = {}
-            logger.error(f"Failed to load dictionary: {e}")
+        except Exception as error:
+            # An empty dictionary would answer "nothing found" to everyone until a restart.
+            logger.error(f"Failed to load dictionary: {error}")
+            raise DictionaryUnavailable("The dictionary could not be read") from error
     
     @staticmethod
     def _parse_examples(other_data: list, headword: str = "") -> tuple[list[dict], list[str]]:
@@ -1059,11 +1056,14 @@ class DictionaryService:
             }
         }
     
-    @cached_property
+    @property
     def _search_index(self) -> list[_SearchForms]:
-        """Every entry with the forms search compares, worked out once."""
+        """Every entry with the forms search compares, worked out once however many searches ask first."""
 
-        return [_search_forms(entry) for entry in [*self._word_list, *_search_reference_words()]]
+        with self._loading:
+            if self._search_entries is None:
+                self._search_entries = [_search_forms(entry) for entry in [*self._word_list, *_search_reference_words()]]
+            return self._search_entries
 
     def warm_search(self) -> None:
         """Build the search index ahead of the first search. The API does this as it starts."""
@@ -1622,9 +1622,10 @@ class DictionaryService:
     def _answers(self) -> _Answers:
         """Built with the first quiz, because it reads both dictionaries."""
 
-        if self._answers_index is None:
-            self._answers_index = _Answers(self._word_list)
-        return self._answers_index
+        with self._loading:
+            if self._answers_index is None:
+                self._answers_index = _Answers(self._word_list)
+            return self._answers_index
 
     def _every_meaning(self, word: dict) -> list[str]:
         """Each meaning either dictionary gives for this spelling. All of them are right for the word."""

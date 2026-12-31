@@ -2,8 +2,11 @@ import io
 import json
 from pathlib import Path
 
+import pytest
+
 from api.dictionary_service import (
     DictionaryService,
+    DictionaryUnavailable,
     _canonical_trust,
     _is_review_gated,
     _review_gated_terms,
@@ -38,7 +41,7 @@ def test_dictionary_records_have_unique_stable_ids_and_exact_lookup():
 
 
 def test_dictionary_load_does_not_publish_partial_indexes(monkeypatch):
-    """A failed identity validation must leave no partially searchable records."""
+    """A failed identity validation raises and changes none of the records."""
 
     duplicate_identity_source = json.dumps({
         "hånum": {"Definition": "water"},
@@ -51,19 +54,19 @@ def test_dictionary_load_does_not_publish_partial_indexes(monkeypatch):
     service._words_by_headword = {"old": {"chamorro": "old"}}
     service._categories_cache = {"old": []}
 
-    monkeypatch.setattr(Path, "exists", lambda _path: True)
     monkeypatch.setattr(
         "builtins.open",
         lambda *_args, **_kwargs: io.StringIO(duplicate_identity_source),
     )
 
-    service._load_dictionary()
+    with pytest.raises(DictionaryUnavailable):
+        service._load_dictionary()
 
-    assert service._dictionary == {}
-    assert service._word_list == []
-    assert service._words_by_id == {}
-    assert service._words_by_headword == {}
-    assert service._categories_cache == {}
+    assert service._dictionary == {"old": {}}
+    assert service._word_list == [{"chamorro": "old"}]
+    assert service._words_by_id == {"old": {"chamorro": "old"}}
+    assert service._words_by_headword == {"old": {"chamorro": "old"}}
+    assert service._categories_cache == {"old": []}
 
 
 def test_category_matching_rejects_known_false_positives():

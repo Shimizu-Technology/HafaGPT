@@ -5,7 +5,7 @@ A simple API wrapper around the chatbot core logic.
 """
 
 from starlette.concurrency import run_in_threadpool
-from fastapi import FastAPI, HTTPException, Request, Header, File, UploadFile, Form, BackgroundTasks, Query
+from fastapi import FastAPI, HTTPException, Request, Header, File, UploadFile, Form, BackgroundTasks, Depends, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse, Response
 from starlette.concurrency import run_in_threadpool
@@ -119,7 +119,7 @@ from .learning_workspace import create_learning_workspace_router
 from .conversation_records import create_conversation_records_router
 from .activity_results import create_activity_results_router
 from .concept_evidence import create_concept_evidence_router
-from .vocabulary_records import create_vocabulary_records_router
+from .vocabulary_records import create_vocabulary_records_router, vocabulary_service
 from .quiz_evidence import persist_quiz_result, validate_quiz_result_request
 from .conversation_practice_models import (
     ConversationPracticeRequest,
@@ -980,7 +980,10 @@ async def startup_event():
     from .lexical_lookup import warm_lexical_indexes
 
     def warm_indexes() -> None:
-        get_dictionary_service().warm_search()
+        try:
+            get_dictionary_service().warm_search()
+        except Exception as error:
+            logger.error(f"Dictionary warmup failed; the next request will load it: {error}")
         warm_lexical_indexes()
 
     threading.Thread(target=warm_indexes, name="lexical-index-warmup", daemon=True).start()
@@ -6055,17 +6058,16 @@ async def clerk_webhook(request: Request):
 # Vocabulary Browser Endpoints
 # ==========================================
 
-from .dictionary_service import get_dictionary_service
+from .dictionary_service import DictionaryService, get_dictionary_service
 
 @app.get("/api/vocabulary/categories", tags=["Vocabulary"])
-async def get_vocabulary_categories():
+def get_vocabulary_categories(service: DictionaryService = Depends(vocabulary_service)):
     """
     Get all vocabulary categories with word counts.
     
     Returns a list of categories like Greetings, Family, Numbers, etc.
     """
     try:
-        service = get_dictionary_service()
         categories = service.get_categories()
         stats = service.get_stats()
         
@@ -6079,11 +6081,12 @@ async def get_vocabulary_categories():
 
 
 @app.get("/api/vocabulary/categories/{category_id}", tags=["Vocabulary"])
-async def get_category_words(
+def get_category_words(
     category_id: str,
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
     q: str = Query("", max_length=200),
+    service: DictionaryService = Depends(vocabulary_service),
 ):
     """
     Get all words in a specific category.
@@ -6094,7 +6097,6 @@ async def get_category_words(
         offset: Number of words to skip (for pagination)
     """
     try:
-        service = get_dictionary_service()
         result = service.get_category_words(category_id, limit=limit, offset=offset, query=q)
         
         if not result["category"]:
@@ -6111,7 +6113,8 @@ async def get_category_words(
 @app.get("/api/vocabulary/search", tags=["Vocabulary"])
 def search_vocabulary(
     q: str,
-    limit: int = 50
+    limit: int = 50,
+    service: DictionaryService = Depends(vocabulary_service),
 ):
     """
     Search for words in Chamorro or English.
@@ -6124,7 +6127,6 @@ def search_vocabulary(
         if len(q) < 2:
             return {"results": [], "query": q, "total": 0}
         
-        service = get_dictionary_service()
         results = service.search(q, limit=limit)
         
         return {
@@ -6138,7 +6140,11 @@ def search_vocabulary(
 
 
 @app.get("/api/vocabulary/word/{word}", tags=["Vocabulary"])
-async def get_word_details(word: str, enhanced: bool = True):
+def get_word_details(
+    word: str,
+    enhanced: bool = True,
+    service: DictionaryService = Depends(vocabulary_service),
+):
     """
     Get detailed information for a specific word.
     
@@ -6156,8 +6162,6 @@ async def get_word_details(word: str, enhanced: bool = True):
         - suggestions: list - other possible lookups to try
     """
     try:
-        service = get_dictionary_service()
-        
         if enhanced:
             result = service.get_word_with_morphology(word)
             return result
@@ -6175,12 +6179,11 @@ async def get_word_details(word: str, enhanced: bool = True):
 
 
 @app.get("/api/vocabulary/stats", tags=["Vocabulary"])
-async def get_vocabulary_stats():
+def get_vocabulary_stats(service: DictionaryService = Depends(vocabulary_service)):
     """
     Get dictionary statistics.
     """
     try:
-        service = get_dictionary_service()
         return service.get_stats()
     except Exception as e:
         logger.error(f"❌ [VOCAB] Failed to get stats: {e}")
@@ -6188,10 +6191,11 @@ async def get_vocabulary_stats():
 
 
 @app.get("/api/vocabulary/flashcards/{category_id}", tags=["Vocabulary"])
-async def get_vocabulary_flashcards(
+def get_vocabulary_flashcards(
     category_id: str,
     count: int = 10,
-    shuffle: bool = True
+    shuffle: bool = True,
+    service: DictionaryService = Depends(vocabulary_service),
 ):
     """
     Get flashcard-formatted words from a category.
@@ -6208,7 +6212,6 @@ async def get_vocabulary_flashcards(
         shuffle: Whether to shuffle cards for variety (default True)
     """
     try:
-        service = get_dictionary_service()
         result = service.get_flashcards(category_id, count=count, shuffle=shuffle)
         
         if not result["category"]:
@@ -6223,7 +6226,7 @@ async def get_vocabulary_flashcards(
 
 
 @app.get("/api/vocabulary/word-of-the-day", tags=["Vocabulary"])
-async def get_word_of_the_day():
+def get_word_of_the_day(service: DictionaryService = Depends(vocabulary_service)):
     """
     Get the word of the day.
     
@@ -6239,7 +6242,6 @@ async def get_word_of_the_day():
     - date: Current date (ISO format)
     """
     try:
-        service = get_dictionary_service()
         return service.get_word_of_the_day()
     except Exception as e:
         logger.error(f"❌ [VOCAB] Failed to get word of the day: {e}")
@@ -6247,10 +6249,11 @@ async def get_word_of_the_day():
 
 
 @app.get("/api/vocabulary/quiz/{category_id}", tags=["Vocabulary"])
-async def generate_quiz_from_dictionary(
+def generate_quiz_from_dictionary(
     category_id: str,
     count: int = 10,
-    types: str = "multiple_choice,type_answer"
+    types: str = "multiple_choice,type_answer",
+    service: DictionaryService = Depends(vocabulary_service),
 ):
     """
     Generate quiz questions from dictionary words.
@@ -6267,7 +6270,6 @@ async def generate_quiz_from_dictionary(
     - available_words: Total words available in this category
     """
     try:
-        service = get_dictionary_service()
         question_types = [t.strip() for t in types.split(",")]
         result = service.generate_quiz_questions(category_id, count=count, question_types=question_types)
         

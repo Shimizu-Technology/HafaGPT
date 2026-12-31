@@ -5,10 +5,23 @@ from collections.abc import Callable
 
 from fastapi import APIRouter, HTTPException
 
-from .dictionary_service import DictionaryService, get_dictionary_service
+from .dictionary_service import DictionaryService, DictionaryUnavailable, get_dictionary_service
 
 
 logger = logging.getLogger(__name__)
+
+
+def _unavailable() -> HTTPException:
+    return HTTPException(status_code=503, detail="The dictionary isn't available right now. Please try again.")
+
+
+def vocabulary_service() -> DictionaryService:
+    """The dictionary for a route, or a 503 while its files can't be read."""
+
+    try:
+        return get_dictionary_service()
+    except DictionaryUnavailable:
+        raise _unavailable() from None
 
 
 def create_vocabulary_records_router(
@@ -20,7 +33,7 @@ def create_vocabulary_records_router(
     router = APIRouter(prefix="/api/vocabulary", tags=["Vocabulary"])
 
     @router.get("/words/{word_id}")
-    async def get_vocabulary_word_by_id(word_id: str):
+    def get_vocabulary_word_by_id(word_id: str):
         """Get one exact dictionary record by its stable, versioned identity."""
 
         try:
@@ -30,6 +43,8 @@ def create_vocabulary_records_router(
             return result
         except HTTPException:
             raise
+        except DictionaryUnavailable:
+            raise _unavailable() from None
         except Exception as error:
             logger.error("Stable word lookup failed: %s", error)
             raise HTTPException(
