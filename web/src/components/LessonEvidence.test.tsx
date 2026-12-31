@@ -242,7 +242,7 @@ describe('lesson concept evidence', () => {
     expect(screen.getByText('3 correct')).toBeInTheDocument();
   });
 
-  it('shows a close answer, leaves it out of the score, and saves only the scored ones', async () => {
+  it('shows a close answer, leaves it out of the score, and saves it beside the scored ones', async () => {
     const onComplete = vi.fn();
     const { unmount } = render(<LessonQuiz topic={greetings} onComplete={onComplete} />);
 
@@ -271,7 +271,9 @@ describe('lesson concept evidence', () => {
     await waitFor(() => expect(onComplete).toHaveBeenCalledWith(75));
     const saved = mocks.saveQuizResult.mock.calls[0][0];
     expect(saved).toMatchObject({ score: 3, total: 4 });
-    expect(saved.answers.map((answer: { question_id: string }) => answer.question_id)).toEqual(['greet-1', 'greet-2', 'greet-4', 'greet-5']);
+    expect(saved.answers.map((answer: { question_id: string }) => answer.question_id)).toEqual(['greet-1', 'greet-2', 'greet-3', 'greet-4', 'greet-5']);
+    expect(saved.answers.filter((answer: { is_close?: boolean }) => answer.is_close)).toEqual([expect.objectContaining({ question_id: 'greet-3', user_answer: 'Adio', is_correct: false })]);
+    expect(saved.answers.filter((answer: object) => 'is_close' in answer)).toHaveLength(1);
   });
 
   it('keeps a failed result resumable and retries with the same assessment identity', async () => {

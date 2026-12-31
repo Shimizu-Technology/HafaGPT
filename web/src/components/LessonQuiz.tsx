@@ -378,7 +378,7 @@ function LessonQuizSession({
       const scoredQuestions = allQuestions.filter((question) => !answeredQuestions[question.id]?.isClose);
       const score = scoredQuestions.length ? Math.round((correctCount / scoredQuestions.length) * 100) : 0;
       if (isSignedIn) {
-        const answers = scoredQuestions.flatMap((question) => {
+        const answers = allQuestions.flatMap((question) => {
           const answer = answeredQuestions[question.id];
           if (!answer) return [];
           return [{
@@ -388,12 +388,13 @@ function LessonQuizSession({
             user_answer: answer.userAnswer,
             correct_answer: question.correctAnswer,
             is_correct: answer.isCorrect,
+            ...(answer.isClose ? { is_close: true as const } : {}),
             explanation: question.explanation,
             concept_id: (getQuestionConceptId(question.id) ?? getHistoricalQuestionConceptId(question.id)),
           }];
         });
 
-        if (answers.length > 0 && answers.length === scoredQuestions.length) {
+        if (scoredQuestions.length > 0 && answers.length === allQuestions.length) {
           const categoryTitle = QUIZ_CATEGORIES.find(
             (category) => category.id === topic.quizCategory,
           )?.title ?? topic.title;

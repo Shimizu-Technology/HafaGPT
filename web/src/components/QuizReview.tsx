@@ -4,7 +4,9 @@ import { ALL_TOPICS } from '../data/learningPath';
 import { useQuizResultDetail } from '../hooks/useQuizQuery';
 import { opensExactCard, withConceptReview } from '../lib/conceptReview';
 import { quizMinutes, quizWhen } from '../lib/quizWhen';
+import { notScored } from '../lib/quizWords';
 import { appRoutes, safeInternalReturnPath } from '../lib/routes';
+import { verdictOf } from '../lib/standaloneQuizResume';
 import { Button } from './Button';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
 import { PageLoading, PageNotice } from './PageState';
@@ -41,18 +43,19 @@ export function QuizReview() {
   }
 
   const topic = ALL_TOPICS.find(candidate => candidate.id === result.learning_topic_id) ?? ALL_TOPICS.find(candidate => candidate.quizCategory === result.category_id);
+  const close = result.answers.filter(answer => answer.is_close).length;
   return (
     <QuizScore
       title={result.category_title || 'Quiz review'} subtitle={result.category_id.startsWith('dict-') ? 'Dictionary quiz · Review' : 'Review'}
       backTo={backTo} backLabel={backLabel} right={result.score} total={result.total}
       detail={<>
-        <p className="mt-1 text-lg">{Math.round(result.percentage)}%</p>
+        <p className="mt-1 text-lg">{Math.round(result.percentage)}%{close > 0 && <>. <span>{notScored(close)}</span></>}</p>
         <p className="text-base text-muted"><time dateTime={result.created_at}>{quizWhen(result.created_at)}</time>{result.time_spent_seconds ? ` · ${quizMinutes(result.time_spent_seconds)}` : ''}</p>
       </>}
-      answers={result.answers.map(({ question_text, user_answer, correct_answer, is_correct, explanation, concept_id }) => {
+      answers={result.answers.map(({ question_text, user_answer, correct_answer, is_correct, is_close, explanation, concept_id }) => {
         const card = !is_correct && concept_id && topic?.flashcardCategory ? withConceptReview(topic.flashcardCategory, concept_id, result.id) : null;
         return {
-          question: question_text, said: user_answer, answer: correct_answer, verdict: is_correct ? 'correct' : 'incorrect', explanation,
+          question: question_text, said: user_answer, answer: correct_answer, verdict: verdictOf({ isCorrect: is_correct, isClose: !!is_close }), explanation,
           // A card that has left its deck since then has only the deck to open.
           action: card && <Link to={card} className="inline-flex min-h-11 items-center font-semibold text-coral-700 underline underline-offset-4">{opensExactCard(card) ? 'Review this exact card' : 'Review this deck'}</Link>,
         };

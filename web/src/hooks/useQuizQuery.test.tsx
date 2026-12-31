@@ -6,6 +6,7 @@ import {
   useQuizHistory,
   useQuizResultDetail,
   useQuizStats,
+  useSaveQuizResult,
   useWeakAreas,
 } from './useQuizQuery';
 
@@ -213,5 +214,26 @@ describe('quiz query ownership', () => {
 
     expect(queryClient.getQueryState(['weakAreas', 'user_1'])).toBeDefined();
     expect(queryClient.getQueryState(['weakAreas', 'user_2'])).toBeDefined();
+  });
+
+  it('sends the result again without close answers to a server that does not know them', async () => {
+    const right = { question_id: 'greet-1', question_text: 'q', question_type: 'type_answer', user_answer: 'a', correct_answer: 'a', is_correct: true };
+    const close = { ...right, question_id: 'greet-3', is_correct: false, is_close: true as const };
+    const result = { category_id: 'greetings', category_title: 'Greetings', score: 1, total: 1, client_attempt_id: 'one' };
+    const answer = vi.mocked(fetch);
+    const bodies = () => answer.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
+    const { result: hook } = renderHook(() => useSaveQuizResult(), { wrapper });
+
+    answer.mockResolvedValueOnce({ ok: false, status: 422 } as Response);
+    await act(async () => { await hook.current.mutateAsync({ ...result, answers: [right, close] }); });
+    expect(bodies()).toEqual([{ ...result, answers: [right, close] }, { ...result, answers: [right] }]);
+
+    // Any other refusal is one request, as before.
+    for (const [status, answers] of [[422, [right]], [500, [right, close]]] as const) {
+      answer.mockClear();
+      answer.mockResolvedValueOnce({ ok: false, status } as Response);
+      await act(async () => { await expect(hook.current.mutateAsync({ ...result, answers: [...answers] })).rejects.toThrow('Failed to save quiz result'); });
+      expect(answer).toHaveBeenCalledTimes(1);
+    }
   });
 });

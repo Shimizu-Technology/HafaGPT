@@ -273,6 +273,17 @@ describe('progress pages', () => {
     expect(mocks.refetchHistory).toHaveBeenCalledOnce();
   });
 
+  it('keeps a close answer in the review with its note, and leaves an unmarked one as it was', () => {
+    const { data } = mocks.quizReview();
+    const [right, wrong] = data.answers;
+    mocks.quizReview.mockReturnValue({ data: { ...data, answers: [right, { ...wrong, is_close: null }, { ...wrong, id: 'answer-3', user_answer: 'Adio', correct_answer: 'Adios', is_close: true }] }, isLoading: false, error: null, refetch: mocks.refetchReview });
+    render(<MemoryRouter initialEntries={['/quiz/review/quiz-1']}><QuizReview /></MemoryRouter>);
+    expect(screen.getByText('1 close answer is not scored.')).toBeInTheDocument();
+    expect(screen.getByText(/You said: Adio \(close, not scored\)/)).toBeInTheDocument();
+    expect(screen.getAllByText('Close, not scored')).toHaveLength(1);
+    expect(screen.getAllByText('Wrong')).toHaveLength(1);
+  });
+
   it('does not mislabel another safe quiz-review return as quiz history', () => {
     mocks.quizReview.mockReturnValue({ data: undefined, isLoading: false, error: new Error('offline'), refetch: mocks.refetchReview });
     render(<MemoryRouter initialEntries={['/quiz/review/quiz-1?return_to=%2Fvocabulary%3Fq%3Dhafa%23words']}><QuizReview /><ReturnLocation /></MemoryRouter>);

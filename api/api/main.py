@@ -3098,7 +3098,7 @@ async def get_quiz_result_detail(
         # Get individual answers
         cursor.execute("""
             SELECT id, question_id, question_text, question_type, user_answer,
-                   correct_answer, is_correct, explanation, concept_id
+                   correct_answer, is_correct, explanation, concept_id, is_close
             FROM quiz_answers
             WHERE quiz_result_id = %s
             ORDER BY created_at ASC
@@ -3118,6 +3118,7 @@ async def get_quiz_result_detail(
                 is_correct=row[6],
                 explanation=row[7],
                 concept_id=row[8],
+                is_close=row[9],
             )
             for row in answer_rows
         ]
