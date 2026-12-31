@@ -99,7 +99,9 @@ function QuizViewerSession() {
   const [showUpgradePrompt, setShowUpgradePrompt] = useState(false);
   const [usageChecked, setUsageChecked] = useState(false);
   const [quizError, setQuizError] = useState<string | null>(null);
-  const usageCheckRef = useRef(false); // Prevent double-checking
+  const usageCheckRef = useRef(false); // The page asks once by itself; after a failure only the learner asks again
+  const requestPendingRef = useRef(false); // One start or restart request at a time
+  const restartApprovedRef = useRef(false); // An approved restart that still needs its questions
   
   // Check if this is a dictionary quiz (category starts with "dict-")
   const isDictionaryQuiz = categoryId?.startsWith('dict-');
@@ -132,6 +134,7 @@ function QuizViewerSession() {
   const [results, setResults] = useState<QuizResumeResult[]>(savedQuiz?.results ?? []);
   const [showResults, setShowResults] = useState(false);
   const [showHint, setShowHint] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
   const [isRestarting, setIsRestarting] = useState(false);
   const [pendingQuizResult, setPendingQuizResult] = useState<SaveQuizResultParams | null>(null);
   const [isSavingResult, setIsSavingResult] = useState(false);
@@ -195,40 +198,100 @@ function QuizViewerSession() {
   }, [isQuizInProgress, isResultNavigationBlocked, storageAvailable]);
   const categoryTitle = isDictionaryQuiz ? dictQuizData?.category ?? actualCategoryId : category?.title;
 
+  const startQuiz = async () => {
+    if (requestPendingRef.current) return;
+    requestPendingRef.current = true;
+    setIsStarting(true);
+    try {
+      if (!canUse('quiz') || !await tryUse('quiz')) setShowUpgradePrompt(true);
+      startTimeRef.current = Date.now();
+      setQuizError(null);
+      setUsageChecked(true);
+    } catch (error) {
+      // The quiz stays closed until a start is approved.
+      console.error('Failed to check quiz usage:', error);
+      setQuizError('We could not start the quiz right now. Please try again.');
+    } finally {
+      requestPendingRef.current = false;
+      setIsStarting(false);
+    }
+  };
+
+  const handleRestart = async () => {
+    if (requestPendingRef.current) return;
+
+    requestPendingRef.current = true;
+    setIsRestarting(true);
+
+    try {
+      if (categoryId) clearStandaloneQuiz(ownerId, categoryId, questionCount);
+      // Check usage limits before restarting
+      if (isSignedIn && !restartApprovedRef.current) {
+        if (!canUse('quiz')) {
+          setShowUpgradePrompt(true);
+          return;
+        }
+
+        try {
+          const allowed = await tryUse('quiz');
+          if (!allowed) {
+            setShowUpgradePrompt(true);
+            return;
+          }
+        } catch (error) {
+          console.error('Failed to restart quiz:', error);
+          setQuizError('We could not restart the quiz right now. Please try again.');
+          setShowResults(false);
+          return;
+        }
+        restartApprovedRef.current = true;
+      }
+
+      if (isDictionaryQuiz) {
+        // Refetch new random questions for dictionary quiz
+        const result = await refetchDictQuiz();
+        if (result.error) {
+          console.error('Failed to fetch new dictionary quiz questions:', result.error);
+          setQuizError('We could not load new quiz questions right now. Please try again.');
+          setShowResults(false);
+          return;
+        }
+      } else if (category) {
+        setQuestions(shuffleQuestions(category.questions));
+      }
+
+      restartApprovedRef.current = false;
+      setQuizError(null);
+      setCurrentIndex(0);
+      setUserAnswer('');
+      setAnswerState('unanswered');
+      setResults([]);
+      setShowResults(false);
+      setShowHint(false);
+      setPendingQuizResult(null);
+      setResultSaveFailed(false);
+      clientAttemptIdRef.current = createClientAttemptId();
+      startTimeRef.current = Date.now(); // Reset timer
+    } finally {
+      requestPendingRef.current = false;
+      setIsRestarting(false);
+    }
+  };
+
   // Check usage limits on mount (wait for data to load first)
   useEffect(() => {
-    const checkUsage = async () => {
-      // Wait for subscription data to load before checking
-      if (subscriptionLoading) return;
-      if (savedQuiz) { usageCheckRef.current = true; setUsageChecked(true); return; }
-      if (!isSignedIn || usageCheckRef.current) {
-        // Not signed in or already checked - just mark as checked
-        if (!isSignedIn) setUsageChecked(true);
-        return;
-      }
-      usageCheckRef.current = true;
-      
-      if (!canUse('quiz')) {
-        setShowUpgradePrompt(true);
-        setUsageChecked(true);
-        return;
-      }
-      
-      try {
-        const allowed = await tryUse('quiz');
-        if (!allowed) {
-          setShowUpgradePrompt(true);
-        }
-      } catch (error) {
-        console.error('Failed to check quiz usage:', error);
-        usageCheckRef.current = false;
-        setQuizError('We could not start the quiz right now. Please try again.');
-      }
+    if (subscriptionLoading || usageCheckRef.current) return;
+    if (savedQuiz || !isSignedIn) {
+      if (savedQuiz) usageCheckRef.current = true;
       setUsageChecked(true);
-    };
-    
-    checkUsage();
-  }, [isSignedIn, canUse, tryUse, subscriptionLoading, savedQuiz]);
+      return;
+    }
+    // Never cleared: startQuiz changes on every render, so clearing this after
+    // a failure would send the request again and again.
+    usageCheckRef.current = true;
+    void startQuiz();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSignedIn, subscriptionLoading, savedQuiz]);
 
   // Initialize questions for curated quiz
   useEffect(() => {
@@ -263,6 +326,35 @@ function QuizViewerSession() {
           usageCount={getCount('quiz')}
           usageLimit={getLimit('quiz')}
         />
+      </div>
+    );
+  }
+
+  if (quizError) {
+    return (
+      <div className="min-h-screen bg-cream-50 dark:bg-brown-950 flex items-center justify-center px-4">
+        <div className="max-w-md text-center bg-white dark:bg-brown-900 rounded-2xl p-6">
+          <h1 className="text-lg font-semibold text-brown-800 dark:text-cream-100 mb-2">
+            Quiz temporarily unavailable
+          </h1>
+          <p className="text-brown-600 dark:text-brown-300 mb-4">{quizError}</p>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <button
+              type="button"
+              onClick={() => void (usageChecked ? handleRestart() : startQuiz())}
+              disabled={isStarting || isRestarting}
+              className="pressable min-h-11 flex-1 rounded-xl bg-action px-4 py-3 font-semibold text-white"
+            >
+              {isStarting || isRestarting ? 'Trying again...' : 'Try again'}
+            </button>
+            <Link
+              to={quizReturnTo}
+              className="pressable inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border-2 border-coral-200 bg-white px-4 py-3 font-semibold text-brown-800 dark:bg-brown-700 dark:text-cream-100"
+            >
+              {quizReturnLabel}
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }
@@ -322,25 +414,6 @@ function QuizViewerSession() {
   if (questions.length === 0 && !usageChecked) {
     return (
       <main className="min-h-screen bg-surface"><h1 className="sr-only">Loading questions</h1><PageLoading label="Loading questions…" className="min-h-[80vh]" /></main>
-    );
-  }
-
-  if (quizError) {
-    return (
-      <div className="min-h-screen bg-cream-50 dark:bg-brown-950 flex items-center justify-center px-4">
-        <div className="max-w-md text-center bg-white dark:bg-brown-900 rounded-2xl p-6">
-          <h1 className="text-lg font-semibold text-brown-800 dark:text-cream-100 mb-2">
-            Quiz temporarily unavailable
-          </h1>
-          <p className="text-brown-600 dark:text-brown-300 mb-4">{quizError}</p>
-          <Link
-            to={quizReturnTo}
-            className="pressable inline-flex items-center justify-center px-4 py-3 bg-action text-white rounded-xl font-semibold"
-          >
-            {quizReturnLabel}
-          </Link>
-        </div>
-      </div>
     );
   }
 
@@ -465,63 +538,6 @@ function QuizViewerSession() {
       setShowResults(true);
       if (categoryId) clearStandaloneQuiz(ownerId, categoryId, questionCount);
       completeStep();
-    }
-  };
-
-  const handleRestart = async () => {
-    if (isRestarting) return;
-
-    setIsRestarting(true);
-    setQuizError(null);
-
-    try {
-      if (categoryId) clearStandaloneQuiz(ownerId, categoryId, questionCount);
-      // Check usage limits before restarting
-      if (isSignedIn) {
-        if (!canUse('quiz')) {
-          setShowUpgradePrompt(true);
-          return;
-        }
-
-        try {
-          const allowed = await tryUse('quiz');
-          if (!allowed) {
-            setShowUpgradePrompt(true);
-            return;
-          }
-        } catch (error) {
-          console.error('Failed to restart quiz:', error);
-          setQuizError('We could not restart the quiz right now. Please try again.');
-          setShowResults(false);
-          return;
-        }
-      }
-
-      if (isDictionaryQuiz) {
-        // Refetch new random questions for dictionary quiz
-        const result = await refetchDictQuiz();
-        if (result.error) {
-          console.error('Failed to fetch new dictionary quiz questions:', result.error);
-          setQuizError('We could not load new quiz questions right now. Please try again.');
-          setShowResults(false);
-          return;
-        }
-      } else if (category) {
-        setQuestions(shuffleQuestions(category.questions));
-      }
-
-      setCurrentIndex(0);
-      setUserAnswer('');
-      setAnswerState('unanswered');
-      setResults([]);
-      setShowResults(false);
-      setShowHint(false);
-      setPendingQuizResult(null);
-      setResultSaveFailed(false);
-      clientAttemptIdRef.current = createClientAttemptId();
-      startTimeRef.current = Date.now(); // Reset timer
-    } finally {
-      setIsRestarting(false);
     }
   };
 
