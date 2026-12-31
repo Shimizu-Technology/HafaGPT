@@ -246,6 +246,27 @@ def test_a_send_that_could_not_be_claimed_is_not_counted(tutor, db, monkeypatch)
     assert tutor.answers == count(db) == 1
 
 
+def test_a_failed_claim_leaves_another_tabs_count_alone(tutor, db, monkeypatch):
+    tutor.count_first()
+    tutor.count_first()  # Another tab, about to send
+    with monkeypatch.context() as broken:
+        broken.setattr(reservations, 'claim_send', Mock(side_effect=RuntimeError('database')))
+        assert not answered(tutor.send('edit', 'pending_unclaimed'))
+    assert count(db) == 1
+    with db() as conn:
+        assert conn.execute("SELECT count(*) FROM tutor_usage_reservations WHERE state='reserved'").fetchone() == (1,)
+    assert answered(tutor.send('edit', 'pending_other_tab')) and count(db) == 1
+
+
+def test_an_edit_whose_worker_could_not_start_gives_its_count_back(tutor, db):
+    worker = Mock(**{'start.side_effect': RuntimeError('no thread')})
+    tutor.client.app.state.names['threading'] = SimpleNamespace(Event=threading.Event, Thread=lambda **_: worker)
+    tutor.count_first()
+    with pytest.raises(RuntimeError):
+        tutor.send('edit', 'pending_no_worker')
+    assert tutor.answers == count(db) == 0
+
+
 def test_a_retry_does_not_inherit_the_failed_status(tutor, db):
     with db() as conn:
         conn.execute("INSERT INTO chat_requests VALUES ('pending_retry', 'learner-a', true), ('pending_other', 'learner-a', true)")

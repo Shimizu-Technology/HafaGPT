@@ -1955,8 +1955,8 @@ async def regenerate_conversation_message(
                     finally:
                         finished.set()
 
-            generating.set()
             threading.Thread(target=produce, daemon=True).start()
+            generating.set()
             try:
                 async for frame in queue_sse_events(events, finished):
                     if await request.is_disconnected():

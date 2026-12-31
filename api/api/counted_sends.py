@@ -47,7 +47,8 @@ class CountedSend:
                  pending_id: str | None, *, logical_id: str | None = None, token: str | None = None):
         self._reserve, self._user_id, self._conversation_id = reserve, user_id, conversation_id
         self._logical_id = logical_id or tutor_reservations.counted_id(pending_id)
-        self._token, self._counted_by_page = token, token is not None
+        self._token = token
+        self._may_be_unused = token is None  # A count the page made first, which this send may not take
         self._tracked_id = pending_id
         self.started = False
         self._asked = False
@@ -66,6 +67,7 @@ class CountedSend:
                 self._user_id, self._logical_id, self._token, self._conversation_id)
         except Exception:
             # Nothing will be asked for this count. One that was claimed after all stays as it is.
+            self._may_be_unused = False  # Any other count belongs to another send
             tutor_reservations.reconcile_send(self._user_id, self._logical_id,
                 today=get_guam_date(), expected_token=self._token)
             raise
@@ -82,7 +84,7 @@ class CountedSend:
     def finish(self, status: str) -> None:
         """An answer that ended before a model was asked isn't charged."""
         if not self.started:
-            if not self._counted_by_page:
+            if self._may_be_unused:
                 give_back_unused(self._user_id)
             return
         try:
