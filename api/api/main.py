@@ -104,6 +104,7 @@ from . import chat_requests
 from . import tutor_reservations
 from .counted_sends import CountedSend, LIMIT_REACHED
 from .earlier_cards import read_earlier_cards
+from . import flashcard_day
 from . import conversations
 from .learning_concepts import RETIRED_CONCEPT_IDS
 from .spaced_repetition import (
@@ -2781,7 +2782,7 @@ async def generate_flashcards(
     logger.info("🎴 [FLASHCARDS] Request received - count: %s", count)
     
     try:
-        await verify_user(authorization)
+        user_id = await verify_user(authorization)
         previous_cards_list = read_earlier_cards(previous_cards)
         
         # Validate topic
@@ -2794,6 +2795,11 @@ async def generate_flashcards(
         
         # Limit count
         count = min(count, 30)
+
+        day_limit = flashcard_day.daily_requests()
+        if not await run_in_threadpool(flashcard_day.count_request, user_id, today=get_guam_date(), limit=day_limit):
+            raise HTTPException(status_code=429,
+                detail=f"You've asked for new flashcards {day_limit} times today. You can ask again after midnight, Guam time.")
         
         logger.info(f"🎴 [FLASHCARDS] Starting RAG search...")
         rag_start = time.time()

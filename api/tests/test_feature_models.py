@@ -12,6 +12,7 @@ from unittest.mock import Mock
 
 import pytest
 from fastapi import HTTPException
+from starlette.concurrency import run_in_threadpool
 
 from api import provider_errors
 from api.earlier_cards import read_earlier_cards
@@ -135,7 +136,8 @@ def flashcard_endpoint(monkeypatch, c):
               feature_json=feature_json, strip_card_citations=strip_card_citations,
               FlashcardResponse=FlashcardResponse, GenerateFlashcardsResponse=GenerateFlashcardsResponse,
               report_if_provider_error=provider_errors.report_if_provider_error)
-    ns['read_earlier_cards'] = read_earlier_cards
+    ns.update(read_earlier_cards=read_earlier_cards, run_in_threadpool=run_in_threadpool, get_guam_date=lambda: None,
+        flashcard_day=SimpleNamespace(daily_requests=lambda: 40, count_request=lambda *_, **__: True))
     return endpoint('generate_flashcards', ns)
 
 
