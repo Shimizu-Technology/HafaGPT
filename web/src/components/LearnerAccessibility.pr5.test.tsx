@@ -13,7 +13,7 @@ vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ isSignedIn: false }) })
 vi.mock('../hooks/useQuizQuery', () => ({ useSaveQuizResult: () => ({ mutateAsync: vi.fn() }) }));
 vi.mock('../hooks/useXP', () => ({ useXP: () => ({}), getLevelInfo: vi.fn() }));
 vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: mocks.speak, stop: mocks.stop, isSpeaking: false, speechError: mocks.error, playbackSource: mocks.source }) }));
-vi.mock('../data/quizData', () => ({ QUIZ_CATEGORIES: [{ id: 'greetings', questions: [
+vi.mock('../data/quizData', async (importOriginal) => ({ ...await importOriginal<typeof import('../data/quizData')>(), QUIZ_CATEGORIES: [{ id: 'greetings', questions: [
   { id: 'choice', type: 'multiple_choice', question: 'Choose a greeting', options: ['Hello', 'Goodbye'], correctAnswer: 'Hello', hint: 'The first word', explanation: 'Hello greets someone.' },
   { id: 'typed', type: 'type_answer', question: 'Type a greeting', correctAnswer: 'Hello', hint: 'Start with H', explanation: 'Hello greets someone.' },
 ] }] }));

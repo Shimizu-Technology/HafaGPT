@@ -2,10 +2,10 @@ import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { CheckCircle, XCircle, ArrowRight, HelpCircle, Check, Lightbulb } from 'lucide-react';
 import { useUser } from '@clerk/clerk-react';
 import { LearningTopic } from '../data/learningPath';
-import { QUIZ_CATEGORIES, QuizQuestion } from '../data/quizData';
+import { QUIZ_CATEGORIES, judgeAnswer, type AnswerVerdict, type QuizQuestion } from '../data/quizData';
 import { HISTORICAL_QUIZ_QUESTIONS, isRetiredQuizQuestion, getHistoricalQuestionConceptId } from '../data/historicalQuizQuestions';
 import { getQuestionConceptId } from '../data/conceptEvidence';
-import { checkFuzzyAnswer } from '../utils/fuzzyMatch';
+import { verdictOf } from '../lib/standaloneQuizResume';
 import { browserStorage } from '../lib/browserStorage';
 import { createClientAttemptId } from '../lib/clientAttemptId';
 import { Button } from './Button';
@@ -22,6 +22,15 @@ interface LessonQuizProps {
 const QUESTIONS_PER_QUIZ = 5;
 const STORAGE_KEY_PREFIX = 'hafagpt_quiz_';
 
+/** A close answer is neither right nor wrong, so it stays out of the score. */
+interface LessonAnswer { userAnswer: string; isCorrect: boolean; isClose?: boolean }
+
+const TYPED_ANSWER_CLASS: Record<AnswerVerdict, string> = {
+  correct: 'bg-emerald-50 dark:bg-emerald-900/30 border-emerald-500 text-emerald-700 dark:text-emerald-300',
+  close: 'bg-amber-50 dark:bg-amber-900/20 border-amber-500 text-amber-800 dark:text-amber-300',
+  incorrect: 'bg-red-50 dark:bg-red-900/30 border-red-500 text-red-700 dark:text-red-300',
+};
+
 interface SavedQuizState {
   topicId: string;
   attemptId?: string;
@@ -29,7 +38,7 @@ interface SavedQuizState {
   questionIds: string[];  // Preserve the randomized order
   currentIndex: number;
   correctCount: number;
-  answeredQuestions: Record<string, { userAnswer: string; isCorrect: boolean }>;
+  answeredQuestions: Record<string, LessonAnswer>;
   timestamp: number;
 }
 
@@ -83,6 +92,7 @@ function loadQuizState(topicId: string, ownerId: string): SavedQuizState | null 
         && typeof answer.userAnswer === 'string'
         && 'isCorrect' in answer
         && typeof answer.isCorrect === 'boolean'
+        && (!('isClose' in answer) || (typeof answer.isClose === 'boolean' && !(answer.isClose && answer.isCorrect)))
       ))
       || !((state.questionIds as string[]).slice(0, state.currentIndex)).every(
         (questionId) => questionId in (state.answeredQuestions as Record<string, unknown>),
@@ -245,12 +255,9 @@ function LessonQuizSession({
       : '',
   );
   const [isAnswered, setIsAnswered] = useState(Boolean(restoredCurrentAnswer));
-  const [restoredIsCorrect, setRestoredIsCorrect] = useState<boolean | null>(
-    restoredCurrentAnswer?.isCorrect ?? null,
-  );
   const [correctCount, setCorrectCount] = useState(savedState?.correctCount ?? 0);
   const [showHint, setShowHint] = useState(false);
-  const [answeredQuestions, setAnsweredQuestions] = useState<Record<string, { userAnswer: string; isCorrect: boolean }>>(
+  const [answeredQuestions, setAnsweredQuestions] = useState<Record<string, LessonAnswer>>(
     savedState?.answeredQuestions ?? {}
   );
   const [showResumePrompt, setShowResumePrompt] = useState(
@@ -308,20 +315,9 @@ function LessonQuizSession({
   const progress = ((currentIndex + 1) / allQuestions.length) * 100;
   const isLastQuestion = currentIndex === allQuestions.length - 1;
 
-  // Calculate if answer is correct (must be before early returns to satisfy Rules of Hooks)
-  const isCorrect = useMemo(() => {
-    if (!isAnswered || !currentQuestion) return false;
-    if (restoredIsCorrect !== null) return restoredIsCorrect;
-    
-    if (currentQuestion.type === 'multiple_choice') {
-      return selectedAnswer === currentQuestion.correctAnswer;
-    } else {
-      const answer = typedAnswer.trim().toLowerCase();
-      const acceptable = currentQuestion.acceptableAnswers?.map(a => a.toLowerCase()) || [];
-      const correct = currentQuestion.correctAnswer.toLowerCase();
-      return answer === correct || acceptable.includes(answer);
-    }
-  }, [isAnswered, restoredIsCorrect, selectedAnswer, typedAnswer, currentQuestion]);
+  const recordedAnswer = isAnswered && currentQuestion ? answeredQuestions[currentQuestion.id] : undefined;
+  const verdict = recordedAnswer ? verdictOf(recordedAnswer) : null;
+  const isCorrect = verdict === 'correct';
 
   const handleStartFresh = () => {
     clearQuizState(topic.id, ownerId);
@@ -383,37 +379,19 @@ function LessonQuizSession({
 
   const checkAnswer = (skip = false) => {
     if (!currentQuestion) return;
-    setRestoredIsCorrect(null);
 
-    let correct = false;
-    let userAnswer = '';
-    
-    if (currentQuestion.type === 'multiple_choice') {
-      userAnswer = selectedAnswer || '';
-      correct = selectedAnswer === currentQuestion.correctAnswer;
-    } else {
-      // For fill_blank and type_answer - use fuzzy matching
-      userAnswer = skip ? '' : typedAnswer.trim();
-      const result = checkFuzzyAnswer(
-        userAnswer,
-        currentQuestion.correctAnswer,
-        currentQuestion.acceptableAnswers || [],
-        0.75 // 75% similarity threshold - tolerant of minor typos
-      );
-      correct = result.isCorrect;
-    }
+    const userAnswer = currentQuestion.type === 'multiple_choice'
+      ? selectedAnswer ?? ''
+      : skip ? '' : typedAnswer.trim();
+    const result = judgeAnswer(currentQuestion, userAnswer);
 
-    if (correct) {
+    if (result === 'correct') {
       setCorrectCount(prev => prev + 1);
     }
-    
-    // Track this answer
     setAnsweredQuestions(prev => ({
       ...prev,
-      [currentQuestion.id]: { userAnswer, isCorrect: correct }
+      [currentQuestion.id]: { userAnswer, isCorrect: result === 'correct', ...(result === 'close' ? { isClose: true } : {}) },
     }));
-    
-    setRestoredIsCorrect(correct);
     setIsAnswered(true);
   };
 
@@ -424,9 +402,10 @@ function LessonQuizSession({
       setSaveError(null);
       
       // Calculate final score
-      const score = Math.round((correctCount / allQuestions.length) * 100);
+      const scoredQuestions = allQuestions.filter((question) => !answeredQuestions[question.id]?.isClose);
+      const score = scoredQuestions.length ? Math.round((correctCount / scoredQuestions.length) * 100) : 0;
       if (isSignedIn) {
-        const answers = allQuestions.flatMap((question) => {
+        const answers = scoredQuestions.flatMap((question) => {
           const answer = answeredQuestions[question.id];
           if (!answer) return [];
           return [{
@@ -441,7 +420,7 @@ function LessonQuizSession({
           }];
         });
 
-        if (answers.length === allQuestions.length) {
+        if (answers.length > 0 && answers.length === scoredQuestions.length) {
           const categoryTitle = QUIZ_CATEGORIES.find(
             (category) => category.id === topic.quizCategory,
           )?.title ?? topic.title;
@@ -451,7 +430,7 @@ function LessonQuizSession({
               category_id: topic.quizCategory,
               category_title: categoryTitle,
               score: correctCount,
-              total: allQuestions.length,
+              total: scoredQuestions.length,
               time_spent_seconds: Math.max(
                 0,
                 Math.round((Date.now() - startedAtRef.current) / 1000),
@@ -482,7 +461,6 @@ function LessonQuizSession({
       setSelectedAnswer(null);
       setTypedAnswer('');
       setIsAnswered(false);
-      setRestoredIsCorrect(null);
       setShowHint(false);
     }
   };
@@ -498,7 +476,7 @@ function LessonQuizSession({
       <LearnerProgress value={progress} label="Quiz progress" />
       <TTSDisclaimer variant="inline" className="!text-amber-800 dark:!text-amber-200" />
       <p className="text-base text-muted">Tap “Hear it” to listen. Ask a grown-up to read this with you if audio is unavailable.</p>
-      <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{isAnswered ? isCorrect ? 'Correct.' : `Incorrect. Correct answer: ${currentQuestion.correctAnswer}` : ''}</p>
+      <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{!verdict ? '' : isCorrect ? 'Correct.' : verdict === 'close' ? `Close, so this one isn't scored. The answer here is ${currentQuestion.correctAnswer}` : `Incorrect. Correct answer: ${currentQuestion.correctAnswer}`}</p>
 
       {/* Question card */}
       <div className="bg-white dark:bg-brown-900 rounded-2xl p-6 border border-cream-200/50 dark:border-brown-700/50">
@@ -614,10 +592,8 @@ function LessonQuizSession({
               disabled={isAnswered}
               placeholder="Type your answer..."
               className={`w-full p-4 rounded-xl border-2 text-lg font-medium transition-colors ${
-                isAnswered
-                  ? isCorrect
-                    ? 'bg-emerald-50 dark:bg-emerald-900/30 border-emerald-500 text-emerald-700 dark:text-emerald-300'
-                    : 'bg-red-50 dark:bg-red-900/30 border-red-500 text-red-700 dark:text-red-300'
+                verdict
+                  ? TYPED_ANSWER_CLASS[verdict]
                   : 'bg-cream-50 dark:bg-brown-700 border-cream-200 dark:border-brown-600 text-brown-800 dark:text-cream-100 placeholder:text-brown-600 dark:placeholder:text-brown-100'
               }`}
             />
@@ -637,7 +613,12 @@ function LessonQuizSession({
               </button>
             )}
             
-            {isAnswered && !isCorrect && (
+            {verdict === 'close' && (
+              <p className="text-base text-amber-800 dark:text-amber-300">
+                Close, so this one isn't scored. The answer here is <strong>{currentQuestion.correctAnswer}</strong>.
+              </p>
+            )}
+            {verdict === 'incorrect' && (
               <p className="text-sm text-brown-600 dark:text-brown-100">
                 Correct answer: <span className="font-semibold text-emerald-700 dark:text-emerald-400">{currentQuestion.correctAnswer}</span>
               </p>

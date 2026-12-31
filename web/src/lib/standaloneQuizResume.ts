@@ -15,7 +15,7 @@ export interface StandaloneQuizResume {
   updatedAt: number;
 }
 /** A close answer is neither right nor wrong, so it is not one of the scored results. */
-export const verdictOf = (result: QuizResumeResult): AnswerVerdict => result.isClose ? 'close' : result.isCorrect ? 'correct' : 'incorrect';
+export const verdictOf = (result: Pick<QuizResumeResult, 'isCorrect' | 'isClose'>): AnswerVerdict => result.isClose ? 'close' : result.isCorrect ? 'correct' : 'incorrect';
 const key = (owner: string, category: string, count: number) => `hafagpt_standalone_quiz_v1_${owner}_${category}_${count}`;
 function validTrust(value: unknown) {
   if (value === undefined) return true;

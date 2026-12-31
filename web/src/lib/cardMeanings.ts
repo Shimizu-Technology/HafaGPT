@@ -138,9 +138,16 @@ function addApart<T extends WordCard>(kept: T[], cards: readonly T[], limit = In
   return kept;
 }
 
-/** The cards, in order, without any that clashes with one already kept. */
-export function withoutClashes<T extends WordCard>(cards: readonly T[]): T[] {
-  return addApart<T>([], cards);
+/**
+ * Up to `count` cards, in order, without any that clashes with one already kept. A card with many clashes
+ * can use up the board, so when the order falls short, the cards with the fewest go first.
+ */
+export function withoutClashes<T extends WordCard>(cards: readonly T[], count: number): T[] {
+  const inOrder = addApart<T>([], cards, count);
+  if (inOrder.length >= count) return inOrder;
+  const clashes = new Map(cards.map(card => [card, cards.filter(other => cardsClash(card, other)).length]));
+  const fewestFirst = addApart<T>([], [...cards].sort((one, other) => clashes.get(one)! - clashes.get(other)!), count);
+  return fewestFirst.length > inOrder.length ? fewestFirst : inOrder;
 }
 
 function shuffled<T>(items: readonly T[]): T[] {

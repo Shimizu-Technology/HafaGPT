@@ -194,6 +194,38 @@ describe('lesson concept evidence', () => {
     expect(screen.getByText('3 correct')).toBeInTheDocument();
   });
 
+  it('shows a close answer, leaves it out of the score, and saves only the scored ones', async () => {
+    const onComplete = vi.fn();
+    const { unmount } = render(<LessonQuiz topic={greetings} onComplete={onComplete} />);
+
+    answerLessonQuestion('Hello / Hi');
+    fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+    answerLessonQuestion("Si Yu'os Ma'åse'");
+    fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+    answerLessonQuestion('Adio', true);
+    expect(screen.getByRole('status')).toHaveTextContent("Close, so this one isn't scored. The answer here is Adios");
+    expect(screen.getByDisplayValue('Adio')).toHaveClass('border-amber-500');
+    expect(screen.queryByText(/Correct answer:/)).not.toBeInTheDocument();
+    expect(screen.getByText('2 correct')).toBeInTheDocument();
+
+    // It is still close after leaving and coming back.
+    unmount();
+    render(<LessonQuiz topic={greetings} onComplete={onComplete} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue Where I Left Off' }));
+    expect(screen.getByDisplayValue('Adio')).toHaveClass('border-amber-500');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+    answerLessonQuestion('zzz', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+    answerLessonQuestion('How are you?');
+    fireEvent.click(screen.getByRole('button', { name: 'See Results' }));
+
+    await waitFor(() => expect(onComplete).toHaveBeenCalledWith(75));
+    const saved = mocks.saveQuizResult.mock.calls[0][0];
+    expect(saved).toMatchObject({ score: 3, total: 4 });
+    expect(saved.answers.map((answer: { question_id: string }) => answer.question_id)).toEqual(['greet-1', 'greet-2', 'greet-4', 'greet-5']);
+  });
+
   it('keeps a failed result resumable and retries with the same assessment identity', async () => {
     const onComplete = vi.fn();
     vi.spyOn(Date, 'now').mockReturnValue(2_000_000);
