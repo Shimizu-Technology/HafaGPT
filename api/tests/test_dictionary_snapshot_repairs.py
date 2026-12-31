@@ -140,6 +140,11 @@ def test_a_supplied_meaning_leads_and_names_its_own_source(service):
         assert entry["other_meanings"][0]["source"] == "Revised Chamorro dictionary"
 
 
+@pytest.mark.parametrize("query, headword", [("mince", "pika"), ("mangan", "mångga")])
+def test_search_still_finds_a_word_by_the_meaning_that_moved_down(service, query, headword):
+    assert headword in {word["chamorro"] for word in service.search(query, limit=200)}
+
+
 def test_words_with_lost_meanings_are_never_taught(service):
     filled = set(dictionary_snapshot.repairs()["supplied_meanings"])
     partial = dictionary_snapshot.incomplete_headwords() - filled

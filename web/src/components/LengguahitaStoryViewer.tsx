@@ -123,7 +123,7 @@ function WordPopup({
             
             <div>
               <p className="text-sm font-medium text-brown-500 dark:text-brown-300">Definition</p>
-              <p className="text-brown-800 dark:text-cream-100">{[wordData.definition, ...(wordData.otherMeanings ?? []).map((meaning) => meaning.definition)].filter(Boolean).join('; ')}</p>
+              <p className="text-brown-800 dark:text-cream-100">{[wordData.definition, ...(wordData.otherMeanings ?? []).map((meaning) => meaning.definition)].filter(Boolean).join('; ') || 'We don’t have a meaning for this word yet.'}</p>
               {wordData.sourceDoubt && <SourceDoubtNote doubt={wordData.sourceDoubt} className="mt-1" />}
               {wordData.moreMeaningsUrl && <MoreMeaningsNote url={wordData.moreMeaningsUrl} hasMeaning={!!wordData.definition} className="mt-1" />}
             </div>

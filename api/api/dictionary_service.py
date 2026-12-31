@@ -1005,6 +1005,7 @@ class DictionaryService:
             chamorro_lower = entry["chamorro"].lower()
             chamorro_normalized = normalize_chamorro(entry["chamorro"])
             definition_lower = entry["definition"].lower()
+            later_lower = " ; ".join(meaning["definition"] for meaning in entry.get("other_meanings", [])).lower()
             other_glosses = {
                 gloss
                 for meaning in entry.get("other_meanings", [])
@@ -1064,6 +1065,9 @@ class DictionaryService:
             if re.search(rf'\b{re.escape(query_lower)}\b', definition_lower):
                 results.append((5, entry))
                 continue
+            if later_lower and re.search(rf'\b{re.escape(query_lower)}\b', later_lower):
+                results.append((5.5, entry))
+                continue
             
             # Priority 6: Chamorro contains (with diacritics)
             if query_lower in chamorro_lower:
@@ -1083,6 +1087,8 @@ class DictionaryService:
             # Priority 8: English definition contains query (partial match)
             if query_lower in definition_lower:
                 results.append((8, entry))
+            elif query_lower in later_lower:
+                results.append((8.5, entry))
         
         # Sort by priority, then alphabetically
         results.sort(key=lambda x: (x[0], len(x[1]["chamorro"]), x[1]["chamorro"].lower()))
