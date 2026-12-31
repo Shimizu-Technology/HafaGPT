@@ -11,7 +11,9 @@ describe('standalone quiz resume', () => {
     expect(restored).toMatchObject({ questions, currentIndex: 1, attemptId: 'same-attempt', results: saved.results });
     expect(loadStandaloneQuiz('two', 'greetings', 10)).toBeNull();
     expect(loadStandaloneQuiz('one', 'family', 10)).toBeNull();
-    clearStandaloneQuiz('one', 'greetings', 10);
+    clearStandaloneQuiz('one', 'greetings', 10, 'another-attempt');
+    expect(loadStandaloneQuiz('one', 'greetings', 10)).not.toBeNull();
+    clearStandaloneQuiz('one', 'greetings', 10, saved.attemptId);
     expect(loadStandaloneQuiz('one', 'greetings', 10)).toBeNull();
   });
   it('rejects inconsistent indexes, missing prior answers and obsolete questions', () => {
