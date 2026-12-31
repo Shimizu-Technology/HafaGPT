@@ -82,8 +82,9 @@ const TRIVIA_QUESTIONS: TriviaQuestion[] = [
     category: "history"
   },
   {
+    // Western writers called the sakman the "flying proa", so "Proa" can't be a wrong answer: https://www.guampedia.com/canoe-building-2/
     question: "What was the traditional Chamorro sailing canoe called?",
-    options: ["Kayak", "Proa", "Canoa", "Sakman"],
+    options: ["Kayak", "Gondola", "Canoa", "Sakman"],
     correctIndex: 3,
     explanation: "The Sakman was the large ocean-going sailing canoe used by ancient Chamorros for long voyages.",
     category: "history"
@@ -96,10 +97,11 @@ const TRIVIA_QUESTIONS: TriviaQuestion[] = [
     category: "history"
   },
   {
+    // Bombing, landing and surrender: https://www.nps.gov/articles/000/surrender-of-guam-to-the-japanese.htm and https://www.nps.gov/wapa/learn/historyculture/seizure-of-guam.htm
     question: "What significant event happened in Guam on December 8, 1941?",
-    options: ["Became a U.S. state", "Japanese invasion", "Major earthquake", "First fiesta"],
+    options: ["Became a U.S. state", "Japan began bombing the island", "Major earthquake", "First fiesta"],
     correctIndex: 1,
-    explanation: "Japan invaded Guam on December 8, 1941, beginning a 2.5 year occupation during WWII.",
+    explanation: "Japan began bombing Guam on December 8, 1941. Its troops landed on December 10, and the island was surrendered that morning. The occupation lasted until 1944.",
     category: "history"
   },
   {
@@ -230,10 +232,11 @@ const TRIVIA_QUESTIONS: TriviaQuestion[] = [
 
   // Modern Guam
   {
+    // UTC+10, with no daylight saving time: https://www.nist.gov/pml/time-and-frequency-division/local-time-faqs
     question: "What is Guam's timezone?",
     options: ["Chamorro Standard Time (ChST)", "Pacific Standard Time", "Hawaii Time", "Japan Standard Time"],
     correctIndex: 0,
-    explanation: "Guam uses Chamorro Standard Time (ChST), which is UTC+10, 15 hours ahead of U.S. East Coast.",
+    explanation: "Guam uses Chamorro Standard Time (ChST), which is UTC+10. That is 15 hours ahead of the U.S. East Coast in winter and 14 in summer, because Guam doesn't change its clocks.",
     category: "modern"
   },
   {
