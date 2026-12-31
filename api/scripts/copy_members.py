@@ -8,8 +8,8 @@
 NAME is the database name that the dry run prints. It prints counts, never a name, an email or
 a member ID, except for --list-changes, which exists to redo those edits by hand.
 
-Before anything is kept, everyone is read from Clerk a second time and compared person by
-person. Any difference undoes the whole copy.
+Before anything is kept, everyone is read from Clerk a second time, every check is made again
+and people are compared one by one. Any problem or difference undoes the whole copy.
 """
 from __future__ import annotations
 
@@ -62,12 +62,23 @@ def is_unclear(record: dict[str, Any]) -> bool:
     return record.get('role') not in KNOWN_ROLES or any(record.get(flag) not in (None, True, False) for flag in FLAGS)
 
 
+def _is_friend(record: dict[str, Any]) -> bool:
+    return bool(record.get('is_whitelisted') or record.get('whitelisted'))
+
+
+def giver_is_unclear(record: dict[str, Any]) -> bool:
+    """Premium that isn't Friends & Family, and the record doesn't say whether an admin or billing gave it."""
+    return bool(record.get('is_premium')) and not _is_friend(record) and record.get('premium_source') not in (
+        paid_plans.ADMIN, paid_plans.BILLING)
+
+
 def wanted(record: dict[str, Any]) -> accounts.Member:
     """What our table should say. A leftover Premium flag from billing isn't copied: the subscription decides."""
-    friends = bool(record.get('is_whitelisted') or record.get('whitelisted'))
+    friends = _is_friend(record)
     return accounts.Member(
         is_admin=record.get('role') == 'admin', friends_family=friends,
-        given_premium=bool(record.get('is_premium')) and not friends and paid_plans.source(record) == paid_plans.ADMIN,
+        given_premium=bool(record.get('is_premium')) and not friends
+            and record.get('premium_source') == paid_plans.ADMIN,
         banned=bool(record.get('is_banned')))
 
 
@@ -99,8 +110,9 @@ def report(records: dict[str, dict[str, Any]], rows: dict[str, accounts.Member],
     say(f'Admins:                        {totals["is_admin"]}')
     say(f'Friends & Family:              {totals["friends_family"]}')
     say(f'Given Premium:                 {totals["given_premium"]}')
-    nobody = sum(person.given_premium and not record.get('updated_by') for person, record in zip(people, records.values()))
-    say(f'  of these, no admin on record: {nobody}')
+    both = sum(person.given_premium and bool(record.get('subscription_status')) for person, record in zip(people, records.values()))
+    say(f'  of these, also a plan on record: {both}')
+    say(f'Premium, giver unclear:        {sum(map(giver_is_unclear, records.values()))}')
     say(f'Banned (will be stopped):      {totals["banned"]}')
     say(f'Unclear:                       {sum(map(is_unclear, records.values()))}')
     say(f'Owner IDs set:                 {len(owners)}, real accounts: {len(owners & records.keys())}')
@@ -131,6 +143,8 @@ def check_ready(cursor: Any, records: dict[str, dict[str, Any]]) -> None:
         raise Stop('OWNER_ADMIN_IDS has to name at least one owner, and each has to be a real account.')
     if any(map(is_unclear, records.values())):
         raise Stop('Some records are unclear. Someone has to look at them first.')
+    if any(map(giver_is_unclear, records.values())):
+        raise Stop("Some records don't say who gave Premium. Someone has to look at them first.")
     cursor.execute('SELECT count(*) FROM member_changes WHERE changed_by <> %s', (COPY,))
     if cursor.fetchone()[0]:
         raise Stop('Admins have made changes in our table. A copy would undo them, so someone has to look first.')
@@ -158,7 +172,9 @@ def run(options: argparse.Namespace, clerk: Any, connection: Any, say: Any = pri
         cursor.execute('LOCK TABLE members, member_changes IN EXCLUSIVE MODE')
         check_ready(cursor, records)
         changed = copy(cursor, records, in_table(cursor))
-        left = differences(everyone(clerk), in_table(cursor))
+        again = everyone(clerk)
+        check_ready(cursor, again)  # The owner could have gone meanwhile, or a record become unclear
+        left = differences(again, in_table(cursor))
         if left:
             raise Stop(f'{left} people differ after the copy. All of it was undone.')
         connection.commit()

@@ -37,6 +37,10 @@ class Standing:
     premium: bool | None
     why: str | None = None
     plan_name: str | None = None
+    # For the admin page, and only from the subscription itself: Clerk's word for it,
+    # and when a canceled plan stops.
+    status: str | None = None
+    ends_at: str | None = None
 
 
 _answers: dict[str, tuple[bool, float]] = {}
@@ -55,6 +59,12 @@ def source(record: dict) -> str:
     return record.get('premium_source') or (ADMIN if record.get('updated_by') else BILLING)
 
 
+def known_source(record: dict) -> str | None:
+    """The same without the guess: None for a record that doesn't tell who gave Premium."""
+    return record.get('premium_source') or (
+        BILLING if record.get('subscription_status') and not record.get('updated_by') else None)
+
+
 def _given_by_hand(record: dict) -> bool:
     """An admin's grant, which has no subscription behind it."""
     return bool(record.get('is_premium')) and (
@@ -71,10 +81,17 @@ def _runs_now(item: Any) -> bool:
         item.status == 'canceled' and (item.period_end or 0) > time.time() * 1000)
 
 
+def _items(user_id: str, clerk: Any) -> list:
+    return clerk.users.get_billing_subscription(user_id=user_id, **REQUEST).subscription_items
+
+
 def _paid_item(user_id: str, clerk: Any) -> tuple[Any, bool]:
     """The paid plan that runs now, if any, and whether the subscription could tell."""
-    subscription = clerk.users.get_billing_subscription(user_id=user_id, **REQUEST)
-    running = [item for item in subscription.subscription_items if _runs_now(item)]
+    return _paid_of(_items(user_id, clerk))
+
+
+def _paid_of(items: list) -> tuple[Any, bool]:
+    running = [item for item in items if _runs_now(item)]
     paid = next((item for item in running if item.plan and not item.plan.is_default), None)
     # A plan that isn't named can't be told from the free one.
     return paid, paid is not None or all(item.plan for item in running)
@@ -94,11 +111,29 @@ def _ask(user_id: str, clerk: Any) -> bool:
     return paid is not None if clear else bool(record.get('is_premium'))
 
 
+def _status(item: Any) -> str:
+    return getattr(item.status, 'value', item.status)
+
+
+def _described(items: list) -> tuple[Standing, Any]:
+    paid, clear = _paid_of(items)
+    if paid:
+        ends = _status(paid) == 'canceled' and paid.period_end
+        return Standing(True, 'plan', paid.plan.name, _status(paid),
+            datetime.fromtimestamp(ends / 1000, timezone.utc).isoformat() if ends else None), paid
+    if not clear:
+        logger.warning('PLAN_CHECK plan_unnamed')
+        return Standing(None), None
+    # Not Premium now, and not nothing either: the last payment didn't go through.
+    late = next((item for item in items if _status(item) == 'past_due' and item.plan and not item.plan.is_default), None)
+    return Standing(False, plan_name=late.plan.name, status='past_due') if late else Standing(False), None
+
+
 def _flag(paid: Any) -> dict:
     """What the record says about a member who has this paid plan and no grant."""
     return {'is_premium': paid is not None, 'premium_source': BILLING,
         'plan_name': paid.plan.name if paid else None,
-        'subscription_status': getattr(paid.status, 'value', paid.status) if paid else None}
+        'subscription_status': _status(paid) if paid else None}
 
 
 def without_grant(user_id: str, clerk: Any) -> dict:
@@ -158,10 +193,7 @@ def running_plan(user_id: str, clerk: Any) -> Standing:
     if answer and now < until:
         return answer
     try:
-        paid, clear = _paid_item(user_id, clerk)
-        if paid is None and not clear:
-            logger.warning('PLAN_CHECK plan_unnamed')
-        answer = Standing(True, 'plan', paid.plan.name) if paid else Standing(False if clear else None)
+        answer, paid = _described(_items(user_id, clerk))
     except Exception as error:
         paid, answer = None, Standing(None)
         if isinstance(error, ClerkBaseError) and error.status_code == 404:
@@ -169,9 +201,8 @@ def running_plan(user_id: str, clerk: Any) -> Standing:
         else:
             logger.warning('PLAN_CHECK unread=%s', type(error).__name__)
     seconds = {True: PAID_SECONDS, False: FREE_SECONDS, None: UNREAD_SECONDS}[answer.premium]
-    if paid is not None and paid.period_end:  # Never past the end of what was paid for
-        left = paid.period_end / 1000 - time.time()
-        seconds = min(seconds, left) if left > 0 else FREE_SECONDS
+    if paid is not None and paid.period_end:  # Never past the end of what was paid for: from then on, ask each time
+        seconds = min(seconds, max(paid.period_end / 1000 - time.time(), 0))
     if len(_plans) >= _MAX_REMEMBERED:
         _plans.clear()
     _plans[user_id] = (answer, now + seconds)

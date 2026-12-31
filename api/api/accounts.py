@@ -12,7 +12,7 @@ counts, and with `ours` they are admins whatever the table says.
 """
 from __future__ import annotations
 
-from contextlib import closing
+from contextlib import closing, suppress
 from contextvars import ContextVar, copy_context
 from dataclasses import dataclass, replace
 import logging
@@ -75,8 +75,9 @@ class Member:
 
 
 def _connect(**options: Any) -> Any:
-    # A lost network is noticed in seconds. No server options: a pooled address may refuse them.
-    return get_db_connection_with_retry(max_retries=2, retry_delay=0.2, connect_timeout=5, tcp_user_timeout=5000, **options)
+    # A lost network or a stuck question is noticed in seconds.
+    return get_db_connection_with_retry(max_retries=2, retry_delay=0.2, connect_timeout=5, tcp_user_timeout=5000,
+        options='-c statement_timeout=5000 -c lock_timeout=5000', **options)
 
 
 def read_many(member_ids: Iterable[str]) -> dict[str, Member]:
@@ -138,9 +139,14 @@ def lock_member(cursor: Any, member_id: str) -> None:
     cursor.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))', (member_id,))
 
 
+class EditUnconfirmed(RuntimeError):
+    """The edit was sent to be saved, and the connection failed before the answer. It may have been kept."""
+
+
 def edit(admin_id: str, member_id: str, changes: dict[str, bool], exists: Callable[[], bool],
         connect: Callable[[], Any] | None = None) -> list[str]:
     """Save the fields that change, each with its line in the history, or nothing at all.
+    EditUnconfirmed when it can't be told which of the two happened.
 
     `exists` asks Clerk whether the account is still there. It is asked once this member is
     locked: a deletion that comes later waits, then removes the row this makes.
@@ -174,9 +180,13 @@ def edit(admin_id: str, member_id: str, changes: dict[str, bool], exists: Callab
                     cursor.execute('INSERT INTO members (member_id) VALUES (%s) ON CONFLICT DO NOTHING', (member_id,))
                 for field in changed:
                     write(cursor, admin_id, member_id, field, changes[field])
-            conn.commit()
+            try:
+                conn.commit()
+            except Exception as error:
+                raise EditUnconfirmed() from error
         except BaseException:
-            conn.rollback()
+            with suppress(Exception):  # On a lost connection this fails too, and would hide the reason
+                conn.rollback()
             raise
     return changed
 
