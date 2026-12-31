@@ -214,7 +214,11 @@ function LessonQuizSession({
   const attemptIdRef = useRef(savedState?.attemptId ?? createClientAttemptId());
   const startedAtRef = useRef(savedState?.startedAt ?? Date.now());
   const askedToResume = savedState !== null && savedState.currentIndex > 0;
-  const openTime = useOpenTime(savedState ? savedState.spentMs ?? null : 0, !askedToResume);
+  const openTime = useOpenTime(savedState ? savedState.spentMs ?? null : 0, !askedToResume, spentMs => {
+    // Only this attempt, and only while it's kept. A finished quiz or one started fresh stays as it is.
+    const kept = loadQuizState(topic.id, ownerId);
+    if (kept?.attemptId === attemptIdRef.current && kept.spentMs !== undefined && kept.spentMs < spentMs) saveQuizState({ ...kept, spentMs }, ownerId);
+  });
   const completionStartedRef = useRef(false);
   
   // Get questions for this topic - preserve order if we have saved state
@@ -378,7 +382,7 @@ function LessonQuizSession({
       const scoredQuestions = allQuestions.filter((question) => !answeredQuestions[question.id]?.isClose);
       const score = scoredQuestions.length ? Math.round((correctCount / scoredQuestions.length) * 100) : 0;
       if (isSignedIn) {
-        const answers = scoredQuestions.flatMap((question) => {
+        const answers = allQuestions.flatMap((question) => {
           const answer = answeredQuestions[question.id];
           if (!answer) return [];
           return [{
@@ -388,12 +392,13 @@ function LessonQuizSession({
             user_answer: answer.userAnswer,
             correct_answer: question.correctAnswer,
             is_correct: answer.isCorrect,
+            ...(answer.isClose ? { is_close: true as const } : {}),
             explanation: question.explanation,
             concept_id: (getQuestionConceptId(question.id) ?? getHistoricalQuestionConceptId(question.id)),
           }];
         });
 
-        if (answers.length > 0 && answers.length === scoredQuestions.length) {
+        if (scoredQuestions.length > 0 && answers.length === allQuestions.length) {
           const categoryTitle = QUIZ_CATEGORIES.find(
             (category) => category.id === topic.quizCategory,
           )?.title ?? topic.title;

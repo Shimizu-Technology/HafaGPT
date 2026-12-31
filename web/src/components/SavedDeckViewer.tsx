@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { useUser } from '@clerk/clerk-react';
 import { ArrowRight } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
@@ -32,17 +32,13 @@ function SavedDeckSession({ deckId }: { deckId: string | undefined }) {
   const cards = data?.cards || [];
   const title = data?.title || 'Saved deck';
 
-  // Its own answer to a rating gives the old fixed days. When a card really comes back is what the schedule says.
   const cardIds = cards.map(card => `v1:saved:${card.id}`);
   const { nextDays, askAgain } = useNextDays(cardIds);
-  const fresh = useRef(new Set<string>()); // Rated since those times were asked for
 
   const rate = async (index: number, quality: QualityRating, ratingId: string) => {
     if (!user) throw new Error('Signed out');
     const confidence: 1 | 2 | 3 = quality <= 3 ? 1 : quality === 4 ? 2 : 3;
-    await reviewCard.mutateAsync({ user_id: user.id, flashcard_id: cards[index].id, confidence, quality, rating_id: ratingId });
-    const days = fresh.current.has(cardIds[index]) ? undefined : nextDays?.[cardIds[index]]?.[quality];
-    fresh.current.add(cardIds[index]);
+    const { interval_days: days } = await reviewCard.mutateAsync({ user_id: user.id, flashcard_id: cards[index].id, confidence, quality, rating_id: ratingId });
     return { days };
   };
 
@@ -82,7 +78,7 @@ function SavedDeckSession({ deckId }: { deckId: string | undefined }) {
       holdWhileSaving
       days={index => nextDays?.[cardIds[index]]}
       onRate={rate}
-      onStartAgain={() => { fresh.current.clear(); askAgain(); }}
+      onStartAgain={askAgain}
       finish={restart => (
         <>
           <Link to={BACK.backTo} replace className={mainAction}>{BACK.backLabel} <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>

@@ -27,7 +27,10 @@ def validate_quiz_result_request(request: QuizResultCreate) -> dict | None:
         question_ids = [answer.question_id for answer in answers]
         if len(question_ids) != len(set(question_ids)):
             raise ValueError("Quiz answers must have unique question IDs")
-        if request.total != len(answers):
+        # A close answer is kept to look back at. It is neither right nor wrong, so it isn't part of the total.
+        if any(answer.is_close and answer.is_correct for answer in answers):
+            raise ValueError("A quiz answer cannot be both close and correct")
+        if request.total != sum(not answer.is_close for answer in answers):
             raise ValueError("Quiz total must match the submitted answers")
         if request.score != sum(answer.is_correct for answer in answers):
             raise ValueError("Quiz score must match the submitted answers")
@@ -138,6 +141,7 @@ def persist_quiz_result(
                 answer.is_correct,
                 answer.explanation,
                 answer.concept_id,
+                answer.is_close,
             )
             for answer in request.answers or []
         ]
@@ -147,9 +151,9 @@ def persist_quiz_result(
                 INSERT INTO quiz_answers (
                     quiz_result_id, question_id, question_text, question_type,
                     user_answer, correct_answer, is_correct, explanation,
-                    concept_id
+                    concept_id, is_close
                 )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 """,
                 answer_rows,
             )

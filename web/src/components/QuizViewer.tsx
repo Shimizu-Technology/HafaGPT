@@ -17,8 +17,8 @@ import { createClientAttemptId } from '../lib/clientAttemptId';
 import { getLearningReturn, readLearningContext } from '../lib/lessonPractice';
 import { saveQuizAttempt } from '../lib/quizLocalStats';
 import { appRoutes, currentAppPath } from '../lib/routes';
-import { DONT_KNOW, plainQuestions } from '../lib/quizWords';
-import { askedNow, clearStandaloneQuiz, forgetQuizStart, loadStandaloneQuiz, newQuizStart, saveStandaloneQuiz, unopenedQuizStart, verdictOf, type QuizResumeResult } from '../lib/standaloneQuizResume';
+import { DONT_KNOW, notScored, plainQuestions } from '../lib/quizWords';
+import { askedNow, clearStandaloneQuiz, forgetQuizStart, keepQuizTime, loadStandaloneQuiz, newQuizStart, saveStandaloneQuiz, unopenedQuizStart, verdictOf, type QuizResumeResult } from '../lib/standaloneQuizResume';
 import { readTopicReturn } from '../lib/topicReturn';
 import { Button } from './Button';
 import { ContentTrustNote } from './ContentTrustNote';
@@ -98,7 +98,9 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
   const [savedQuiz] = useState(loadSaved);
   const [storageAvailable, setStorageAvailable] = useState(true);
   const startTimeRef = useRef(savedQuiz?.startedAt ?? Date.now());
-  const openTime = useOpenTime(savedQuiz ? savedQuiz.spentMs ?? null : 0);
+  const openTime = useOpenTime(savedQuiz ? savedQuiz.spentMs ?? null : 0, true, spentMs => {
+    if (categoryId && !showResults) keepQuizTime(ownerId, categoryId, questionCount, clientAttemptIdRef.current, spentMs);
+  });
   
   // Fetch dictionary quiz if needed
   const {
@@ -449,13 +451,14 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
         // If signed in, also save to database with individual answers
         if (isSignedIn) {
           // Convert results to answer format for API
-          const answers = scoredResults.map(r => ({
+          const answers = results.map(r => ({
             question_id: r.question.id,
             question_text: r.question.question,
             question_type: r.question.type,
             user_answer: r.userAnswer,
             correct_answer: r.question.correctAnswer,
             is_correct: r.isCorrect,
+            ...(r.isClose ? { is_close: true as const } : {}),
             explanation: r.question.explanation,
             concept_id: isDictionaryQuiz
               ? undefined
@@ -534,7 +537,7 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
         focus title={categoryTitle || 'Quiz'} subtitle="Quiz complete" backTo={quizReturnTo} backLabel={quizReturnLabel} onBack={blocked || returns ? handleResultsBack : undefined}
         right={correctCount} total={scoredResults.length}
         detail={<>
-          <p className="mt-1 text-lg">{scorePercent !== null && `${scorePercent}%${closeCount ? '. ' : ''}`}{closeCount > 0 && <span>{closeCount === 1 ? '1 close answer is' : `${closeCount} close answers are`} not scored.</span>}</p>
+          <p className="mt-1 text-lg">{scorePercent !== null && `${scorePercent}%${closeCount ? '. ' : ''}`}{closeCount > 0 && <span>{notScored(closeCount)}</span>}</p>
           {resultWasRefused ? (
             <div className={`mx-auto mt-2 max-w-xl rounded-2xl p-4 text-base text-ink ${resultSaved ? '' : 'bg-amber-50 dark:bg-amber-950'}`}>
               <p key={resultSaveFailed ? 'refused' : 'sending'} ref={savedLineRef} tabIndex={-1} role={resultSaveFailed ? 'alert' : 'status'} className="font-semibold focus:outline-none">{saving}</p>

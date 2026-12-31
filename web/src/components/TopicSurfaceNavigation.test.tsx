@@ -544,7 +544,9 @@ describe('topic surface navigation', () => {
       await waitFor(() => expect(mocks.saveQuizResult).toHaveBeenCalledOnce());
       const saved = mocks.saveQuizResult.mock.calls[0][0];
       expect(saved).toMatchObject({ score: 1, total: 1 });
-      expect(saved.answers.map((answer: { question_id: string }) => answer.question_id)).toEqual(['dictionary-question']);
+      // Kept beside the scored one, and marked, so the review can show it.
+      expect(saved.answers.map(({ question_id, is_correct, is_close }: { question_id: string; is_correct: boolean; is_close?: boolean }) => [question_id, is_correct, is_close]))
+        .toEqual([['dictionary-question', true, undefined], ['typed-question', false, true]]);
     } finally {
       mocks.dictionaryQuiz.questions = [choice];
     }

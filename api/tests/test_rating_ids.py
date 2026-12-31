@@ -244,9 +244,18 @@ def test_the_answer_kept_is_only_what_the_page_was_told(member):
     member.send('saved', 0, 4, uuid4())
     member.send('curated', 0, 4, uuid4())
     kept = [set(answer) for answer, in member.db.execute('SELECT answer FROM card_ratings WHERE user_id = %s ORDER BY card_id DESC', (member.id,))]
-    assert kept == [{'next_review', 'message', 'days_until_next'}, {
+    assert kept == [{'next_review', 'message', 'days_until_next', 'interval_days'}, {
         'card_id', 'deck_id', 'quality', 'is_correct', 'easiness_factor', 'interval_days', 'repetition',
         'next_review', 'total_reviews', 'correct_count', 'incorrect_count'}]
+
+
+def test_a_saved_card_says_when_the_schedule_brings_it_back(member):
+    # Two pages rate one card. Each hears what its own rating scheduled, also when it asks again.
+    first, second = uuid4(), uuid4()
+    assert member.send('saved', 0, 4, first).json()['interval_days'] == 1
+    assert member.send('saved', 0, 4, second).json()['interval_days'] == 6
+    assert member.one('SELECT interval FROM spaced_repetition WHERE user_id = %s', member.id) == 6
+    assert member.send('saved', 0, 4, first).json()['interval_days'] == 1
 
 
 def test_ids_older_than_a_month_go_with_the_next_rating(member):

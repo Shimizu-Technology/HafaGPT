@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLearnerAuth } from './useLearnerAuth';
-import { readDeckProgress, readEach, readNextDays, readQuizScore } from '../lib/studyAnswers';
+import { isFields, readDeckProgress, readEach, readNextDays, readQuizScore } from '../lib/studyAnswers';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
@@ -12,19 +12,22 @@ function useProgress<T>(queryKey: string[], path: string, field: string, read: (
   const { getToken, isSignedIn, userId } = useLearnerAuth();
   const queryClient = useQueryClient();
   const key = [queryKey[0], userId, ...queryKey.slice(1)];
-  const { data } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: key,
     queryFn: async (): Promise<Record<string, T>> => {
       const token = await getToken();
       const response = await fetch(`${API_URL}${path}`, { headers: { Authorization: `Bearer ${token}` } });
       if (!response.ok) throw new Error('Progress could not be read');
-      return readEach((await response.json())?.[field], read);
+      const answer = (await response.json())?.[field];
+      if (!isFields(answer)) throw new Error('Progress could not be read');
+      return readEach(answer, read);
     },
     retry: false,
     ...options,
     enabled: (options.enabled ?? true) && isSignedIn && !!userId,
   });
-  return { data, askAgain: () => { void queryClient.resetQueries({ queryKey: key, exact: true }); } };
+  // An answer from before a failed one may be old by now, so nothing is known.
+  return { data: isError ? undefined : data, askAgain: () => { void queryClient.resetQueries({ queryKey: key, exact: true }); } };
 }
 
 /** When each card of a deck would come back, for each rating. One request for the whole deck, and one more each time it starts again. */

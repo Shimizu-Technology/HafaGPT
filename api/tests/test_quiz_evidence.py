@@ -1,6 +1,9 @@
+import os
+import re
 from datetime import datetime, timezone
-from uuid import UUID
+from uuid import UUID, uuid4
 
+import psycopg
 import pytest
 
 from api.learning_concepts import curated_concept_id
@@ -180,7 +183,7 @@ def test_quiz_result_and_exact_answers_are_inserted_in_one_transaction_scope():
     assert result_params[7] == UUID("018f6a6e-9c3d-7b2a-a1c4-8e9f12345678")
     assert "concept_id" in answer_query
     assert len(answer_params) == 1
-    assert answer_params[0][-1] == curated_concept_id("greetings", 0)
+    assert answer_params[0][-2:] == (curated_concept_id("greetings", 0), None)  # A page from before close answers doesn't say
 
 
 def test_quiz_result_bounds_individual_answer_count():
@@ -225,7 +228,44 @@ def test_historical_verb_submission_keeps_exact_answers_and_retry_identity(quest
     cursor = Cursor([stored_row()])
     persist_quiz_result(cursor, user_id="user_123", request=request, percentage=100, context=context)
     assert cursor.executions[1][1][0][1] == question_id
-    assert cursor.executions[1][1][0][-1] == answer["concept_id"]
+    assert cursor.executions[1][1][0][-2] == answer["concept_id"]
     with pytest.raises(ValueError, match="historical relationship"):
         validate_quiz_result_request(request.model_copy(update={"answers": [request.answers[0].model_copy(
             update={"concept_id": curated_concept_id("verbs", 0)})]}))
+
+
+def with_close(**overrides):
+    """One right answer, and one close one beside it."""
+    right = request_data().answers[0].model_dump(exclude_none=True)
+    close = {**right, "question_id": "greet-3", "user_answer": "Adio", "correct_answer": "Adios", "is_correct": False, "is_close": True, "concept_id": curated_concept_id("greetings", 5)}
+    return request_data(answers=[right, {**close, **overrides}])
+
+
+def test_a_close_answer_is_kept_outside_the_score_and_the_total():
+    request = with_close()
+    assert (request.score, request.total, len(request.answers)) == (1, 1, 2)
+    assert validate_quiz_result_request(request)
+
+
+@pytest.mark.parametrize(("changed", "message"), [
+    ({"is_close": False}, "total must match"),
+    ({"is_correct": True}, "both close and correct"),
+])
+def test_a_close_answer_cannot_bend_the_score(changed, message):
+    with pytest.raises(ValueError, match=message):
+        validate_quiz_result_request(with_close(**changed))
+
+
+def test_a_real_database_keeps_close_answers_and_leaves_old_ones_unsaid():
+    dsn = os.getenv("RATING_TEST_DATABASE_URL")
+    if not dsn:
+        pytest.skip("Set RATING_TEST_DATABASE_URL to a disposable migrated local database")
+    with psycopg.connect(dsn) as connection, connection.cursor() as cursor:
+        assert connection.info.host in ("localhost", "127.0.0.1", "/tmp"), "Local database only"
+        assert re.fullmatch(r"hafagpt_ratings_test\w*", connection.info.dbname), "Disposable database only"
+        request = with_close()
+        saved = persist_quiz_result(cursor, user_id=f"quiz-{uuid4()}", request=request, percentage=100.0, context=validate_quiz_result_request(request))
+        cursor.execute("INSERT INTO quiz_answers (quiz_result_id, question_id, question_text, question_type, user_answer, correct_answer, is_correct) VALUES (%s, 'old', 'q', 'type_answer', 'a', 'b', false)", (saved[0],))
+        cursor.execute("SELECT question_id, is_correct, is_close FROM quiz_answers WHERE quiz_result_id = %s", (saved[0],))
+        assert set(cursor.fetchall()) == {("greet-1", True, None), ("greet-3", False, True), ("old", False, None)}
+        connection.rollback()

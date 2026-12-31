@@ -162,6 +162,22 @@ describe('ReviewQueue pagination', () => {
     expect(mocks.mutateAsync).toHaveBeenCalledTimes(2);
   });
 
+  it('offers a card that came due during the practice on its own', async () => {
+    mocks.totalDue = 1; mocks.mutateAsync.mockResolvedValue({}); mocks.refetch.mockResolvedValue({ isError: false });
+    const page = () => <MemoryRouter><ReviewQueue /></MemoryRouter>;
+    const { rerender } = render(page());
+    const forget = async () => { turn(); await act(async () => { screen.getByRole('button', { name: /^Forgot|^Again/ }).click(); }); };
+    await forget();
+    fireEvent.click(await screen.findByRole('button', { name: 'Go through the missed card again' }));
+    mocks.cards = [due('card-2', 'Adios', 'Goodbye')]; rerender(page());
+    turn();
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    expect(screen.getByRole('button', { name: 'Show the meaning of Adios' })).toBeInTheDocument();
+    await forget();
+    fireEvent.click(await screen.findByRole('button', { name: 'Go through the missed card again' }));
+    expect(screen.getByRole('button', { name: 'Show the meaning of Adios' })).toBeInTheDocument();
+  });
+
   it('keeps focus on the page after the last card', async () => {
     mocks.totalDue = 1; mocks.mutateAsync.mockResolvedValue({});
     render(<MemoryRouter><ReviewQueue /></MemoryRouter>);

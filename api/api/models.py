@@ -273,6 +273,7 @@ class ReviewCardResponse(BaseModel):
     next_review: datetime = Field(..., description="When to review this card next")
     message: str = Field(..., description="Feedback message")
     days_until_next: int = Field(..., description="Days until next review")
+    interval_days: Optional[int] = Field(None, description="In how many days the review schedule brings the card back")
 
 
 class FlashcardReviewContent(BaseModel):
@@ -325,6 +326,7 @@ class QuizAnswerCreate(BaseModel):
     user_answer: str = Field(..., description="User's answer")
     correct_answer: str = Field(..., description="The correct answer")
     is_correct: bool = Field(..., description="Whether the answer was correct")
+    is_close: Optional[bool] = Field(None, description="Close to the answer, so left out of the score and the total")
     explanation: Optional[str] = Field(None, description="Optional explanation")
     concept_id: Optional[str] = Field(
         None,
@@ -375,6 +377,7 @@ class QuizAnswerResponse(BaseModel):
     user_answer: str = Field(..., description="User's answer")
     correct_answer: str = Field(..., description="The correct answer")
     is_correct: bool = Field(..., description="Whether the answer was correct")
+    is_close: Optional[bool] = Field(None, description="Close, so not scored. Null when nobody noted it")
     explanation: Optional[str] = Field(None, description="Optional explanation")
     concept_id: Optional[str] = Field(None, description="Authored curated concept ID")
 

@@ -51,3 +51,6 @@ export function plainQuotes(text: string): string {
     .replace(/^'(.+)' (means|in Chamorro is) '(.+)'$/, '"$1" $2 "$3"')
     .replace(/^(What does |How do you say |Starts with )'(.+)'( mean\?| in Chamorro\?|)$/, '$1"$2"$3');
 }
+
+/** Said beside a score that leaves close answers out. */
+export const notScored = (close: number) => close === 1 ? '1 close answer is not scored.' : `${close} close answers are not scored.`;

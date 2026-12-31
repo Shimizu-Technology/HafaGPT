@@ -107,7 +107,10 @@ function ReviewQueueSession() {
       setSaving(null);
       setIsFlipped(false);
       setReviewedCardIds(cardIds => new Set(cardIds).add(currentCard.card_id));
-      if (quality < 3) setMissed(cards => [...cards, currentCard]);
+      if (quality < 3) {
+        setMissed(cards => practice === 'done' ? [currentCard] : [...cards, currentCard]); // One that came due during the practice gets its own
+        setPractice('before');
+      }
 
       if (left === 0 && (data?.total_due ?? 0) > 1) {
         setIsLoadingNextPage(true);

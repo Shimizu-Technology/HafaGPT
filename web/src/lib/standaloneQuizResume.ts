@@ -96,6 +96,12 @@ export function unfinishedQuizzes(owner: string): { category: string; count: num
     return saved ? [{ category, count: Number(count), at: saved.currentIndex + 1, total: saved.questions.length, answered: saved.results.length, leftAt: saved.updatedAt }] : [];
   }).sort((one, other) => other.leftAt - one.leftAt);
 }
+/** Add the time since the last answer to this attempt, if it's still kept here. A quiz that is finished or replaced stays as it is. */
+export function keepQuizTime(owner: string, category: string, count: number, attemptId: string, spentMs: number) {
+  const saved = loadStandaloneQuiz(owner, category, count, askedNow(category));
+  if (saved?.attemptId !== attemptId || saved.spentMs === undefined || saved.spentMs >= spentMs) return;
+  browserStorage.set(key(owner, category, count), JSON.stringify({ ...saved, spentMs }));
+}
 /** Only this attempt: another tab may have saved a newer quiz in the same place. */
 export function clearStandaloneQuiz(owner: string, category: string, count: number, attemptId: string) {
   try {

@@ -2,11 +2,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readNextDays } from '../lib/studyAnswers';
 import { useDeckProgress, useLastQuizScores, useNextDays } from './useStudyProgress';
 const auth = vi.hoisted(() => ({ userId: 'a' as string | null, isSignedIn: true, getToken: vi.fn<() => Promise<string | null>>() }));
 vi.mock('@clerk/clerk-react', () => ({ useAuth: () => auth }));
-function makeWrapper() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function makeWrapper(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 beforeEach(() => {
@@ -59,6 +59,30 @@ describe('what the server keeps about a learner', () => {
     const quizzes = renderHook(() => useLastQuizScores(), { wrapper });
     await waitFor(() => expect(decks.result.current).toEqual({ good: { rated: 3, remembered: 2 } }));
     await waitFor(() => expect(quizzes.result.current).toEqual({ good: { score: 5, total: 8 } }));
+  });
+
+  it('knows nothing once a later answer fails, and knows again after the next good one', async () => {
+    const mine = { 'curated:greetings': { rated: 14, remembered: 14 } };
+    const good = { ok: true, json: async () => ({ decks: mine }) };
+    const fetchMock = vi.fn().mockResolvedValueOnce(good).mockResolvedValueOnce({ ok: false }).mockResolvedValue(good);
+    vi.stubGlobal('fetch', fetchMock);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { result } = renderHook(() => useDeckProgress(), { wrapper: makeWrapper(client) });
+    await waitFor(() => expect(result.current).toEqual(mine));
+    await act(() => client.invalidateQueries({ queryKey: ['deckProgress'] }));
+    await waitFor(() => expect(result.current).toBeUndefined());
+    await act(() => client.invalidateQueries({ queryKey: ['deckProgress'] }));
+    await waitFor(() => expect(result.current).toEqual(mine));
+  });
+
+  it.each([{}, { decks: null }, { decks: [] }, null])('does not take %j for a learner who has no decks yet', async body => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => body });
+    vi.stubGlobal('fetch', fetchMock);
+    const { result } = renderHook(() => useDeckProgress(), { wrapper: makeWrapper() });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+    await act(async () => undefined);
+    expect(result.current).toBeUndefined();
+    expect(readNextDays([0, 0, 1, 2, 3, 4])).toBeUndefined();
   });
 
   it('does not ask signed out, or for a deck without cards', () => {

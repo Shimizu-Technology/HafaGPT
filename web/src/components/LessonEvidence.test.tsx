@@ -190,6 +190,21 @@ describe('lesson concept evidence', () => {
     expect(window.localStorage.getItem('hafagpt_quiz_user_123_greetings')).toBeNull();
   });
 
+  it('keeps the time since the last answer when the quiz is left, and leaves a finished one gone', async () => {
+    const kept = () => JSON.parse(window.localStorage.getItem('hafagpt_quiz_user_123_greetings') ?? 'null')?.spentMs;
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+    saveResumableGreetingQuiz('018f6a6e-9c3d-7b2a-a1c4-8e9f12345678', Date.now(), 60_000);
+    const page = render(<LessonQuiz topic={greetings} onComplete={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue where I left off' }));
+    clock.mockReturnValue(180_000);
+    fireEvent(window, new Event('pagehide'));
+    expect(kept()).toBe(240_000);
+    window.localStorage.removeItem('hafagpt_quiz_user_123_greetings');
+    clock.mockReturnValue(200_000);
+    page.unmount();
+    expect(kept()).toBeUndefined();
+  });
+
   it('counts neither the wait on "Continue quiz?" nor the wait before a retry', async () => {
     const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
     mocks.saveQuizResult.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({});
@@ -242,7 +257,7 @@ describe('lesson concept evidence', () => {
     expect(screen.getByText('3 correct')).toBeInTheDocument();
   });
 
-  it('shows a close answer, leaves it out of the score, and saves only the scored ones', async () => {
+  it('shows a close answer, leaves it out of the score, and saves it beside the scored ones', async () => {
     const onComplete = vi.fn();
     const { unmount } = render(<LessonQuiz topic={greetings} onComplete={onComplete} />);
 
@@ -271,7 +286,9 @@ describe('lesson concept evidence', () => {
     await waitFor(() => expect(onComplete).toHaveBeenCalledWith(75));
     const saved = mocks.saveQuizResult.mock.calls[0][0];
     expect(saved).toMatchObject({ score: 3, total: 4 });
-    expect(saved.answers.map((answer: { question_id: string }) => answer.question_id)).toEqual(['greet-1', 'greet-2', 'greet-4', 'greet-5']);
+    expect(saved.answers.map((answer: { question_id: string }) => answer.question_id)).toEqual(['greet-1', 'greet-2', 'greet-3', 'greet-4', 'greet-5']);
+    expect(saved.answers.filter((answer: { is_close?: boolean }) => answer.is_close)).toEqual([expect.objectContaining({ question_id: 'greet-3', user_answer: 'Adio', is_correct: false })]);
+    expect(saved.answers.filter((answer: object) => 'is_close' in answer)).toHaveLength(1);
   });
 
   it('keeps a failed result resumable and retries with the same assessment identity', async () => {

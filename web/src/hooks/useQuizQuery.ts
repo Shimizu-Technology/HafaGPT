@@ -13,6 +13,8 @@ export interface QuizAnswer {
   user_answer: string;
   correct_answer: string;
   is_correct: boolean;
+  /** Close, so not scored. Quizzes saved before this was noted don't say. */
+  is_close?: boolean | null;
   explanation: string | null;
   concept_id: string | null;
 }
@@ -51,6 +53,8 @@ export interface QuizAnswerInput {
   user_answer: string;
   correct_answer: string;
   is_correct: boolean;
+  /** Close answers are kept to look back at. They are not in the score or the total. */
+  is_close?: true;
   explanation?: string;
   concept_id?: string;
 }
@@ -145,14 +149,19 @@ export function useSaveQuizResult() {
     mutationFn: async (params: SaveQuizResultParams): Promise<QuizResult> => {
       const token = await getToken();
       
-      const response = await fetch(`${API_URL}/api/quiz/results`, {
+      const send = (result: SaveQuizResultParams) => fetch(`${API_URL}/api/quiz/results`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`,
         },
-        body: JSON.stringify(params),
+        body: JSON.stringify(result),
       });
+      let response = await send(params);
+      // A server from before close answers were kept refuses the whole result. Then it gets only the scored ones, as before.
+      if (response.status === 422 && params.answers?.some(answer => answer.is_close)) {
+        response = await send({ ...params, answers: params.answers.filter(answer => !answer.is_close) });
+      }
 
       if (!response.ok) {
         throw new Error('Failed to save quiz result');
