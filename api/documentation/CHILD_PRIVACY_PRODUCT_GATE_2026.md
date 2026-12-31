@@ -56,14 +56,17 @@ to produce that account's plan.
 
 - Account and learning records currently remain while the account is active;
   HåfaGPT does not yet claim a fixed per-table retention schedule.
-- Deleting a Clerk account removes the files uploaded in its conversations, then
-  its conversations/logs, results, learning attempts, usage, reply status, feedback,
+- Deleting a Clerk account removes the uploaded files its saved messages still
+  point to, then its conversations/logs, results, learning attempts, usage, reply status, feedback,
   flashcard state/decks, XP, and topic progress in one database transaction. If a
   step fails, the database is left as it was and Clerk sends the event again.
 - An admin's account ID is replaced in site settings and audio review records,
   which stay. Speech counts keep only their characters.
-- `api/account_deletion.py` lists the tables. A test fails when a table with an
-  account ID is missing from it.
+- `api/account_deletion.py` lists the tables. A test on a database with every
+  migration applied fails when a column named like an account ID (`user_id`,
+  `member_id`, `owner_id`, `account_id`, `*_by`) is missing from it. That test
+  runs by hand. CI only reads the migration files for the usual ways of adding
+  such a column, so it can miss one written as raw SQL.
 - Individual conversation deletion removes the conversation from the user's
   active history; permanent account deletion is the full database cleanup path.
 - Provider backups may retain encrypted copies until their normal backup

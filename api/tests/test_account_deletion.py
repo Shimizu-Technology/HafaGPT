@@ -26,7 +26,7 @@ SOMEONE = r'(user_id|owner_id|member_id|account_id|\w+_by)'
 # Without a database, so these also run in CI.
 
 def test_every_table_that_names_an_account_is_listed():
-    """A new table with someone's ID in it has to be added to account_deletion.py."""
+    """Reads the migration files for the usual ways to add a column. The database test below checks the real ones."""
     found = set()
     for path in (API / 'alembic' / 'versions').glob('*.py'):
         for node in ast.parse(path.read_text()).body:
@@ -190,6 +190,13 @@ def members(database, monkeypatch):
     monkeypatch.setenv('AWS_PRIVATE_UPLOADS_BUCKET', 'private-test')
     monkeypatch.setattr(account_deletion, 'delete_private_upload_references', Mock(return_value=3))
     return database
+
+
+def test_every_real_column_that_names_an_account_is_listed(database):
+    found = {(table, column) for table, column in database.execute('''SELECT table_name, column_name
+        FROM information_schema.columns WHERE table_schema = 'public' ''').fetchall() if re.fullmatch(SOMEONE, column)}
+    assert len(found) > 20
+    assert found - LISTED == set()
 
 
 def test_nothing_of_the_members_is_left_and_nothing_of_anyone_elses_is_touched(members):
