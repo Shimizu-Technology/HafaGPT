@@ -2,7 +2,7 @@ const WEEK = 7 * 24 * 60 * 60 * 1000;
 
 interface Kept { total: number; recent: Array<{ created_at: string }> }
 
-const amount = (count: number, one: string, many: string, atLeast = false) => `${count}${atLeast ? ' or more' : ''} ${count === 1 && !atLeast ? one : many}`;
+const amount = (count: number, one: string, many: string, atLeast = false) => `${count}${atLeast ? '+' : ''} ${count === 1 && !atLeast ? one : many}`;
 
 export const quizCount = (count: number, atLeast = false) => amount(count, 'quiz', 'quizzes', atLeast);
 export const gameCount = (count: number, atLeast = false) => amount(count, 'game', 'games', atLeast);

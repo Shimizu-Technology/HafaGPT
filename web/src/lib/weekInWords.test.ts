@@ -10,8 +10,8 @@ describe('the week in words', () => {
     expect(weekInWords(kept(1, 1), kept(0), now)).toBe('Last 7 days: 1 quiz.');
   });
   it('says there may be more when all it was sent are this new', () => {
-    expect(weekInWords(kept(12, 0, 1), kept(2, 0, 1), now)).toBe('Last 7 days: 2 or more quizzes and 2 games.');
-    expect(weekInWords(kept(12, 0), undefined, now)).toBe('Last 7 days: 1 or more quizzes.');
+    expect(weekInWords(kept(12, 0, 1), kept(2, 0, 1), now)).toBe('Last 7 days: 2+ quizzes and 2 games.');
+    expect(weekInWords(kept(12, 0), undefined, now)).toBe('Last 7 days: 1+ quizzes.');
   });
   it('never calls something unknown nothing', () => {
     expect(weekInWords(kept(0), kept(3, 9), now)).toBe('No quizzes or games in the last 7 days.');

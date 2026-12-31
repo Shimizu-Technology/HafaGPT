@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getCuratedConceptId } from '../data/conceptEvidence';
+import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
 import { GameHistory } from './GameHistory';
 import { GameResultDetail } from './GameResultDetail';
 
@@ -89,7 +90,7 @@ describe('activity result pages', () => {
     );
 
     expect(mocks.useGameHistory).toHaveBeenCalledWith(2, 20, 'memory_match');
-    expect(screen.getByRole('combobox', { name: 'Game type' })).toHaveValue('memory_match');
+    expect(screen.getByRole('combobox', { name: 'Show' })).toHaveValue('memory_match');
     expect(screen.getByRole('link', { name: /Greetings & Basics/ })).toHaveAttribute(
       'href',
       `/games/results/${RESULT_ID}?return_to=%2Fdashboard%2Fgame-history%3Fpage%3D2%26game%3Dmemory_match%23results`,
@@ -114,7 +115,7 @@ describe('activity result pages', () => {
     render(<MemoryRouter initialEntries={[`/games/results/${RESULT_ID}?return_to=%2Fvocabulary%3Fq%3Dhafa%23words`]}><GameResultDetail /></MemoryRouter>);
     expect(screen.getByRole('link', { name: 'Back to where you were' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Back to game history' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Return' })).toHaveAttribute('href', '/vocabulary?q=hafa#words');
+    expect(screen.getByRole('link', { name: 'Back to where you were' })).toHaveAttribute('href', '/vocabulary?q=hafa#words');
   });
 
   it('connects an exact game result to its topic and cards', () => {
@@ -127,12 +128,21 @@ describe('activity result pages', () => {
     );
 
     expect(screen.getByRole('link', { name: 'Back to topic' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Greetings & Basics/ })).toHaveAttribute('href', '/learning/greetings');
-    expect(screen.getByRole('link', { name: 'Review card 2' })).toHaveAttribute(
+    expect(screen.getByRole('heading', { name: 'Memory Match' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '375 points' })).toBeInTheDocument();
+    expect(screen.getByText('6 pairs in 8 turns · Easy')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Play again' })).toHaveAttribute('href', '/games/memory');
+    expect(screen.getByRole('link', { name: 'Choose another game' })).toHaveAttribute('href', '/games');
+    expect(screen.getByRole('link', { name: 'Go to Greetings & Basics' })).toHaveAttribute('href', '/learning/greetings');
+    const second = DEFAULT_FLASHCARD_DECKS.greetings.cards[1];
+    const word = screen.getByRole('link', { name: /See the card/ });
+    expect(word).toHaveTextContent(second.front);
+    expect(word).toHaveTextContent(second.back);
+    expect(word).toHaveAttribute(
       'href',
       expect.stringContaining(`/flashcards/greetings?`),
     );
-    expect(screen.getByText(/not overall language proficiency/i)).toBeInTheDocument();
+    expect(screen.getByText(/don't say how much Chamorro you know/)).toBeInTheDocument();
   });
 
   it('renders an honest legacy result without inventing a topic relationship', () => {
@@ -157,7 +167,25 @@ describe('activity result pages', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText(/no topic relationship was saved for this round/i)).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Return to the source topic/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/The words of this round were not saved/)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Words in this round' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Go to/ })).not.toBeInTheDocument();
+  });
+
+  it('says which game has no results yet, and leads to it', () => {
+    mocks.useGameHistory.mockReturnValue({ data: { results: [], pagination: { page: 1, per_page: 20, total_count: 0, total_pages: 0, has_next: false, has_prev: false } }, isLoading: false, error: null, refetch: mocks.refetch });
+    render(<MemoryRouter initialEntries={['/dashboard/game-history?game=hangman']}><GameHistory /></MemoryRouter>);
+    expect(screen.getByRole('heading', { name: 'No Word Guess games yet' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Play Word Guess' })).toHaveAttribute('href', '/games/hangman');
+  });
+
+  it.each([['history', <GameHistory key="history" />], ['result', <GameResultDetail key="result" />]])('never calls a %s that did not load empty, and tries again', (_name, page) => {
+    const failed = { data: undefined, isLoading: false, error: new Error('offline'), refetch: mocks.refetch };
+    mocks.useGameHistory.mockReturnValue(failed); mocks.useGameResultRecord.mockReturnValue(failed);
+    render(<MemoryRouter>{page}</MemoryRouter>);
+    expect(screen.getByRole('alert')).toHaveTextContent(/did not load/);
+    expect(screen.queryByText(/No games yet|0 games/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(mocks.refetch).toHaveBeenCalledOnce();
   });
 });

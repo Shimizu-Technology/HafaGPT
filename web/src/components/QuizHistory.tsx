@@ -1,12 +1,12 @@
 import { useCallback, useEffect } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuizHistory } from '../hooks/useQuizQuery';
-import { quizWhen } from '../lib/quizWhen';
+import { listWhen } from '../lib/quizWhen';
 import { appRoutes, currentAppPath, positivePageFromSearch } from '../lib/routes';
 import { Button } from './Button';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
 import { PageLoading, PageNotice } from './PageState';
+import { HistoryPager } from './progress/HistoryPager';
 import { QuizRow } from './study/QuizRow';
 
 export function QuizHistory() {
@@ -63,20 +63,12 @@ export function QuizHistory() {
                 <QuizRow key={result.id} quiz={result.category_id} to={appRoutes.quizReview(result.id, { returnTo })} title={result.category_title || 'Quiz'}
                   end={<span className="flex-none text-right text-base"><span className="block text-lg font-bold">{Math.round(result.percentage)}%</span><span className="block text-muted">{result.score} of {result.total}</span></span>}>
                   {result.category_id.startsWith('dict-') && 'Dictionary quiz · '}
-                  <time dateTime={result.created_at}>{quizWhen(result.created_at)}</time>
+                  <time dateTime={result.created_at}>{listWhen(result.created_at)}</time>
                 </QuizRow>
               ))}
             </ul>
 
-            {pagination.total_pages > 1 && (
-              <nav className="mt-6 flex flex-wrap items-center justify-between gap-3" aria-label="Quiz history pages">
-                <p className="text-base text-muted">Page {pagination.page} of {pagination.total_pages}</p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button variant="secondary" onClick={() => setPage(Math.max(1, page - 1))} disabled={!pagination.has_prev}><ChevronLeft className="h-5 w-5" aria-hidden="true" /> Previous</Button>
-                  <Button variant="secondary" onClick={() => setPage(page + 1)} disabled={!pagination.has_next}>Next <ChevronRight className="h-5 w-5" aria-hidden="true" /></Button>
-                </div>
-              </nav>
-            )}
+            <HistoryPager label="Quiz history pages" page={page} pagination={pagination} onPage={setPage} />
           </>
         )}
       </main>

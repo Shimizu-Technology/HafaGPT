@@ -228,6 +228,8 @@
   .big-sound button svg { width: 1.75rem; height: 1.75rem; }
   /* One look for anything you type in. */
   .field { @apply min-h-12 w-full appearance-none rounded-xl border border-brown-400 bg-surface px-4 text-base text-ink placeholder:text-muted dark:border-brown-400; }
+  /* A link inside a sentence. Its padding makes it easier to tap and, on an inline link, doesn't push the lines apart. */
+  .text-link { @apply rounded-md font-semibold text-coral-700 underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role; padding-block: .65rem; }
   .action-primary { @apply bg-action text-on-action; }
   .action-secondary { @apply border border-brown-300 bg-surface-subtle text-ink dark:border-brown-500; }
   .action-quiet { @apply text-muted; }

@@ -70,6 +70,7 @@ export function Dashboard() {
 
   const ratedDecks = Object.values(decks ?? {}).filter(deck => deck.rated > 0);
   const remembered = ratedDecks.reduce((sum, deck) => sum + deck.remembered, 0);
+  const knownDecks = ratedDecks.filter(deck => deck.remembered > 0).length;
   const known = (topic: string) => decks?.[`curated:${topic}`]?.remembered ?? 0;
   // The ones with the most remembered cards, then the next ones to start.
   const shown = [...GUIDED_DECKS].sort((a, b) => known(b.topic) - known(a.topic)).slice(0, 4);
@@ -86,7 +87,7 @@ export function Dashboard() {
 
   return (
     <LearnerPageShell>
-      <LearnerPageHeader title="Your progress" subtitle="What you remember so far" spot="calendar" backTo="/" backLabel="Back to My day" maxWidthClassName={WIDE} />
+      <LearnerPageHeader title="Your progress" subtitle={nothingYet ? 'It fills up as you practice' : 'What you remember so far'} spot="calendar" backTo="/" backLabel="Back to My day" maxWidthClassName={WIDE} />
 
       <main className={`mx-auto space-y-10 px-4 py-6 sm:py-8 lg:space-y-14 ${WIDE}`}>
         <section aria-labelledby="week" className="lg:flex lg:items-center lg:justify-between lg:gap-12">
@@ -114,7 +115,7 @@ export function Dashboard() {
         ))}
 
         <Section id="cards" title={nothingYet ? 'Decks to start with' : 'Cards you remember'} to="/flashcards" more="All decks"
-          line={!decks ? '' : remembered ? `${remembered} ${remembered === 1 ? 'card' : 'cards'} in ${ratedDecks.length} ${ratedDecks.length === 1 ? 'deck' : 'decks'}, the last time you saw them.` : 'Rate a card after you turn it, and it counts here.'}>
+          line={!decks ? '' : remembered ? `You knew ${remembered} ${remembered === 1 ? 'card' : 'cards'} in ${knownDecks} ${knownDecks === 1 ? 'deck' : 'decks'} the last time you saw them.` : 'Rate a card after you turn it, and it counts here.'}>
           <ul className="mt-3 grid grid-cols-2 gap-3 bigtext:grid-cols-1 sm:gap-5 lg:grid-cols-4">
             {shown.map(deck => <GuidedDeckTile key={deck.topic} deck={deck} remembered={decks?.[`curated:${deck.topic}`]?.remembered} />)}
           </ul>
@@ -149,7 +150,7 @@ export function Dashboard() {
         <p className="text-base text-muted">
           {since && `You joined in ${since}. `}
           {talks !== undefined && (talks ? `You had ${chatCount(talks)} with the tutor. ` : 'You have not asked the tutor anything yet. ')}
-          <Link to="/chat" className="inline-flex min-h-11 items-center font-semibold text-coral-700 underline underline-offset-4">Ask the tutor</Link>
+          <Link to="/chat" className="text-link">Ask the tutor</Link>
         </p>
       </main>
     </LearnerPageShell>

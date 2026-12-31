@@ -149,7 +149,7 @@ export function SignInGate() {
         {!choice && !catalogue && (
           <p className="mt-6 text-base text-muted">
             Just browsing?{' '}
-            <Link to="/vocabulary" className="inline-flex min-h-11 items-center font-semibold text-coral-700 underline underline-offset-4">
+            <Link to="/vocabulary" className="text-link">
               Explore free content &rarr;
             </Link>
           </p>

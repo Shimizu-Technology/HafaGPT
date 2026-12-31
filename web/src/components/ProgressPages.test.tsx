@@ -173,7 +173,7 @@ describe('progress pages', () => {
 
   it('shows the remembered cards, the fullest deck first', () => {
     open();
-    expect(screen.getByText('12 cards in 3 decks, the last time you saw them.')).toBeInTheDocument();
+    expect(screen.getByText('You knew 12 cards in 2 decks the last time you saw them.')).toBeInTheDocument();
     const tiles = screen.getAllByRole('link').filter(link => link.getAttribute('href')?.includes('type=curated') && link.textContent?.includes('remembered'));
     expect(tiles.map(tile => tile.getAttribute('href'))).toEqual(['/flashcards/colors?type=curated', '/flashcards/greetings?type=curated']);
     expect(tiles[0]).toHaveTextContent('9 of 11 remembered');
