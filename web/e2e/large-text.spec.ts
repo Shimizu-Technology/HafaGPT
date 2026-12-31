@@ -145,6 +145,19 @@ for (const [part, names] of [['morning', ['Water', 'Mango', 'Coffee', 'Egg']], [
   });
 }
 
+test('the note that sound cannot play is readable at 200%', async ({ page }) => {
+  // A computer with no voice, and no recording to be had: the longest note there is.
+  await page.addInitScript(() => { SpeechSynthesis.prototype.speak = utterance => { setTimeout(() => utterance.dispatchEvent(new Event('error'))); }; });
+  await page.route('**/*.mp3', route => route.abort());
+  await openLarge(page, '/day/dinner');
+  // It fades after six seconds; here it stays.
+  await page.addStyleTag({ content: '.sound-note { animation: none !important; }' });
+  await page.locator('.day-sound button').first().click();
+  await expect(page.locator('.sound-note[data-note="error"]')).toBeVisible();
+  const cut = (await problemsEverywhere(page)).filter(problem => /split|off the side|sideways/.test(problem));
+  expect(cut).toEqual([]);
+});
+
 test('the Greetings cards and quiz are readable with text at 200%', async ({ page }) => {
   await openLarge(page, '/learn/greetings');
   await page.getByRole('button', { name: 'Start the cards' }).click();
