@@ -6,8 +6,8 @@ import { hasVisiblePracticeFeedback, type PracticeDraft, type PracticeMessage } 
 import { Button } from '../Button';
 import { PronunciationButton } from '../PronunciationButton';
 
-/** Somewhere to type without opening a keyboard over the talk. */
-const hasKeys = () => Boolean(window.matchMedia?.('(pointer: fine)').matches);
+/** A computer, where typing doesn't open a keyboard over the talk. */
+const hasKeys = () => Boolean(window.matchMedia?.('(hover: hover) and (pointer: fine)').matches);
 
 const GROUNDING = {
   canonical_support: { Sign: BookOpenCheck, says: 'Source-backed vocabulary matches included' },
@@ -74,6 +74,7 @@ export function SceneTalk({ scene, talk, waiting, failed, english, saved, keyboa
   const { ref: measure, placeholder } = usePlaceholder('Type in Chamorro', 'Answer');
   const setField = useCallback((node: HTMLInputElement | null) => { field.current = node; measure(node); }, [measure]);
   const count = talk.messages.length;
+  const heard = talk.messages.map(message => message.role).lastIndexOf('character');
   useEffect(() => { if (failed) setPhrases(null); }, [failed]); // The message about it needs the room more
 
   // The answer just given stays at the top, with all of the reply under it. Before that, the opening line.
@@ -86,8 +87,10 @@ export function SceneTalk({ scene, talk, waiting, failed, english, saved, keyboa
     box.scrollTop = top && !waiting ? top.offsetTop - 12 : box.scrollHeight;
   }, [count, waiting, keyboard, talk.isComplete]);
 
-  // Someone with a keyboard or a screen reader starts in the talk: at the newest message, or at the first one to read it all again.
+  // On a computer, the field is ready for an answer. It is described by the newest message, so a screen reader says that too.
+  // A phone or tablet starts at the newest message, so its keyboard stays closed, and reading it all again starts at the first one.
   useEffect(() => {
+    if (field.current && hasKeys()) { field.current.focus({ preventScroll: true }); return; }
     const said = list.current?.querySelectorAll<HTMLElement>('[data-from]');
     said?.[talk.isComplete ? 0 : said.length - 1]?.focus({ preventScroll: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the talk opens
@@ -104,7 +107,7 @@ export function SceneTalk({ scene, talk, waiting, failed, english, saved, keyboa
       <div ref={list} role="log" aria-label={`Conversation with ${scene.characterName}`} tabIndex={0} className="relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-role">
         <div className="mx-auto max-w-3xl space-y-5 px-4">
           <p className="text-base text-muted">{saved ? 'Saved on this device for 7 days.' : 'This device can’t save the conversation. Keep this page open.'}</p>
-          {talk.messages.map(message => <div key={message.id} data-from={message.role} tabIndex={-1} className="rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus-role"><Bubble message={message} name={scene.characterName} english={english} /></div>)}
+          {talk.messages.map((message, at) => <div key={message.id} id={at === heard ? 'talk-newest' : undefined} data-from={message.role} tabIndex={-1} className="rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus-role"><Bubble message={message} name={scene.characterName} english={english} /></div>)}
           {waiting && <p className="animate-pulse text-base text-muted motion-reduce:animate-none">{scene.characterName} is typing…</p>}
         </div>
       </div>
@@ -127,7 +130,7 @@ export function SceneTalk({ scene, talk, waiting, failed, english, saved, keyboa
               )}
               <form className="flex items-center gap-2 px-4" onSubmit={event => { event.preventDefault(); onSend(); }}>
                 <button type="button" onClick={() => setPhrases(!showPhrases)} aria-expanded={showPhrases} aria-controls={showPhrases ? 'talk-phrases' : undefined} aria-label="Phrases that help" className={`flex h-12 w-12 bigtext:h-[52px] bigtext:w-[52px] flex-none items-center justify-center rounded-full ${showPhrases ? 'bg-coral-100 text-coral-700' : 'text-muted'}`}><Lightbulb className="h-6 w-6" aria-hidden="true" /></button>
-                <input ref={setField} type="text" value={text} onChange={event => onText(event.target.value)} readOnly={waiting} maxLength={600} aria-label="Conversation response" placeholder={placeholder}
+                <input ref={setField} type="text" value={text} onChange={event => onText(event.target.value)} readOnly={waiting} maxLength={600} aria-label="Conversation response" aria-describedby="talk-newest" placeholder={placeholder}
                   autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="send" className="field min-h-12 min-w-0 flex-1 text-lg" />
                 {/* Keeps the field's focus, so the keyboard doesn't close and open again. */}
                 <button type="submit" onPointerDown={event => { if (document.activeElement === field.current) event.preventDefault(); }} disabled={!text.trim() || waiting} aria-label="Send response" className="flex h-12 w-12 bigtext:h-[52px] bigtext:w-[52px] flex-none items-center justify-center rounded-full bg-action text-white disabled:opacity-50"><Send className="h-5 w-5" aria-hidden="true" /></button>

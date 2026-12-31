@@ -89,18 +89,30 @@ describe('a practice conversation', () => {
     expect(screen.getByRole('heading', { name: '0 of 1 goal noticed' })).toBeInTheDocument();
   });
 
-  it.each([['a phone', false], ['a computer', true]])('starts in the talk and not on the field, on %s', async (_, keys) => {
-    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: keys, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(reply());
-    practice();
+  it.each([['a phone', false], ['a computer', true]])('starts at the message on a phone and in the field on a computer: %s', async (_, computer) => {
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: computer && query.includes('fine') && query.includes('hover'), addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(reply({ chamorro_response: 'Buenas', english_translation: 'Greetings' }));
+    /** On a computer the newest message describes the field, so a screen reader says it with the field. */
+    const startsAt = (text: string) => {
+      const message = talk().getByText(text).closest('[data-from]');
+      expect(computer ? field() : message).toHaveFocus();
+      expect(field()).toHaveAccessibleDescription(expect.stringContaining(text));
+    };
+    const first = practice();
     await start();
-    expect(document.activeElement).toHaveAttribute('data-from', 'character');
-    expect(talk().getByText('Maria').closest('[data-from]')).toHaveFocus();
-    // A tap on Send leaves the focus where it was. With real keys, the field is ready for the next answer.
+    startsAt('Hello! Beautiful day today, right? Who are you?');
     say('Håfa Adai!');
-    await waitFor(() => expect(talk().getAllByText('Maria')).toHaveLength(2));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Finish' })).toBeEnabled());
-    expect(document.activeElement === field()).toBe(keys);
+    expect(document.activeElement === field()).toBe(computer);
+    expect(field()).toHaveAccessibleDescription(expect.stringContaining('Greetings'));
+    first.unmount();
+
+    practice();
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+    startsAt('Greetings');
+    press('Finish');
+    press('Practice this goal: Introduce yourself (name)');
+    startsAt('Hello! Beautiful day today, right? Who are you?');
   });
 
   it('puts a phrase in the field, and says so with the answer', async () => {
