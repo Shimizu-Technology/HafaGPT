@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useAuth } from '@clerk/clerk-react';
 import { useAccountRequest } from './useAccountRequest';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
@@ -16,17 +17,20 @@ export interface Me {
   gift_ends_at: string | null;
 }
 
-export const meKey = (ownerId: string | null) => ['me', ownerId] as const;
-
 /** `refetchInterval` is for a page that waits for a change, such as a checkout. */
 export function useMe(refetchInterval: number | false = false) {
+  const { sessionId } = useAuth();
   const owner = useAccountRequest();
   return useQuery<Me>({
-    queryKey: meKey(owner.ownerId),
+    // The answer belongs to this sign-in: signing in again asks again.
+    queryKey: ['me', owner.ownerId, sessionId],
     queryFn: ({ signal }) => owner.request(`${API_URL}/api/me`, { signal }),
     enabled: !!owner.ownerId,
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: true,
+    // Offline, this fails and says so instead of waiting in silence.
+    networkMode: 'always',
+    refetchOnReconnect: true,
     refetchInterval,
   });
 }

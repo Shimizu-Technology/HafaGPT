@@ -78,7 +78,6 @@ places send them. Try each one against the pooled address first:
 | `api/account_deletion.py` | Deletes an account |
 | `api/activity_results.py` (two places) | Saves and reads results |
 | `api/concept_evidence.py` | Saves what a learner has practiced |
-| `api/flashcard_day.py` | Daily flashcard limit |
 | `api/learning_workspace.py` | Reads a topic's saved work |
 | `api/speech_usage.py` | Speech limits |
 | `api/tutor_reservations.py` | Tutor limits |

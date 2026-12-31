@@ -149,14 +149,16 @@ export function useSubscription({ checkingOut = false } = {}) {
   const hasOwnPremium = me?.premium === true && me.premium_from !== 'gift';
   /** Signed in, and the server can't tell: show neither Free nor an upgrade. The server's own limits still apply. */
   const premiumUnknown = Boolean(isSignedIn) && !statusLoading && !isPremium && me?.premium !== false;
+  /** The free limits are this person's: a guest, or the server said there is no Premium. Not while it is still asked. */
+  const limitsApply = !isPremium && (isSignedIn === false || me?.premium === false);
 
   /**
    * Check if a feature can be used (under limit or premium).
    */
   const canUse = (type: UsageType): boolean => {
     if (!isSignedIn) return false;
-    if (isPremium) return true;
-    if (!usage) return true; // Assume can use if data not loaded yet
+    // Until both are known the server decides, when it is asked for the use.
+    if (!limitsApply || !usage) return true;
     
     const count = usage[`${type}_count` as keyof UsageData] as number;
     const limit = usage[`${type}_limit` as keyof UsageData] as number;
@@ -167,27 +169,12 @@ export function useSubscription({ checkingOut = false } = {}) {
   };
 
   /**
-   * Get remaining uses for a feature.
-   * Returns -1 for unlimited (premium users).
-   */
-  const getRemaining = (type: UsageType): number => {
-    if (!isSignedIn) return 0;
-    if (isPremium) return -1;
-    if (!usage) return FREE_TIER_LIMITS[type];
-    
-    const count = usage[`${type}_count` as keyof UsageData] as number;
-    const limit = usage[`${type}_limit` as keyof UsageData] as number;
-    
-    if (limit === -1) return -1;
-    return Math.max(0, limit - count);
-  };
-
-  /**
    * Get the daily limit for a feature.
-   * Returns -1 for unlimited (premium users).
+   * Returns -1 for unlimited (premium users), and undefined until we know which it is.
    */
-  const getLimit = (type: UsageType): number => {
+  const getLimit = (type: UsageType): number | undefined => {
     if (isPremium) return -1;
+    if (!limitsApply) return undefined;
     if (!usage) return FREE_TIER_LIMITS[type];
     return usage[`${type}_limit` as keyof UsageData] as number;
   };
@@ -276,7 +263,6 @@ export function useSubscription({ checkingOut = false } = {}) {
     
     // Methods
     canUse,
-    getRemaining,
     getLimit,
     getCount,
     tryUse,

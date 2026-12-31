@@ -48,6 +48,11 @@ it('provides the full dictionary title once, in the wrapping page heading', asyn
   expect(title).not.toHaveClass('truncate');
 });
 
+it('says there are no cards for a topic named like a part of every object', async () => {
+  show('/flashcards/constructor?type=curated');
+  expect(await screen.findByText(/No curated cards found/)).toBeInTheDocument();
+});
+
 describe('the old address for sets that could grow', () => {
   function open(path: string) {
     const router = createMemoryRouter([{ path: '/flashcards/:topic', element: <FlashcardViewer /> }], { initialEntries: ['/flashcards', path], initialIndex: 1 });
@@ -57,6 +62,7 @@ describe('the old address for sets that could grow', () => {
 
   it.each([
     ['a topic with a ready-made deck', 'greetings', 'curated', /Håfa Adai/i],
+    ['a topic named like a part of every object', 'constructor', 'dictionary', 'Fixture prompt'],
     ['a topic only the dictionary has', 'pr4-long-title', 'dictionary', 'Fixture prompt'],
   ])('goes to the ordinary cards of %s', async (_, topic, type, prompt) => {
     const ask = vi.fn();
