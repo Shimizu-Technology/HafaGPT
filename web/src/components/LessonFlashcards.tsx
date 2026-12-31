@@ -5,7 +5,6 @@ import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
 import { Button } from './Button';
 import { LessonDock } from './LessonDock';
 import { GreetingArt } from './GreetingArt';
-import { LearnerProgress } from './LearnerProgress';
 import { StudyCard } from './study/StudyCard';
 import { TTSDisclaimer } from './TTSDisclaimer';
 import { getCuratedDeckConceptIds } from '../data/conceptEvidence';
@@ -34,7 +33,6 @@ export function LessonFlashcards({ topic, onComplete, onSkip, initialIndex = 0, 
   }, [currentIndex, viewedCards, onProgress]);
 
   const currentCard = cards[currentIndex];
-  const progress = ((viewedCards.size) / cards.length) * 100;
   const allViewed = viewedCards.size === cards.length;
 
   const handleFlip = useCallback(() => {
@@ -72,9 +70,8 @@ export function LessonFlashcards({ topic, onComplete, onSkip, initialIndex = 0, 
         <span>Card {currentIndex + 1} of {cards.length}</span>
         {!allViewed && <button type="button" onClick={onSkip} className="min-h-11 font-semibold text-coral-700 underline underline-offset-4">Skip to quiz</button>}
       </div>
-      <div className="short:hidden"><LearnerProgress value={progress} label="Cards viewed" /></div>
 
-      <div className="mt-5 short:!mt-1">
+      <div className="mt-2 short:!mt-1">
         <StudyCard
           front={currentCard.front}
           back={currentCard.back}

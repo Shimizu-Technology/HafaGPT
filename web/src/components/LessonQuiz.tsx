@@ -9,7 +9,6 @@ import { browserStorage, tabStorage } from '../lib/browserStorage';
 import { createClientAttemptId } from '../lib/clientAttemptId';
 import { Button } from './Button';
 import { LessonDock } from './LessonDock';
-import { LearnerProgress } from './LearnerProgress';
 import { QuestionPanel } from './study/QuestionPanel';
 import { inSeconds, useOpenTime } from '../hooks/useOpenTime';
 import { useSaveQuizResult } from '../hooks/useQuizQuery';
@@ -17,6 +16,8 @@ import { useSaveQuizResult } from '../hooks/useQuizQuery';
 interface LessonQuizProps {
   topic: LearningTopic;
   onComplete: (score: number) => void;
+  /** How much of the quiz is answered, from 0 to 1. */
+  onProgress?: (done: number) => void;
 }
 
 const QUESTIONS_PER_QUIZ = 5;
@@ -148,7 +149,7 @@ function clearQuizState(topicId: string, ownerId: string) {
   }
 }
 
-export function LessonQuiz({ topic, onComplete }: LessonQuizProps) {
+export function LessonQuiz({ topic, onComplete, onProgress }: LessonQuizProps) {
   const { isSignedIn, user } = useUser();
   const [generation, setGeneration] = useState(0);
   const ownerId = user?.id ?? GUEST;
@@ -158,6 +159,7 @@ export function LessonQuiz({ topic, onComplete }: LessonQuizProps) {
       onStartFresh={() => setGeneration(value => value + 1)}
       topic={topic}
       onComplete={onComplete}
+      onProgress={onProgress}
       isSignedIn={Boolean(isSignedIn)}
       ownerId={ownerId}
     />
@@ -173,6 +175,7 @@ interface LessonQuizSessionProps extends LessonQuizProps {
 function LessonQuizSession({
   topic,
   onComplete,
+  onProgress,
   isSignedIn,
   onStartFresh,
   ownerId,
@@ -304,7 +307,8 @@ function LessonQuizSession({
   }, [currentIndex, isAnswered, isSignedIn]);
 
   const currentQuestion = allQuestions[currentIndex];
-  const progress = ((currentIndex + 1) / allQuestions.length) * 100;
+  const done = allQuestions.length ? (currentIndex + (isAnswered ? 1 : 0)) / allQuestions.length : 0;
+  useEffect(() => { onProgress?.(done); }, [onProgress, done]);
   const isLastQuestion = currentIndex === allQuestions.length - 1;
 
   const isChoice = currentQuestion?.type === 'multiple_choice';
@@ -436,7 +440,6 @@ function LessonQuizSession({
         <span>Question {currentIndex + 1} of {allQuestions.length}</span>
         <span>{correctCount} correct</span>
       </div>
-      <LearnerProgress value={progress} label="Quiz progress" />
       <QuestionPanel
         id="lesson-quiz" question={currentQuestion} focusFirst={askedToResume}
         answer={isChoice ? selectedAnswer ?? '' : typedAnswer} verdict={verdict}

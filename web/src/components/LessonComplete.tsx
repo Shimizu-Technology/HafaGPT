@@ -15,13 +15,15 @@ interface LessonCompleteProps {
   quizScore: number;
   completionSaved?: boolean;
   isSaving?: boolean;
+  /** Experience points for this quiz, once the server has given them. */
+  earned?: { xp: number; level?: number } | null;
   /** Without an account the result is not saved, so say so and offer one. */
   onSignUp?: () => void;
   onRestart?: () => void;
   onNextTopic: () => void;
 }
 
-export function LessonComplete({ topic, totalTopics, completedTopics, quizScore, completionSaved = false, isSaving = false, onSignUp, onRestart, onNextTopic }: LessonCompleteProps) {
+export function LessonComplete({ topic, totalTopics, completedTopics, quizScore, completionSaved = false, isSaving = false, earned, onSignUp, onRestart, onNextTopic }: LessonCompleteProps) {
   const location = useLocation();
   const isPassing = quizScore >= 70;
   const nextTopic = getNextTopic(topic.id);
@@ -44,6 +46,8 @@ export function LessonComplete({ topic, totalTopics, completedTopics, quizScore,
       <h2 className="text-3xl bigtext:text-[min(1.875rem,10.7vw)] font-extrabold tracking-tight">{isPassing ? completionSaved ? 'Lesson complete' : 'Quiz finished' : 'Keep practicing'}</h2>
       <p className="text-lg">{topic.title} · {quizScore}% quiz score</p>
       <p className="min-h-12 text-base text-muted" role="status">{onSignUp ? 'Your result was not saved. A free account saves your progress and opens the other lessons.' : isSaving ? 'Saving your lesson…' : completionSaved ? isPassing ? 'Course progress saved. Recall improves with practice over time.' : 'Result saved. Score 70% to complete this topic.' : 'Course progress has not saved yet.'}</p>
+      {/* In the page, with its place kept, so it never covers a button. */}
+      {!onSignUp && <p role="status" className="!mt-0 min-h-7 text-lg font-bold">{earned && <>+{earned.xp} XP{earned.level !== undefined && ` · You reached level ${earned.level}`}</>}</p>}
       {completedTopics !== undefined && <p className="text-base text-muted">{levelLabel} Path Progress: {completedTopics}/{totalTopics} topics completed</p>}
       {completedTopics === totalTopics && <p className="text-base font-semibold">You've completed all {topic.level} topics!</p>}
 
