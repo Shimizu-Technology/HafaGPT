@@ -4,7 +4,6 @@ import { speechPlaybackCoordinator } from '../lib/speechPlaybackCoordinator';
 
 // Global audio cache - persists across component instances
 const audioCache = new Map<string, string>(); // text -> audioUrl
-const preloadingPromises = new Map<string, Promise<boolean>>(); // text -> preload promise
 const AUDIO_LOAD_TIMEOUT_MS = 8000;
 const TTS_REQUEST_TIMEOUT_MS = 15000;
 const playbackStillCurrent = () => true;
@@ -22,6 +21,9 @@ const forgetLastSound = (player: HTMLAudioElement) => {
   player.onloadeddata = player.oncanplaythrough = player.onended = player.onerror = null;
   player.onstalled = player.onabort = player.onemptied = null;
 };
+
+/** The browser wants a tap before it plays. */
+const refused = (error: unknown) => error instanceof DOMException && error.name === 'NotAllowedError';
 
 /** For a visitor, the device voice reads English with an English voice, and Chamorro with the nearest it has. */
 const looksEnglish = (text: string) => /\b(?:what|does|the|is|means?|how|you|say|type|goodbye|hello|thanks?|good|are|your|where|from|word|yes|please|used|to)\b/i.test(text);
@@ -110,7 +112,7 @@ function getStaticAudioUrl(text: string): string | null {
  * Hook for text-to-speech functionality with automatic fallback
  * 
  * Strategy:
- * 1. Check cache for preloaded audio (instant!)
+ * 1. Check cache for audio that already played (instant!)
  * 2. Try live ElevenLabs audio if not cached and a member is signed in
  * 3. Otherwise (signed out, no internet, API error, daily limit), fallback to Browser TTS
  * 
@@ -119,25 +121,14 @@ function getStaticAudioUrl(text: string): string | null {
 export function useSpeech() {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isSupported, setIsSupported] = useState(true);
-  const [isPreloading, setIsPreloading] = useState(false);
   const [playbackSource, setPlaybackSource] = useState<SpeechPlaybackSource | null>(null);
   const [speechError, setSpeechError] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const transientAudioUrlRef = useRef<string | null>(null);
   const playbackOwnerRef = useRef(Symbol('speech-playback'));
   const openedRef = useRef<HTMLAudioElement | null>(null);
-
-  /**
-   * Call this in a tap when a word will play a little later, without another tap. An iPhone lets a player
-   * go on by itself only if that same player was started by a tap, so all later sounds use this one.
-   */
-  const openPlayer = useCallback(() => {
-    if (openedRef.current) return;
-    const url = silence();
-    const player = new Audio(url);
-    openedRef.current = player;
-    void player.play().catch(() => undefined).finally(() => URL.revokeObjectURL(url));
-  }, []);
+  /** The phone slept or refused a sound, so the opened player needs a tap again. */
+  const closedRef = useRef(false);
 
   const playerFor = useCallback((url: string) => {
     const player = openedRef.current;
@@ -170,6 +161,33 @@ export function useSpeech() {
     setPlaybackSource(null);
     speechPlaybackCoordinator.invalidate(playbackOwnerRef.current);
   }, [stopCurrentAudio]);
+
+  /**
+   * Call this in a tap when a word will play a little later, without another tap. An iPhone lets a player
+   * go on by itself only if that same player was started by a tap, so all later sounds use this one.
+   */
+  const openPlayer = useCallback(() => {
+    if (openedRef.current && !closedRef.current) return;
+    closedRef.current = false;
+    stopForHandoff();
+    const url = silence();
+    const player = openedRef.current ?? new Audio();
+    forgetLastSound(player);
+    player.src = url;
+    openedRef.current = player;
+    void player.play()
+      .catch((error: unknown) => { if (refused(error)) closedRef.current = true; })
+      .finally(() => URL.revokeObjectURL(url));
+  }, [stopForHandoff]);
+
+  /** The tap that asks for a word opens the player for it again. */
+  const wakePlayer = useCallback(() => { if (openedRef.current && closedRef.current) openPlayer(); }, [openPlayer]);
+
+  useEffect(() => {
+    const onHide = () => { if (document.hidden) closedRef.current = true; };
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+  }, []);
 
   const claimPlayback = useCallback(() => {
     return speechPlaybackCoordinator.claim(playbackOwnerRef.current, stopForHandoff);
@@ -456,79 +474,6 @@ export function useSpeech() {
   }, [isSupported]);
 
   /**
-   * Preload audio for text (fetches in background, stores in cache)
-   * Call this when you know you'll need the audio soon
-   * Returns a promise that resolves when preload is complete
-   */
-  const preload = useCallback((text: string, voice: string = 'shimmer'): Promise<boolean> => {
-    // Has static audio, or may only use static audio - no need to preload
-    if (getStaticAudioUrl(text)) {
-      return Promise.resolve(true);
-    }
-    
-    // Already cached
-    if (audioCache.has(text)) {
-      return Promise.resolve(true);
-    }
-    
-    // Already being preloaded - return existing promise so callers can wait
-    const existingPromise = preloadingPromises.get(text);
-    if (existingPromise) {
-      return existingPromise;
-    }
-    
-    if (!canUseLiveSpeech()) return Promise.resolve(false);
-
-    const preloadPromise = (async () => {
-      try {
-        // A generated clip costs money, so first find out whether the word is recorded.
-        if (!staticAudioManifest) await loadStaticAudioManifest();
-        if (getStaticAudioUrl(text)) return true;
-        if (!staticAudioManifest) return false;
-        setIsPreloading(true);
-        const token = await liveSpeechToken();
-        if (!token) return false;
-        console.log(`📦 Preloading TTS for: "${text}"...`);
-        
-        const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-        
-        const response = await fetchWithTimeout(`${API_URL}/api/tts`, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/x-www-form-urlencoded',
-          },
-          body: new URLSearchParams({ text, voice })
-        });
-        
-        if (!response.ok) {
-          throw new Error(`TTS API failed: ${response.status}`);
-        }
-        
-        const data = await response.json();
-        
-        // Convert base64 to audio blob URL and cache it
-        const audioBlob = base64ToBlob(data.audio, 'audio/mpeg');
-        const audioUrl = URL.createObjectURL(audioBlob);
-        
-        audioCache.set(text, audioUrl);
-        console.log(`✅ Preloaded: "${text}"`);
-        
-        return true;
-      } catch (error) {
-        console.warn(`⚠️ Preload failed for: "${text}"`, error);
-        return false;
-      } finally {
-        preloadingPromises.delete(text);
-        setIsPreloading(preloadingPromises.size > 0);
-      }
-    })();
-    
-    preloadingPromises.set(text, preloadPromise);
-    return preloadPromise;
-  }, [fetchWithTimeout]);
-
-  /**
    * Play from cache if available (instant!)
    */
   const playFromCache = useCallback(async (
@@ -627,7 +572,8 @@ export function useSpeech() {
       setIsSpeaking(false);
       stopCurrentAudio();
       // The browser wants a tap for this one. No other voice would be let through either, and asking for one costs money.
-      if (openedRef.current && error instanceof DOMException && error.name === 'NotAllowedError') {
+      if (openedRef.current && refused(error)) {
+        closedRef.current = true;
         setSpeechError('Tap to hear it.');
         return true;
       }
@@ -640,6 +586,7 @@ export function useSpeech() {
    * Priority: Pre-generated S3 → Cache → Live speech API → Browser fallback
    */
   const speak = useCallback(async (text: string) => {
+    wakePlayer();
     const isCurrent = claimPlayback();
     setSpeechError(null);
     // 1. Try pre-generated static audio first (most consistent!)
@@ -647,42 +594,35 @@ export function useSpeech() {
     if (!isCurrent()) return;
     if (staticSuccess) return;
     
-    // 2. If preload is in progress, wait for it instead of making duplicate request
-    const pendingPreload = preloadingPromises.get(text);
-    if (pendingPreload) {
-      console.log(`⏳ Waiting for preload: "${text}"...`);
-      await pendingPreload;
-      if (!isCurrent()) return;
-    }
-    
-    // 3. Try cache (should be populated now if preload succeeded)
+    // 2. Try cache
     const cachedSuccess = await playFromCache(text, isCurrent);
     if (!isCurrent()) return;
     if (cachedSuccess) return;
     
-    // 4. Try generated audio (preload failed or wasn't started)
+    // 3. Try generated audio
     const success = await speakGenerated(text, 'shimmer', isCurrent);
     if (!isCurrent()) return;
     
-    // 5. If failed, fallback to browser TTS
+    // 4. If failed, fallback to browser TTS
     if (!success) {
       console.log('⚠️ Generated TTS unavailable, using browser TTS fallback');
       speakBrowser(text, isCurrent);
     }
-  }, [claimPlayback, playFromStatic, playFromCache, speakGenerated, speakBrowser]);
+  }, [claimPlayback, playFromStatic, playFromCache, speakGenerated, speakBrowser, wakePlayer]);
 
   /**
    * For a word that plays by itself, without anyone asking to hear it: its recording, or nothing. It waits for the
    * list of recordings. Every other voice can cost money, so that one takes a tap on the word, which calls `speak`.
    */
   const speakRecorded = useCallback(async (text: string) => {
+    wakePlayer();
     const isCurrent = claimPlayback();
     setSpeechError(null);
     const played = await playFromStatic(text, isCurrent);
     if (played || !isCurrent()) return;
     // A word that isn't recorded is no failure. A list or a recording that didn't load is.
     if (!staticAudioManifest || getStaticAudioUrl(text)) setSpeechError('Pronunciation audio could not play.');
-  }, [claimPlayback, playFromStatic]);
+  }, [claimPlayback, playFromStatic, wakePlayer]);
 
   /**
    * Stop any ongoing speech
@@ -742,13 +682,11 @@ export function useSpeech() {
     speak,
     speakRecorded,
     speakFresh,  // Force refresh - clears cache and fetches new
-    preload,
     openPlayer,
     stop,
     clearCache,  // Manual cache control
     extractChamorroText,
     isSpeaking,
-    isPreloading,
     isSupported,
     playbackSource,
     speechError,

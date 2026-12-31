@@ -10,7 +10,7 @@ import { DayPage } from '../DayPage';
 
 const speak = vi.fn(async () => {});
 vi.mock('../../../hooks/useSpeech', () => ({
-  useSpeech: () => ({ speak, stop: vi.fn(), isSpeaking: false, isPreloading: false, playbackSource: null, speechError: null }),
+  useSpeech: () => ({ speak, stop: vi.fn(), isSpeaking: false, playbackSource: null, speechError: null }),
 }));
 vi.mock('../../../hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }) }));
 vi.mock('@clerk/clerk-react', () => ({ SignInButton: () => null }));

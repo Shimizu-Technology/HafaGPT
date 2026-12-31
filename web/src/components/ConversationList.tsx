@@ -1,106 +1,46 @@
-import { ArrowRight, Check, Clock3, MessageCircle, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { conversationScenarios, type ConversationScenario } from '../data/conversationScenarios';
-import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
-import { ContentTrustNote } from './ContentTrustNote';
 import { CONVERSATION_CONTENT_TRUST } from '../data/contentTrust';
+import { conversationScenarios, type ConversationScenario } from '../data/conversationScenarios';
+import { ContentTrustNote } from './ContentTrustNote';
+import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
+import { SceneSpot } from './practice/SceneSpot';
 
-const difficultyStyles = {
-  beginner: 'bg-cream-100 text-brown-700 dark:bg-brown-700 dark:text-cream-200',
-  intermediate: 'bg-cream-100 text-brown-700 dark:bg-brown-700 dark:text-cream-200',
-  advanced: 'bg-cream-100 text-brown-700 dark:bg-brown-700 dark:text-cream-200',
-};
+const LEVELS: { id: ConversationScenario['difficulty']; name: string }[] = [
+  { id: 'beginner', name: 'Beginner' }, { id: 'intermediate', name: 'Intermediate' }, { id: 'advanced', name: 'Advanced' },
+];
 
-const difficultyLabels = {
-  beginner: 'Beginner',
-  intermediate: 'Intermediate',
-  advanced: 'Advanced',
-};
-
-/** Present a single conversation scenario as an accessible practice link. */
-function ScenarioCard({ scenario }: { scenario: ConversationScenario }) {
+function SceneRow({ scene }: { scene: ConversationScenario }) {
   return (
-    <Link
-      to={`/practice/${scenario.id}`}
-      className="group flex min-h-36 items-start gap-4 rounded-2xl border border-cream-200 bg-white p-5 transition-colors hover:border-coral-300 dark:border-brown-700 dark:bg-brown-900"
-    >
-      <span className="flex h-12 w-12 flex-none items-center justify-center rounded-xl bg-coral-100 text-2xl" aria-hidden="true">
-        {scenario.icon}
-      </span>
-
-      <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-2">
-          <span className="text-lg font-bold text-brown-950 dark:text-cream-100">{scenario.title}</span>
-          <span className={`rounded-full px-2 py-1 text-xs font-semibold ${difficultyStyles[scenario.difficulty]}`}>
-            {difficultyLabels[scenario.difficulty]}
-          </span>
+    <li className="border-b last:border-b-0 border-cream-300 dark:border-brown-700 sm:border-b-0">
+      <Link to={`/practice/${scene.id}`} className="group flex items-center gap-4 rounded-2xl py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role bigtext:flex-col bigtext:items-start">
+        <span className="h-16 w-16 flex-none sm:h-20 sm:w-20 lg:h-24 lg:w-24"><SceneSpot id={scene.id} /></span>
+        <span className="block min-w-0 break-words">
+          <span className="block text-lg font-bold leading-tight underline-offset-4 [@media(hover:hover)]:group-hover:underline sm:text-xl">{scene.title}</span>
+          <span lang="ch" className="mt-0.5 block font-chamorro text-lg font-medium leading-snug text-coral-700">{scene.titleChamorro}</span>
+          <span className="block text-base text-muted">With {scene.characterName}, about {scene.estimatedTurns} turns</span>
         </span>
-        <span className="mt-0.5 block font-chamorro text-base font-medium text-coral-700">{scenario.titleChamorro}</span>
-        <span className="mt-2 block text-sm text-brown-600 dark:text-brown-100">{scenario.description}</span>
-        <span className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-brown-500 dark:text-brown-300">
-          <span>Talk with {scenario.characterName}</span>
-          <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" aria-hidden="true" />About {scenario.estimatedTurns} turns</span>
-        </span>
-      </span>
-
-      <ArrowRight className="mt-1 h-5 w-5 flex-none text-brown-500 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-    </Link>
+      </Link>
+    </li>
   );
 }
 
-/** Group available scenarios by difficulty and omit empty groups. */
-function ScenarioSection({ title, description, scenarios }: { title: string; description: string; scenarios: ConversationScenario[] }) {
-  if (!scenarios.length) return null;
-  const headingId = `scenario-${title.toLowerCase()}`;
-
-  return (
-    <section aria-labelledby={headingId}>
-      <div className="mb-3">
-        <h3 id={headingId} className="text-lg font-bold text-brown-950 dark:text-cream-100">{title}</h3>
-        <p className="text-sm text-brown-500 dark:text-brown-300">{description}</p>
-      </div>
-      <div className="grid gap-3 lg:grid-cols-2">
-        {scenarios.map((scenario) => <ScenarioCard key={scenario.id} scenario={scenario} />)}
-      </div>
-    </section>
-  );
-}
-
-/** List guided conversation scenarios alongside their AI-practice trust notice. */
+/** The scenes someone can practice a conversation in, by level. */
 export function ConversationList() {
-  const beginnerScenarios = conversationScenarios.filter((scenario) => scenario.difficulty === 'beginner');
-  const intermediateScenarios = conversationScenarios.filter((scenario) => scenario.difficulty === 'intermediate');
-  const advancedScenarios = conversationScenarios.filter((scenario) => scenario.difficulty === 'advanced');
-
   return (
     <LearnerPageShell>
-      <LearnerPageHeader title="Conversation practice" subtitle="Use Chamorro in guided, everyday situations" icon={MessageCircle} />
-
-      <main className="mx-auto max-w-5xl space-y-9 px-4 py-6 sm:py-8">
-        <div className="max-w-2xl">
-          <h2 className="text-2xl font-bold tracking-tight text-brown-950 dark:text-cream-100 sm:text-3xl">Practice a real-life moment</h2>
-          <p className="mt-2 text-brown-600 dark:text-brown-100">Pick a scene, respond in Chamorro, and use a hint whenever you need one.</p>
+      <LearnerPageHeader title="Conversation practice" subtitle="Pick a scene and type what you would say. AI plays the other person." maxWidthClassName={WIDE} />
+      <main className={`mx-auto px-4 pb-8 pt-4 sm:pt-6 ${WIDE}`}>
+        <div className="space-y-6 lg:space-y-8">
+          {LEVELS.map(({ id, name }) => (
+            <section key={id} aria-labelledby={`scenes-${id}`}>
+              <h2 id={`scenes-${id}`} className="text-xl font-bold">{name}</h2>
+              <ul className="sm:grid sm:grid-cols-2 sm:gap-x-8 bigtext:!block lg:grid-cols-3">
+                {conversationScenarios.filter(scene => scene.difficulty === id).map(scene => <SceneRow key={scene.id} scene={scene} />)}
+              </ul>
+            </section>
+          ))}
         </div>
-
-        <section aria-labelledby="how-practice-works" className="rounded-2xl border border-coral-200 bg-coral-50 p-5">
-          <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-white text-coral-700 dark:bg-brown-900"><Sparkles className="h-5 w-5" aria-hidden="true" /></span>
-            <div>
-              <h3 id="how-practice-works" className="font-bold text-brown-950 dark:text-cream-100">A safe place to try</h3>
-              <div className="mt-3 grid gap-2 text-sm text-brown-700 dark:text-brown-100 sm:grid-cols-3">
-                <p className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 flex-none text-coral-700" aria-hidden="true" />Follow one clear goal.</p>
-                <p className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 flex-none text-coral-700" aria-hidden="true" />Open hints when needed.</p>
-                <p className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 flex-none text-coral-700" aria-hidden="true" />Get gentle AI suggestions.</p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <ContentTrustNote trust={CONVERSATION_CONTENT_TRUST} />
-
-        <ScenarioSection title="Beginner" description="Start with greetings, introductions, and familiar exchanges." scenarios={beginnerScenarios} />
-        <ScenarioSection title="Intermediate" description="Handle longer exchanges with less guidance." scenarios={intermediateScenarios} />
-        <ScenarioSection title="Advanced" description="Practice more detailed and open-ended situations." scenarios={advancedScenarios} />
+        <ContentTrustNote trust={CONVERSATION_CONTENT_TRUST} className="mt-6" />
       </main>
     </LearnerPageShell>
   );

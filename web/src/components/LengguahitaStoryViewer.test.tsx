@@ -6,7 +6,7 @@ import { LengguahitaStoryViewer } from './LengguahitaStoryViewer';
 const mocks = vi.hoisted(() => ({ speak: vi.fn(), refetch: vi.fn(), story: undefined as unknown, error: null as Error | null, entry: undefined as unknown, asked: '' }));
 vi.mock('../hooks/useStoryQuery', () => ({ useStory: () => ({ data: mocks.story, error: mocks.error, isLoading: false, isFetching: false, refetch: mocks.refetch }) }));
 vi.mock('../hooks/useVocabularyQuery', () => ({ useVocabularyWord: (word: string) => { mocks.asked = word; return { data: mocks.entry, isLoading: false }; } }));
-vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: mocks.speak, stop: vi.fn(), isSpeaking: false, isPreloading: false, playbackSource: null, speechError: null }) }));
+vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: mocks.speak, stop: vi.fn(), isSpeaking: false, playbackSource: null, speechError: null }) }));
 vi.mock('../hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }) }));
 
 const Address = () => { const { pathname, search } = useLocation(); return <p data-testid="address">{pathname + search}</p>; };

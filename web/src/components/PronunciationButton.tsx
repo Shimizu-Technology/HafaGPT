@@ -19,9 +19,9 @@ function PronunciationPlayback({
   showLabel = false,
   className = '',
 }: PronunciationButtonProps) {
-  const { speak, stop, isSpeaking, isPreloading, playbackSource, speechError } = useSpeech();
+  const { speak, stop, isSpeaking, playbackSource, speechError } = useSpeech();
   const [requesting, setRequesting] = useState(false);
-  const isBusy = requesting || isSpeaking || isPreloading;
+  const isBusy = requesting || isSpeaking;
   const requestId = useRef(0);
   const handleListen = async () => {
     if (isSpeaking || requesting) { requestId.current += 1; stop(); setRequesting(false); return; }
@@ -40,7 +40,7 @@ function PronunciationPlayback({
         aria-label={isBusy ? `Stop pronunciation for ${text}` : `${label}: ${text}`}
         className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl px-3 text-base font-semibold text-coral-700 transition-colors hover:bg-coral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
       >
-        {(requesting || isPreloading) && !isSpeaking ? (
+        {requesting && !isSpeaking ? (
           <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
         ) : isSpeaking ? (
           <Square className="h-4 w-4" aria-hidden="true" />
