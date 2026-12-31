@@ -7,7 +7,7 @@ import { useTodaySessionProgress } from '../hooks/useTodaySession';
 import { CARD_ART } from '../lib/cardArt';
 import { readTodayStep } from '../lib/todaySession';
 import { Button } from './Button';
-import { GreetingArt, hasGreetingArt } from './GreetingArt';
+import { cardArt } from './CardArt';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
 import { PageLoading, PageNotice } from './PageState';
 import { RatingPanel } from './study/RatingPanel';
@@ -154,7 +154,7 @@ function ReviewQueueSession() {
           back={currentCard.back}
           pronunciation={currentCard.pronunciation ?? undefined}
           example={currentCard.example ?? undefined}
-          art={hasGreetingArt(currentCard.front) && <GreetingArt phrase={currentCard.front} className={CARD_ART} />}
+          art={cardArt({ front: currentCard.front, back: currentCard.back, colors: currentCard.deck_id.endsWith(':colors') }, CARD_ART)}
           fromDictionary={currentCard.source_kind === 'dictionary'}
           flipped={isFlipped}
           onFlip={() => setIsFlipped(turned => !turned)}

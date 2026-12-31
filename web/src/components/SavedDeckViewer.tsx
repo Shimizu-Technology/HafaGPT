@@ -10,7 +10,7 @@ import { CARD_ART } from '../lib/cardArt';
 import { NotFoundError } from '../lib/readState';
 import { Button } from './Button';
 import { ContentTrustNote } from './ContentTrustNote';
-import { GreetingArt, hasGreetingArt } from './GreetingArt';
+import { cardArt } from './CardArt';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
 import { PageLoading, PageNotice } from './PageState';
 import { mainAction, secondAction } from './study/DeckFinished';
@@ -64,7 +64,7 @@ function SavedDeckSession({ deckId }: { deckId: string | undefined }) {
       source="Saved deck"
       cards={cards.map(({ front, back: meaning, pronunciation, example, progress }) => ({
         front, back: meaning, pronunciation: pronunciation || undefined, example: example || undefined,
-        art: hasGreetingArt(front) && <GreetingArt phrase={front} className={CARD_ART} />,
+        art: cardArt({ front, back: meaning }, CARD_ART),
         notes: (
           <>
             <ContentTrustNote trust={SAVED_DECK_CONTENT_TRUST} compact />

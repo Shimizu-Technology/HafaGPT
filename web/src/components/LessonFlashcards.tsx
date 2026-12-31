@@ -4,7 +4,7 @@ import { LearningTopic } from '../data/learningPath';
 import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
 import { Button } from './Button';
 import { LessonDock } from './LessonDock';
-import { GreetingArt } from './GreetingArt';
+import { cardArt } from './CardArt';
 import { StudyCard } from './study/StudyCard';
 import { TTSDisclaimer } from './TTSDisclaimer';
 import { getCuratedDeckConceptIds } from '../data/conceptEvidence';
@@ -77,7 +77,7 @@ export function LessonFlashcards({ topic, onComplete, onSkip, initialIndex = 0, 
           back={currentCard.back}
           pronunciation={currentCard.pronunciation}
           sayOnFront
-          art={<GreetingArt phrase={currentCard.front} className="mb-4 !h-24 !w-24 beside:!mb-0 beside:!h-20 beside:!w-20" />}
+          art={cardArt({ ...currentCard, colors: topic.flashcardCategory === 'colors' }, 'mb-4 !h-24 !w-24 beside:!mb-0 beside:!h-20 beside:!w-20')}
           flipped={isFlipped}
           onFlip={handleFlip}
         />

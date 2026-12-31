@@ -3,7 +3,7 @@ import { ADVANCED_PATH, ALL_TOPICS, INTERMEDIATE_PATH, getNextTopic, getTopicInd
 import { DEFAULT_FLASHCARD_DECKS } from './defaultFlashcards';
 import { QUIZ_CATEGORIES } from './quizData';
 import { OPEN_LESSON_CARDS, OPEN_LESSON_ID } from '../lib/openLesson';
-import { hasGreetingArt } from '../components/GreetingArt';
+import { cardArt } from '../components/CardArt';
 import canonical from '../../../api/language_content/canonical_vocabulary.json';
 
 describe('learning path continuation', () => {
@@ -53,7 +53,7 @@ describe('learning path continuation', () => {
   it('tells Home how many cards the open lesson has, and draws each one', () => {
     const { cards } = DEFAULT_FLASHCARD_DECKS[OPEN_LESSON_ID];
     expect(cards).toHaveLength(OPEN_LESSON_CARDS);
-    expect(cards.filter(card => !hasGreetingArt(card.front)).map(card => card.front)).toEqual([]);
+    expect(cards.filter(card => !cardArt(card)).map(card => card.front)).toEqual([]);
   });
 
   it('writes the sound of å one way, "ah", in every guide', () => {

@@ -19,7 +19,7 @@ import { appRoutes, currentAppPath } from '../lib/routes';
 import { readTopicReturn } from '../lib/topicReturn';
 import { Button } from './Button';
 import { ContentTrustNote } from './ContentTrustNote';
-import { GreetingArt, hasGreetingArt } from './GreetingArt';
+import { cardArt } from './CardArt';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
 import { PageLoading, PageNotice } from './PageState';
 import { mainAction, secondAction, thirdAction } from './study/DeckFinished';
@@ -179,7 +179,7 @@ function FlashcardSession({ topic }: { topic: string }) {
       cards={cards.map(card => ({
         ...card,
         fromDictionary,
-        art: hasGreetingArt(card.front) && <GreetingArt phrase={card.front} className={CARD_ART} />,
+        art: cardArt({ ...card, colors: topic === 'colors' }, CARD_ART),
         notes: (
           <div className="flex flex-col items-start">
             {notLoaded}
