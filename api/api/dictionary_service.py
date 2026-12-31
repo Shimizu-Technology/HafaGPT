@@ -1396,7 +1396,7 @@ class DictionaryService:
         """
         Get a word of the day based on the current date.
         
-        Uses a deterministic selection based on day of year so everyone
+        Uses a deterministic selection based on the Guam date so everyone
         sees the same word on the same day. ONLY picks from words with
         pre-generated audio for consistent TTS playback.
         """
@@ -1404,12 +1404,9 @@ class DictionaryService:
         import json
         from pathlib import Path
         
-        # Get day of year (1-365/366)
         # One reading of the clock, so the date and server_time can't straddle Guam midnight.
         served_at = datetime.now(timezone.utc)
         today = get_guam_date(served_at)
-        day_of_year = today.timetuple().tm_yday
-        year = today.year
         
         # Load pre-generated audio manifest - this is our ONLY source for Word of the Day
         manifest_path = Path(__file__).parent.parent / "audio_generation" / "manifest.json"
@@ -1434,6 +1431,7 @@ class DictionaryService:
         # Build list of good words directly from manifest
         # This ensures we ONLY use pre-generated audio words
         good_words = []
+        taken = set()
         canonical_index = _canonical_trust_index()
         everyday_headwords = {
             entry["chamorro"]
@@ -1474,6 +1472,13 @@ class DictionaryService:
             canonical_entry = canonical_index.get(normalize_chamorro(chamorro))
             if not _is_everyday(chamorro, canonical_entry, everyday_headwords):
                 continue
+
+            # The recordings hold some words twice, as "Tihu" and "tihu"
+            spelling = chamorro.strip(" !?.").casefold()
+            if spelling in taken:
+                continue
+            taken.add(spelling)
+
             trust = (
                 _canonical_trust(canonical_entry)
                 if canonical_entry
@@ -1520,13 +1525,21 @@ class DictionaryService:
         # broader learning corpus from the rotation. Every fifth Guam calendar day
         # intentionally draws from the broader pool when one is available.
         preferred_words, broader_words = _word_of_day_pools(good_words)
-        use_broader_pool = day_of_year % 5 == 0 and bool(broader_words)
-        selection_pool = broader_words if use_broader_pool else (preferred_words or good_words)
+        day_number = today.toordinal()
+        fifth_days, on_fifth_day = divmod(day_number, 5)
+        if broader_words and (on_fifth_day == 0 or not preferred_words):
+            selection_pool, turn = broader_words, fifth_days if preferred_words else day_number
+        else:
+            selection_pool = preferred_words
+            turn = day_number - fifth_days if broader_words else day_number
 
-        # Use hash of year + day to get a deterministic selection so everyone
-        # sees the same word on the same Guam calendar day.
-        seed = hashlib.md5(f"{year}-{day_of_year}".encode()).hexdigest()
-        index = int(seed, 16) % len(selection_pool)
+        # Walk through the pool in one fixed shuffled order. Everyone sees the same word on
+        # the same Guam day, and no word returns until every other one in its pool has had a turn.
+        selection_pool = sorted(
+            selection_pool,
+            key=lambda entry: hashlib.md5(entry["chamorro"].encode("utf-8")).hexdigest(),
+        )
+        index = turn % len(selection_pool)
         
         word = selection_pool[index]
         

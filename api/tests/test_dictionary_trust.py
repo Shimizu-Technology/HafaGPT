@@ -276,7 +276,7 @@ def test_word_of_the_day_never_selects_review_gated_phrases_in_a_full_year(monke
         result = service.get_word_of_the_day()
         assert normalize_chamorro(result["chamorro"]) not in gated
         assert not _is_review_gated(result["chamorro"])
-        if day.timetuple().tm_yday % 5 == 0:
+        if day.toordinal() % 5 == 0:
             seen_broader.add(result["chamorro"])
         day += timedelta(days=1)
     assert seen_broader  # the broader rotation still runs
