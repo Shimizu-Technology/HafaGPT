@@ -6,6 +6,7 @@ import { useDueCards, useRecordReview, type DueCard, type QualityRating } from '
 import { useTodaySessionProgress } from '../hooks/useTodaySession';
 import { CARD_ART } from '../lib/cardArt';
 import { readTodayStep } from '../lib/todaySession';
+import { createClientAttemptId } from '../lib/clientAttemptId';
 import { Button } from './Button';
 import { readNextDays } from '../lib/studyAnswers';
 import { cardArt } from './CardArt';
@@ -50,6 +51,8 @@ function ReviewQueueSession() {
   const cardButton = useRef<HTMLButtonElement>(null);
   const notice = useRef<HTMLDivElement>(null);
   const sending = useRef(false);
+  /** The last rating sent. The same choice for the same card is that rating again. */
+  const sent = useRef({ card: '', quality: -1, id: '' });
   /** The card focus is leaving. */
   const leaving = useRef<string | null>(null);
 
@@ -79,6 +82,7 @@ function ReviewQueueSession() {
   const handleRate = async (quality: QualityRating) => {
     if (!currentCard || sending.current) return; // Two quick taps can both come before the page shows "Saving…"
     sending.current = true;
+    if (sent.current.card !== currentCard.card_id || sent.current.quality !== quality) sent.current = { card: currentCard.card_id, quality, id: createClientAttemptId() };
 
     setError(null);
     setSaving(quality);
@@ -87,6 +91,7 @@ function ReviewQueueSession() {
         cardId: currentCard.card_id,
         deckId: currentCard.deck_id,
         quality,
+        ratingId: sent.current.id,
         content: {
           front: currentCard.front,
           back: currentCard.back,
@@ -97,6 +102,7 @@ function ReviewQueueSession() {
       });
       if (!active.current) return;
       sending.current = false;
+      sent.current = { card: '', quality: -1, id: '' };
       if (left === 0 || document.activeElement?.closest('[role="group"]')) leaving.current = currentCard.card_id;
       setSaving(null);
       setIsFlipped(false);

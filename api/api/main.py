@@ -107,7 +107,9 @@ from . import conversations
 from .learning_concepts import RETIRED_CONCEPT_IDS
 from .spaced_repetition import (
     calculate_sm2 as _calculate_sm2,
+    RatingIdReused,
     quality_from_confidence,
+    rate_once,
     upsert_spaced_repetition_review,
 )
 from . import study_progress
@@ -2831,88 +2833,87 @@ async def review_flashcard(
         days = intervals[request.confidence]
         next_review = datetime.now() + timedelta(days=days)
         
-        conn = psycopg.connect(os.getenv("DATABASE_URL"))
-        cursor = conn.cursor()
-
-        cursor.execute(
-            """
-            SELECT f.deck_id, f.front, f.back, f.pronunciation, f.example
-            FROM flashcards f
-            JOIN flashcard_decks d ON f.deck_id = d.id
-            WHERE f.id = %s AND d.user_id = %s
-            """,
-            (request.flashcard_id, user_id)
-        )
-        card_row = cursor.fetchone()
-        if not card_row:
-            cursor.close()
-            conn.close()
-            raise HTTPException(status_code=404, detail="Flashcard not found")
-        
-        # Upsert progress record
-        cursor.execute(
-            """
-            INSERT INTO user_flashcard_progress 
-                (user_id, flashcard_id, times_reviewed, last_reviewed, next_review, confidence, created_at, updated_at)
-            VALUES 
-                (%s, %s, 1, %s, %s, %s, %s, %s)
-            ON CONFLICT (user_id, flashcard_id)
-            DO UPDATE SET
-                times_reviewed = user_flashcard_progress.times_reviewed + 1,
-                last_reviewed = %s,
-                next_review = %s,
-                confidence = %s,
-                updated_at = %s
-            """,
-            (
-                user_id, request.flashcard_id, datetime.now(), next_review, request.confidence,
-                datetime.now(), datetime.now(),
-                datetime.now(), next_review, request.confidence, datetime.now()
-            )
-        )
-
-        # Compatibility period: preserve the legacy fixed-interval record above
-        # while also writing the canonical scheduler. No historical rows are
-        # deleted or rewritten.
-        canonical_quality = (
-            request.quality
-            if request.quality is not None
-            else quality_from_confidence(request.confidence)
-        )
-        upsert_spaced_repetition_review(
-            cursor,
-            user_id=user_id,
-            card_id=f"v1:saved:{request.flashcard_id}",
-            deck_id=f"saved:{card_row[0]}",
-            quality=canonical_quality,
-            content={
-                "front": card_row[1],
-                "back": card_row[2],
-                "pronunciation": card_row[3],
-                "example": card_row[4],
-                "source_kind": "saved",
-            },
-        )
-        
-        conn.commit()
-        cursor.close()
-        conn.close()
-        
         # Create feedback message
         messages = {
             1: "Let's practice this again tomorrow!",
             2: "Good job! See you in a week!",
             3: "Strong recall. See you in a month!"
         }
-        
+
+        # Leaving the block commits, or takes everything back after an error, and closes the connection.
+        with psycopg.connect(os.getenv("DATABASE_URL")) as conn, conn.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT f.deck_id, f.front, f.back, f.pronunciation, f.example
+                FROM flashcards f
+                JOIN flashcard_decks d ON f.deck_id = d.id
+                WHERE f.id = %s AND d.user_id = %s
+                """,
+                (request.flashcard_id, user_id)
+            )
+            card_row = cursor.fetchone()
+            if not card_row:
+                raise HTTPException(status_code=404, detail="Flashcard not found")
+
+            def write():
+                cursor.execute(
+                    """
+                    INSERT INTO user_flashcard_progress 
+                        (user_id, flashcard_id, times_reviewed, last_reviewed, next_review, confidence, created_at, updated_at)
+                    VALUES 
+                        (%s, %s, 1, %s, %s, %s, %s, %s)
+                    ON CONFLICT (user_id, flashcard_id)
+                    DO UPDATE SET
+                        times_reviewed = user_flashcard_progress.times_reviewed + 1,
+                        last_reviewed = %s,
+                        next_review = %s,
+                        confidence = %s,
+                        updated_at = %s
+                    """,
+                    (
+                        user_id, request.flashcard_id, datetime.now(), next_review, request.confidence,
+                        datetime.now(), datetime.now(),
+                        datetime.now(), next_review, request.confidence, datetime.now()
+                    )
+                )
+
+                # Compatibility period: preserve the legacy fixed-interval record above
+                # while also writing the canonical scheduler. No historical rows are
+                # deleted or rewritten.
+                canonical_quality = (
+                    request.quality
+                    if request.quality is not None
+                    else quality_from_confidence(request.confidence)
+                )
+                upsert_spaced_repetition_review(
+                    cursor,
+                    user_id=user_id,
+                    card_id=card_id,
+                    deck_id=f"saved:{card_row[0]}",
+                    quality=canonical_quality,
+                    content={
+                        "front": card_row[1],
+                        "back": card_row[2],
+                        "pronunciation": card_row[3],
+                        "example": card_row[4],
+                        "source_kind": "saved",
+                    },
+                )
+                return ReviewCardResponse(
+                    next_review=next_review,
+                    message=messages[request.confidence],
+                    days_until_next=days
+                ).model_dump(mode="json")
+
+            card_id = f"v1:saved:{request.flashcard_id}"
+            answer = rate_once(cursor, user_id=user_id, card_id=card_id, rating_id=request.rating_id, write=write)
+
         logger.info(f"✅ [REVIEW] Updated progress for card {request.flashcard_id}, next review in {days} days")
-        
-        return ReviewCardResponse(
-            next_review=next_review,
-            message=messages[request.confidence],
-            days_until_next=days
-        )
-        
+
+        return ReviewCardResponse(**answer)
+
+    except RatingIdReused:
+        raise HTTPException(status_code=409, detail="This rating's ID was already used for another card")
     except HTTPException:
         raise
     except Exception as e:
@@ -5197,26 +5198,25 @@ async def record_flashcard_review(
 
         db_url = os.getenv("DATABASE_URL")
         import psycopg2
-        conn = psycopg2.connect(db_url)
-        cursor = conn.cursor()
+        from contextlib import closing
 
-        result = upsert_spaced_repetition_review(
-            cursor,
-            user_id=user_id,
-            card_id=request.card_id,
-            deck_id=request.deck_id,
-            quality=request.quality,
-            content=request.content.model_dump() if request.content else None,
-        )
-        conn.commit()
-        cursor.close()
-        conn.close()
-        
-        return {
-            **result,
-            "next_review": result["next_review"].isoformat(),
-        }
-        
+        # The inner block commits, or takes everything back after an error.
+        with closing(psycopg2.connect(db_url)) as conn, conn, conn.cursor() as cursor:
+            def write():
+                result = upsert_spaced_repetition_review(
+                    cursor,
+                    user_id=user_id,
+                    card_id=request.card_id,
+                    deck_id=request.deck_id,
+                    quality=request.quality,
+                    content=request.content.model_dump() if request.content else None,
+                )
+                return {**result, "next_review": result["next_review"].isoformat()}
+
+            return rate_once(cursor, user_id=user_id, card_id=request.card_id, rating_id=request.rating_id, write=write)
+
+    except RatingIdReused:
+        raise HTTPException(status_code=409, detail="This rating's ID was already used for another card")
     except HTTPException:
         raise
     except Exception as e:

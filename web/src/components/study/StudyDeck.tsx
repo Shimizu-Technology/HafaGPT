@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import type { QualityRating } from '../../hooks/useSpacedRepetition';
 import type { NextDays } from '../../lib/studyAnswers';
 import { clearDeckPlace, deckCardsId, loadDeckPlace, saveDeckPlace } from '../../lib/deckPlace';
+import { createClientAttemptId } from '../../lib/clientAttemptId';
 import type { Rated } from '../../lib/deckRatings';
 import { DeckFinished } from './DeckFinished';
 import { MissedCards } from './MissedCards';
@@ -32,8 +33,8 @@ export function StudyDeck({ title, source, cards, set = 0, startAt = 0, place, b
   holdWhileSaving?: boolean;
   /** When a card comes back for each rating. It counts until the card is rated. */
   days?: (index: number) => NextDays | undefined;
-  /** Save one rating. The answer says in how many days the card comes back, if the server gave one. */
-  onRate: (index: number, quality: QualityRating) => Promise<{ days?: number }>;
+  /** Save one rating. Its ID stays the same when it is sent again, so the server counts it once. The answer says in how many days the card comes back, if the server gave one. */
+  onRate: (index: number, quality: QualityRating, ratingId: string) => Promise<{ days?: number }>;
   /** The deck starts again from its last page. */
   onStartAgain?: () => void;
   /** Where to go from the last page. */
@@ -43,7 +44,7 @@ export function StudyDeck({ title, source, cards, set = 0, startAt = 0, place, b
   const [index, setIndex] = useState(kept?.index ?? startAt); // One past the last card is the finish page
   const [from, setFrom] = useState(kept?.from ?? startAt); // The earliest card reached this time through
   const [flipped, setFlipped] = useState(false);
-  const [rated, setRated] = useState<Record<string, Sent>>(() => Object.fromEntries((kept?.rated ?? []).map(({ at, quality, days }) => [`${set}:${at}`, { quality, days, state: 'saved' as const, send: () => onRate(at, quality) }])));
+  const [rated, setRated] = useState<Record<string, Sent>>(() => Object.fromEntries((kept?.rated ?? []).map(({ at, quality, days }) => [`${set}:${at}`, { quality, days, state: 'saved' as const, send: () => onRate(at, quality, createClientAttemptId()) }])));
   const [status, setStatus] = useState('');
   const [practice, setPractice] = useState<'before' | 'now' | 'done'>('before');
   const page = useRef({ index, saving: new Set<string>(), live: true, run: 0 });
@@ -142,7 +143,11 @@ export function StudyDeck({ title, source, cards, set = 0, startAt = 0, place, b
     const { run, saving } = page.current;
     if (saving.has(`${set}:${at}`)) return;
     setStatus('Saving…');
-    const saved = await save(`${set}:${at}`, { quality, send: () => onRate(at, quality) });
+    // The same choice after a refusal is that rating again. Another choice, or another time through, is a new one.
+    const before = ratingOf(at);
+    const ratingId = createClientAttemptId();
+    const send = before?.state === 'failed' && !before.old && before.quality === quality ? before.send : () => onRate(at, quality, ratingId);
+    const saved = await save(`${set}:${at}`, { quality, send });
     if (!page.current.live || page.current.run !== run || page.current.index !== at) return;
     if (saved) goTo(at + 1, 'Saved. ');
     else setStatus('');

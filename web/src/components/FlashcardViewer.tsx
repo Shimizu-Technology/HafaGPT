@@ -155,13 +155,14 @@ function FlashcardSession({ topic }: { topic: string }) {
     setRound(count => count + 1);
   };
 
-  const rate = async (index: number, quality: QualityRating) => {
+  const rate = async (index: number, quality: QualityRating, ratingId: string) => {
     const card = cards[index];
     const sourceKind = resolveReviewSourceKind(card);
     const result = await recordReview.mutateAsync({
       cardId: cardIds[index],
       deckId: `${sourceKind}:${topic}`,
       quality,
+      ratingId,
       content: { front: card.front, back: card.back, pronunciation: card.pronunciation, example: card.example, source_kind: sourceKind },
     });
     return { days: result?.interval_days };

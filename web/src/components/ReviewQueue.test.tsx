@@ -110,6 +110,17 @@ describe('ReviewQueue pagination', () => {
     expect(screen.getByRole('button', { name: 'Show the Chamorro side for Hello' })).toBeInTheDocument();
   });
 
+  it('sends a refused rating again with its own ID, and another choice with a new one', async () => {
+    mocks.mutateAsync.mockRejectedValue(new Error('offline'));
+    render(<MemoryRouter><ReviewQueue /></MemoryRouter>);
+    turn();
+    for (const name of [/^Good/, /^Good/, /^Easy/]) await act(async () => { screen.getByRole('button', { name }).click(); });
+    const [first, again, other] = mocks.mutateAsync.mock.calls.map(([rating]) => rating.ratingId);
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    expect(again).toBe(first);
+    expect(other).not.toBe(first);
+  });
+
   const turn = () => fireEvent.click(screen.getByRole('button', { name: /^Show the meaning of/ }));
 
   it('sends one rating for two quick taps', async () => {

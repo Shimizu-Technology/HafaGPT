@@ -14,6 +14,9 @@ const show = (props = {}) => render(
   <MemoryRouter><StudyDeck title="Demo" cards={cards} backTo="/flashcards" backLabel="Back" onRate={onRate} finish={restart => <button onClick={restart}>Again from the start</button>} {...props} /></MemoryRouter>,
 );
 const front = (word: string) => screen.queryByRole('button', { name: `Show the meaning of ${word}` });
+/** The ID each rating was sent with. */
+const ids = () => onRate.mock.calls.map(([,, id]) => id);
+const choices = () => onRate.mock.calls.map(([index, quality]) => [index, quality]);
 const turn = (word: string) => fireEvent.click(front(word)!);
 const rate = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 
@@ -102,7 +105,7 @@ describe('StudyDeck', () => {
     onRate.mockReturnValueOnce(new Promise(resolve => { save = resolve; }));
     show();
     turn('uno-front'); rate(/^Easy/); rate(/^Again/);
-    expect(onRate).toHaveBeenCalledExactlyOnceWith(0, 5);
+    expect(onRate).toHaveBeenCalledExactlyOnceWith(0, 5, expect.stringMatching(/^[0-9a-f-]{36}$/));
     expect(screen.getAllByText('Saving…')).toHaveLength(2); // On the page, and in the status a screen reader hears
     expect(screen.getByRole('status')).toHaveTextContent('Saving…');
     expect(screen.queryByText(/Saved/)).not.toBeInTheDocument();
@@ -117,6 +120,19 @@ describe('StudyDeck', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Please try again.');
     rate(/^Good/);
     expect(await screen.findByRole('button', { name: 'Show the meaning of dos-front' })).toBeInTheDocument();
+  });
+
+  it('sends the same choice with the same ID, and another choice or another time through with a new one', async () => {
+    onRate.mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline'));
+    show();
+    turn('uno-front');
+    for (const name of [/^Good/, /^Good/, /^Easy/]) { rate(name); await screen.findByRole('alert'); }
+    expect(ids()[1]).toBe(ids()[0]);
+    expect(ids()[2]).not.toBe(ids()[0]);
+    for (const name of ['Next card', 'Next card', 'Finish this deck', 'Again from the start']) fireEvent.click(screen.getByRole('button', { name }));
+    turn('uno-front'); rate(/^Easy/);
+    expect(await screen.findByRole('button', { name: 'Show the meaning of dos-front' })).toBeInTheDocument();
+    expect(new Set(ids()).size).toBe(3);
   });
 
   it('lets a learner go on while a slow rating is on its way, and tells the end what is still missing', async () => {
@@ -152,7 +168,9 @@ describe('StudyDeck', () => {
     const button = screen.getByRole('button', { name: 'Save 2 ratings again' });
     button.focus();
     act(() => { button.click(); button.click(); });
-    expect(onRate.mock.calls.slice(3)).toEqual([[0, 4], [1, 2]]);
+    expect(choices().slice(3)).toEqual([[0, 4], [1, 2]]);
+    expect(ids().slice(3)).toEqual(ids().slice(0, 2)); // The server knows them again
+    expect(new Set(ids()).size).toBe(3);
     expect(button).toHaveFocus(); // It stays while the ratings are on their way
     await again.save({ days: 1 });
     expect(screen.getByRole('status')).toHaveTextContent('Your ratings are saved.');
@@ -167,7 +185,8 @@ describe('StudyDeck', () => {
     await first.refuse();
     expect(front('dos-front')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '1 rating not saved. Save again' }));
-    expect(onRate.mock.calls).toEqual([[0, 4], [0, 4]]);
+    expect(choices()).toEqual([[0, 4], [0, 4]]);
+    expect(ids()[1]).toBe(ids()[0]);
     expect(await screen.findByText('Saved. Now turn this card')).toBeInTheDocument();
     expect(front('dos-front')).toHaveFocus();
   });
@@ -182,7 +201,8 @@ describe('StudyDeck', () => {
     right(3);
     fireEvent.click(screen.getByRole('button', { name: 'Save 1 rating again' }));
     expect(await screen.findByText('Your rating is saved.')).toBeInTheDocument();
-    expect(onRate.mock.calls).toEqual([[0, 4], [0, 4]]);
+    expect(choices()).toEqual([[0, 4], [0, 4]]);
+    expect(ids()[1]).toBe(ids()[0]);
   });
 
   it('keeps a refused rating when new cards come', async () => {
@@ -195,7 +215,8 @@ describe('StudyDeck', () => {
     expect(screen.queryByText('Saving…')).not.toBeInTheDocument(); // Another card's rating
     await first.refuse();
     await act(async () => screen.getByRole('button', { name: '1 rating not saved. Save again' }).click());
-    expect(onRate.mock.calls).toEqual([[0, 4], [0, 4]]);
+    expect(choices()).toEqual([[0, 4], [0, 4]]);
+    expect(ids()[1]).toBe(ids()[0]);
   });
 
   it('starting again during a slow save waits for it on that card, and never moves on by itself', async () => {
@@ -210,7 +231,7 @@ describe('StudyDeck', () => {
     await first.save({ days: 1 });
     expect(screen.getByRole('button', { name: 'Show the Chamorro side for one' })).toBeInTheDocument();
     rate(/^Again/);
-    expect(onRate).toHaveBeenLastCalledWith(0, 2);
+    expect(onRate).toHaveBeenLastCalledWith(0, 2, expect.not.stringMatching(ids()[0]));
     expect(await screen.findByRole('button', { name: 'Show the meaning of dos-front' })).toBeInTheDocument();
     right(2);
     expect(screen.getByText(/^You rated 1 of 3 cards\./)).toBeInTheDocument(); // Only this time through

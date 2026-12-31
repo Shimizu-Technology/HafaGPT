@@ -191,6 +191,9 @@ describe('saved decks and account utility pages', () => {
     fireEvent.click(screen.getByRole('button', { name: /^easy/i }));
     expect(await screen.findByRole('heading', { name: 'Deck finished' })).toBeInTheDocument();
     expect(accountMocks.reviewCard).toHaveBeenCalledTimes(2);
+    const [first, second] = accountMocks.reviewCard.mock.calls.map(([rating]) => rating.rating_id);
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    expect(second).not.toBe(first);
   });
 
   it('says that a saved deck can include cards written by AI', () => {

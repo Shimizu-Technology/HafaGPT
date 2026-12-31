@@ -37,10 +37,10 @@ function SavedDeckSession({ deckId }: { deckId: string | undefined }) {
   const { nextDays, askAgain } = useNextDays(cardIds);
   const fresh = useRef(new Set<string>()); // Rated since those times were asked for
 
-  const rate = async (index: number, quality: QualityRating) => {
+  const rate = async (index: number, quality: QualityRating, ratingId: string) => {
     if (!user) throw new Error('Signed out');
     const confidence: 1 | 2 | 3 = quality <= 3 ? 1 : quality === 4 ? 2 : 3;
-    await reviewCard.mutateAsync({ user_id: user.id, flashcard_id: cards[index].id, confidence, quality });
+    await reviewCard.mutateAsync({ user_id: user.id, flashcard_id: cards[index].id, confidence, quality, rating_id: ratingId });
     const days = fresh.current.has(cardIds[index]) ? undefined : nextDays?.[cardIds[index]]?.[quality];
     fresh.current.add(cardIds[index]);
     return { days };
