@@ -1,15 +1,21 @@
 """Files of messages that are edited or deleted go too, unless a saved message still points to them."""
 import ast
+from datetime import datetime
 import json
+import logging
 from pathlib import Path
+import time
+from types import SimpleNamespace
+from typing import Optional
 from unittest.mock import Mock
+from uuid import uuid4
 
 import pytest
 
 from api import conversations, member_files, upload_storage
 from api.member_files import addresses, remove_unused
 from test_account_deletion import Kept, Storage, database  # noqa: F401
-from test_atomic_regeneration import endpoint_namespace, load_endpoint, request_body, snapshot
+from test_atomic_regeneration import TransactionConnection, endpoint_namespace, load_endpoint, request_body, snapshot
 
 ME, OTHER, CHAT = 'user_me', 'user_other', 'chat-1'
 API = Path(__file__).resolve().parents[1] / 'api'
@@ -102,6 +108,66 @@ def test_deleting_a_conversation_leaves_someone_elses_message_and_file(database,
     assert database.execute('SELECT user_id, conversation_id FROM conversation_logs').fetchall() == [(OTHER, None)] * 2
 
 
+def test_deleting_a_conversation_without_a_member_leaves_someone_elses_message_and_file(database, storage, chat):  # noqa: F811
+    database.execute('UPDATE conversations SET user_id = NULL')
+    database.execute('UPDATE conversation_logs SET user_id = NULL WHERE id <> %s', (chat[2],))
+    storage.files.add(file('signed-out', 'anonymous'))
+    say(database, None, file('signed-out', 'anonymous'))
+    assert conversations.delete_conversation(CHAT, None)
+    assert file('three') in storage.files and file('signed-out', 'anonymous') not in storage.files
+    assert database.execute('SELECT id, user_id, conversation_id FROM conversation_logs').fetchall() == [(chat[2], ME, None)]
+
+
+def test_deleting_a_conversation_removes_a_file_attached_meanwhile(database, storage, chat, monkeypatch):  # noqa: F811
+    class Cursor:
+        """Another request attaches a file just before the messages go."""
+        def __init__(self, real):
+            self.real = real
+
+        def __getattr__(self, name):
+            return getattr(self.real, name)
+
+        def execute(self, query, values=None):
+            if 'DELETE FROM conversation_logs' in query:
+                database.execute("UPDATE conversation_logs SET file_urls = file_urls || %s::jsonb WHERE id = %s",
+                    (json.dumps([{'url': file('new')}]), chat[0]))
+            return self.real.execute(query, values)
+
+    class Meanwhile(Kept):
+        def cursor(self):
+            return Cursor(super().cursor())
+    monkeypatch.setattr(conversations, 'get_db_connection_with_retry', lambda **_: Meanwhile(database))
+    assert conversations.delete_conversation(CHAT, ME)
+    assert storage.files == set()
+
+
+def upload_for(message, **changes):
+    """The real background upload of one file for the message with this pending ID, without its waiting."""
+    tree = ast.parse((API / 'main.py').read_text())
+    names = {'Optional': Optional, 'conversations': conversations, 'datetime': datetime, 'uuid4': uuid4, 'time': time,
+        'logger': logging.getLogger('uploads'), 'safe_upload_filename': lambda name: name, 's3_client': Mock(),
+        'PRIVATE_UPLOADS_BUCKET': 'private-test', 'make_private_upload_reference': lambda bucket, key: file('new'),
+        'FILE_URL_APPEND_RETRY_WINDOW_SECONDS': 0, 'FILE_URL_APPEND_RETRY_INTERVAL_SECONDS': 0} | changes
+    wanted = ('append_file_url_to_conversation_log', 'upload_file_to_s3_background')
+    exec(compile(ast.Module([node for node in tree.body if getattr(node, 'name', '') in wanted], []), 'main.py', 'exec'), names)
+    names['upload_file_to_s3_background']([{'filename': 'a.jpg', 'content_type': 'image/jpeg', 'index': 0, 'data': b'x'}],
+        ME, CHAT, message)
+
+
+def test_an_upload_that_finishes_after_an_edit_removed_its_message_is_removed(database, storage, chat):  # noqa: F811
+    database.execute("UPDATE conversation_logs SET pending_id = 'second' WHERE id = %s", (chat[1],))
+    edit(chat[0])
+    upload_for('second')
+    assert storage.files == set()
+
+
+def test_an_upload_whose_message_is_there_is_attached_and_kept(database, storage, chat):  # noqa: F811
+    database.execute("UPDATE conversation_logs SET pending_id = 'second' WHERE id = %s", (chat[1],))
+    upload_for('second')
+    assert file('new') in storage.files and database.execute(
+        'SELECT file_urls->1->>%s FROM conversation_logs WHERE id = %s', ('url', chat[1])).fetchone() == (file('new'),)
+
+
 @pytest.mark.parametrize('change', [
     lambda ids: edit(ids[0], file('new')),
     lambda ids: conversations.delete_messages_from(CHAT, ids[0], ME),
@@ -135,7 +201,23 @@ def test_a_missing_setting_or_database_is_logged_and_nothing_is_removed(monkeypa
     assert caplog.text.count('Up to 1 unused chat file(s) not removed') == 2 and ME not in caplog.text
 
 
-def edit_through_the_route(monkeypatch, swap):
+@pytest.mark.parametrize('found,fails,removed', [
+    (0, None, True), (1, None, False),
+    (0, 'execute', True),  # Nothing was sent to be saved
+    (1, 'commit', False),  # It may have been saved
+])
+def test_an_upload_is_removed_only_when_no_message_can_have_it(found, fails, removed):
+    connection = Mock()
+    connection.cursor.return_value.rowcount = found
+    if fails:
+        getattr(connection.cursor.return_value if fails == 'execute' else connection, fails).side_effect = OSError('lost')
+    remove = Mock()
+    upload_for('second', conversations=SimpleNamespace(
+        get_db_connection_with_retry=lambda: connection, remove_unused_uploads=remove))
+    assert [call.args for call in remove.call_args_list] == ([({file('new')}, ME)] if removed else [])
+
+
+def edit_through_the_route(monkeypatch, swap, cleans=True):
     from fastapi.testclient import TestClient
     row = lambda number: (*snapshot().rows[0][:0], number, 'user', 'q', 'a', snapshot().rows[0][4], [], False, False,  # noqa: E731
         file(str(number)), 'english', 0.1, [{'url': file(f'{number}b')}], f'old-{number}', None)
@@ -153,7 +235,7 @@ def edit_through_the_route(monkeypatch, swap):
     load_endpoint(names)
     reply = TestClient(names['app']).post('/api/conversations/conv-a/messages/2/regenerate', data=request_body(seen.revision),
         files={'files': ('note.txt', b'text', 'text/plain')}, headers={'Authorization': 'Bearer token'})
-    assert reply.status_code == 200 and done.wait(5)
+    assert reply.status_code == 200 and done.wait(5 if cleans else 0.5) == cleans
     return reply.text, asked
 
 
@@ -167,3 +249,24 @@ def test_the_edit_route_removes_the_new_copy_when_the_edit_was_not_saved(monkeyp
     text, asked = edit_through_the_route(monkeypatch, Mock(side_effect=RuntimeError('database')))
     assert '"type": "error"' in text
     assert asked == [({file('new')}, 'learner-a')]
+
+
+def test_the_edit_route_keeps_both_copies_when_the_save_may_have_gone_through(monkeypatch):
+    class Lost(TransactionConnection):
+        """The connection ends during the save, so nothing works on it afterwards."""
+        def commit(self):
+            self.committed = True
+            raise OSError('lost')
+
+        def rollback(self):
+            raise OSError('already closed')
+
+    def swap(seen, *rest, **more):
+        connection = Lost(seen.rows)
+        monkeypatch.setattr(conversations, 'get_db_connection_with_retry', lambda: connection)
+        try:
+            return conversations.replace_regenerated_exchange(seen, *rest, **more)
+        finally:
+            assert connection.committed
+    text, asked = edit_through_the_route(monkeypatch, swap, cleans=False)
+    assert '"type": "error"' in text and asked == []

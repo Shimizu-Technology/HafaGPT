@@ -699,9 +699,12 @@ def append_file_url_to_conversation_log(
     conversation_id: str,
     pending_id: Optional[str],
     file_infos: list[dict]
-):
+) -> Optional[bool]:
     """
     Append uploaded file URLs to the conversation log for the exact pending row.
+
+    Returns True when a message has them, False when none does, and None when the save
+    was sent but its outcome isn't known.
     
     Args:
         conversation_id: The conversation ID
@@ -710,10 +713,11 @@ def append_file_url_to_conversation_log(
     """
     if not pending_id:
         logger.warning("Skipping file URL append because pending_id is missing")
-        return
+        return False
     if not file_infos:
-        return
+        return False
 
+    saving = False
     conn = None
     cursor = None
     try:
@@ -747,12 +751,13 @@ def append_file_url_to_conversation_log(
                     f"pending_id={pending_id}, but updated {rows_updated}"
                 )
             if rows_updated == 1:
+                saving = True
                 conn.commit()
                 logger.info(
                     f"✅ Background: Added {len(file_infos)} file(s) to file_urls "
                     f"for conversation_id={conversation_id} after {attempts} attempt(s)"
                 )
-                break
+                return True
 
             remaining = deadline - time.monotonic()
             if remaining <= 0:
@@ -760,12 +765,13 @@ def append_file_url_to_conversation_log(
                     f"No conversation_log found for conversation_id={conversation_id}, "
                     f"pending_id={pending_id} after {attempts} attempt(s); skipping file URL append"
                 )
-                break
+                return False
 
             conn.rollback()
             time.sleep(min(FILE_URL_APPEND_RETRY_INTERVAL_SECONDS, remaining))
     except Exception as e:
         logger.error(f"Failed to append file_url: {e}")
+        return None if saving else False
     finally:
         if cursor is not None:
             cursor.close()
@@ -788,11 +794,12 @@ def upload_file_to_s3_background(
         conversation_id: Conversation ID for DB update
         pending_id: Client-generated pending ID for matching the final DB row
     """
+    uploaded_files: list[dict] = []
+    attached: Optional[bool] = False
     try:
         if not s3_client or not PRIVATE_UPLOADS_BUCKET:
             logger.warning("⚠️ Private upload storage not configured, skipping background upload")
             return
-        uploaded_files: list[dict] = []
 
         for file_info in files_to_upload:
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -821,10 +828,14 @@ def upload_file_to_s3_background(
             })
 
         if conversation_id:
-            append_file_url_to_conversation_log(conversation_id, pending_id, uploaded_files)
+            attached = append_file_url_to_conversation_log(conversation_id, pending_id, uploaded_files)
             
     except Exception as e:
         logger.error(f"❌ Background S3 upload error: {e}")
+    finally:
+        # No message has them, so nothing else would ever remove them. Left alone when that isn't sure.
+        if attached is False:
+            conversations.remove_unused_uploads({file["url"] for file in uploaded_files}, user_id)
 
 
 # Rate limiting storage (in-memory - use Redis in production for multiple workers/servers)
@@ -1890,6 +1901,7 @@ async def regenerate_conversation_message(
         history = await run_in_threadpool(conversation_rows_to_history, conversations.regeneration_prefix_rows(snapshot))
         aborted = threading.Event()
         committed = threading.Event()
+        unknown = threading.Event()
 
         def cancelled() -> bool:
             return aborted.is_set() or is_message_cancelled(pending_id)
@@ -1908,11 +1920,15 @@ async def regenerate_conversation_message(
             return stored
 
         def replace(response: str, metadata: dict[str, Any], attachments: list[dict[str, Any]]) -> int:
-            persisted_id = conversations.replace_regenerated_exchange(
-                snapshot, message, response, mode, metadata.get("sources", []), bool(metadata.get("used_rag")),
-                bool(metadata.get("used_web_search")), metadata.get("response_time", 0), session_id, pending_id,
-                attachments, cancelled, tutor_intent=intent,
-            )
+            try:
+                persisted_id = conversations.replace_regenerated_exchange(
+                    snapshot, message, response, mode, metadata.get("sources", []), bool(metadata.get("used_rag")),
+                    bool(metadata.get("used_web_search")), metadata.get("response_time", 0), session_id, pending_id,
+                    attachments, cancelled, tutor_intent=intent,
+                )
+            except conversations.SaveUnknown:
+                unknown.set()
+                raise
             committed.set()
             return persisted_id
 
@@ -1957,8 +1973,10 @@ async def regenerate_conversation_message(
                     finally:
                         finished.set()
                     # The reply is out. Only files no saved message points to are removed.
-                    unused = conversations.replaced_uploads(snapshot) if committed.is_set() else {file["url"] for file in stored}
-                    conversations.remove_unused_uploads(unused, user_id)
+                    # When the save's outcome isn't known, both copies stay.
+                    if not unknown.is_set():
+                        unused = conversations.replaced_uploads(snapshot) if committed.is_set() else {file["url"] for file in stored}
+                        conversations.remove_unused_uploads(unused, user_id)
 
             threading.Thread(target=produce, daemon=True).start()
             generating.set()

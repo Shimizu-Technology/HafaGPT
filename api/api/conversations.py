@@ -8,7 +8,7 @@ import uuid
 import hashlib
 import json
 from dataclasses import dataclass
-from contextlib import closing
+from contextlib import closing, suppress
 from datetime import datetime
 from typing import Any, Callable, Optional
 import logging
@@ -225,6 +225,10 @@ class RegenerationSnapshot:
     revision: str
 
 
+class SaveUnknown(RuntimeError):
+    """The save was sent, and the connection failed before the answer. It may have been kept."""
+
+
 class RegenerationConflict(ValueError):
     """The conversation changed while its replacement was being generated."""
 
@@ -335,8 +339,15 @@ def replace_regenerated_exchange(
         )
         if cancelled():
             raise RegenerationCancelled()
-        conn.commit()
+        try:
+            conn.commit()
+        except Exception as error:
+            raise SaveUnknown() from error
         return message_id
+    except SaveUnknown:
+        with suppress(Exception):  # On a lost connection this fails too, and would hide the reason
+            conn.rollback()
+        raise
     except Exception:
         if conn is not None:
             conn.rollback()
@@ -560,17 +571,12 @@ def delete_conversation(conversation_id: str, user_id: Optional[str] = None) -> 
         if cursor.fetchone() is None:
             return False
 
-        if user_id:
-            # Someone else's message stays theirs, as when an account is deleted.
-            cursor.execute(
-                "UPDATE conversation_logs SET conversation_id = NULL WHERE conversation_id = %s AND user_id <> %s",
-                (conversation_id, user_id),
-            )
+        # Someone else's message stays theirs, as when an account is deleted.
         cursor.execute(
-            "SELECT image_url, file_urls FROM conversation_logs WHERE conversation_id = %s",
-            (conversation_id,),
+            """UPDATE conversation_logs SET conversation_id = NULL
+               WHERE conversation_id = %s AND user_id IS NOT NULL AND user_id IS DISTINCT FROM %s""",
+            (conversation_id, user_id),
         )
-        uploads = addresses(cursor.fetchall())
 
         # Delete children explicitly so the behavior is consistent across legacy
         # schemas that predate cascade constraints.
@@ -578,7 +584,10 @@ def delete_conversation(conversation_id: str, user_id: Optional[str] = None) -> 
         cursor.execute("SELECT to_regclass('public.message_feedback')")
         if cursor.fetchone()[0] is not None:
             cursor.execute("DELETE FROM message_feedback WHERE conversation_id = %s", (conversation_id,))
-        cursor.execute("DELETE FROM conversation_logs WHERE conversation_id = %s", (conversation_id,))
+        # From the rows as they go, so a file attached a moment ago isn't missed.
+        cursor.execute(
+            "DELETE FROM conversation_logs WHERE conversation_id = %s RETURNING image_url, file_urls", (conversation_id,))
+        uploads = addresses(cursor.fetchall())
         cursor.execute("DELETE FROM conversations WHERE id = %s", (conversation_id,))
 
         deleted = cursor.rowcount > 0
