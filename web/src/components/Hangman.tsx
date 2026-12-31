@@ -411,7 +411,7 @@ export function Hangman() {
                   <Trophy className={`w-6 h-6 ${settings.mode === 'challenge' ? 'text-white' : 'text-teal-700'}`} />
                 </div>
                 <p className={`font-medium ${settings.mode === 'challenge' ? 'text-white' : 'text-brown-800 dark:text-cream-100'}`}>Challenge</p>
-                <p className={`text-xs ${settings.mode === 'challenge' ? 'text-white' : 'text-brown-500 dark:text-brown-100'}`}>Full dictionary</p>
+                <p className={`text-xs ${settings.mode === 'challenge' ? 'text-white' : 'text-brown-500 dark:text-brown-100'}`}>Dictionary words</p>
               </button>
             </div>
           </div>

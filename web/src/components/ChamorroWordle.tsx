@@ -616,7 +616,7 @@ export function ChamorroWordle() {
                   >
                     <BookOpen className="w-5 h-5 mx-auto mb-1" />
                     <span className="text-sm font-medium">Challenge</span>
-                    <p className="text-xs">Full dictionary</p>
+                    <p className="text-xs">Dictionary words</p>
                   </button>
                 </div>
               </div>

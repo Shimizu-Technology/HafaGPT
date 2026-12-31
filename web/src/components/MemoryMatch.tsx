@@ -511,7 +511,7 @@ export function MemoryMatch() {
                   </div>
                   <span className="text-xs sm:text-sm font-bold block">Challenge</span>
                   <span className={`text-xs sm:text-xs ${settings.mode === 'challenge' ? 'text-white' : 'text-brown-500 dark:text-brown-100'}`}>
-                    Full dictionary
+                    Dictionary words
                   </span>
                 </button>
               </div>

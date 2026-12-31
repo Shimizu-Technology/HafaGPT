@@ -26,7 +26,7 @@ describe('a dictionary matching game', () => {
   it('deals no two tiles that say the same thing', async () => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
     render(<MemoryRouter initialEntries={['/games/memory']}><MemoryMatch /></MemoryRouter>);
-    fireEvent.click(screen.getByRole('button', { name: /^Challenge Full/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Challenge Dictionary/ }));
     fireEvent.click(screen.getByRole('button', { name: /Numbers/ }));
     fireEvent.click(screen.getByRole('button', { name: /hard ?8 pairs/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Start Game' }));
