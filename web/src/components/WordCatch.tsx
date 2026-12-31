@@ -160,7 +160,7 @@ export function WordCatch() {
       {stage === 'setup' && (
         <GameStart line={flying ? 'Tap the pairs that match. Let the others go.' : 'Do the word and the meaning match?'} art={<GameSpot to="/games/catch" />} topics={words.topics} topic={topic} onTopic={one => words.setTopicId(one.id)}
           note={`${source === 'challenge' ? 'dictionary, ' : ''}${flying ? 'fast' : 'relaxed'}`}
-          more={<><WordSourceChoice words={words} /><GamePaceControl {...pace} fast="The pairs fly past" /></>} waiting={words.waiting} run={run} onPlay={() => void start()} />
+          more={<><WordSourceChoice words={words} /><GamePaceControl {...pace} fast="The pairs fly past" rule="Three hearts. A wrong match costs one." /></>} waiting={words.waiting} run={run} onPlay={() => void start()} />
       )}
 
       {stage === 'playing' && (

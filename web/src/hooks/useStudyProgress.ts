@@ -13,7 +13,7 @@ function useProgress<T>(queryKey: string[], path: string, field: string, read: (
   const { getToken, isSignedIn, userId } = useLearnerAuth();
   const queryClient = useQueryClient();
   const key = [queryKey[0], userId, ...queryKey.slice(1)];
-  const { data, isError, isFetching, refetch } = useQuery({
+  const { data, isError, isPaused, isFetching, refetch } = useQuery({
     queryKey: key,
     queryFn: async (): Promise<Record<string, T>> => {
       const token = await getToken();
@@ -28,7 +28,7 @@ function useProgress<T>(queryKey: string[], path: string, field: string, read: (
     enabled: (options.enabled ?? true) && isSignedIn && !!userId,
   });
   // An answer from before a failed one may be old by now, so nothing is known.
-  return { data: isError ? undefined : data, isError, isFetching, refetch, askAgain: () => { void queryClient.resetQueries({ queryKey: key, exact: true }); } };
+  return { data: isError ? undefined : data, isError: isError || (isPaused && !data), isFetching, refetch, askAgain: () => { void queryClient.resetQueries({ queryKey: key, exact: true }); } };
 }
 
 /** When each card of a deck would come back, for each rating. One request for the whole deck, and one more each time it starts again. */

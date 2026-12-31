@@ -129,7 +129,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
   },
   {
     question: "What famous cliff is a popular tourist destination in Guam?",
-    options: ["Lover's Leap", "Two Lovers Point", "Suicide Cliff", "Eagle Point"],
+    options: ["Cocos Island", "Two Lovers Point", "Suicide Cliff", "Eagle Point"],
     correctIndex: 1,
     explanation: "Two Lovers Point (Puntan Dos Amantes) is a famous cliff with a legendary love story.",
     category: "geography"

@@ -83,7 +83,9 @@
   grid-template: 'scene' minmax(8.5rem, 1fr) 'choices' auto 'next' auto / minmax(0, 1fr);
 }
 /* Its height comes from the room there is, never from what it says, so the choices stay where they are. */
-.fall-scene { grid-area: scene; height: 0; min-height: 100%; }
+/* What is hidden can still be scrolled to, by a browser that brings a focused card into view. What is clipped can't.
+   The first line is for browsers that don't know clip. */
+.fall-scene { grid-area: scene; height: 0; min-height: 100%; overflow: hidden; overflow: clip; }
 .fall-ground { background: #F3D9B6; }
 .dark .fall-ground { background: #4A3A28; }
 .fall-sky { position: absolute; inset: 0; height: 100%; width: 100%; fill: #fff; opacity: .75; }

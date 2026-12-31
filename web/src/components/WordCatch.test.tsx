@@ -63,6 +63,7 @@ it('relaxed: says what the word means, takes a heart only for a wrong match, and
 it('fast: ends with the third heart, with the words that went wrong to hear again', async () => {
   render(<GameTestRouter><WordCatch /></GameTestRouter>);
   fireEvent.click(screen.getByRole('button', { name: /Change/ }));
+  expect(screen.getByText('Three hearts. A wrong match costs one.')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /^Fast/ }));
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Play' })); });
   vi.stubGlobal('requestAnimationFrame', () => 0); // Nothing flies away
