@@ -196,6 +196,22 @@ describe('saved decks and account utility pages', () => {
     expect(second).not.toBe(first);
   });
 
+  it.each([
+    ['the days the server scheduled, not the old fixed ones', { days_until_next: 30, interval_days: 6 }, 6],
+    ['no days when an older server leaves them out', { days_until_next: 30 }, undefined],
+  ])('tells after a rating %s', async (_, answer, days) => {
+    accountMocks.reviewCard.mockResolvedValue(answer);
+    render(<MemoryRouter initialEntries={['/flashcards/my-deck/deck-1']}><Routes><Route path="/flashcards/my-deck/:deckId" element={<SavedDeckViewer />} /></Routes></MemoryRouter>);
+    for (const word of ['nåna', 'tåta']) {
+      fireEvent.click(await screen.findByRole('button', { name: `Show the meaning of ${word}` }));
+      fireEvent.click(screen.getByRole('button', { name: /^easy/i }));
+    }
+    await screen.findByRole('heading', { name: 'Deck finished' });
+    const main = screen.getByRole('main').textContent;
+    expect(main).not.toMatch(/30 days/);
+    if (days) expect(main).toMatch(new RegExp(`${days} days`)); else expect(main).not.toMatch(/\d+ days?/);
+  });
+
   it('says that a saved deck can include cards written by AI', () => {
     render(
       <MemoryRouter initialEntries={['/flashcards/my-deck/deck-1']}>

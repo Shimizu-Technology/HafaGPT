@@ -10,7 +10,7 @@ import os
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, Callable, List, Optional
 from uuid import uuid4
 
 import psycopg2
@@ -40,7 +40,7 @@ def client(user_id='nobody'):
     nodes = [node for node in ast.parse(source.read_text()).body if getattr(node, 'name', None) in NAMES]
     assert len(nodes) == len(NAMES)
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(source), 'exec'), dict(
-        app=app, List=List, Optional=Optional, Header=Header, Query=Query, HTTPException=HTTPException, os=os,
+        app=app, Any=Any, Callable=Callable, List=List, Optional=Optional, Header=Header, Query=Query, HTTPException=HTTPException, os=os,
         logger=logging.getLogger(__name__), verify_user=verify_user, run_in_threadpool=run_in_threadpool,
         study_progress=study_progress, RETIRED_CONCEPT_IDS=RETIRED_CONCEPT_IDS))
     return TestClient(app)

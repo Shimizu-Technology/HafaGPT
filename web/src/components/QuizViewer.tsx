@@ -18,7 +18,7 @@ import { getLearningReturn, readLearningContext } from '../lib/lessonPractice';
 import { saveQuizAttempt } from '../lib/quizLocalStats';
 import { appRoutes, currentAppPath } from '../lib/routes';
 import { DONT_KNOW, notScored, plainQuestions } from '../lib/quizWords';
-import { askedNow, clearStandaloneQuiz, forgetQuizStart, loadStandaloneQuiz, newQuizStart, saveStandaloneQuiz, unopenedQuizStart, verdictOf, type QuizResumeResult } from '../lib/standaloneQuizResume';
+import { askedNow, clearStandaloneQuiz, forgetQuizStart, keepQuizTime, loadStandaloneQuiz, newQuizStart, saveStandaloneQuiz, unopenedQuizStart, verdictOf, type QuizResumeResult } from '../lib/standaloneQuizResume';
 import { readTopicReturn } from '../lib/topicReturn';
 import { Button } from './Button';
 import { ContentTrustNote } from './ContentTrustNote';
@@ -98,7 +98,9 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
   const [savedQuiz] = useState(loadSaved);
   const [storageAvailable, setStorageAvailable] = useState(true);
   const startTimeRef = useRef(savedQuiz?.startedAt ?? Date.now());
-  const openTime = useOpenTime(savedQuiz ? savedQuiz.spentMs ?? null : 0);
+  const openTime = useOpenTime(savedQuiz ? savedQuiz.spentMs ?? null : 0, true, spentMs => {
+    if (categoryId && !showResults) keepQuizTime(ownerId, categoryId, questionCount, clientAttemptIdRef.current, spentMs);
+  });
   
   // Fetch dictionary quiz if needed
   const {

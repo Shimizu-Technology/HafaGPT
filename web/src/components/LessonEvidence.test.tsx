@@ -190,6 +190,21 @@ describe('lesson concept evidence', () => {
     expect(window.localStorage.getItem('hafagpt_quiz_user_123_greetings')).toBeNull();
   });
 
+  it('keeps the time since the last answer when the quiz is left, and leaves a finished one gone', async () => {
+    const kept = () => JSON.parse(window.localStorage.getItem('hafagpt_quiz_user_123_greetings') ?? 'null')?.spentMs;
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+    saveResumableGreetingQuiz('018f6a6e-9c3d-7b2a-a1c4-8e9f12345678', Date.now(), 60_000);
+    const page = render(<LessonQuiz topic={greetings} onComplete={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue where I left off' }));
+    clock.mockReturnValue(180_000);
+    fireEvent(window, new Event('pagehide'));
+    expect(kept()).toBe(240_000);
+    window.localStorage.removeItem('hafagpt_quiz_user_123_greetings');
+    clock.mockReturnValue(200_000);
+    page.unmount();
+    expect(kept()).toBeUndefined();
+  });
+
   it('counts neither the wait on "Continue quiz?" nor the wait before a retry', async () => {
     const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
     mocks.saveQuizResult.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({});

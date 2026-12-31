@@ -214,7 +214,11 @@ function LessonQuizSession({
   const attemptIdRef = useRef(savedState?.attemptId ?? createClientAttemptId());
   const startedAtRef = useRef(savedState?.startedAt ?? Date.now());
   const askedToResume = savedState !== null && savedState.currentIndex > 0;
-  const openTime = useOpenTime(savedState ? savedState.spentMs ?? null : 0, !askedToResume);
+  const openTime = useOpenTime(savedState ? savedState.spentMs ?? null : 0, !askedToResume, spentMs => {
+    // Only this attempt, and only while it's kept. A finished quiz or one started fresh stays as it is.
+    const kept = loadQuizState(topic.id, ownerId);
+    if (kept?.attemptId === attemptIdRef.current && kept.spentMs !== undefined && kept.spentMs < spentMs) saveQuizState({ ...kept, spentMs }, ownerId);
+  });
   const completionStartedRef = useRef(false);
   
   // Get questions for this topic - preserve order if we have saved state

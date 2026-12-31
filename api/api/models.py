@@ -273,6 +273,7 @@ class ReviewCardResponse(BaseModel):
     next_review: datetime = Field(..., description="When to review this card next")
     message: str = Field(..., description="Feedback message")
     days_until_next: int = Field(..., description="Days until next review")
+    interval_days: Optional[int] = Field(None, description="In how many days the review schedule brings the card back")
 
 
 class FlashcardReviewContent(BaseModel):

@@ -470,6 +470,30 @@ it('counts the time a quiz is on the screen, over two visits, and not the time i
   expect(sentResults[0].time_spent_seconds).toBe(4 * 60);
 });
 
+it.each([
+  ['is reloaded', (page: ReturnType<typeof openQuiz>) => { fireEvent(window, new Event('pagehide')); page.unmount(); }],
+  ['is left inside the site', (page: ReturnType<typeof openQuiz>) => page.unmount()],
+])('keeps the time since the last answer when the quiz %s', async (_, leave) => {
+  let now = 1_000_000;
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
+  start = approved;
+  const page = openQuiz('/quiz/dict-numbers');
+  await screen.findByText('Test question');
+  now += 3 * 60_000;
+  leave(page);
+  now += 60 * 60_000;
+  const again = openQuiz('/quiz/dict-numbers');
+  await screen.findByText('Test question');
+  answerOne(again);
+  fireEvent.click(await screen.findByRole('button', { name: 'See results' }));
+  await screen.findByText('Your result is saved.');
+  expect(sentResults[0].time_spent_seconds).toBe(3 * 60);
+  // The finished quiz doesn't come back when its page is left.
+  now += 60_000;
+  again.unmount();
+  expect(Object.keys(localStorage).filter(key => key.startsWith('hafagpt_standalone_quiz_v1_'))).toEqual([]);
+});
+
 it("sends no time for a quiz that was started before the page kept it", async () => {
   start = approved;
   const page = openQuiz('/quiz/dict-numbers');

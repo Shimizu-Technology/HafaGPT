@@ -5,6 +5,8 @@ Everything here only reads, and only the rows of the member it is given.
 
 from __future__ import annotations
 
+from typing import Any
+
 from .learning_concepts import RETIRED_CONCEPT_IDS
 from .spaced_repetition import NEW_CARD, calculate_sm2
 
@@ -20,7 +22,7 @@ def days_by_rating(easiness_factor: float, interval: int, repetition: int) -> di
     return {str(rating): calculate_sm2(rating, easiness_factor, interval, repetition)[1] for rating in RATINGS}
 
 
-def next_days(cursor, *, user_id: str, card_ids: list[str]) -> dict[str, dict[str, int]]:
+def next_days(cursor: Any, *, user_id: str, card_ids: list[str]) -> dict[str, dict[str, int]]:
     """`days_by_rating` for every card asked about, in one query. A card without a rating is a new one."""
 
     cursor.execute(
@@ -35,7 +37,7 @@ def next_days(cursor, *, user_id: str, card_ids: list[str]) -> dict[str, dict[st
     return {card_id: days_by_rating(*rated.get(card_id, NEW_CARD)) for card_id in card_ids}
 
 
-def deck_progress(cursor, *, user_id: str) -> dict[str, dict[str, int]]:
+def deck_progress(cursor: Any, *, user_id: str) -> dict[str, dict[str, int]]:
     """For each deck, how many cards were rated, and how many were remembered the last time. One query."""
 
     cursor.execute(
@@ -50,7 +52,7 @@ def deck_progress(cursor, *, user_id: str) -> dict[str, dict[str, int]]:
     return {deck_id: {"rated": rated, "remembered": remembered} for deck_id, rated, remembered in cursor.fetchall()}
 
 
-def last_quiz_scores(cursor, *, user_id: str) -> dict[str, dict[str, int]]:
+def last_quiz_scores(cursor: Any, *, user_id: str) -> dict[str, dict[str, int]]:
     """The latest score of each quiz. One query."""
 
     cursor.execute(

@@ -25,7 +25,7 @@ from dotenv import load_dotenv
 from collections import defaultdict
 from collections.abc import AsyncIterator, Iterator
 from datetime import date, datetime, timedelta
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 import json
 import re
 import zipfile
@@ -2885,7 +2885,7 @@ async def review_flashcard(
                     if request.quality is not None
                     else quality_from_confidence(request.confidence)
                 )
-                upsert_spaced_repetition_review(
+                scheduled = upsert_spaced_repetition_review(
                     cursor,
                     user_id=user_id,
                     card_id=card_id,
@@ -2902,7 +2902,8 @@ async def review_flashcard(
                 return ReviewCardResponse(
                     next_review=next_review,
                     message=messages[request.confidence],
-                    days_until_next=days
+                    days_until_next=days,
+                    interval_days=scheduled.get("interval_days"),
                 ).model_dump(mode="json")
 
             card_id = f"v1:saved:{request.flashcard_id}"
@@ -5128,11 +5129,11 @@ async def get_due_flashcards(
         )
 
 
-async def _read_study_progress(authorization: Optional[str], read) -> dict:
+async def _read_study_progress(authorization: Optional[str], read: Callable[[Any, str], dict]) -> dict:
     """Run one read-only query of `study_progress` for the signed-in member."""
     user_id = await verify_user(authorization)
 
-    def ask():
+    def ask() -> dict:
         import psycopg2
         # The page shows this beside its cards and is fine without it, so a slow database is left alone soon.
         conn = psycopg2.connect(os.getenv("DATABASE_URL"), connect_timeout=3, options="-c statement_timeout=3000")
@@ -5153,21 +5154,21 @@ async def _read_study_progress(authorization: Optional[str], read) -> dict:
 async def get_next_days(
     card_id: List[str] = Query(..., min_length=1, max_length=study_progress.MOST_CARDS),
     authorization: Optional[str] = Header(None)
-):
+) -> dict:
     """In how many days each card would come back, for each rating (2 to 5)."""
     return {"cards": await _read_study_progress(
         authorization, lambda cursor, user_id: study_progress.next_days(cursor, user_id=user_id, card_ids=card_id))}
 
 
 @app.get("/api/flashcards/stats/decks", tags=["Spaced Repetition"])
-async def get_deck_progress(authorization: Optional[str] = Header(None)):
+async def get_deck_progress(authorization: Optional[str] = Header(None)) -> dict:
     """How many cards of each deck the member has rated, and remembered the last time."""
     return {"decks": await _read_study_progress(
         authorization, lambda cursor, user_id: study_progress.deck_progress(cursor, user_id=user_id))}
 
 
 @app.get("/api/quiz/stats/last-scores", tags=["Quiz"])
-async def get_last_quiz_scores(authorization: Optional[str] = Header(None)):
+async def get_last_quiz_scores(authorization: Optional[str] = Header(None)) -> dict:
     """The member's latest score in each quiz."""
     return {"quizzes": await _read_study_progress(
         authorization, lambda cursor, user_id: study_progress.last_quiz_scores(cursor, user_id=user_id))}
