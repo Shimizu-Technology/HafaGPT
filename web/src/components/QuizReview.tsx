@@ -10,6 +10,7 @@ import { verdictOf } from '../lib/standaloneQuizResume';
 import { Button } from './Button';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
 import { PageLoading, PageNotice } from './PageState';
+import { RecordsError } from './RecordsError';
 import { mainAction, secondAction } from './study/DeckFinished';
 import { QuizScore } from './study/QuizScore';
 
@@ -17,13 +18,13 @@ import { QuizScore } from './study/QuizScore';
 export function QuizReview() {
   const { resultId } = useParams<{ resultId: string }>();
   const [searchParams] = useSearchParams();
-  const { data: result, isLoading, error, refetch } = useQuizResultDetail(resultId);
+  const { data: result, isLoading, isFetching, error, refetch } = useQuizResultDetail(resultId);
   const backTo = safeInternalReturnPath(searchParams.get('return_to'), '/dashboard/quiz-history');
   const returnsToTopic = backTo.startsWith(appRoutes.topic(''));
   const returnsToHistory = backTo.split(/[?#]/)[0] === '/dashboard/quiz-history';
   const backLabel = returnsToTopic ? 'Back to topic' : returnsToHistory ? 'Back to quiz history' : 'Back to where you were';
 
-  if (isLoading || error || !result) {
+  if (!result) {
     return (
       <LearnerPageShell>
         <LearnerPageHeader title="Quiz review" backTo={backTo} backLabel={backLabel} maxWidthClassName={WIDE} />
@@ -52,6 +53,7 @@ export function QuizReview() {
         <p className="mt-1 text-lg">{Math.round(result.percentage)}%{close > 0 && <>. <span>{notScored(close)}</span></>}</p>
         <p className="text-base text-muted"><time dateTime={result.created_at}>{quizWhen(result.created_at)}</time>{result.time_spent_seconds ? ` · ${quizMinutes(result.time_spent_seconds)}` : ''}</p>
       </>}
+      above={error && <RecordsError title="This review could not be refreshed" hasData retrying={isFetching} onRetry={() => void refetch()} />}
       answers={result.answers.map(({ question_text, user_answer, correct_answer, is_correct, is_close, explanation, concept_id }) => {
         const card = !is_correct && concept_id && topic?.flashcardCategory ? withConceptReview(topic.flashcardCategory, concept_id, result.id) : null;
         return {

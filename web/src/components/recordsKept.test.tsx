@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameHistory } from './GameHistory';
 import { GameResultDetail } from './GameResultDetail';
 import { QuizHistory } from './QuizHistory';
+import { QuizReview } from './QuizReview';
 
 vi.mock('@clerk/clerk-react', () => ({
   useAuth: () => ({ isSignedIn: true, userId: 'learner', sessionId: 'session', getToken: async () => 'token' }),
@@ -20,6 +21,7 @@ function answer(url: string) {
   const page = Number(searchParams.get('page')), type = searchParams.get('game_type');
   if (pathname === '/api/quiz/history') return { results: [{ ...row, id: `quiz-${page}`, category_title: `Quiz of page ${page}`, total: 10, percentage: 90 }], pagination: pages(page) };
   if (pathname === '/api/games/history') return { results: [{ ...row, id: `game-${page}`, game_type: type ?? 'memory_match', category_title: `${type ?? 'Any game'}, page ${page}` }], pagination: pages(page) };
+  if (pathname.startsWith('/api/quiz/results/')) return { ...row, id: 'quiz-1', category_title: 'One quiz', total: 10, percentage: 90, answers: [] };
   return { ...row, id: 'result-1', game_type: 'memory_match', category_title: 'One round', score: 375, concept_ids: [] };
 }
 let server: 'on' | 'offline' | 'missing';
@@ -37,6 +39,7 @@ function open(at: string) {
   render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[at]}><Routes>
     <Route path="/dashboard/quiz-history" element={<QuizHistory />} />
     <Route path="/dashboard/game-history" element={<GameHistory />} />
+    <Route path="/quiz/review/:resultId" element={<QuizReview />} />
     <Route path="/games/results/:resultId" element={<GameResultDetail />} />
   </Routes></MemoryRouter></QueryClientProvider>);
   return client;
@@ -92,6 +95,15 @@ it('does not trust an old empty list that could not be read again', async () => 
   await act(async () => { await client.invalidateQueries(); });
   expect(await screen.findByRole('heading', { name: 'Quiz history did not load' })).toBeInTheDocument();
   expect(screen.queryByText(/No quizzes yet|0 quizzes/)).not.toBeInTheDocument();
+});
+
+it('keeps the review of a quiz too', async () => {
+  const client = open('/quiz/review/quiz-1');
+  await screen.findByRole('heading', { name: '9 out of 10 correct' });
+  server = 'offline';
+  await act(async () => { await client.invalidateQueries(); });
+  expect(await screen.findByRole('alert')).toHaveTextContent('This review could not be refreshed');
+  expect(screen.getByRole('heading', { name: '9 out of 10 correct' })).toBeInTheDocument();
 });
 
 it('speaks of another account only when the server says the game isn’t there', async () => {
