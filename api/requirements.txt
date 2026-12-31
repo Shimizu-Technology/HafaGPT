@@ -79,10 +79,11 @@ httpx==0.28.1
     #   hafagpt-api (pyproject.toml)
     #   clerk-backend-api
     #   langchain-core
-    #   langsmith
     #   svix
 httpx2==2.13.1
-    # via openai
+    # via
+    #   langsmith
+    #   openai
 httpx2-jsfetch==1.0 ; sys_platform == 'emscripten'
     # via httpx2
 idna==3.18
@@ -113,7 +114,7 @@ langchain-postgres==0.0.17
     # via hafagpt-api (pyproject.toml)
 langchain-protocol==0.0.18
     # via langchain-core
-langsmith==0.11.0
+langsmith==0.16.12
     # via langchain-core
 lxml==6.1.1
     # via python-docx
@@ -121,6 +122,8 @@ mako==1.4.1
     # via alembic
 markupsafe==3.0.3
     # via mako
+meteorjson==3.13.0 ; platform_python_implementation != 'PyPy'
+    # via langsmith
 numpy==2.5.2
     # via
     #   langchain-postgres
@@ -129,8 +132,6 @@ openai==3.1.0
     # via
     #   hafagpt-api (pyproject.toml)
     #   langchain-openai
-orjson==3.12.0 ; platform_python_implementation != 'PyPy'
-    # via langsmith
 packaging==26.3
     # via
     #   gunicorn
@@ -166,7 +167,7 @@ pydantic-core==2.46.4
     # via pydantic
 pyjwt==2.15.0
     # via clerk-backend-api
-pypdf==6.21.4
+pypdf==7.4.2
     # via hafagpt-api (pyproject.toml)
 python-dateutil==2.9.0.post0
     # via
