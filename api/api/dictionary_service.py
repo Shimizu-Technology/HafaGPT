@@ -1531,20 +1531,19 @@ class DictionaryService:
             if len(questions) >= count:
                 break
             q_type = question_types[len(questions) % len(question_types)]
-            correct_gloss = _primary_gloss(word)
+            correct_gloss = self._answers.prompt(word) if q_type == "type_answer" else _primary_gloss(word)
+            value = number_value(correct_gloss)
+            asked = meaning_key(correct_gloss) if value is None else value
+            # Two words can share a meaning. Ask for its Chamorro once per quiz, and what the other word means.
+            if q_type == "type_answer" and asked in asked_meanings:
+                if "multiple_choice" not in question_types:
+                    continue
+                q_type, correct_gloss = "multiple_choice", _primary_gloss(word)
             wrong_glosses: list[str] = []
             if q_type == "multiple_choice":
                 # A small topic can lack three meanings that are plainly wrong. The other topics fill the gap.
                 pool = [*random.sample(good_words, len(good_words)), *random.sample(topic_words, len(topic_words))]
                 wrong_glosses = self._wrong_glosses(word, pool)
-            if q_type == "type_answer":
-                correct_gloss = self._answers.prompt(word)
-            value = number_value(correct_gloss)
-            asked = meaning_key(correct_gloss) if value is None else value
-            # Two words can share a meaning. Ask for its Chamorro once per quiz.
-            if q_type == "type_answer" and asked in asked_meanings:
-                continue
-            
             question = {
                 "id": f"q{len(questions) + 1}",
                 "word_id": word["word_id"],

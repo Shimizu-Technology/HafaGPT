@@ -247,6 +247,16 @@ def test_counts_are_the_words_a_learner_can_get(service):
     assert sum(category["quiz_count"] for category in service.get_categories()) < 1_000
 
 
+@pytest.mark.parametrize("category", CATEGORIES)
+def test_a_quiz_has_as_many_questions_as_it_can(service, category):
+    """Two words for one meaning used to leave a quiz a question short."""
+
+    for seed in [*range(60), 6109]:
+        random.seed(seed)
+        quiz = service.generate_quiz_questions(category, count=10)
+        assert quiz["total"] == min(10, quiz["available_words"]), seed
+
+
 def test_the_web_app_walks_the_real_wordle_pools(service):
     """ChamorroWordle.choices.test.tsx plays every topic and level from this list, so it must match the dictionary.
 
