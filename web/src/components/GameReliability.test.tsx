@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ isSignedIn: true, user: { id: 'games-test' } }) }));
 vi.mock('../hooks/useSubscription', () => ({ useSubscription: () => ({ canUse: () => true, tryUse: mocks.reserve, reserveUse: async (type: string, id: string) => ({ success: await mocks.reserve(type, id) }), getCount: () => 0, getLimit: () => 10 }) }));
-vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: mocks.speak, stop: vi.fn(), preload: vi.fn(), isSpeaking: false, speechError: mocks.speechError }) }));
+vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: mocks.speak, stop: vi.fn(), preload: vi.fn(), openPlayer: vi.fn(), isSpeaking: false, speechError: mocks.speechError }) }));
 vi.mock('../hooks/useVocabularyQuery', () => ({ useVocabularyCategories: () => ({ data: { categories: [] }, isLoading: false }) }));
 vi.mock('../hooks/useFlashcardsQuery', () => ({ useDictionaryFlashcards: () => ({ data: null, isLoading: false }) }));
 vi.mock('../hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }) }));
@@ -60,19 +60,20 @@ async function start() {
 }
 function readingHelp() { const help = screen.queryByRole('button', { name: 'A grown-up read it to me' }); if (help) fireEvent.click(help); }
 async function completeSound() {
-  await start();
+  fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+  await screen.findByText('1 of 10');
   for (let round = 0; round < 10; round++) {
-    readingHelp();
-    const option = screen.getAllByRole('button').find(button => button.hasAttribute('aria-label') && ['Dog', 'Cat', 'Chicken', 'Pig', 'Fish', 'Turtle', 'Bird', 'Carabao'].includes(button.getAttribute('aria-label') || ''))!;
-    fireEvent.click(option);
-    fireEvent.click(screen.getByRole('button', { name: round === 9 ? 'See results' : 'Next round' }));
+    const picture = within(screen.getByRole('group', { name: 'Pictures' })).getAllByRole('button')[0];
+    await waitFor(() => expect(picture).toHaveAttribute('aria-disabled', 'false'));
+    fireEvent.click(picture);
+    fireEvent.click(await screen.findByRole('button', { name: round === 9 ? 'Finish' : 'Next' }));
   }
   await screen.findByText('Result saved').catch(() => undefined);
 }
 
 describe('game result and round reliability', () => {
   it.each([
-    ['Sound Match', SoundMatch, 'Start Game'], ['Color Touch', ColorTouch, 'Start Game'],
+    ['Sound Match', SoundMatch, 'Play'], ['Color Touch', ColorTouch, 'Start Game'],
     ['Number Tap', NumberTap, 'Start Game'], ['Simon Says', SimonSays, 'Start Game'],
     ['Picture Pairs', PicturePairs, 'Start Game'], ['Memory Match', MemoryMatch, 'Start Game'],
     ['Word Scramble', WordScramble, 'Start Game'], ['Falling Words', FallingWords, 'Start Game'],
@@ -97,7 +98,7 @@ describe('game result and round reliability', () => {
     expect(mocks.save).not.toHaveBeenCalled();
   });
 
-  it.each([SoundMatch, ColorTouch, NumberTap, SimonSays])('keeps an unheard instruction unscored and offers audio retry or reading help', async Component => {
+  it.each([ColorTouch, NumberTap, SimonSays])('keeps an unheard instruction unscored and offers audio retry or reading help', async Component => {
     const view = render(<GameTestRouter><Component /></GameTestRouter>);
     await start();
     mocks.speechError = 'Audio unavailable';
@@ -115,35 +116,35 @@ describe('game result and round reliability', () => {
     let resolve!: (allowed: boolean) => void;
     mocks.reserve.mockImplementationOnce(() => new Promise<boolean>(done => { resolve = done; }));
     render(<GameTestRouter><SoundMatch /></GameTestRouter>);
-    const startButton = screen.getByRole('button', { name: 'Start Game' });
+    const startButton = screen.getByRole('button', { name: 'Play' });
     act(() => { fireEvent.click(startButton); fireEvent.click(startButton); });
     expect(mocks.reserve).toHaveBeenCalledOnce();
     expect(startButton).toBeDisabled();
     await act(async () => resolve(true));
-    expect(screen.getByText('Round 1 of 10')).toBeInTheDocument();
+    expect(screen.getByText('1 of 10')).toBeInTheDocument();
   });
 
   it('shows an honest start error and permits retry without an upgrade detour', async () => {
     mocks.reserve.mockRejectedValueOnce(new Error('offline'));
     render(<GameTestRouter><SoundMatch /></GameTestRouter>);
-    fireEvent.click(screen.getByRole('button', { name: 'Start Game' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('couldn’t start');
     expect(screen.queryByText('Allowance reached')).not.toBeInTheDocument();
-    await start();
-    expect(screen.getByText('Round 1 of 10')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    expect(await screen.findByText('1 of 10')).toBeInTheDocument();
   });
 
   it('retries a lost Start approval with the same key and saves that approved round identity', async () => {
     mocks.reserve.mockRejectedValueOnce(new Error('Lost acknowledgement'));
     render(<GameTestRouter><SoundMatch /></GameTestRouter>);
-    fireEvent.click(screen.getByRole('button', { name: 'Start Game' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
     await screen.findByRole('alert');
     const firstKey = mocks.reserve.mock.calls[0][1];
     await completeSound();
     expect(mocks.reserve.mock.calls[1][1]).toBe(firstKey);
     expect(mocks.save.mock.calls[0][0].client_attempt_id).toBe(firstKey);
     fireEvent.click(screen.getByRole('button', { name: 'Play again' }));
-    await start();
+    await screen.findByText('1 of 10');
     expect(mocks.reserve.mock.calls[2][1]).not.toBe(firstKey);
   });
 
@@ -182,7 +183,7 @@ describe('game result and round reliability', () => {
   });
 
   it.each([
-    [SoundMatch, 'Start Game'], [ColorTouch, 'Start Game'], [NumberTap, 'Start Game'],
+    [SoundMatch, 'Play'], [ColorTouch, 'Start Game'], [NumberTap, 'Start Game'],
     [SimonSays, 'Start Game'], [PicturePairs, 'Start Game'], [MemoryMatch, 'Start Game'],
     [WordScramble, 'Start Game'], [FallingWords, 'Start Game'], [WordCatch, 'Start Game'],
     [ChamorroWordle, 'Start Practice'], [Hangman, 'Start Game'], [CulturalTrivia, 'Start Trivia'],
@@ -199,20 +200,6 @@ describe('game result and round reliability', () => {
     await act(async () => approve(true));
     expect(screen.queryByText('Allowance reached')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: label })).not.toBeInTheDocument();
-  });
-
-  it('holds Sound Match feedback for the learner, with no prompt autoplay', async () => {
-    render(<GameTestRouter><SoundMatch /></GameTestRouter>);
-    await start();
-    expect(mocks.speak).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Dog' })).toBeDisabled();
-    readingHelp();
-    fireEvent.click(screen.getByRole('button', { name: 'Dog' }));
-    vi.useFakeTimers();
-    act(() => vi.advanceTimersByTime(10000));
-    expect(screen.getByText('Round 1 of 10')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Next round' }));
-    expect(screen.getByText('Round 2 of 10')).toBeInTheDocument();
   });
 
   it('keeps a failed Sound Match result across all exits and retries the identical attempt', async () => {

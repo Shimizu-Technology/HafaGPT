@@ -1,0 +1,162 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { SOUND_MATCH_TOPICS } from '../../data/listeningWords';
+import { GameTestRouter } from '../../test/GameTestRouter';
+import { SoundMatch } from '../SoundMatch';
+import { WordArt } from './WordArt';
+
+const mocks = vi.hoisted(() => ({ speak: vi.fn(), openPlayer: vi.fn(), save: vi.fn(), reserve: vi.fn(), error: null as string | null }));
+vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ isSignedIn: true }) }));
+vi.mock('../../hooks/useSubscription', () => ({ useSubscription: () => ({ canUse: () => true, usage: {}, reserveUse: async () => ({ success: await mocks.reserve() }), getCount: () => 3, getLimit: () => 10 }) }));
+vi.mock('../../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: mocks.speak, openPlayer: mocks.openPlayer, stop: vi.fn(), preload: vi.fn(), isSpeaking: false, speechError: mocks.error }) }));
+vi.mock('../../hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }) }));
+vi.mock('../UpgradePrompt', () => ({ UpgradePrompt: () => <p>Allowance reached</p> }));
+vi.mock('../../hooks/useGamesQuery', async () => {
+  const { useState } = await import('react');
+  return { useSaveGameResult: () => {
+    const [done, setDone] = useState(false);
+    return { mutate: (result: unknown) => { mocks.save(result); setDone(true); }, reset: () => setDone(false), isPending: false, isError: false, isSuccess: done };
+  } };
+});
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.speak.mockResolvedValue(undefined);
+  mocks.reserve.mockResolvedValue(true);
+  mocks.error = null;
+  sessionStorage.clear();
+});
+
+const words = SOUND_MATCH_TOPICS.flatMap(topic => topic.words);
+const pictures = () => within(screen.getByRole('group', { name: 'Pictures' })).getAllByRole('button');
+const asked = () => words.find(word => screen.queryByRole('button', { name: `Hear ${word.chamorro} again` }))!;
+const open = () => render(<GameTestRouter><SoundMatch /></GameTestRouter>);
+const play = async () => { fireEvent.click(screen.getByRole('button', { name: 'Play' })); await screen.findByRole('group', { name: 'Pictures' }); await act(async () => undefined); };
+/** Choose the right picture, or a wrong one, then go on. */
+const answer = async (right: boolean, last = false) => {
+  const { english } = asked();
+  fireEvent.click(pictures().find(picture => (picture.getAttribute('aria-label') === english) === right)!);
+  await act(async () => undefined);
+  fireEvent.click(screen.getByRole('button', { name: last ? 'Finish' : 'Next' }));
+  await act(async () => undefined);
+};
+
+describe('a listening game', () => {
+  it('has a picture for every word', () => {
+    const missing = words.filter(word => !render(<WordArt word={word} />).container.querySelector('svg')).map(word => word.english);
+    expect(missing).toEqual([]);
+  });
+
+  it('is silent until Play is tapped, then says every word by itself', async () => {
+    open();
+    expect(mocks.speak).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    expect(mocks.openPlayer).toHaveBeenCalledOnce(); // In the tap itself, before the server has answered
+    await screen.findByText('1 of 10');
+    expect(mocks.speak.mock.calls).toEqual([[asked().chamorro]]);
+    await act(async () => undefined);
+    await answer(true);
+    expect(mocks.speak.mock.calls.slice(1)).toEqual([['Bunitu!'], [asked().chamorro]]);
+  });
+
+  it('takes no answer before the word has sounded', async () => {
+    let sounds!: () => void;
+    mocks.speak.mockReturnValueOnce(new Promise<void>(done => { sounds = done; }));
+    open();
+    await play();
+    fireEvent.click(pictures()[0]);
+    expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
+    await act(async () => sounds());
+    fireEvent.click(pictures()[0]);
+    expect(screen.getByRole('button', { name: 'Next' })).toHaveFocus();
+  });
+
+  it('says so when there is no sound, and can still be played', async () => {
+    mocks.error = 'Audio unavailable';
+    open();
+    await play();
+    expect(screen.getByRole('status')).toHaveTextContent('No sound. Tap to try again, or read the word out loud.');
+    fireEvent.click(screen.getByRole('button', { name: `Hear ${asked().chamorro} again` }));
+    expect(mocks.speak).toHaveBeenCalledTimes(2);
+    await act(async () => undefined);
+    await answer(true);
+    expect(screen.getByText('2 of 10')).toBeInTheDocument();
+  });
+
+  it('does not wait longer than five seconds for a sound', async () => {
+    mocks.speak.mockReturnValue(new Promise(() => undefined));
+    open();
+    await play();
+    expect(pictures()[0]).toHaveAttribute('aria-disabled', 'true');
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByRole('button', { name: `Hear ${asked().chamorro} again` }));
+    act(() => { vi.advanceTimersByTime(5000); });
+    vi.useRealTimers();
+    expect(pictures()[0]).toHaveAttribute('aria-disabled', 'false');
+    expect(screen.getByRole('status')).toHaveTextContent('No sound');
+  });
+
+  it('says what a missed word means and says it again', async () => {
+    open();
+    await play();
+    const { chamorro, english } = asked();
+    fireEvent.click(pictures().find(picture => picture.getAttribute('aria-label') !== english)!);
+    expect(screen.getByRole('status')).toHaveTextContent(`Not quite. ${chamorro} means ${english.toLowerCase()}.`);
+    expect(mocks.speak).toHaveBeenLastCalledWith(chamorro);
+  });
+
+  it('scores and saves a game as before, once', async () => {
+    open();
+    await play();
+    // 100 + 100 + 125 + 150, a miss, then the same again and one more of 150
+    for (let round = 0; round < 9; round++) await answer(round !== 4);
+    const { english } = asked();
+    fireEvent.click(screen.getByRole('button', { name: english }));
+    const finish = screen.getByRole('button', { name: 'Finish' });
+    act(() => { finish.click(); finish.click(); });
+    expect(await screen.findByRole('heading', { name: '9 of 10 right' })).toHaveFocus();
+    expect(screen.getByText('1100 points')).toBeInTheDocument();
+    expect(mocks.save).toHaveBeenCalledOnce();
+    expect(mocks.save.mock.calls[0][0]).toEqual({ client_attempt_id: expect.stringMatching(/^[a-f0-9-]{36}$/), game_type: 'sound_match', score: 1100, stars: 3, difficulty: 'easy', category_id: 'animals', category_title: 'Animals' });
+  });
+
+  it('offers the missed words as practice, until each is known, and saves nothing for it', async () => {
+    open();
+    await play();
+    const missed = asked().chamorro;
+    for (let round = 0; round < 10; round++) await answer(round !== 0 && asked().chamorro !== missed || round > 0, round === 9);
+    expect(within(screen.getByRole('region', { name: 'Words to hear again' })).getByText(missed)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Practice the word you missed' }));
+    await act(async () => undefined);
+    expect(asked().chamorro).toBe(missed);
+    // Missed once more, so it comes back
+    fireEvent.click(pictures().find(picture => picture.getAttribute('aria-label') !== asked().english)!);
+    await act(async () => undefined);
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await act(async () => undefined);
+    await answer(true, true);
+    expect(screen.getByText('You know that word now')).toBeInTheDocument();
+    expect(mocks.save).toHaveBeenCalledOnce();
+    expect(mocks.reserve).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the chosen topic in this tab', async () => {
+    const { unmount } = open();
+    fireEvent.click(screen.getByRole('button', { name: /Animals.*Change/ }));
+    fireEvent.click(within(screen.getByRole('list', { name: 'Topics' })).getByRole('button', { name: 'Colors' }));
+    expect(screen.queryByRole('list', { name: 'Topics' })).not.toBeInTheDocument();
+    unmount();
+    open();
+    await play();
+    expect(SOUND_MATCH_TOPICS[1].words).toContain(asked());
+  });
+
+  it('shows the plan when no free game is left', async () => {
+    mocks.reserve.mockResolvedValue(false);
+    open();
+    expect(screen.getByText('You have 7 free games left today.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    await waitFor(() => expect(screen.getByText('Allowance reached')).toBeInTheDocument());
+    expect(screen.queryByRole('group', { name: 'Pictures' })).not.toBeInTheDocument();
+  });
+});

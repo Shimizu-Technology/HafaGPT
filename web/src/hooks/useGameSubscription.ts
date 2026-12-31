@@ -27,7 +27,7 @@ export function useGameSubscription() {
       }
       return allowed;
     } catch {
-      setError('We couldn’t start this round. Check your connection and try Start again.');
+      setError('We couldn’t start this round. Check your connection, then try again.');
       return false;
     } finally {
       pendingRef.current = false;

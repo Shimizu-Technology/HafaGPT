@@ -1,0 +1,48 @@
+import type { ReactNode } from 'react';
+import type { HeardWord } from '../../data/listeningWords';
+import { cardArt } from '../CardArt';
+import { Sticker } from '../SpotArt';
+
+const CORAL = '#D84639';
+const GOLD = '#F5C443';
+const LEAF = '#5F9A57';
+const WOOD = '#A8703F';
+
+/** Words that are in a game and on no card yet, by their English side. */
+const EXTRA: Record<string, ReactNode> = {
+  'Green banana': (
+    <>
+      <path d="M58 12 C64 48 48 72 14 74 C8 84 22 92 40 90 C74 86 90 52 74 14 Z" fill="#8FC06A" />
+      <path d="M58 12 L56 4 H72 L74 14 Z" fill={WOOD} /><path d="M66 22 C70 54 56 76 28 82" fill="none" strokeWidth="2.5" />
+    </>
+  ),
+  Mango: (
+    <>
+      <path d="M50 20 C76 16 92 36 88 58 C84 80 62 92 40 88 C16 84 6 64 14 46 C20 32 34 24 50 20 Z" fill="#F2A33A" />
+      <path d="M50 20 C76 16 92 36 88 58 C80 50 66 46 58 38 C52 32 50 26 50 20 Z" fill="#E4694A" />
+      <path d="M50 20 L52 8" fill="none" strokeWidth="5" /><path d="M52 12 C62 0 80 2 88 12 C76 20 62 20 52 12 Z" fill={LEAF} />
+    </>
+  ),
+  Egg: <><path d="M48 8 C68 8 82 38 82 58 C82 78 68 90 48 90 C28 90 14 78 14 58 C14 38 28 8 48 8 Z" fill="#FFF3E0" /><path d="M30 46 C32 36 36 28 42 24" fill="none" stroke="#fff" strokeWidth="6" /></>,
+  Delicious: (
+    <>
+      <circle cx="48" cy="48" r="40" fill={GOLD} />
+      <path d="M22 40 q8 -9 16 0 M58 40 q8 -9 16 0" fill="none" strokeWidth="4" />
+      <path d="M52 68 C52 86 74 86 72 62 Z" fill={CORAL} /><path d="M24 56 Q48 80 74 56" fill="none" strokeWidth="4" />
+    </>
+  ),
+  'Palm tree': (
+    <>
+      <path d="M44 90 C40 70 42 52 48 36 H56 C52 54 52 72 58 90 Z" fill={WOOD} />
+      <path d="M52 36 C40 14 20 14 6 30 C24 28 38 32 52 36 Z M52 36 C62 12 84 14 92 30 C76 28 66 32 52 36 Z" fill={LEAF} />
+      <path d="M52 36 C34 32 16 42 12 60 C26 50 40 44 52 36 Z M52 36 C70 32 88 44 90 60 C76 50 64 44 52 36 Z M52 36 C44 20 48 8 56 4 C62 14 60 26 52 36 Z" fill="#7DB36F" />
+      <circle cx="46" cy="42" r="5" fill="#7A4A2B" /><circle cx="58" cy="43" r="5" fill="#7A4A2B" />
+    </>
+  ),
+};
+
+/** The picture of a word in a game. Every word has one (ListenGame.test). */
+export function WordArt({ word: { english, card = english }, className }: { word: HeardWord; className?: string }) {
+  const extra = EXTRA[english];
+  return extra ? <Sticker className={className}>{extra}</Sticker> : <>{cardArt({ front: '', back: card, colors: true }, className)}</>;
+}
