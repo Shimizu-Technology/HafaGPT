@@ -48,5 +48,5 @@ mid-phrase, an open bracket, an editor's note). A test runs it over every meanin
 Do not fill a lost meaning from the Natibu Marianas site until the permission ledger allows it.
 A meaning whose only source we may not use stays marked. Pulan (moon) is one.
 
-If you import a new snapshot, rebuild both files and `web/src/test/wordleTopics.json` against it. The tests in
+If you import a new snapshot, rebuild both files, `web/src/test/wordleTopics.json` and `web/src/test/topicCards.json` against it. The tests in
 `tests/test_dictionary_snapshot_repairs.py` fail when a repair no longer matches a record.

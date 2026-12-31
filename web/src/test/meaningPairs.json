@@ -24,5 +24,12 @@
   ["dog", "cat", false],
   ["listen to", "hear", true],
   ["village in central Guam", "village in southern Guam", false],
-  ["February", "March (month)", false]
+  ["February", "March (month)", false],
+  ["maybe", "perhaps", true],
+  ["perhaps, in case", "maybe, perhaps", true],
+  ["No---negative reply to yes-no question.", "no", true],
+  ["noun. five hundred (number)", "five hundred", true],
+  ["harbor", "seaport", true],
+  ["village in southern Guam (pronounced hagat)", "town", true],
+  ["arm", "leg", false]
 ]

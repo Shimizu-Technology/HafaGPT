@@ -1483,6 +1483,11 @@ export function checkAnswer(question: QuizQuestion, userAnswer: string): boolean
   return result.isCorrect;
 }
 
+/** The word with its marks: only case, spacing and the kind of apostrophe are evened out. */
+function writtenForm(text: string): string {
+  return text.normalize('NFC').trim().toLowerCase().replace(/[‘’ʼ`´]/g, "'").replace(/\s+/g, ' ');
+}
+
 export type AnswerVerdict = 'correct' | 'close' | 'incorrect';
 
 /**
@@ -1491,16 +1496,22 @@ export type AnswerVerdict = 'correct' | 'close' | 'incorrect';
  * In a dictionary question only a word the dictionaries give for that whole meaning is right. A near
  * spelling, or a word that shares part of the meaning, is "close": the page says so, shows the answer
  * and leaves the question out of the score.
+ *
+ * The word is read as typed first: håga' is blood, so it is close for "daughter" (håga). Missing or
+ * wrong marks are forgiven only when what was typed is no other word. The API lists those words.
  */
 export function judgeAnswer(question: QuizQuestion, userAnswer: string): AnswerVerdict {
   const fromDictionary = question.wordId !== undefined || question.closeAnswers !== undefined;
   if (question.type === 'multiple_choice' || !fromDictionary) {
     return checkAnswer(question, userAnswer) ? 'correct' : 'incorrect';
   }
-  const typed = normalizeChamorro(userAnswer);
-  const matches = (answer: string) => normalizeChamorro(answer) === typed;
   const right = [question.correctAnswer, ...(question.acceptableAnswers ?? [])];
-  if (right.some(matches)) return 'correct';
+  const close = question.closeAnswers ?? [];
+  const asWritten = (answer: string) => writtenForm(answer) === writtenForm(userAnswer);
+  const withoutMarks = (answer: string) => normalizeChamorro(answer) === normalizeChamorro(userAnswer);
+  if (right.some(asWritten)) return 'correct';
+  if (close.some(asWritten)) return 'close';
+  if (right.some(withoutMarks)) return 'correct';
   const nearSpelling = right.some(answer => similarityScore(answer, userAnswer) >= 0.75);
-  return nearSpelling || question.closeAnswers?.some(matches) ? 'close' : 'incorrect';
+  return nearSpelling || close.some(withoutMarks) ? 'close' : 'incorrect';
 }

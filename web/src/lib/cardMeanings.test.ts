@@ -4,8 +4,8 @@ import meaningPairs from '../test/meaningPairs.json';
 import topicCards from '../test/topicCards.json';
 import { cardsClash, meaningsOverlap, numberValue, withoutClashes, wrongMeanings } from './cardMeanings';
 
-const topics = Object.entries(topicCards as unknown as Record<string, [string, string][]>)
-  .map(([topic, cards]) => [topic, cards.map(([front, back]) => ({ front, back }))] as const);
+const topics = Object.entries(topicCards as unknown as Record<string, string[][]>)
+  .map(([topic, cards]) => [topic, cards.map(([front, back, ...also_means]) => ({ front, back, also_means }))] as const);
 const numbers = topics.find(([topic]) => topic === 'numbers')![1];
 const card = (front: string) => numbers.find(item => item.front === front)!;
 
@@ -38,13 +38,21 @@ describe('meanings kept apart', () => {
     expect(cardsClash(card('unu'), card('onsi'))).toBe(false);
     expect(cardsClash({ front: 'uno', back: 'a number' }, card('hacha'))).toBe(true);
   });
+
+  it('counts a meaning the card does not show: låhu says "walk" and also means go', () => {
+    const verbs = topics.find(([topic]) => topic === 'verbs')![1];
+    const [lahu, hanao] = ['låhu', 'hånåo'].map(front => verbs.find(item => item.front === front)!);
+    expect(lahu.back).toBe('walk');
+    expect(cardsClash(lahu, hanao)).toBe(true);
+    expect(withoutClashes([lahu, hanao])).toEqual([lahu]);
+  });
 });
 
 describe.each(topics)('every %s card', (_, cards) => {
   it('is dealt with no second tile for the same meaning', () => {
     for (let seed = 0; seed < 60; seed++) {
       const board = withoutClashes(dealt(cards, seed)).slice(0, 8);
-      const shown = board.flatMap(item => [...new Set(pieces(item.back))]);
+      const shown = board.flatMap(item => [...new Set([item.back, ...item.also_means].flatMap(pieces))]);
       expect(new Set(shown).size, `seed ${seed}: ${shown.join(' | ')}`).toBe(shown.length);
       const values = board.map(item => numberValue(item.back)).filter(value => value !== null);
       expect(new Set(values).size, `seed ${seed}: ${values.join(', ')}`).toBe(values.length);
@@ -53,7 +61,7 @@ describe.each(topics)('every %s card', (_, cards) => {
 
   it('is never offered one of its own meanings as a wrong answer', () => {
     for (const item of cards) {
-      const right = new Set(pieces(item.back));
+      const right = new Set([item.back, ...item.also_means].flatMap(pieces));
       const wrong = wrongMeanings(item, cards, 3);
       expect(wrong.length, item.front).toBeGreaterThan(0);
       for (const meaning of wrong) expect(pieces(meaning).filter(piece => right.has(piece)), `${item.front}: ${meaning}`).toEqual([]);

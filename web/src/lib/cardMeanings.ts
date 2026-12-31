@@ -8,9 +8,11 @@ import LIST from '../data/answerWords.json';
  * in src/test/meaningPairs.json are checked by both.
  */
 
-interface WordCard {
+export interface WordCard {
   front: string;
   back: string;
+  /** Meanings either dictionary gives this word that the card doesn't show. They keep it from other cards. */
+  also_means?: string[];
 }
 
 const SMALL_WORDS = new Set(
@@ -46,8 +48,9 @@ function spelledNumber(text: string): number | null {
 
 /** The number a whole meaning stands for ("two hundred", "21", "thousand, one thousand"), or null. */
 export function numberValue(meaning: string): number | null {
-  const parts = meaning.trim().toLowerCase().split(/\s+/).join(' ')
+  const parts = meaning.trim().toLowerCase().split(/\s+/).join(' ').replace(LABEL, '')
     .replace(/^(?:the )?(?:indigenous|ancient) chamorro word for the number /, '')
+    .replace(/ \(number\)[^\p{L}\p{N}]*$/u, '')
     .replace(/(\d),(?=\d{3})/g, '$1')
     .replace(/^(?:the )?number /, '')
     .split(/,| or |[()]/).map(part => part.replace(/^[ .!]+|[ .!]+$/g, '')).filter(Boolean);
@@ -84,7 +87,7 @@ function readMeaning(text: string): Meaning {
       value: numberValue(text),
       whole: plain(text).replace(/^(?:(?:a|an|the) )+/, ''),
       words: meaningWords(text),
-      parts: text.replace(/\([^)]*\)/g, ' ').split(/[;,/.]/).map(part => [...meaningWords(part)])
+      parts: text.replace(/\([^)]*\)/g, ' ').split(/[;,/.]|--+/).map(part => [...meaningWords(part)])
         .filter(words => words.length > 0).map(words => ({ words, key: keyOf(words) })),
     };
     read.set(text, meaning);
@@ -114,7 +117,7 @@ export function meaningsOverlap(first: string, second: string): boolean {
 /** Each whole meaning on a card: "Eleven; also harness, yoke" holds two. */
 function cardMeanings(card: WordCard): Meaning[] {
   const value = chamorroNumbers.get(card.front.trim().toLowerCase());
-  return [...card.back.split('; also '), ...(value === undefined ? [] : [String(value)])].map(readMeaning);
+  return [...card.back.split('; also '), ...(card.also_means ?? []), ...(value === undefined ? [] : [String(value)])].map(readMeaning);
 }
 
 export function cardsClash(first: WordCard, second: WordCard): boolean {

@@ -7,10 +7,16 @@ const two: QuizQuestion = {
 };
 const older: QuizQuestion = { ...two, correctAnswer: 'fatfat', acceptableAnswers: ['fatfat'], closeAnswers: ['kuåttru'] };
 
+// Daughter is håga, and håga' is blood. Kuñåo is brother-in-law, and kunao is a crib.
+const daughter: QuizQuestion = { ...two, correctAnswer: 'håga', acceptableAnswers: ['håga', 'haga'], closeAnswers: ["håga'", 'iha'] };
+const inLaw: QuizQuestion = { ...two, correctAnswer: 'kuñåo', acceptableAnswers: ['kuñåo', 'kuñao'], closeAnswers: ['kunao', 'kunåo'] };
+
 describe('a typed dictionary answer', () => {
   it.each([
     [two, 'dos', 'correct'], [two, ' Hugua ', 'correct'], [two, 'huguas', 'close'], [two, 'tres', 'incorrect'],
     [older, 'fatfat', 'correct'], [older, 'kuattru', 'close'], [older, 'fatfut', 'close'],
+    [daughter, 'håga', 'correct'], [daughter, 'Haga', 'correct'], [daughter, "håga'", 'close'], [daughter, 'HÅGA’', 'close'], [daughter, 'hagå', 'correct'],
+    [inLaw, 'kuñao', 'correct'], [inLaw, 'kunao', 'close'], [inLaw, 'kuñaó', 'correct'],
   ] as const)('%#: %o', (question, typed, verdict) => {
     expect(judgeAnswer(question, typed)).toBe(verdict);
   });

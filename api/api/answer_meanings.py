@@ -2,7 +2,8 @@
 
 A quiz marks a learner right or wrong with these rules, so they stay strict:
 
-- Right: the word's whole meaning is the one asked for, or both are the same number.
+- Right: the word's whole meaning is the one asked for, in any order ("goodbye, farewell" and "farewell,
+  good-bye"), or both are the same number.
 - Close: the word only lists that meaning among others ("go, leave"). Say so, and don't score it.
 - Kept apart: one meaning can be read inside the other ("fish" and "fish soup"). Never offer both.
 
@@ -23,7 +24,9 @@ ASK_IN_FULL = frozenset(_LIST["ask_in_full"])
 _NATIVE_NUMBER = re.compile(r"^(?:the )?(?:indigenous|ancient) chamorro word for the number ")
 _ARTICLE = re.compile(r"^(?:(?:a|an|the) (?=\S))+")
 _NOTE = re.compile(r"\([^)]*\)")
-_BETWEEN = re.compile(r"[;,/.]")
+# Chamoru.info writes "No---negative reply": two or more hyphens end the meaning and start a note.
+_BETWEEN = re.compile(r"[;,/.]|--+")
+_BETWEEN_WHOLE = re.compile(r"[;,](?![^(]*\))")
 _SMALL_WORDS = frozenset(
     "a an the to of in on at by for from with and or as is be it its one's oneself someone something somebody "
     "also esp etc e.g i.e used".split()
@@ -40,11 +43,17 @@ def _plain(text: str) -> str:
     return " ".join(re.sub(r"[^\w'’ -]", " ", text.replace("’", "'")).split()).strip(" -'")
 
 
+def _joined(part: str) -> str:
+    """One listed meaning with no article, and no hyphen inside a word: "good-bye" is "goodbye"."""
+
+    return re.sub(r"(?<=\w)-(?=\w)", "", _ARTICLE.sub("", _plain(part)))
+
+
 @lru_cache(maxsize=None)
 def meaning_key(meaning: str) -> str:
-    """The whole meaning without its case, punctuation, leading article or "noun." label."""
+    """The whole meaning without its case, punctuation, articles, "noun." label or order: every listed part counts."""
 
-    return _ARTICLE.sub("", _plain(meaning))
+    return "; ".join(sorted({_joined(part) for part in _BETWEEN_WHOLE.split(_LABEL.sub("", meaning.strip().lower()))} - {""}))
 
 
 def is_native_number(meaning: str) -> bool:
@@ -76,7 +85,8 @@ def _spelled_number(text: str) -> int | None:
 def number_value(meaning: str) -> int | None:
     """The number a whole meaning stands for ("two hundred", "21", "thousand, one thousand"), or None."""
 
-    text = _NATIVE_NUMBER.sub("", " ".join(meaning.lower().split()))
+    text = _NATIVE_NUMBER.sub("", _LABEL.sub("", " ".join(meaning.lower().split())))
+    text = re.sub(r" \(number\)\W*$", "", text)
     text = re.sub(r"(?<=\d),(?=\d{3})", "", text)
     text = re.sub(r"^(?:the )?number ", "", text)
     values = {_spelled_number(part.strip(" .!")) for part in re.split(r",| or |[()]", text) if part.strip(" .!")}
@@ -141,4 +151,4 @@ def listed_meanings(meaning: str) -> tuple[str, ...]:
     parts = _parts(meaning)
     if any(len(part.split()) > _LONGEST_LISTED or _DESCRIBES.match(part) for part in parts):
         parts = parts[:1]
-    return tuple(dict.fromkeys(re.sub(r"^to (?=\S)", "", _ARTICLE.sub("", part)) for part in parts))
+    return tuple(dict.fromkeys(re.sub(r"^to (?=\S)", "", _joined(part)) for part in parts))

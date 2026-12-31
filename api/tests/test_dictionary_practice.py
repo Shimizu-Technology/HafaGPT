@@ -10,6 +10,7 @@ import pytest
 from api.answer_meanings import ANSWER_WORDS_PATH, CHAMORRO_NUMBERS, is_native_number, meaning_key, number_value, overlaps
 from api.dictionary_service import (
     DictionaryService,
+    _exact_term_key,
     _is_quiz_word,
     _meanings,
     _reference_records_by_spelling,
@@ -77,12 +78,37 @@ def test_a_word_inside_a_longer_description_is_not_an_answer(service, asked_for,
     # One word in its Guam and CNMI spellings, and a synonym that lists more than was asked.
     ("sogru", {"sogru", "sogro"}, {"suegro"}),
     ("hånåo", {"hånåo", "hanao", "må'pus"}, {"få'pus", "låhu"}),
+    # The marks make another word: håga' is blood, malågu is run. Without any marks, haga names no other word.
+    ("håga", {"håga", "haga"}, {"håga'", "iha"}),
+    ("håga'", {"håga'", "haga"}, {"håga"}),
+    ("malagu'", {"malagu'", "malagu"}, {"malågu"}),
+    ("malågu", {"malågu", "malagu"}, {"malagu'"}),
+    # Left without marks, these are the words for crib, swear, insect repellent, smoke and accept.
+    ("kuñåo", {"kuñåo", "kuñao", "kuñådu"}, {"kunao", "kunåo"}),
+    ("hula'", {"hula'"}, {"hula"}),
+    ("otdu'", {"otdu'", "oddu'"}, {"otdu", "oddu"}),
+    ("serå", {"serå"}, {"sera"}),
+    # The other dictionary's spelling, a hyphen, and the same two meanings in the other order.
+    ("åhi'", {"åhi'", "åhe'"}, set()),
+    ("adiós", {"adiós", "ådios", "dispidida"}, set()),
+    ("kinientus", {"kinientus", "kinientos"}, set()),
 ])
 def test_right_and_close_answers(service, headword, right, close):
     _, accepted, near = typed_question(service, headword)
     assert right <= accepted
     assert close <= near
     assert not accepted & near
+
+
+def test_another_word_is_never_right_because_its_marks_were_dropped(service):
+    """Marks are forgiven only when what was typed is no word at all."""
+
+    headwords = {_exact_term_key(entry["chamorro"]) for entry in [*service._word_list, *_search_reference_words()]}
+    for word in (word for words in service._categories_cache.values() for word in words if _is_quiz_word(word)):
+        _, right, close = typed_question(service, word["chamorro"])
+        plain = {normalize_chamorro(typed) for typed in right}
+        same_letters = {headword for headword in headwords if normalize_chamorro(headword) in plain}
+        assert same_letters <= right | close, word["chamorro"]
 
 
 def test_a_short_question_that_means_two_things_is_asked_in_full(service):
@@ -101,25 +127,26 @@ def test_every_accepted_word_has_that_whole_meaning(service):
 
     records = {}
     for entry in [*service._word_list, *_search_reference_words()]:
-        records.setdefault(normalize_chamorro(entry["chamorro"]), []).append(entry)
+        records.setdefault(_exact_term_key(entry["chamorro"]), []).append(entry)
     for word in (word for words in service._categories_cache.values() for word in words if _is_quiz_word(word)):
         asked, right, _ = typed_question(service, word["chamorro"])
         value = number_value(asked)
         whole = {meaning_key(asked), meaning_key(word["definition"])}
-        spelled = set()
-        for typed in right:
-            for entry in records.get(normalize_chamorro(typed), []):
-                if value is not None:
-                    fits = any(
-                        number_value(meaning) == value and is_native_number(meaning) >= is_native_number(asked)
-                        for meaning in _meanings(entry)
-                    )
-                else:
-                    fits = any(meaning_key(meaning) in whole for meaning in _meanings(entry))
-                if fits:
-                    spelled.add(_spelling_fold(entry["chamorro"]))
+
+        def fits(meaning):
+            if value is not None:
+                return number_value(meaning) == value and is_native_number(meaning) >= is_native_number(asked)
+            return meaning_key(meaning) in whole
+
+        spelled = {
+            _spelling_fold(entry["chamorro"])
+            for typed in right for entry in records.get(typed, []) if any(map(fits, _meanings(entry)))
+        }
         for typed in right - {"uno"}:
-            assert any(_spelling_fold(entry["chamorro"]) in spelled for entry in records[normalize_chamorro(typed)]), (word["chamorro"], typed)
+            if typed in records:
+                assert _spelling_fold(typed) in spelled, (word["chamorro"], typed)
+            else:
+                assert typed in {normalize_chamorro(other) for other in right & records.keys()}, (word["chamorro"], typed)
 
 
 @pytest.mark.parametrize("category", [*CATEGORIES, "all"])
@@ -141,6 +168,22 @@ def test_no_question_has_two_right_choices(service, category):
             if index != question["correct_answer"]:
                 assert not short_meanings(option) & right, question
                 assert not any(overlaps(option, meaning) for meaning in meanings), question
+
+
+def test_perhaps_and_maybe_are_never_offered_together(service):
+    """Astra's report: phrases, seeds 20, 22 and 24."""
+
+    for seed in (20, 22, 24):
+        random.seed(seed)
+        for question in service.generate_quiz_questions("phrases", 10)["questions"]:
+            assert not {"maybe", "perhaps"} <= {option.lower() for option in question.get("options", [])}, question
+
+
+def test_a_card_carries_the_meanings_a_quiz_knows(service):
+    """Låhu shows "walk" and also means go, so a board can keep it away from hånåo."""
+
+    cards = {card["front"]: card for card in service.get_flashcards("verbs", count=1000)["cards"]}
+    assert "Go; walk" in cards["låhu"]["also_means"]
 
 
 def test_every_counted_word_can_be_asked(service):
@@ -223,7 +266,7 @@ def test_the_web_app_deals_the_real_cards(service):
     """cardMeanings.test.ts deals boards from this list. Write it again when a topic changes on purpose."""
 
     cards = {
-        category: [[card["front"], card["back"]] for card in service.get_flashcards(category, count=10_000, shuffle=False)["cards"]]
+        category: [[card["front"], card["back"], *card["also_means"]] for card in service.get_flashcards(category, count=10_000, shuffle=False)["cards"]]
         for category in CATEGORIES
     }
     assert json.loads((WEB / "test" / "topicCards.json").read_text(encoding="utf-8")) == cards

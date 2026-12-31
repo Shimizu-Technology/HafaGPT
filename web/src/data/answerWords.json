@@ -84,6 +84,7 @@
     "trentai unu": 31,
     "trientai unu": 31,
     "kuarenta": 40,
+    "kuårenta": 40,
     "kuarentai unu": 41,
     "kuårenta i unu": 41,
     "singkuenta": 50,
@@ -113,6 +114,7 @@
     "dos sientus": 200,
     "kuåtro sientos": 400,
     "kuåttru sientus": 400,
+    "kinientos": 500,
     "kinientus": 500,
     "mit": 1000,
     "sien mit": 100000,
@@ -237,6 +239,173 @@
     ],
     "give": [
       "bring"
+    ],
+    "maybe": [
+      "perhaps"
+    ],
+    "greeting": [
+      "welcome"
+    ],
+    "start": [
+      "begin"
+    ],
+    "say": [
+      "tell"
+    ],
+    "like": [
+      "love",
+      "want"
+    ],
+    "want": [
+      "need",
+      "love"
+    ],
+    "sleep": [
+      "rest"
+    ],
+    "go": [
+      "walk"
+    ],
+    "come": [
+      "arrive"
+    ],
+    "find": [
+      "look"
+    ],
+    "study": [
+      "read"
+    ],
+    "cook": [
+      "make"
+    ],
+    "believe": [
+      "think"
+    ],
+    "wake up": [
+      "stand up"
+    ],
+    "harbor": [
+      "seaport"
+    ],
+    "church": [
+      "chapel",
+      "convent"
+    ],
+    "town": [
+      "city",
+      "village in southern Guam",
+      "village in central Guam",
+      "village in northern Guam",
+      "village in Saipan",
+      "village on Saipan"
+    ],
+    "capital of Guam": [
+      "city",
+      "town"
+    ],
+    "path": [
+      "road"
+    ],
+    "coast": [
+      "seashore"
+    ],
+    "lagoon": [
+      "lake"
+    ],
+    "bed": [
+      "cot"
+    ],
+    "ceiling": [
+      "roof"
+    ],
+    "farm": [
+      "ranch",
+      "garden"
+    ],
+    "room": [
+      "bedroom",
+      "living room",
+      "dining room",
+      "kitchen"
+    ],
+    "academy": [
+      "school"
+    ],
+    "arm": [
+      "hand"
+    ],
+    "chin": [
+      "jaw"
+    ],
+    "waist": [
+      "hip"
+    ],
+    "siblings": [
+      "brothers and sisters"
+    ],
+    "children": [
+      "child",
+      "son",
+      "daughter",
+      "baby",
+      "descendant"
+    ],
+    "seashell": [
+      "shell"
+    ],
+    "hill": [
+      "mountain"
+    ],
+    "reef": [
+      "coral"
+    ],
+    "rock": [
+      "stone"
+    ],
+    "fog": [
+      "cloud",
+      "ocean or sea mist"
+    ],
+    "dawn": [
+      "daybreak",
+      "sunrise",
+      "early morning"
+    ],
+    "daybreak": [
+      "sunrise"
+    ],
+    "dusk": [
+      "night",
+      "sunset"
+    ],
+    "night": [
+      "midnight",
+      "tonight"
+    ],
+    "tonight": [
+      "evening"
+    ],
+    "evening before a festivity": [
+      "Christmas Eve",
+      "New Year's Eve"
+    ],
+    "black": [
+      "blackish"
+    ],
+    "white": [
+      "whitish"
+    ],
+    "blue": [
+      "blueish"
+    ],
+    "gray": [
+      "grayish"
+    ],
+    "purple": [
+      "purplish"
+    ],
+    "octopus": [
+      "squid"
     ]
   },
   "broad": [

@@ -11,7 +11,7 @@ import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
 import { frameDistance } from '../lib/gameRound';
 import { GameSaveStatus } from './games/GameSaveStatus';
 import { createClientAttemptId } from '../lib/clientAttemptId';
-import { wrongMeanings } from '../lib/cardMeanings';
+import { wrongMeanings, type WordCard } from '../lib/cardMeanings';
 import { useSaveGameResult } from '../hooks/useGamesQuery';
 import { useUser } from '@clerk/clerk-react';
 import { useGameSubscription } from '../hooks/useGameSubscription';
@@ -160,7 +160,7 @@ export function WordCatch() {
 
   // Word pool for the game
   const wordPool = useMemo(() => {
-    const sourceCards = settings.mode === 'beginner'
+    const sourceCards: readonly WordCard[] | null | undefined = settings.mode === 'beginner'
       ? curatedFlashcards
       : flashcardsData?.cards;
 
@@ -168,7 +168,7 @@ export function WordCatch() {
       return [];
     }
 
-    return sourceCards.map(card => ({ front: card.front, back: card.back }));
+    return sourceCards.map(({ front, back, also_means }) => ({ front, back, also_means }));
   }, [settings.mode, curatedFlashcards, flashcardsData]);
 
   // Generate a flying pair

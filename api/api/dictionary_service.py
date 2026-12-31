@@ -442,9 +442,12 @@ class _Answers:
                     continue
                 self.by_meaning.setdefault(meaning_key(meaning), []).append((headword, kind))
                 for place, listed in enumerate(listed_meanings(meaning)):
-                    self.by_listed_meaning.setdefault(listed, []).append((headword, kind, place == 0))
+                    self.by_listed_meaning.setdefault(listed, []).append((headword, kind, place == 0 and "--" not in meaning))
         for headword, value in CHAMORRO_NUMBERS.items():
             self.by_number.setdefault(value, []).append((headword, False))
+        self.by_letters: dict[str, set[str]] = {}
+        for entry in [*words, *_search_reference_words()]:
+            self.by_letters.setdefault(normalize_chamorro(entry["chamorro"]), set()).add(_exact_term_key(entry["chamorro"]))
 
     def prompt(self, word: dict) -> str:
         """The short meaning, or the whole one when the short one could ask for something else.
@@ -488,16 +491,18 @@ class _Answers:
         # The Guam and CNMI spellings (sogro, sogru) are one word, so either is right.
         spellings = {_spelling_fold(headword) for headword in right}
         right += [headword for headword in near if _spelling_fold(headword) in spellings]
-        accepted = _typed_forms(right)
-        # Marks are optional when typing, so a word that only differs by them is already accepted.
-        close = [headword for headword in near if normalize_chamorro(headword) not in accepted]
-        return accepted, _typed_forms(close)
+        right = list(dict.fromkeys(map(_exact_term_key, right)))
+        accepted = self._typed_forms(right)
+        # Håga is daughter and håga' is blood: another word in the same letters is close, never right.
+        same_letters = [other for headword in right for other in sorted(self.by_letters.get(normalize_chamorro(headword), ()))]
+        close = [*self._typed_forms([_exact_term_key(headword) for headword in near]), *same_letters]
+        return accepted, [form for form in dict.fromkeys(close) if form not in accepted]
 
+    def _typed_forms(self, headwords: list[str]) -> list[str]:
+        """Each word as written, and without its marks unless that spells another word (kuñåo, kunao)."""
 
-def _typed_forms(headwords: list[str]) -> list[str]:
-    """Each word as a learner may type it, with or without its marks."""
-
-    return list(dict.fromkeys(form for word in headwords for form in (word.lower(), normalize_chamorro(word))))
+        plain = [form for form in map(normalize_chamorro, headwords) if form not in self.by_letters.get(form, ())]
+        return list(dict.fromkeys([*headwords, *plain]))
 
 
 def _is_flashcard_word(entry: dict) -> bool:
@@ -1304,11 +1309,17 @@ class DictionaryService:
                 ex = word["examples"][0]
                 example = f"{ex.get('chamorro', '')} - {ex.get('english', '')}"
             
+            shown = {meaning_key(meaning) for meaning in _meanings(word)}
             flashcards.append({
                 "word_id": word["word_id"],
                 "source_id": word["source_id"],
                 "front": word["chamorro"],
                 "back": _all_meanings(word),
+                # Not shown. A game keeps two cards apart by these, as a quiz does with its choices.
+                "also_means": [
+                    meaning for meaning in self._every_meaning(word)
+                    if meaning_key(meaning) not in shown and not _NOT_FOR_CARDS.search(meaning)
+                ],
                 "part_of_speech": word.get("part_of_speech", ""),
                 "example": example,
                 "trust": word.get("trust", DICTIONARY_TRUST),
@@ -1581,15 +1592,20 @@ class DictionaryService:
             self._answers_index = _Answers(self._word_list)
         return self._answers_index
 
+    def _every_meaning(self, word: dict) -> list[str]:
+        """Each meaning either dictionary gives for this spelling. All of them are right for the word."""
+
+        spelling = _spelling_fold(word["chamorro"])
+        records = [*self._records_by_spelling[spelling], *_reference_records_by_spelling().get(spelling, ())]
+        return list(dict.fromkeys(meaning.rstrip(".") for record in records for meaning in _meanings(record)))
+
     def _wrong_glosses(self, word: dict, pool: list[dict], wanted: int = 3) -> list[str]:
         """Meanings from the pool that are plainly wrong for this word, and unlike each other.
 
         A word can have several records in either dictionary, and all their meanings are right.
         """
 
-        spelling = _spelling_fold(word["chamorro"])
-        records = [*self._records_by_spelling[spelling], *_reference_records_by_spelling().get(spelling, ())]
-        taken = [_primary_gloss(word), *(meaning for record in records for meaning in _meanings(record))]
+        taken = [_primary_gloss(word), *self._every_meaning(word)]
         wrong: list[str] = []
         for other in pool:
             gloss = _primary_gloss(other)
