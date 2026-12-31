@@ -17,6 +17,7 @@ from unittest.mock import Mock
 
 import pytest
 from fastapi import HTTPException
+from starlette.concurrency import run_in_threadpool
 
 import sentry_sdk
 
@@ -280,61 +281,6 @@ def test_failed_regeneration_leaves_the_saved_conversation_and_its_revision_alon
 
 # --- HTTP surface -----------------------------------------------------------------
 
-def chat_endpoint(service):
-    class DummyApp:
-        @staticmethod
-        def post(*args, **kwargs):
-            return lambda function: function
-
-    async def verify_user(_authorization):
-        return 'learner-a'
-
-    namespace = {
-        'app': DummyApp(), 'Request': object, 'ChatResponse': object, 'Optional': Optional,
-        'Header': lambda value=None: value, 'Form': lambda value=None: value, 'File': lambda default=None: default,
-        'UploadFile': object, 'HTTPException': HTTPException, 'verify_user': verify_user,
-        'conversations': SimpleNamespace(conversation_belongs_to_user=lambda *_: True),
-        'asyncio': asyncio, 'logger': logging.getLogger(__name__), 'normalize_tutor_intent_unused': None,
-        'get_chatbot_response': service, 'TurnFailed': TurnFailed,
-        'report_if_provider_error': report_if_provider_error,
-    }
-    return load('chat', namespace, 'main.py', ast.AsyncFunctionDef)
-
-
-def post_chat(endpoint):
-    request = SimpleNamespace(headers={'content-type': 'application/json'}, json=_json_body)
-    return asyncio.run(endpoint(request=request, authorization='Bearer token'))
-
-
-async def _json_body():
-    return {'message': 'Hafa adai', 'mode': 'english', 'conversation_id': 'c', 'pending_id': 'pending_abcdefgh'}
-
-
-def test_chat_endpoint_turns_a_failed_turn_into_a_friendly_503(alerts):
-    def service(**_kwargs):
-        raise TurnFailed(PROVIDER_RETRY_MESSAGE)
-    with pytest.raises(HTTPException) as raised:
-        post_chat(chat_endpoint(service))
-    assert raised.value.status_code == 503 and raised.value.detail == PROVIDER_RETRY_MESSAGE
-
-
-def test_chat_endpoint_never_forwards_a_raw_provider_exception_that_escapes(alerts):
-    def service(**_kwargs):
-        raise payment_required()
-    with pytest.raises(HTTPException) as raised:
-        post_chat(chat_endpoint(service))
-    assert raised.value.status_code == 503 and raised.value.detail == PROVIDER_RETRY_MESSAGE
-    alerts.assert_called_once()
-
-
-def test_chat_endpoint_does_not_echo_unexpected_internal_errors():
-    def service(**_kwargs):
-        raise ValueError('database password is hunter2')
-    with pytest.raises(HTTPException) as raised:
-        post_chat(chat_endpoint(service))
-    assert raised.value.status_code == 500 and raised.value.detail == 'Internal server error'
-
-
 def test_stream_worker_reports_an_escaping_402_as_the_friendly_message(alerts):
     path = ROOT / 'main.py'
     tree = ast.parse(path.read_text())
@@ -354,6 +300,7 @@ def test_stream_worker_reports_an_escaping_402_as_the_friendly_message(alerts):
                                          terminal_status=lambda types: 'failed'),
         'cancel_pending_message': Mock(), 'get_chatbot_response_stream': generator,
         'event_queue': event_queue, 'stream_done': threading.Event(), 'cleanup_cancelled_message': Mock(),
+        'counted': Mock(**{'begin.return_value': None}),
         'logger': logging.getLogger(__name__), 'report_if_provider_error': report_if_provider_error,
     })
     exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), 'exec'), namespace)

@@ -173,7 +173,7 @@ def test_request_tracker_records_failed_for_unsaved_terminal_without_losing_live
         'chat_requests': SimpleNamespace(valid_pending_id=lambda pending: True, RequestTracker=Mock(return_value=tracker), terminal_status=chat_requests.terminal_status),
         'cancel_pending_message': Mock(), 'get_chatbot_response_stream': lambda **kwargs: iter(events),
         'event_queue': event_queue, 'stream_done': threading.Event(),
-        'cleanup_cancelled_message': Mock(), 'logger': logging.getLogger(__name__),
+        'counted': Mock(**{'begin.return_value': None}), 'cleanup_cancelled_message': Mock(), 'logger': logging.getLogger(__name__),
     })
     exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), 'exec'), namespace)
     namespace['run_sync_generator']()

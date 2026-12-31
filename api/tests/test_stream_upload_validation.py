@@ -197,6 +197,7 @@ def _configure_valid_stream_upload(chat_stream):
         "validate_uploaded_file_size": lambda *_: None,
         "process_uploaded_file": lambda **_: {},
         "StreamingResponse": StreamingResponse,
+        "CountedSend": lambda *_, **__: None, "reserve_member_use": None,
     })
 
 

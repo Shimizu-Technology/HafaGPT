@@ -255,12 +255,13 @@ def test_outcome_is_recorded_even_when_registration_finishes_after_the_reply():
     cancelled = Mock()
     tracker = RequestTracker('pending_abcdefgh', 'learner-a', 'conv-a', cancelled, connect=connect, heartbeat_seconds=60)
     assert chat_requests.owns_local_stream('pending_abcdefgh', 'learner-a')
-    tracker.start_in_background()
+    starter = threading.Thread(target=tracker.start)
+    starter.start()
     assert started.wait(2)
     # The reply finishes (and the client gets [DONE]) before registration connects.
     tracker.finish('complete')
     release.set()
-    tracker._starter.join(5)
+    starter.join(5)
     assert len(start_cursor.executed) == 2 and finish_cursor.executed[0][1][0] == 'complete'
     cancelled.assert_not_called()
     assert not chat_requests.owns_local_stream('pending_abcdefgh', 'learner-a')
