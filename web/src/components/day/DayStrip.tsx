@@ -38,23 +38,23 @@ export function DayStrip() {
 
   return (
     <div>
-      <div role="group" aria-label="Parts of the day" className="grid grid-cols-4 px-2 lg:hidden">
+      <div role="group" aria-label="Parts of the day" className="grid grid-cols-4 px-2 bigtext:grid-cols-2 lg:hidden">
         {DAY_MOMENTS.map((moment, index) => (
           <button key={moment.id} type="button" aria-current={index === current ? 'true' : undefined} onClick={() => goTo(index, true)} className={`min-h-11 border-b-4 px-1 text-base max-[359px]:text-sm ${index === current ? 'border-action font-bold text-ink' : 'border-transparent font-medium text-muted'}`}>{moment.name}</button>
         ))}
       </div>
 
-      <div ref={strip} onScroll={onScroll} aria-label="The day, morning to bedtime" role="group" className="day-strip scrollbar-hide flex overflow-x-auto lg:overflow-visible">
+      <div ref={strip} onScroll={onScroll} aria-label="The day, morning to bedtime" role="group" className="day-strip scrollbar-hide flex overflow-x-auto lg:flex-wrap lg:overflow-visible">
         {DAY_MOMENTS.map((moment, index) => (
-          <section key={moment.id} aria-labelledby={`day-${moment.id}`} data-m={moment.id} className="day-sky relative flex w-full flex-none flex-col sm:w-1/2 lg:w-1/4">
+          <section key={moment.id} aria-labelledby={`day-${moment.id}`} data-m={moment.id} className="day-sky relative flex w-full flex-none flex-col sm:w-1/2 lg:w-auto lg:min-w-[15rem] lg:flex-1">
             <div className="px-4 pt-2 lg:px-6 lg:pt-6">
-              <p className="flex min-h-7 items-center gap-2 whitespace-nowrap text-base font-semibold">
+              <p className="flex min-h-7 items-center gap-2 whitespace-nowrap bigtext:whitespace-normal text-base font-semibold">
                 <span className="max-lg:sr-only">{moment.name}</span>
                 {index === now.index && <span className="rounded-full bg-surface px-2.5 py-0.5 text-sm text-ink">{now.time} on Guam</span>}
               </p>
               <div className="flex flex-wrap items-center justify-between gap-2 lg:block">
                 <div className="min-w-0">
-                  <h2 id={`day-${moment.id}`} lang="ch" className="font-chamorro text-[2.5rem] font-semibold leading-[1.15] tracking-tight sm:max-md:text-[2.125rem] max-[379px]:text-[2.125rem] max-[339px]:text-[1.875rem] lg:mt-1 lg:text-[clamp(2rem,3vw,3.5rem)]">{moment.phrase.chamorro}</h2>
+                  <h2 id={`day-${moment.id}`} lang="ch" className="font-chamorro text-[2.5rem] font-semibold leading-[1.15] tracking-tight bigtext:!text-[min(2.5rem,18vw)] sm:max-md:text-[2.125rem] max-[379px]:text-[2.125rem] max-[339px]:text-[1.875rem] lg:mt-1 lg:text-[clamp(2rem,3vw,3.5rem)]">{moment.phrase.chamorro}</h2>
                   <p className="text-lg">{moment.phrase.english}</p>
                 </div>
                 <div className="day-sound day-sound--round lg:mt-3"><PronunciationButton text={moment.phrase.chamorro} label="Hear it" /></div>

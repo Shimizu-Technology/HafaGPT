@@ -30,7 +30,7 @@ export function LookUp() {
   };
   return (
     <form role="search" onSubmit={search} className="relative">
-      <input name="q" type="search" enterKeyHint="search" autoComplete="off" aria-label="Look up a word in Chamorro or English" placeholder="Look up any word" className="field pr-14" />
+      <input name="q" type="search" enterKeyHint="search" autoComplete="off" aria-label="Look up a word in Chamorro or English" placeholder="Look up any word" className="field pr-14 bigtext:!pl-3 bigtext:!pr-12 bigtext:placeholder:text-[0.7em]" />
       <button type="submit" aria-label="Look it up" className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl text-coral-700"><Search className="h-5 w-5" aria-hidden="true" /></button>
     </form>
   );

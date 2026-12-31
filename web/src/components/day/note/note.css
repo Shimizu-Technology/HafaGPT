@@ -139,7 +139,7 @@
   white-space: nowrap;
   transition: background-color 150ms var(--ease-out), scale 160ms var(--ease-out);
 }
-.nk-word-ch { width: max-content; max-width: 100%; white-space: normal; font-size: 1.3125rem; font-weight: 650; line-height: 1.625rem; color: rgb(var(--coral-700)); border-bottom: 2.5px solid currentColor; }
+.nk-word-ch { width: max-content; max-width: 100%; white-space: normal; font-size: min(1.3125rem, 10vw); font-weight: 650; line-height: 1.625rem; color: rgb(var(--coral-700)); border-bottom: 2.5px solid currentColor; }
 .nk-word-en { height: 1.25rem; font-size: 0.9375rem; font-weight: 650; line-height: 1.25rem; color: var(--nk-pencil); visibility: hidden; }
 .nk-word-en > span { position: relative; display: inline-block; padding: 0 0.125rem; }
 .nk-word[data-open] .nk-word-ch { color: var(--nk-ink); border-color: transparent; }
@@ -261,18 +261,19 @@
   .nk-ticks i { width: 1rem; }
 }
 
+/* Widths are in em, so a reader who sets larger text in the browser gets the narrower layout. */
 /* ---------- Tablets ---------- */
-@media (min-width: 640px) {
+@media (min-width: 40em) {
   .nk-title h1 { min-height: 0; font-size: 2.25rem; }
   .nk-title { padding-top: 0.75rem; }
   .nk-below, .nk-pack-main, .nk-pack-honest { padding-left: 2rem; padding-right: 2rem; }
 }
 
 /* A phone on its side has no room for a docked slip. */
-@media (max-height: 520px) and (max-width: 999px) { .nk-slip { position: relative; } }
+@media (max-height: 520px) and (max-width: 62.4375em) { .nk-slip { position: relative; } }
 
 /* ---------- Wide: fridge on the left, the word on the wall ---------- */
-@media (min-width: 1000px) {
+@media (min-width: 62.5em) {
   .nk-room {
     display: grid;
     grid-template-columns: minmax(0, 1.5fr) minmax(24rem, 1fr);
@@ -353,4 +354,37 @@
 }
 
 /* Keyboard focus scrolls a word clear of the docked slip. */
-@media (max-width: 999px) and (min-height: 521px) { .nk-paper button { scroll-margin-bottom: 11rem; } }
+@media (max-width: 62.4375em) and (min-height: 521px) { .nk-paper button { scroll-margin-bottom: 11rem; } }
+
+/* Large text (src/lib/largeText.ts): the slip joins the page after the note, so it covers
+   nothing, and every row that would squeeze a word stacks instead. */
+.nk-title-tap { display: none; }
+[data-large-text] .nk-title { height: auto; padding-right: 1rem; }
+[data-large-text] .nk-title h1 { min-height: 0; }
+[data-large-text] .nk-title-tap { display: inline; }
+[data-large-text] .nk-seam, [data-large-text] .nk-handle { display: none; }
+[data-large-text] .nk-door { padding-inline: 0.5rem; }
+[data-large-text] .nk-paper { padding-inline: 0.75rem; }
+[data-large-text] .nk-paper-head, [data-large-text] .nk-paper-foot { flex-wrap: wrap; }
+[data-large-text] .nk-line { grid-template-columns: minmax(0, 1fr); }
+[data-large-text] .nk-line .whitespace-nowrap, [data-large-text] .nk-word, [data-large-text] .nk-toggle { white-space: normal; }
+[data-large-text] .nk-spot:not([data-open]) { display: none; }
+[data-large-text] .nk-word-en { height: auto; }
+[data-large-text] .nk-slip { position: relative; order: 1; display: flex; flex-wrap: wrap; box-shadow: none; }
+[data-large-text] .nk-home-honest { order: 2; padding-top: 1rem; }
+[data-large-text] .nk-slip-word, [data-large-text] .nk-slip-next { flex: 1 0 100%; }
+[data-large-text] .nk-slip-word { order: 1; }
+[data-large-text] .nk-slip-next { order: 2; }
+[data-large-text] .nk-slip-ch { white-space: normal; line-height: 1.2; font-size: min(1.75rem, 13vw); }
+[data-large-text] .nk-count { flex-wrap: wrap; }
+[data-large-text] .nk-ask-word > p { font-size: min(2.75rem, 15vw); line-height: 1.2; }
+[data-large-text] .nk-ask-word, [data-large-text] .nk-ask-help { flex-wrap: wrap; }
+[data-large-text] .nk-thing { min-width: 0; height: auto; }
+[data-large-text] .nk-thing svg { width: min(5.5rem, 26vw); height: min(5.5rem, 26vw); }
+[data-large-text] .nk-ready-top h1 { font-size: min(2.75rem, 15vw); }
+[data-large-text] .nk-six li { flex-wrap: wrap; }
+[data-large-text] .nk-six li > div:not(.nk-sound) { flex: 1 0 100%; order: 1; }
+/* Each picture stays over its own tap area. */
+[data-large-text] .nk-shelf { padding: 0 4px; }
+[data-large-text] .nk-thing { height: 27vw; padding: 0; }
+[data-large-text] .nk-thing svg { width: 100%; height: auto; }

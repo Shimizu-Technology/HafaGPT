@@ -12,6 +12,7 @@ import { RETURNING_ACCOUNT_TIMEOUT_MS, mayHaveClerkSession } from '../lib/clerkS
 import { buildTodayPlan } from '../lib/todayPlan';
 import { getHomepageSectionAvailability } from '../lib/homepageAvailability';
 import { DEFAULT_DAILY_SESSION_MINUTES } from '../data/learningPreferences';
+import { OPEN_LESSON_CARDS } from '../lib/openLesson';
 import { getTopic } from '../data/learningPath';
 import { appRoutes } from '../lib/routes';
 import { AuthButton } from './AuthButton';
@@ -200,7 +201,7 @@ function GuestHome({ onSignUp, onSignIn }: { onSignUp: () => void; onSignIn: () 
             <Spot name="hand" className="!h-20 !w-20 lg:!h-24 lg:!w-24" />
             <div className="min-w-[min(100%,11rem)] flex-1">
               <h2 id="first-lesson" className={heading}>Start with the first lesson</h2>
-              <p className="mt-1 text-lg leading-snug">{FIRST_LESSON.title}: a few cards, then five questions. About {FIRST_LESSON.estimatedMinutes} minutes. Free, no account.</p>
+              <p className="mt-1 text-lg leading-snug">{FIRST_LESSON.title}: {OPEN_LESSON_CARDS} cards, then five questions. About {FIRST_LESSON.estimatedMinutes} minutes. Free, no account.</p>
             </div>
           </div>
           <Link to={appRoutes.lesson(FIRST_LESSON.id)} className="action-button action-primary min-h-[3.25rem] flex-none px-6 text-[1.0625rem]">Start the lesson <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>

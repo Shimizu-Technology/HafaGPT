@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Play } from 'lucide-react';
 import { BrandMark } from '../../BrandMark';
 import { PronunciationButton } from '../../PronunciationButton';
 import { Pencil, Sticker } from './NoteArt';
@@ -68,7 +68,7 @@ export function NoteHome({ opened, onOpen, packLink }: NoteHomeProps) {
 
         <div className="nk-title">
           <h1>{clear ? 'Now you can read the whole note.' : 'Can you read the whole note?'}</h1>
-          <p>It came home from school today.</p>
+          <p>It came home from school today.<span className="nk-title-tap"> Tap an underlined word to hear it.</span></p>
         </div>
 
         <main className="nk-door">
@@ -120,7 +120,7 @@ export function NoteHome({ opened, onOpen, packLink }: NoteHomeProps) {
           </div>
           <div className="nk-slip-next">
             {clear ? (
-              <Link to={packLink} className="nk-primary">Pack the bag for Friday <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>
+              <Link to={packLink} className="nk-primary"><Play className="h-7 w-7 flex-none" aria-hidden="true" /> Pack the bag for Friday</Link>
             ) : (
               <p className="nk-count">
                 <span aria-hidden="true" className="nk-ticks">{NOTE_WORDS.map((word, index) => <i key={word.id} data-on={index < opened.length || undefined} />)}</span>

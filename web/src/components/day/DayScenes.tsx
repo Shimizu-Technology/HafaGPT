@@ -223,9 +223,9 @@ function DinnerArt() {
       <path d="M62 256 h10 v18 h-10 Z M328 256 h10 v18 h-10 Z" fill="#6F4A30" />
       <path d="M58 210 H342 L358 230 H42 Z" fill="#E77565" /><path d="M42 230 H358 V252 q-9.9 9 -19.75 0 t-19.75 0 t-19.75 0 t-19.75 0 t-19.75 0 t-19.75 0 t-19.75 0 t-19.75 0 t-19.75 0 t-19.75 0 t-19.75 0 t-19.75 0 t-19.75 0 t-19.75 0 t-19.75 0 t-19.75 0 Z" fill={CORAL} />
       <Obj name="rice">
-        <path d="M59 206 C62 190 74 184 82 184 C92 184 103 191 105 206 Z" fill="#FFFFFF" />
-        <path d="M70 198 l4 -2 M80 191 l4 1 M88 199 l4 -2 M78 202 l4 1 M95 202 l3 -1 M88 191 l3 2" stroke="#D9CDBE" strokeWidth="1.8" strokeLinecap="round" />
-        <path d="M55 204 h54 q-2 24 -18 26 h-18 q-16 -2 -18 -26 Z" fill={TEAL_DEEP} /><path d="M56.5 211 h51" stroke={TEAL} strokeWidth="3" />
+        <path d="M58 206 C56 192 66 178 82 177 C98 178 108 192 106 206 Z" fill="#FFFFFF" />
+        <path d="M68 197 l4 -2 M78 185 l4 1 M88 196 l4 -2 M77 200 l4 1 M96 201 l3 -1 M88 187 l3 2 M71 189 l3 -2" stroke="#C9B9A4" strokeWidth="2" strokeLinecap="round" />
+        <path d="M55 204 h54 q-2 24 -18 26 h-18 q-16 -2 -18 -26 Z" fill="#88D5D6" /><path d="M56.5 211 h51" stroke={TEAL_DEEP} strokeWidth="3" />
       </Obj>
       <Obj name="fish">
         <ellipse cx="159" cy="225" rx="38" ry="9.5" fill={CREAM} /><ellipse cx="159" cy="223.5" rx="31" ry="6.5" fill={SAND} />
@@ -242,8 +242,8 @@ function DinnerArt() {
         <Steam x={308} y={196} />
         <path d="M328 206 L343 184" stroke="#C9BBAE" strokeWidth="4.5" strokeLinecap="round" />
         <path d="M284 212 h-5 M345 212 h5" stroke={INK} strokeWidth="5" strokeLinecap="round" />
-        <path d="M285 204 h59 v17 q0 10 -12 10 h-35 q-12 0 -12 -10 Z" fill="#4A3A33" /><ellipse cx="314.5" cy="204" rx="29.5" ry="6.5" fill="#6B564B" /><ellipse cx="314.5" cy="204.5" rx="25" ry="4.6" fill="#E0913E" />
-        <circle cx="304" cy="204" r="2.6" fill={LEAF} /><circle cx="319" cy="205.5" r="2.6" fill={CREAM} /><circle cx="326" cy="203.5" r="2" fill={LEAF} />
+        <path d="M285 204 h59 v17 q0 10 -12 10 h-35 q-12 0 -12 -10 Z" fill="#4A3A33" /><ellipse cx="314.5" cy="202" rx="30" ry="10" fill="#6B564B" /><ellipse cx="314.5" cy="202.5" rx="26" ry="7.8" fill="#E0913E" />
+        <circle cx="302" cy="202" r="3.2" fill={LEAF} /><circle cx="313" cy="206" r="3.2" fill={CORAL_DEEP} /><circle cx="318" cy="199.5" r="2.8" fill={LEAF} /><circle cx="329" cy="203" r="3" fill={CORAL_DEEP} />
       </Obj>
     </>
   );

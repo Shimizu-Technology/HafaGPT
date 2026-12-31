@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { Star } from 'lucide-react';
 import { PronunciationButton } from '../../PronunciationButton';
 import { BagBack, BagFront, Sticker } from './NoteArt';
 import { AboutNote, NoteHeader } from './NoteChrome';
@@ -9,6 +9,7 @@ import {
   EXTRA_ITEMS, NOTE_WORDS, PACK_LEAD, PACK_ORDER, PICTURE_LABELS, SHELF, noteWord,
   type NoteWord, type NoteWordId,
 } from './noteContent';
+import { usePlayOnOpen } from '../usePlayOnOpen';
 import { useWordSound } from './useWordSound';
 
 const shelfItems: NoteWord[] = SHELF.map(id => [...NOTE_WORDS, ...EXTRA_ITEMS].find(item => item.id === id)!);
@@ -26,6 +27,7 @@ export function NotePack({ packed, onPack, noteLink, readyLink }: NotePackProps)
   const [hint, setHint] = useState(false);
   const bagRef = useRef<HTMLDivElement>(null);
   const { soundRef, play } = useWordSound();
+  usePlayOnOpen(play);
   const targetId = PACK_ORDER.find(id => !packed.includes(id));
   const target = targetId ? noteWord(targetId) : null;
 
@@ -85,7 +87,7 @@ export function NotePack({ packed, onPack, noteLink, readyLink }: NotePackProps)
                 <button type="button" className="nk-toggle" aria-pressed={hint} onClick={() => { setMissed(null); setHint(value => missed ? true : !value); }}>Hint</button>
               </>
             ) : (
-              <Link to={readyLink} className="nk-primary">See your six words <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>
+              <Link to={readyLink} className="nk-primary"><Star className="h-7 w-7 flex-none" aria-hidden="true" /> See your six words</Link>
             )}
           </div>
         </section>

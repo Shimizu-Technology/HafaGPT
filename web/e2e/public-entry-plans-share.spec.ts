@@ -21,7 +21,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.addInitScript((theme) => localStorage.setItem('theme', theme), theme);
     await page.goto('/pricing');
     const summary = page.getByRole('region', { name: 'Plans at a glance' });
-    await expect(page.getByText('You can read stories, take their quizzes, and look up words without an account.')).toBeVisible();
+    await expect(page.getByText(/With no account you can .* do the Greetings lesson with its quiz\./)).toBeVisible();
     await expect(summary).toBeVisible();
     const free = summary.getByRole('article', { name: 'Free' });
     const premium = summary.getByRole('article', { name: 'Premium' });

@@ -56,3 +56,6 @@
 @keyframes day-steam { 0%, 100% { opacity: .35; transform: translateY(2px); } 50% { opacity: .9; transform: translateY(-2px); } }
 @keyframes day-glow { from { opacity: .22; } to { opacity: .5; } }
 @keyframes day-dot { 50% { transform: scale(1.5); } }
+
+/* The round sound button is already easy to hit; it doesn't need to double with the text. */
+[data-large-text] .day-sound--round button { width: 5.25rem; height: 5.25rem; max-width: 84px; max-height: 84px; }
