@@ -4,6 +4,8 @@ export interface HeardWord {
   english: string;
   /** Its card's meaning side, when that says it another way. */
   card?: string;
+  /** What is played and shown, when it's more than the word. */
+  said?: string;
 }
 export interface HeardTopic {
   id: string;
@@ -82,4 +84,39 @@ export const SOUND_MATCH_TOPICS: HeardTopic[] = [
       { chamorro: 'Ocho', english: 'Eight', card: 'Eight (8)' },
     ],
   },
+];
+
+const topic = (id: string) => SOUND_MATCH_TOPICS.find(one => one.id === id)!;
+
+export const COLOR_TOUCH_TOPICS: HeardTopic[] = [{
+  ...topic('colors'),
+  words: [...topic('colors').words, { chamorro: 'Kulot di rosa', english: 'Pink' }, { chamorro: 'Kulot chukulåti', english: 'Brown' }],
+}];
+
+/** One to ten, in order. */
+export const NUMBER_TAP_TOPICS: HeardTopic[] = [{
+  ...topic('numbers'),
+  words: [...topic('numbers').words, { chamorro: 'Nuebi', english: 'Nine', card: 'Nine (9)' }, { chamorro: 'Dies', english: 'Ten', card: 'Ten (10)' }],
+}];
+
+export const SIMON_SAYS_TOPICS: HeardTopic[] = [{
+  id: 'body_parts',
+  name: 'Body Parts',
+  words: [
+    { chamorro: 'Ulu', english: 'Head', said: 'Påtti i ulu-mu!' },
+    { chamorro: 'Åtadok', english: 'Eyes', card: 'Eye / Eyes', said: 'Påtti i åtadok-mu!' },
+    { chamorro: 'Talanga', english: 'Ears', card: 'Ear / Ears', said: 'Påtti i talanga-mu!' },
+    { chamorro: "Gui'eng", english: 'Nose', said: "Påtti i gui'eng-mu!" },
+    { chamorro: 'Pachot', english: 'Mouth', said: 'Påtti i pachot-mu!' },
+    { chamorro: 'Kannai', english: 'Hand', card: 'Hand / Hands', said: "Na'fåna i kannai-mu!" },
+    { chamorro: 'Addeng', english: 'Foot', card: 'Foot / Feet / Leg', said: "Na'fåna i addeng-mu!" },
+    { chamorro: 'Tuyan', english: 'Stomach', card: 'Stomach / Belly', said: 'Påtti i tuyan-mu!' },
+  ],
+}];
+
+export const PICTURE_PAIRS_TOPICS: HeardTopic[] = [
+  topic('animals'),
+  topic('colors'),
+  { ...topic('food'), words: [...topic('food').words.filter(word => word.english !== 'Delicious'), { chamorro: 'Kelaguen', english: 'Citrus-cured meat' }] },
+  topic('nature'),
 ];

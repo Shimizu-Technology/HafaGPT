@@ -1,7 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { SOUND_MATCH_TOPICS } from '../../data/listeningWords';
+import { COLOR_TOUCH_TOPICS, NUMBER_TAP_TOPICS, PICTURE_PAIRS_TOPICS, SIMON_SAYS_TOPICS, SOUND_MATCH_TOPICS } from '../../data/listeningWords';
 import { GameTestRouter } from '../../test/GameTestRouter';
+import { ColorTouch } from '../ColorTouch';
+import { NumberTap } from '../NumberTap';
+import { SimonSays } from '../SimonSays';
 import { SoundMatch } from '../SoundMatch';
 import { WordArt } from './WordArt';
 
@@ -43,7 +46,8 @@ const answer = async (right: boolean, last = false) => {
 
 describe('a listening game', () => {
   it('has a picture for every word', () => {
-    const missing = words.filter(word => !render(<WordArt word={word} />).container.querySelector('svg')).map(word => word.english);
+    const all = [SOUND_MATCH_TOPICS, COLOR_TOUCH_TOPICS, NUMBER_TAP_TOPICS, SIMON_SAYS_TOPICS, PICTURE_PAIRS_TOPICS].flat().flatMap(topic => topic.words);
+    const missing = all.filter(word => !render(<WordArt word={word} />).container.querySelector('svg')).map(word => word.english);
     expect(missing).toEqual([]);
   });
 
@@ -75,7 +79,7 @@ describe('a listening game', () => {
     mocks.error = 'Audio unavailable';
     open();
     await play();
-    expect(screen.getByRole('status')).toHaveTextContent('No sound. Tap to try again, or read the word out loud.');
+    expect(screen.getByRole('status')).toHaveTextContent('No sound. Tap again, or read it out loud.');
     fireEvent.click(screen.getByRole('button', { name: `Hear ${asked().chamorro} again` }));
     expect(mocks.speak).toHaveBeenCalledTimes(2);
     await act(async () => undefined);
@@ -158,5 +162,46 @@ describe('a listening game', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Play' }));
     await waitFor(() => expect(screen.getByText('Allowance reached')).toBeInTheDocument());
     expect(screen.queryByRole('group', { name: 'Pictures' })).not.toBeInTheDocument();
+  });
+
+  it('says what to do in the first round only', async () => {
+    open();
+    await play();
+    expect(screen.getByText('Tap the picture you hear')).toBeInTheDocument();
+    await answer(true);
+    expect(screen.queryByText('Tap the picture you hear')).not.toBeInTheDocument();
+  });
+});
+
+describe('the other listening games', () => {
+  it.each([
+    ['Color Touch', ColorTouch, COLOR_TOUCH_TOPICS[0], { game_type: 'color_touch', category_id: 'colors', category_title: 'Colors' }],
+    ['Number Tap', NumberTap, NUMBER_TAP_TOPICS[0], { game_type: 'number_tap', category_id: 'numbers', category_title: 'Numbers' }],
+    ['Simon Says', SimonSays, SIMON_SAYS_TOPICS[0], { game_type: 'simon_says', category_id: 'body_parts', category_title: 'Body Parts' }],
+  ])('%s is played by ear, and saved as before', async (_, Game, topic, saved) => {
+    render(<GameTestRouter><Game /></GameTestRouter>);
+    expect(screen.queryByRole('button', { name: /Change/ })).not.toBeInTheDocument(); // It has one topic
+    await play();
+    for (let round = 0; round < 10; round++) {
+      const word = topic.words.find(one => screen.queryByRole('button', { name: `Hear ${one.said ?? one.chamorro} again` }))!;
+      expect(mocks.speak).toHaveBeenLastCalledWith(word.said ?? word.chamorro);
+      fireEvent.click(screen.getByRole('button', { name: word.english }));
+      expect(screen.getByRole('status')).toHaveTextContent(`Right. ${word.chamorro} means ${word.english.toLowerCase()}.`);
+      await act(async () => undefined);
+      fireEvent.click(screen.getByRole('button', { name: round === 9 ? 'Finish' : 'Next' }));
+      await act(async () => undefined);
+    }
+    expect(screen.getByRole('heading', { name: '10 of 10 right' })).toBeInTheDocument();
+    expect(mocks.save.mock.calls).toEqual([[{ client_attempt_id: expect.any(String), score: 1375, stars: 3, difficulty: 'easy', ...saved }]]);
+  });
+
+  it('Number Tap shows each number with that many things', async () => {
+    render(<GameTestRouter><NumberTap /></GameTestRouter>);
+    await play();
+    for (const choice of pictures()) {
+      const number = NUMBER_TAP_TOPICS[0].words.findIndex(word => word.english === choice.getAttribute('aria-label')) + 1;
+      expect(choice).toHaveTextContent(new RegExp(`^${number}`));
+      expect(choice.querySelectorAll('svg')).toHaveLength(number);
+    }
   });
 });

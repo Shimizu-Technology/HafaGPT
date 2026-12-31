@@ -2,8 +2,6 @@ import { GameTestRouter as MemoryRouter } from '../test/GameTestRouter';
 import { StrictMode } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NumberTap } from './NumberTap';
-import { SimonSays } from './SimonSays';
 import { WordCatch } from './WordCatch';
 import { FallingWords } from './FallingWords';
 import { GameSaveStatus } from './games/GameSaveStatus';
@@ -24,21 +22,7 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
-describe('calm listening games', () => {
-  it('Number Tap can select one and keeps feedback until Next round', async () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0);
-    render(<MemoryRouter><NumberTap /></MemoryRouter>);
-    fireEvent.click(screen.getByRole('button', { name: 'Start Game' }));
-    await waitFor(() => expect(screen.getByText('Round 1 of 10')).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: 'A grown-up read it to me' }));
-    fireEvent.click(screen.getByRole('button', { name: '1' }));
-    expect(screen.getByRole('button', { name: 'Next round' })).toBeInTheDocument();
-    vi.useFakeTimers();
-    act(() => vi.advanceTimersByTime(10000));
-    expect(screen.getByText('Round 1 of 10')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Next round' }));
-    expect(screen.getByText('Round 2 of 10')).toBeInTheDocument();
-  });
+describe('calm games', () => {
   it('hides answer colors and scores one catch once in Strict Mode', async () => {
     vi.useFakeTimers();
     vi.spyOn(Math, 'random').mockReturnValue(0);
@@ -99,25 +83,6 @@ describe('calm listening games', () => {
     // The combo value sits directly above its "Combo" label; the flame is a decorative icon.
     expect(screen.getByText('Combo').previousElementSibling).toHaveTextContent(/^0$/);
     expect(screen.getByText('100')).toBeInTheDocument();
-  });
-
-  it('Simon waits for deliberate listening or reading help and preserves feedback', async () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0);
-    vi.useFakeTimers();
-    render(<MemoryRouter><SimonSays /></MemoryRouter>);
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Start Game' }));
-      await Promise.resolve();
-    });
-    expect(screen.getByText('Round 1 of 10')).toBeInTheDocument();
-    expect(mocks.speak).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'A grown-up read it to me' }));
-    const options = screen.getAllByRole('button').filter(button => button.textContent?.includes('Ulu') && !button.textContent?.includes('Tap'));
-    fireEvent.click(options[0]);
-    act(() => vi.advanceTimersByTime(1000));
-    expect(screen.getByRole('button', { name: 'Next round' })).toBeInTheDocument();
-    // Feedback reveals the English meaning; the accessible name must carry it too.
-    expect(screen.getAllByRole('button', { name: /^Ulu \(.+\)$/ }).length).toBeGreaterThan(0);
   });
 
   it('Falling Words keeps keyboard focus on the new answer choices after Next word', async () => {

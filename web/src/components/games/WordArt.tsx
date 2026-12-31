@@ -24,6 +24,14 @@ const EXTRA: Record<string, ReactNode> = {
     </>
   ),
   Egg: <><path d="M48 8 C68 8 82 38 82 58 C82 78 68 90 48 90 C28 90 14 78 14 58 C14 38 28 8 48 8 Z" fill="#FFF3E0" /><path d="M30 46 C32 36 36 28 42 24" fill="none" stroke="#fff" strokeWidth="6" /></>,
+  'Citrus-cured meat': (
+    <>
+      <path d="M8 46 H88 C88 70 72 86 48 86 C24 86 8 70 8 46 Z" fill="#3D7273" />
+      <path d="M16 46 C14 34 24 28 32 32 C36 22 50 22 54 31 C62 26 72 30 70 39 C78 38 82 42 80 46 Z" fill="#E9B98A" />
+      <path d="M30 40 h.1 M44 34 h.1 M58 42 h.1" stroke={CORAL} strokeWidth="7" /><path d="M38 42 l5 -4 M62 34 l4 4" stroke={LEAF} strokeWidth="5" />
+      <path d="M66 12 A17 17 0 0 1 90 36 Z" fill={GOLD} /><path d="M74 20 L84 24 M78 24 L80 14" fill="none" strokeWidth="2" />
+    </>
+  ),
   Delicious: (
     <>
       <circle cx="48" cy="48" r="40" fill={GOLD} />
