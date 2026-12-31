@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { ConversationList } from './ConversationList';
@@ -204,20 +204,13 @@ describe('practice entry pages', () => {
   it('organizes conversation scenarios by learner readiness', () => {
     renderPage(<ConversationList />);
 
-    expect(screen.getByRole('heading', { name: 'Practice a real-life moment' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Beginner' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Intermediate' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Advanced' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Meeting Someone New/ })).toHaveAttribute('href', '/practice/meeting-someone');
-    // Each card names its level in words, never as styling tokens.
-    for (const [title, level] of [
-      [/Meeting Someone New/, 'Beginner'],
-      [/Visiting Grandparents/, 'Intermediate'],
-      [/At a Village Fiesta/, 'Advanced'],
-    ] as const) {
-      const card = screen.getByRole('link', { name: title });
-      expect(card).toHaveTextContent(level);
-      expect(card.textContent).not.toMatch(/bg-|text-|dark:/);
+    const levels = [['Beginner', /Meeting Someone New/, 'meeting-someone'], ['Intermediate', /Visiting Grandparents/, 'visiting-family'], ['Advanced', /At a Village Fiesta/, 'fiesta-conversation']] as const;
+    expect(screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent)).toEqual(levels.map(([level]) => level));
+    for (const [level, title, id] of levels) {
+      const row = within(screen.getByRole('region', { name: level })).getByRole('link', { name: title });
+      expect(row).toHaveAttribute('href', `/practice/${id}`);
+      expect(row.textContent).not.toMatch(/bg-|text-|dark:/);
     }
+    expect(screen.getAllByRole('link').filter(link => link.getAttribute('href')?.startsWith('/practice/'))).toHaveLength(7);
   });
 });
