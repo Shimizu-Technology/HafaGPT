@@ -91,10 +91,10 @@ Verified the remote S3 manifest has `total_words == 714`, includes the corrected
 Still do not rewrite blindly:
 
 - `Mångge ginen hao?` versus `Ginen månu hao?` for “Where are you from?”
-- `I na'ån-hu si...` and broader self-introduction patterns
+- broader self-introduction patterns (`I na'ån-hu si...` is settled: Leon approved it on December 31, 2026, from the Revised Dictionary's own example)
 - best app-wide display policy for `Kao` versus `Kåo`
 - `Si Yu'os Ma'åse'` versus local-source `Si Yu'us ...` variants
-- conversation-scenario restaurant/order sentences such as `Håfa tatatmånu?` as “What do you have?”
+- conversation-scenario restaurant/order sentences (`Håfa tatatmånu?` as “What do you have?” is settled: Leon approved `Kao guaha?` in its place on December 31, 2026)
 - full direction-giving and phone-call scenario sentences
 - body-command grammar and family-register questions already deferred in previous passes
 

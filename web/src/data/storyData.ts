@@ -140,9 +140,13 @@ const beginnerStories: Story[] = [
     paragraphs: [
       {
         id: 'p1',
-        chamorro: 'Guåhu ginen Guåhan.',
-        english: 'I am from Guam.',
+        chamorro: 'I na\'ån-hu si Juan. Guåhu ginen Guåhan.',
+        english: 'My name is Juan. I am from Guam.',
         words: [
+          { chamorro: 'I', english: 'the', pronunciation: 'ee' },
+          { chamorro: 'na\'ån-hu', english: 'my name' },
+          { chamorro: 'si', english: '(name marker)', pronunciation: 'see' },
+          { chamorro: 'Juan', english: 'Juan (name)', pronunciation: 'HWAHN' },
           { chamorro: 'Guåhu', english: 'I/me', pronunciation: 'GWAH-hoo' },
           { chamorro: 'ginen', english: 'from', pronunciation: 'GEE-nen' },
           { chamorro: 'Guåhan', english: 'Guam', pronunciation: 'GWAH-hahn' },
@@ -317,9 +321,8 @@ const intermediateStories: Story[] = [
       },
       {
         id: 'p2',
-        chamorro: 'Yanggen un hånao para i halom tåno\', debi di un fangågao lisensa.',
+        chamorro: 'Yanggen un hånao para i halom tåno\', debi di un fanggågao lisensa.',
         english: 'When you go to the jungle, you must ask permission.',
-        needsCheck: ['fangågao'],
         words: [
           { chamorro: 'Yanggen', english: 'if/when', pronunciation: 'DZAHNG-gen' },
           { chamorro: 'un', english: 'you', pronunciation: 'oon' },
@@ -329,7 +332,7 @@ const intermediateStories: Story[] = [
           { chamorro: 'tåno\'', english: 'land/jungle', pronunciation: 'TAH-noh' },
           { chamorro: 'debi', english: 'must/should', pronunciation: 'DEH-bee' },
           { chamorro: 'di', english: '(linking particle)', pronunciation: 'dee' },
-          { chamorro: 'fangågao', english: 'ask for', pronunciation: 'fahn-GAH-gow' },
+          { chamorro: 'fanggågao', english: 'ask for' },
           { chamorro: 'lisensa', english: 'permission', pronunciation: 'lee-SEN-sah' },
         ]
       },
@@ -415,14 +418,17 @@ const intermediateStories: Story[] = [
       },
       {
         id: 'p2',
-        chamorro: 'Kada songsong gai patron santos-ña.',
-        english: 'Every village has its patron saint.',
+        chamorro: 'Kada songsong gai patron santos-ña. Kada såkkan, ma silebra i fiestas.',
+        english: 'Every village has its patron saint. Every year, they celebrate the fiesta.',
         words: [
           { chamorro: 'Kada', english: 'every/each', pronunciation: 'KAH-dah' },
           { chamorro: 'songsong', english: 'village', pronunciation: 'SONG-song' },
           { chamorro: 'gai', english: 'has/have', pronunciation: 'gai' },
           { chamorro: 'patron', english: 'patron', pronunciation: 'PAH-trohn' },
           { chamorro: 'santos-ña', english: 'its saint', pronunciation: 'SAHN-tohs-nyah' },
+          { chamorro: 'såkkan', english: 'year', pronunciation: 'SAHK-kahn' },
+          { chamorro: 'ma', english: 'they' },
+          { chamorro: 'silebra', english: 'celebrate' },
         ]
       },
       {
@@ -496,16 +502,16 @@ const advancedStories: Story[] = [
     paragraphs: [
       {
         id: 'p1',
-        chamorro: 'I Latte siha un antigu na estuktutå gi Islas Mariånas. Manmafa\'tinas ni\' i mañainå-ta.',
+        chamorro: 'I Latte siha un antigu na estruktura gi Islas Mariånas. Manmafa\'tinas ni\' i mañainå-ta.',
         english: 'Latte stones are ancient structures in the Mariana Islands. They were made by our ancestors.',
-        needsCheck: ['estuktutå', 'Manmafa\'tinas ni\' i mañainå-ta'],
+        needsCheck: ['Manmafa\'tinas ni\' i mañainå-ta'],
         words: [
           { chamorro: 'Latte', english: 'latte stones', pronunciation: 'LAH-teh' },
           { chamorro: 'siha', english: 'they (plural marker)', pronunciation: 'SEE-hah' },
           { chamorro: 'un', english: 'a/an', pronunciation: 'oon' },
           { chamorro: 'antigu', english: 'ancient', pronunciation: 'ahn-TEE-goo' },
           { chamorro: 'na', english: '(linking)', pronunciation: 'nah' },
-          { chamorro: 'estuktutå', english: 'structure', pronunciation: 'es-took-TOO-tah' },
+          { chamorro: 'estruktura', english: 'structure' },
           { chamorro: 'gi', english: 'in/at', pronunciation: 'gee' },
           { chamorro: 'Islas', english: 'islands', pronunciation: 'EES-lahs' },
           { chamorro: 'Mariånas', english: 'Marianas', pronunciation: 'mah-ree-AH-nahs' },
@@ -541,12 +547,15 @@ const advancedStories: Story[] = [
       },
       {
         id: 'p4',
-        chamorro: 'I Latte un simbolo para i Chamorro siha.',
-        english: 'The Latte is a symbol for the Chamorro people.',
+        chamorro: 'I Latte un simbolo para i Chamorro siha. Ta rispeta i kutturå-ta.',
+        english: 'The Latte is a symbol for the Chamorro people. We respect our culture.',
         words: [
           { chamorro: 'simbolo', english: 'symbol', pronunciation: 'seem-BOH-loh' },
           { chamorro: 'para', english: 'for', pronunciation: 'PAH-rah' },
           { chamorro: 'Chamorro', english: 'Chamorro', pronunciation: 'chah-MOH-roh' },
+          { chamorro: 'Ta', english: 'we (all of us)' },
+          { chamorro: 'rispeta', english: 'respect', pronunciation: 'rees-PEH-tah' },
+          { chamorro: 'kutturå-ta', english: 'our culture', pronunciation: 'koo-too-RAH-tah' },
         ]
       },
     ],
