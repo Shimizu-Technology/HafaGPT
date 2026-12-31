@@ -251,6 +251,7 @@ def test_a_close_answer_is_kept_outside_the_score_and_the_total():
     ({"is_close": False}, "total must match"),
     ({"is_correct": True}, "both close and correct"),
     ({"question_type": "multiple_choice"}, "Only a typed"),
+    ({"question_type": "unknown"}, "Only a typed"),
     ({"user_answer": " "}, "Only a typed"),
 ])
 def test_a_close_answer_cannot_bend_the_score(changed, message):

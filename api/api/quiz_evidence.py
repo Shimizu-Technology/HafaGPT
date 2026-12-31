@@ -30,7 +30,7 @@ def validate_quiz_result_request(request: QuizResultCreate) -> dict | None:
         # A close answer is kept to look back at. It is neither right nor wrong, so it isn't part of the total.
         if any(answer.is_close and answer.is_correct for answer in answers):
             raise ValueError("A quiz answer cannot be both close and correct")
-        if any(answer.is_close and (answer.question_type == "multiple_choice" or not answer.user_answer.strip()) for answer in answers):
+        if any(answer.is_close and (answer.question_type not in ("type_answer", "fill_blank") or not answer.user_answer.strip()) for answer in answers):
             raise ValueError("Only a typed quiz answer can be close")
         if request.total != sum(not answer.is_close for answer in answers):
             raise ValueError("Quiz total must match the submitted answers")
