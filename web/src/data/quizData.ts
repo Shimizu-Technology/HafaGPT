@@ -808,7 +808,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
         type: 'fill_blank',
         question: 'Complete: "___" (June)',
         correctAnswer: 'Hunño',
-        acceptableAnswers: ['Hunño', 'hunño', 'HUNÑO', 'Huniu', 'huniu'],
+        acceptableAnswers: ['Hunño', 'hunño', 'HUNÑO', 'Huniu', 'huniu', 'Junio', 'junio'],
         hint: 'It begins with H',
         explanation: '"Hunño" is June in the Kumisión\'s current Guåhan list.'
       },
