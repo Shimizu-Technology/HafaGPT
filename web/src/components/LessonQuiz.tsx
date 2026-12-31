@@ -276,8 +276,7 @@ function LessonQuizSession({
 
   // Save state whenever it changes
   const persistState = useCallback(() => {
-    // Without an account nothing is kept, on this device or anywhere else.
-    if (allQuestions.length === 0 || !isSignedIn) return;
+    if (allQuestions.length === 0) return;
     
     const state: SavedQuizState = {
       topicId: topic.id,
@@ -290,7 +289,7 @@ function LessonQuizSession({
       timestamp: Date.now(),
     };
     saveQuizState(state, ownerId);
-  }, [topic.id, ownerId, isSignedIn, allQuestions, currentIndex, correctCount, answeredQuestions]);
+  }, [topic.id, ownerId, allQuestions, currentIndex, correctCount, answeredQuestions]);
 
   // Persist on state changes
   useEffect(() => {
@@ -302,8 +301,8 @@ function LessonQuizSession({
   // Warn user before leaving the page
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      // Only warn if quiz is in progress (not on first or last question after answering)
-      if (currentIndex > 0 || isAnswered) {
+      // Only warn while an account's quiz is in progress. Without one, the place is kept here and nothing is lost.
+      if (isSignedIn && (currentIndex > 0 || isAnswered)) {
         e.preventDefault();
         e.returnValue = '';
       }
@@ -311,7 +310,7 @@ function LessonQuizSession({
 
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [currentIndex, isAnswered]);
+  }, [currentIndex, isAnswered, isSignedIn]);
 
   const currentQuestion = allQuestions[currentIndex];
   const progress = ((currentIndex + 1) / allQuestions.length) * 100;
@@ -444,15 +443,15 @@ function LessonQuizSession({
   const isChoice = currentQuestion.type === 'multiple_choice';
   return (
     <>
-      <div className="mb-2 flex min-h-8 items-center justify-between text-base text-muted">
+      <div className="mb-2 flex min-h-8 flex-wrap items-center justify-between gap-x-4 text-base text-muted">
         <span>Question {currentIndex + 1} of {allQuestions.length}</span>
         <span>{correctCount} correct</span>
       </div>
       <LearnerProgress value={progress} label="Quiz progress" />
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{!verdict ? '' : isCorrect ? 'Correct.' : verdict === 'close' ? `Close, so this one isn't scored. The answer here is ${currentQuestion.correctAnswer}` : `Incorrect. Correct answer: ${currentQuestion.correctAnswer}`}</p>
 
-      <div className="mt-5 flex items-start justify-between gap-2">
-        <h3 id="lesson-quiz-question" ref={questionRef} tabIndex={-1} className="min-w-0 text-balance break-words text-2xl font-bold leading-snug tracking-tight focus:outline-none sm:text-3xl">{currentQuestion.question}</h3>
+      <div className="mt-5 flex items-start justify-between gap-2 bigtext:flex-wrap">
+        <h3 id="lesson-quiz-question" ref={questionRef} tabIndex={-1} className="min-w-0 text-balance break-words text-2xl bigtext:basis-full font-bold leading-snug tracking-tight focus:outline-none sm:text-3xl">{currentQuestion.question}</h3>
         <PronunciationButton key={currentQuestion.id} text={currentQuestion.question} label="Hear it" />
       </div>
       <p id="lesson-quiz-instructions" className="mb-4 mt-1 text-base text-muted">{isChoice ? 'Choose one answer, then check it.' : 'Type your answer. Marks like å are nice to have, not needed.'}</p>
@@ -469,7 +468,7 @@ function LessonQuizSession({
               : 'border-brown-300 bg-surface dark:border-brown-500';
             return (
               // One row: the answer, and its sound beside it, inside the same frame.
-              <div key={idx} className={`flex items-stretch rounded-2xl border-2 transition-colors ${look}`}>
+              <div key={idx} className={`flex items-stretch rounded-2xl border-2 transition-colors bigtext:flex-col ${look}`}>
                 <button
                   type="button"
                   aria-pressed={isSelected}

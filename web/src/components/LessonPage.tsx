@@ -91,7 +91,7 @@ function LessonPageSession() {
   const [resumeStorageAvailable, setResumeStorageAvailable] = useState(true);
   const [xpPending, setXpPending] = useState(resume.xpPending ?? false);
   const [isSavingCompletion, setIsSavingCompletion] = useState(false);
-  const [progressError, setProgressError] = useState<string | null>(resume.step === 'complete' && (!resume.saved || resume.xpPending) ? resume.saved ? 'Your lesson progress is saved, but XP has not synced yet. Retry saving to finish.' : 'Your lesson result has not synced yet. Retry saving to update course progress.' : null);
+  const [progressError, setProgressError] = useState<string | null>(user && resume.step === 'complete' && (!resume.saved || resume.xpPending) ? resume.saved ? 'Your lesson progress is saved, but XP has not synced yet. Retry saving to finish.' : 'Your lesson result has not synced yet. Retry saving to update course progress.' : null);
   const { completeStep } = useTodaySessionProgress();
   const { data: allProgress } = useAllProgress();
   const [xpToast, setXpToast] = useState<{ xp: number; levelUp?: boolean; newLevel?: number } | null>(null);
@@ -137,8 +137,9 @@ function LessonPageSession() {
   }, [ownerId, topicId]);
 
   useEffect(() => {
-    if (topicId && ownerId) setResumeStorageAvailable(saveLessonResume(ownerId, topicId, {
-      ...resume, step: currentStep, score: quizScore, saved: completionSaved, xpPending,
+    // Without an account the place is kept in this browser only. There is nothing to sync, so a finished lesson counts as saved.
+    if (topicId) setResumeStorageAvailable(saveLessonResume(ownerId ?? 'guest', topicId, {
+      ...resume, step: currentStep, score: quizScore, saved: ownerId ? completionSaved : currentStep === 'complete', xpPending,
     }));
   }, [topicId, ownerId, resume, currentStep, quizScore, completionSaved, xpPending]);
 
@@ -244,7 +245,7 @@ function LessonPageSession() {
 
   return (
     <LearnerPageShell className="!pb-0">
-      {!resumeStorageAvailable && <p role="status" className="mx-auto max-w-3xl px-4 py-3 text-base">Browser storage is unavailable. Keep this page open until your lesson saves; reload cannot restore this attempt.</p>}
+      {!resumeStorageAvailable && <p role="status" className="mx-auto max-w-3xl px-4 py-3 text-base">{ownerId ? 'Browser storage is unavailable. Keep this page open until your lesson saves; reload cannot restore this attempt.' : 'Browser storage is unavailable. If you reload, this lesson starts again.'}</p>}
       <LearnerPageHeader
         title={topic.title}
         subtitle={`Step ${currentStepIndex + 1} of ${STEPS.length} · ${STEP_LABEL[currentStep]}`}
@@ -308,7 +309,7 @@ function LessonPageSession() {
             topic={topic}
             topicIndex={0}
             completedTopics={allProgress ? getPath(topic.level).filter(candidate => allProgress.topics.some(item => item.topic.id === candidate.id && item.progress.completed_at) || (candidate.id === topic.id && completionSaved && (quizScore ?? 0) >= 70)).length : undefined}
-            completionSaved={completionSaved}
+            completionSaved={Boolean(ownerId) && completionSaved}
             isSaving={isSavingCompletion}
             onRestart={restartLesson}
             totalTopics={getPath(topic.level).length}

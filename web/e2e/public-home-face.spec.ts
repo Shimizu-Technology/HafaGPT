@@ -73,7 +73,7 @@ test('a visitor finishes the first lesson without an account, a paid voice or a 
     await page.getByRole('button', { name: 'Check Answer' }).click();
     await page.getByRole('button', { name: /Next|See|Finish/ }).click();
   }
-  await expect(page.getByText(/This lesson was not saved/)).toBeVisible();
+  await expect(page.getByText(/Your result was not saved/)).toBeVisible();
   expect(calls).toEqual([]);
 });
 

@@ -95,15 +95,30 @@ describe('lesson continuity and save recovery', () => {
     expect(mocks.xp.mock.calls.filter(([payload]) => payload.activity_type === 'topic_complete')).toHaveLength(1);
   });
 
-  it('lets a visitor finish the lesson and writes nothing, in the browser or on the server', async () => {
+  it('lets a visitor finish the lesson, sends nothing, and keeps the place in this browser until the next day', async () => {
     mocks.owner = '';
-    const user = userEvent.setup(); view();
+    const user = userEvent.setup();
+    const first = view();
     await user.click(screen.getByRole('button', { name: 'Start cards' }));
+    first.unmount();
+    const second = view();
     await user.click(screen.getByRole('button', { name: 'Finish cards' }));
+    second.unmount();
+    const third = view();
     await user.click(screen.getByRole('button', { name: 'Finish quiz' }));
-    expect(await screen.findByText(/This lesson was not saved/)).toBeInTheDocument();
+    expect(await screen.findByText(/Your result was not saved/)).toBeInTheDocument();
+    third.unmount();
+    const fourth = view();
+    expect(screen.getByRole('heading', { name: 'Quiz finished' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create a free account' })).toBeInTheDocument();
     for (const write of [mocks.mutate, mocks.update, mocks.exposure, mocks.xp]) expect(write).not.toHaveBeenCalled();
-    expect(Object.keys(localStorage).filter(key => key.startsWith('hafagpt'))).toEqual([]);
+    expect(Object.keys(localStorage).filter(key => key.startsWith('hafagpt'))).toEqual(['hafagpt_lesson_resume_v1_guest_greetings']);
+    fourth.unmount();
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 2 * 24 * 60 * 60 * 1000);
+    vi.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
+    view();
+    expect(screen.getByRole('button', { name: 'Start cards' })).toBeInTheDocument();
+    vi.useRealTimers(); vi.restoreAllMocks();
   });
 });

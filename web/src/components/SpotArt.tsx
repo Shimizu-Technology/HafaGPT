@@ -241,13 +241,17 @@ const DRAWINGS = {
 export type SpotName = keyof typeof DRAWINGS;
 
 /** Decorative: the word, link or button beside a picture always carries its name. */
-export function Spot({ name, className = '' }: { name: SpotName; className?: string }) {
+export function Sticker({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
     <svg viewBox="-4 -4 104 104" className={`spot ${className}`} aria-hidden="true" focusable="false" stroke={INK} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-      <g className="spot-cut">{DRAWINGS[name]}</g>
-      <g>{DRAWINGS[name]}</g>
+      <g className="spot-cut">{children}</g>
+      <g>{children}</g>
     </svg>
   );
+}
+
+export function Spot({ name, className }: { name: SpotName; className?: string }) {
+  return <Sticker className={className}>{DRAWINGS[name]}</Sticker>;
 }
 
 /** Lesson topics, by topic id. */

@@ -14,7 +14,7 @@ interface LessonCompleteProps {
   quizScore: number;
   completionSaved?: boolean;
   isSaving?: boolean;
-  /** Without an account nothing is saved, so say so and offer one. */
+  /** Without an account the result is not saved, so say so and offer one. */
   onSignUp?: () => void;
   onRestart?: () => void;
   onNextTopic: () => void;
@@ -42,7 +42,7 @@ export function LessonComplete({ topic, totalTopics, completedTopics, quizScore,
       <Bloom petals={Math.max(1, Math.round(quizScore / 20))} className="mx-auto h-32 w-32" />
       <h2 className="text-3xl font-extrabold tracking-tight">{isPassing ? completionSaved ? 'Lesson complete' : 'Quiz finished' : 'Keep practicing'}</h2>
       <p className="text-lg">{topic.title} · {quizScore}% quiz score</p>
-      <p className="min-h-12 text-base text-muted" role="status">{onSignUp ? 'This lesson was not saved. A free account keeps your place and opens the other lessons.' : isSaving ? 'Saving your lesson…' : completionSaved ? isPassing ? 'Course progress saved. Recall improves with practice over time.' : 'Result saved. Score 70% to complete this topic.' : 'Course progress has not saved yet.'}</p>
+      <p className="min-h-12 text-base text-muted" role="status">{onSignUp ? 'Your result was not saved. A free account saves your progress and opens the other lessons.' : isSaving ? 'Saving your lesson…' : completionSaved ? isPassing ? 'Course progress saved. Recall improves with practice over time.' : 'Result saved. Score 70% to complete this topic.' : 'Course progress has not saved yet.'}</p>
       {completedTopics !== undefined && <p className="text-base text-muted">{levelLabel} Path Progress: {completedTopics}/{totalTopics} topics completed</p>}
       {completedTopics === totalTopics && <p className="text-base font-semibold">You've completed all {topic.level} topics!</p>}
 

@@ -23,10 +23,12 @@ export function LessonIntro({ topic, onComplete }: LessonIntroProps) {
           <h3 className="text-xl font-bold tracking-tight">Good to know</h3>
           <p className="mt-1 leading-relaxed">{topic.intro.culturalContext}</p>
         </section>
-        <section>
-          <h3 className="text-xl font-bold tracking-tight">A tip</h3>
-          <p className="mt-1 leading-relaxed">{topic.intro.tip}</p>
-        </section>
+        {topic.intro.tip && (
+          <section>
+            <h3 className="text-xl font-bold tracking-tight">A tip</h3>
+            <p className="mt-1 leading-relaxed">{topic.intro.tip}</p>
+          </section>
+        )}
         <div className="flex items-center gap-2 text-base text-muted">
           <PronunciationButton text={`${topic.title}. ${topic.description}. ${topic.intro.culturalContext}. ${topic.intro.keyPhrases.join('. ')}`} label="Hear it" />
           <p>Hear this page, or ask a grown-up to read it with you.</p>

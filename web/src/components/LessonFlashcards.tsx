@@ -5,6 +5,7 @@ import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
 import { PronunciationButton } from './PronunciationButton';
 import { Button } from './Button';
 import { LessonDock } from './LessonDock';
+import { GreetingArt } from './GreetingArt';
 import { LearnerProgress } from './LearnerProgress';
 import { TTSDisclaimer } from './TTSDisclaimer';
 import { getCuratedDeckConceptIds } from '../data/conceptEvidence';
@@ -84,6 +85,7 @@ export function LessonFlashcards({ topic, onComplete, onSkip, initialIndex = 0, 
         >
           <div className="grid min-h-[min(24rem,50svh)] w-full">
             <div className={`${face} bg-coral-100 text-ink ${isFlipped ? 'invisible opacity-0' : ''}`} aria-hidden={isFlipped}>
+              <GreetingArt phrase={currentCard.front} className="mb-4 !h-24 !w-24" />
               <p lang="ch" className="max-w-full break-words font-chamorro text-4xl font-semibold leading-tight [overflow-wrap:anywhere] sm:text-5xl">{currentCard.front}</p>
               {currentCard.pronunciation && <p className="mt-3 text-lg italic text-muted">({currentCard.pronunciation})</p>}
               <p className="mt-5 text-base text-muted">Tap to see what it means</p>
