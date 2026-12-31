@@ -9,10 +9,10 @@ const AUDIO_LOAD_TIMEOUT_MS = 8000;
 const TTS_REQUEST_TIMEOUT_MS = 15000;
 const playbackStillCurrent = () => true;
 
-/** A moment of silence, to start a player with. */
+/** A tenth of a second of silence, to start a player with. Safari doesn't play a much shorter one. */
 const silence = () => {
-  const bytes = new Uint8Array(52); // An 8 kHz mono WAV with eight quiet samples
-  bytes.set([82, 73, 70, 70, 44, 0, 0, 0, 87, 65, 86, 69, 102, 109, 116, 32, 16, 0, 0, 0, 1, 0, 1, 0, 64, 31, 0, 0, 64, 31, 0, 0, 1, 0, 8, 0, 100, 97, 116, 97, 8, 0, 0, 0]);
+  const bytes = new Uint8Array(844); // An 8 kHz mono WAV with 800 quiet samples
+  bytes.set([82, 73, 70, 70, 68, 3, 0, 0, 87, 65, 86, 69, 102, 109, 116, 32, 16, 0, 0, 0, 1, 0, 1, 0, 64, 31, 0, 0, 64, 31, 0, 0, 1, 0, 8, 0, 100, 97, 116, 97, 32, 3, 0, 0]);
   bytes.fill(128, 44);
   return URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
 };
@@ -187,8 +187,10 @@ export function useSpeech() {
     return new Promise<void>((resolve, reject) => {
       let settled = false;
 
+      const onReady = () => finish();
       const cleanup = () => {
         window.clearTimeout(timeoutId);
+        if (audio.onloadeddata !== onReady) return; // The opened player is loading a later sound by now
         audio.oncanplaythrough = null;
         audio.onloadeddata = null;
         audio.onerror = null;
@@ -214,9 +216,13 @@ export function useSpeech() {
         finish(new Error(`${label} timed out while loading`));
       }, AUDIO_LOAD_TIMEOUT_MS);
 
-      audio.oncanplaythrough = () => finish();
-      audio.onloadeddata = () => finish();
-      audio.onerror = () => finish(new Error(`${label} failed to load`));
+      audio.oncanplaythrough = onReady;
+      audio.onloadeddata = onReady;
+      audio.onerror = () => {
+        // The opened player can also report its last sound late, when that one was cut off. Then it has no error of its own.
+        if (audio === openedRef.current && !audio.error) return;
+        finish(new Error(`${label} failed to load`));
+      };
       // `stalled` can be transient on mobile/slow networks, so let the timeout handle real hangs.
       audio.onstalled = () => console.debug(`${label} stalled while loading`);
       // The opened player reports the end of its last sound here, and that isn't this one.
