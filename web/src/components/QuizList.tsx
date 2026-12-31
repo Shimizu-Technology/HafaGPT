@@ -33,7 +33,7 @@ export function QuizList() {
         subtitle="Check what you know and learn from every answer"
         icon={Brain}
         trailing={(
-          <Link to="/dashboard/quiz-history" aria-label="Open quiz history" className="pressable flex min-h-11 items-center gap-2 rounded-xl px-3 font-semibold text-coral-700 hover:bg-coral-100">
+          <Link to="/dashboard/quiz-history" aria-label="Open quiz history" className="pressable flex min-h-11 items-center gap-2 rounded-full px-3 text-base font-semibold text-ink">
             <History className="h-5 w-5" aria-hidden="true" />
             <span className="hidden sm:inline">History</span>
           </Link>

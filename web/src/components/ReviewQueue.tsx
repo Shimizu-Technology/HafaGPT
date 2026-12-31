@@ -1,6 +1,7 @@
+import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
 import { PageLoading } from './PageState';
 import { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, CheckCircle2, RotateCcw } from 'lucide-react';
+import { CheckCircle2, RotateCcw } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import { useTodaySessionProgress } from '../hooks/useTodaySession';
@@ -126,26 +127,10 @@ function ReviewQueueSession() {
   }
 
   return (
-    <main className="min-h-screen bg-cream-50 pb-24 dark:bg-brown-950">
-      <header className="sticky top-0 z-10 border-b border-cream-200 bg-white/95 dark:border-brown-700 dark:bg-brown-950/95">
-        <div className="mx-auto flex max-w-4xl items-center gap-3 px-4 py-3 safe-area-top">
-          <Link
-            to="/"
-            aria-label="Back to home"
-            className="flex h-11 w-11 items-center justify-center rounded-xl text-brown-700 hover:bg-cream-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 dark:text-cream-100 dark:hover:bg-brown-900"
-          >
-            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-          </Link>
-          <div className="min-w-0 flex-1">
-            <h1 className="text-lg font-bold text-brown-900 dark:text-cream-100">Review due cards</h1>
-            <p className="text-sm text-brown-600 dark:text-brown-100">
-              {reviewedCardIds.size + 1} of {reviewedCardIds.size + cards.length}
-            </p>
-          </div>
-        </div>
-      </header>
+    <LearnerPageShell>
+      <LearnerPageHeader title="Review due cards" subtitle={`${reviewedCardIds.size + 1} of ${reviewedCardIds.size + cards.length}`} />
 
-      <div className="mx-auto flex max-w-4xl flex-col items-center px-4 py-4 sm:py-8">
+      <main className="mx-auto flex max-w-4xl flex-col items-center px-4 py-4 sm:py-8">
         <div className="w-full max-w-md">
           <Flashcard
             key={currentCard.card_id}
@@ -163,7 +148,7 @@ function ReviewQueueSession() {
             error={error}
           />
         )}
-      </div>
-    </main>
+      </main>
+    </LearnerPageShell>
   );
 }

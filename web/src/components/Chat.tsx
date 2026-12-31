@@ -1540,7 +1540,7 @@ End of Export
         <header
           data-testid="chat-header"
           hidden={compactKeyboard}
-          className={`${compactKeyboard ? 'hidden' : ''} relative z-40 flex-shrink-0 border-b border-cream-300 bg-cream-50/95 backdrop-blur-xl max-sm:safe-area-top sm:pt-[env(safe-area-inset-top)] transition-[color,background-color,border-color,opacity,transform,scale] duration-200 dark:border-brown-900 dark:bg-brown-950/95`}
+          className={`${compactKeyboard ? 'hidden' : ''} relative z-40 flex-shrink-0 border-b border-cream-300 bg-cream-50 max-sm:safe-area-top sm:pt-[env(safe-area-inset-top)] transition-[color,background-color,border-color,opacity,transform,scale] duration-200 dark:border-brown-900 dark:bg-brown-950`}
         >
           <div className="mx-auto flex min-h-14 w-full max-w-5xl items-center gap-2 px-3 py-1 sm:min-h-12 sm:px-5 sm:py-1.5">
             <div className="flex min-w-0 flex-1 basis-0 items-center gap-2">

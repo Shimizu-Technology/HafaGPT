@@ -64,7 +64,8 @@ export const MemoryCard = memo(function MemoryCard({
             flex items-center justify-center border-2 border-coral-400
             ${isFlipped || isMatched ? '' : ''}
           `}
-          style={{ backfaceVisibility: 'hidden' }}
+          // WebKit can draw the far side mirrored, so the side facing away is hidden too.
+          style={{ backfaceVisibility: 'hidden', visibility: isFlipped || isMatched ? 'hidden' : 'visible', transition: 'visibility 0s linear 100ms' }}
         >
           <BrandMark tone="inverse" className="h-12 w-12 text-coral-700 sm:h-14 sm:w-14 md:h-16 md:w-16" />
         </div>
@@ -81,6 +82,8 @@ export const MemoryCard = memo(function MemoryCard({
           `}
           style={{
             backfaceVisibility: 'hidden',
+            visibility: isFlipped || isMatched ? 'visible' : 'hidden',
+            transition: 'visibility 0s linear 100ms',
             transform: 'rotateY(180deg)',
           }}
         >

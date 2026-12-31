@@ -227,7 +227,7 @@ export function SettingsPage() {
         subtitle="Choose how HåfaGPT supports your learning."
         icon={SlidersHorizontal}
         backTo="/"
-        backLabel="Back home"
+        backLabel="Back to My day"
         maxWidthClassName="max-w-3xl"
         trailing={<AuthButton />}
         showThemeToggle={false}
@@ -404,7 +404,7 @@ export function SettingsPage() {
       </main>
 
       {(hasChanges || draft) && (
-        <div className="fixed above-bottom-nav left-0 right-0 z-40 border-t border-cream-200 bg-white/95 p-3 sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(69,47,37,0.08)] backdrop-blur-xl dark:border-brown-700 dark:bg-brown-950/95">
+        <div className="fixed above-bottom-nav left-0 right-0 z-40 border-t border-cream-200 bg-surface p-3 sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-brown-700">
           <div className="mx-auto max-w-3xl">
             <p role="status" className="mb-2 text-sm text-brown-700 dark:text-cream-200">Unsaved choices stay here as you move around the app. Save before closing or reloading.</p>
             {saveError && <p role="alert" className="mb-2 text-sm font-semibold text-red-700 dark:text-red-300">{saveError}</p>}

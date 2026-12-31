@@ -16,12 +16,7 @@ export function PricingPage() {
   const [showCheckout, setShowCheckout] = useState(false);
 
   return (
-    <PublicPage title="Plans" titleAs="p" subtitle="Compare current access and subscription options" icon={Crown} maxWidthClassName="max-w-5xl" stickyHeader={false}>
-      <div className="mb-6 text-center">
-        <h1 className="text-2xl font-bold text-brown-800 dark:text-cream-100 sm:text-4xl">Plans and prices</h1>
-        <p className="mx-auto mt-3 max-w-xl text-base text-brown-600 dark:text-brown-100">Start free, or choose Premium for unlimited chat, games, and quizzes.</p>
-      </div>
-
+    <PublicPage title="Plans and prices" subtitle="Start free, or choose Premium for unlimited chat, games, and quizzes." icon={Crown} maxWidthClassName="max-w-5xl" stickyHeader={false}>
       <section aria-label="Plans at a glance" className="mb-8">
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3 sm:gap-5">
           <article aria-labelledby="free-plan" className="flex min-w-0 flex-col rounded-2xl border border-cream-200 bg-white p-3 dark:border-brown-700 dark:bg-brown-900 sm:p-5">

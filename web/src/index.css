@@ -177,6 +177,7 @@
   .page-bar { background: var(--sky-top); color: var(--sky-ink); }
   .page-sky { background: linear-gradient(180deg, var(--sky-top), var(--sky-low)); color: var(--sky-ink); }
   .page-shore { display: block; width: 100%; height: 14px; }
+  .bar-controls :where(a, button) { background: rgb(var(--surface)); border-radius: 999px; }
   .page-sea { fill: var(--sky-sea); }
 
   /* Waiting: the hibiscus breathes. Reduced motion leaves it still. */
@@ -432,7 +433,10 @@
   .backface-hidden {
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
+    transition: visibility 0s linear 150ms;
   }
+  /* WebKit can draw the far side mirrored, so the side that faces away is also hidden, halfway through the turn. */
+  .backface-hidden[aria-hidden='true'] { visibility: hidden; }
 
   .rotate-y-180 {
     transform: rotateY(180deg);

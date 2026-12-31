@@ -102,9 +102,8 @@ export function LearnerPageHeader({
                 {subtitle && <p className="break-words text-sm leading-snug">{subtitle}</p>}
               </div>
             )}
-            {themeToggle}
+            <div className="bar-controls flex flex-none items-center gap-1.5">{trailing}{themeToggle}</div>
           </div>
-          {compact && trailing && <div className="mt-2 flex min-w-0 flex-wrap gap-2">{trailing}</div>}
           {compact && below && <div className="mt-2">{below}</div>}
         </div>
       </div>
@@ -118,7 +117,6 @@ export function LearnerPageHeader({
               </div>
               {spot && <Spot name={spot} className="!h-16 !w-16 sm:!-mb-24 sm:!h-36 sm:!w-36 lg:!mr-10" />}
             </div>
-            {trailing && <div className="mt-4 flex min-w-0 flex-wrap gap-2">{trailing}</div>}
             {below && <div className="mt-4">{below}</div>}
           </div>
           <Shoreline />
