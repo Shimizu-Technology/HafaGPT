@@ -24,7 +24,7 @@ from botocore.exceptions import ClientError
 from dotenv import load_dotenv
 from collections import defaultdict
 from collections.abc import AsyncIterator, Iterator
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional
 import json
 import re
@@ -85,6 +85,8 @@ from .models import (
     AdminUserInfo,
     AdminUsersResponse,
     AdminUserUpdateRequest,
+    MemberChange,
+    MemberEditRequest,
     AdminUserUpdateResponse,
     # Share Conversation Models
     ShareConversationRequest,
@@ -120,6 +122,7 @@ from .learning_attempts import (
 )
 from .live_speech import create_live_speech_router
 from .account_deletion import delete_account_data
+from . import accounts
 from . import paid_plans
 from .learning_workspace import create_learning_workspace_router
 from .conversation_records import create_conversation_records_router
@@ -229,10 +232,7 @@ def _get_clerk_jwks(force_refresh: bool = False):
     """Fetch Clerk JWKS with a short cache to avoid hitting Clerk on every API call."""
     if not clerk:
         logger.error("⚠️  Clerk not initialized but authentication required")
-        raise HTTPException(
-            status_code=500,
-            detail="Authentication service unavailable"
-        )
+        raise HTTPException(status_code=503, detail=accounts.CANNOT_CHECK)
 
     now = time.time()
     with _clerk_jwks_lock:
@@ -243,7 +243,12 @@ def _get_clerk_jwks(force_refresh: bool = False):
         ):
             return _clerk_jwks_cache["keys"]
 
-        jwks_response = clerk.jwks.get_jwks()
+        try:
+            jwks_response = clerk.jwks.get_jwks(**paid_plans.REQUEST)
+        except Exception as e:
+            # Not the member's doing, so not "sign in again".
+            logger.error("Sign-in keys unread: %s", type(e).__name__)
+            raise HTTPException(status_code=503, detail=accounts.CANNOT_CHECK)
         keys = jwks_response.keys if hasattr(jwks_response, "keys") else []
         _clerk_jwks_cache["keys"] = keys
         _clerk_jwks_cache["expires_at"] = now + CLERK_JWKS_TTL_SECONDS
@@ -293,54 +298,35 @@ def _decode_clerk_token(token: str, force_jwks_refresh: bool = False) -> dict:
     return payload
 
 
-async def verify_user(authorization: Optional[str] = Header(None)) -> str:
+def signed_in_user(authorization: Optional[str]) -> str:
+    """The member ID in a valid Clerk sign-in. 401 without one, 503 when Clerk's keys can't be read.
+
+    Only /api/me uses this alone: a banned member still has to be told that they are.
     """
-    Verify Clerk JWT token and return user ID.
-    
-    Authentication is REQUIRED - raises HTTPException if not authenticated.
-    
-    Args:
-        authorization: Bearer token from request header
-        
-    Returns:
-        user_id: Clerk user ID
-        
-    Raises:
-        HTTPException: 401 if not authenticated or invalid token
-    """
-    from jose.exceptions import JWTError
-    
     try:
-        token = _extract_bearer_token(authorization)
-        payload = _decode_clerk_token(token)
-        
-        user_id = payload.get('sub')
-        
-        if not user_id:
-            logger.warning("⚠️  JWT verified but no user_id in payload")
-            raise HTTPException(
-                status_code=401,
-                detail="Invalid user data in token. Please sign in again."
-            )
-        
-        logger.info(f"✅ Authenticated user: {user_id}")
-        return user_id
-        
+        user_id = _decode_clerk_token(_extract_bearer_token(authorization)).get('sub')
     except HTTPException:
-        # Re-raise HTTP exceptions
         raise
-    except JWTError as e:
-        logger.warning(f"⚠️  JWT verification failed: {e}")
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid or expired token. Please sign in again."
-        )
     except Exception as e:
-        logger.warning(f"⚠️  Authentication error: {e}")
-        raise HTTPException(
-            status_code=401,
-            detail="Authentication failed. Please sign in again."
-        )
+        logger.warning("⚠️  Sign-in not accepted: %s", type(e).__name__)
+        raise HTTPException(status_code=401, detail="Invalid or expired token. Please sign in again.")
+    if not user_id:
+        logger.warning("⚠️  JWT verified but no user_id in payload")
+        raise HTTPException(status_code=401, detail="Invalid user data in token. Please sign in again.")
+    return user_id
+
+
+def _checked_member(authorization: Optional[str]) -> tuple[str, accounts.Member]:
+    """The one member check: the sign-in, then the ban."""
+    user_id = signed_in_user(authorization)
+    return user_id, accounts.allowed(user_id)
+
+
+async def verify_user(authorization: Optional[str] = Header(None)) -> str:
+    """The signed-in member's ID. 401 signed out, 403 banned, 503 when it can't be checked."""
+    user_id, member = await run_in_threadpool(_checked_member, authorization)
+    accounts.remember(user_id, member)
+    return user_id
 
 
 def is_production_environment() -> bool:
@@ -988,6 +974,7 @@ async def startup_event():
     logger.info(f"CORS Origins: {allowed_origins}")
     logger.info(f"Rate Limit: {RATE_LIMIT_REQUESTS} requests per {RATE_LIMIT_WINDOW} seconds")
     logger.info(f"Database configured: {bool(os.getenv('DATABASE_URL'))}")
+    accounts.log_settings()
     if FREE_PROMO_ACTIVE:
         logger.info(f"🎄 FREE PROMO PERIOD ACTIVE until {FREE_PROMO_END_DATE}")
     logger.info("="*80)
@@ -1402,7 +1389,7 @@ async def chat_stream(
                     finally:
                         stream_done.set()
 
-            thread = threading.Thread(target=run_sync_generator, daemon=True)
+            thread = threading.Thread(target=accounts.in_this_request(run_sync_generator), daemon=True)
             thread.start()
             async for frame in queue_sse_events(event_queue, stream_done):
                 yield frame
@@ -1967,7 +1954,7 @@ async def regenerate_conversation_message(
                         unused = conversations.replaced_uploads(snapshot) if committed.is_set() else {file["url"] for file in stored}
                         conversations.remove_unused_uploads(unused, user_id)
 
-            threading.Thread(target=produce, daemon=True).start()
+            threading.Thread(target=accounts.in_this_request(produce), daemon=True).start()
             generating.set()
             try:
                 async for frame in queue_sse_events(events, finished):
@@ -3231,13 +3218,8 @@ async def submit_feedback(request: MessageFeedbackRequest, authorization: Option
     Allows both authenticated and anonymous users to provide feedback.
     """
     try:
-        # Try to verify user, but allow anonymous feedback
-        user_id = None
-        try:
-            user_id = await verify_user(authorization)
-        except HTTPException:
-            # Anonymous user - that's okay for feedback
-            logger.info("📊 [FEEDBACK] Anonymous user submitting feedback")
+        # Anonymous only when no sign-in was sent
+        user_id = await verify_user(authorization) if authorization else None
         
         # Validate feedback type
         if request.feedback_type not in ['up', 'down']:
@@ -3278,6 +3260,8 @@ async def submit_feedback(request: MessageFeedbackRequest, authorization: Option
             feedback_id=str(feedback_id)
         )
         
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"❌ [FEEDBACK] Failed to save feedback: {e}")
         raise HTTPException(
@@ -3997,7 +3981,7 @@ async def get_game_history(
 # Usage Tracking Endpoints (Freemium Limits)
 # ==========================================
 
-from .models import UsageResponse, UsageIncrementResponse, SubscriptionStatusResponse
+from .models import MeResponse, UsageResponse, UsageIncrementResponse
 
 # Default daily limits for free users
 FREE_TIER_LIMITS = {
@@ -4063,6 +4047,43 @@ async def get_promo_status():
         "theme_active": theme_active,
         "theme_end_date": theme_end_date if theme_active else None,
     }
+
+
+def gift_ends_at() -> Optional[str]:
+    """The moment the gift for everyone ends, at the end of its last day in Guam, while it runs."""
+    from_settings = bool(get_site_setting("promo_enabled"))
+    if not (is_promo_active_from_db() if from_settings else is_promo_active()):
+        return None
+    try:
+        last = date.fromisoformat(get_site_setting("promo_end_date", FREE_PROMO_END_DATE) if from_settings else FREE_PROMO_END_DATE)
+    except ValueError:
+        return None
+    return f"{last + timedelta(days=1)}T00:00:00+10:00"
+
+
+def _me(authorization: Optional[str]) -> MeResponse:
+    user_id = signed_in_user(authorization)
+    member, owner = accounts.read(user_id), user_id in accounts.owners()
+    if member.banned:
+        return MeResponse(admin=False, owner=owner, banned=True, premium=False)
+    record = None if accounts.ours() else _clerk_record(user_id)
+    admin = member.is_admin if record is None else record.get("role") == "admin"
+    known = dict(admin=admin, owner=owner, banned=False)
+    # An admin's grant first, then the gift: neither needs the subscription.
+    given = (paid_plans.standing(user_id, None, member) if record is None else paid_plans.recorded_standing(record))
+    ends = gift_ends_at()
+    if not given.premium and ends:
+        return MeResponse(**known, premium=True, premium_from="gift", gift_ends_at=ends)
+    if not given.premium and record is None:
+        given = paid_plans.standing(user_id, clerk, member)
+    return MeResponse(**known, premium=given.premium, premium_from=given.why, plan_name=given.plan_name, gift_ends_at=ends)
+
+
+@app.get("/api/me", response_model=MeResponse, tags=["Accounts"])
+async def get_me(response: Response, authorization: Optional[str] = Header(None)):
+    """Who the signed-in person is here. The one address that also answers a banned member."""
+    response.headers["Cache-Control"] = "no-store"
+    return await run_in_threadpool(_me, authorization)
 
 
 @app.get("/api/usage/today", response_model=UsageResponse, tags=["Usage"])
@@ -5459,113 +5480,6 @@ async def get_spaced_repetition_summary(
         )
 
 
-@app.get("/api/subscription/status", response_model=SubscriptionStatusResponse, tags=["Usage"])
-async def get_subscription_status(
-    authorization: Optional[str] = Header(None)
-):
-    """
-    Get the current user's subscription status.
-    
-    Returns whether the user has a premium subscription and which features are enabled.
-    Checks Clerk Billing for active subscriptions.
-    """
-    try:
-        # Verify user
-        user_id = await verify_user(authorization)
-        
-        is_premium = False
-        plan_name = None
-        features = []
-        
-        # Check Clerk for subscription status
-        if clerk:
-            try:
-                import httpx
-                
-                # Method 1: Call Clerk's billing REST API directly
-                clerk_secret_key = os.getenv("CLERK_SECRET_KEY")
-                if clerk_secret_key:
-                    try:
-                        # Call the subscriptions endpoint directly
-                        headers = {
-                            "Authorization": f"Bearer {clerk_secret_key}",
-                            "Content-Type": "application/json"
-                        }
-                        
-                        # Get user's subscriptions from Clerk's billing API
-                        response = httpx.get(
-                            f"https://api.clerk.com/v1/users/{user_id}/subscriptions",
-                            headers=headers,
-                            timeout=10.0
-                        )
-                        
-                        logger.info(f"🔍 [SUBSCRIPTION] Clerk API response status: {response.status_code}")
-                        
-                        if response.status_code == 200:
-                            subscriptions = response.json()
-                            logger.info(f"🔍 [SUBSCRIPTION] Subscriptions data: {subscriptions}")
-                            
-                            # Check if user has any active subscriptions
-                            if isinstance(subscriptions, list) and len(subscriptions) > 0:
-                                for sub in subscriptions:
-                                    status = sub.get('status', '')
-                                    if status in ['active', 'trialing']:
-                                        is_premium = True
-                                        plan_name = sub.get('plan', {}).get('name', 'Premium') if isinstance(sub.get('plan'), dict) else 'Premium'
-                                        features = ['unlimited_chat', 'unlimited_games', 'unlimited_quizzes']
-                                        logger.info(f"✅ [SUBSCRIPTION] Found active subscription! Status: {status}, Plan: {plan_name}")
-                                        break
-                            elif isinstance(subscriptions, dict):
-                                # Single subscription object
-                                status = subscriptions.get('status', '')
-                                if status in ['active', 'trialing']:
-                                    is_premium = True
-                                    plan_name = subscriptions.get('plan', {}).get('name', 'Premium')
-                                    features = ['unlimited_chat', 'unlimited_games', 'unlimited_quizzes']
-                        else:
-                            logger.info(f"ℹ️ [SUBSCRIPTION] Clerk API returned {response.status_code}: {response.text[:200]}")
-                            
-                    except Exception as api_err:
-                        logger.info(f"ℹ️ [SUBSCRIPTION] Direct API call failed: {api_err}")
-                
-                # Method 2: Fall back to user metadata check (in case Clerk stores it there in future)
-                if not is_premium:
-                    user = clerk.users.get(user_id=user_id)
-                    public_metadata = getattr(user, 'public_metadata', {}) or {}
-                    
-                    # Check for subscription in metadata
-                    subscription = public_metadata.get('subscription')
-                    plan = public_metadata.get('plan')
-                    
-                    if subscription and isinstance(subscription, dict):
-                        status = subscription.get('status', '')
-                        if status in ['active', 'trialing']:
-                            is_premium = True
-                            plan_name = subscription.get('plan_name', 'Premium')
-                            features = ['unlimited_chat', 'unlimited_games', 'unlimited_quizzes']
-                
-                logger.info(f"✅ [SUBSCRIPTION] User {user_id[:8]}... - Premium: {is_premium}, Plan: {plan_name}")
-                
-            except Exception as clerk_error:
-                logger.error(f"⚠️ [SUBSCRIPTION] Failed to check Clerk: {clerk_error}")
-                # Don't fail the request, just return free status
-        
-        return SubscriptionStatusResponse(
-            is_premium=is_premium,
-            plan_name=plan_name,
-            features=features
-        )
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"❌ [SUBSCRIPTION] Failed to get status: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to get subscription status: {str(e)}"
-        )
-
-
 # ==========================================
 # Clerk Webhook Endpoint
 # ==========================================
@@ -5634,6 +5548,10 @@ async def clerk_webhook(request: Request):
             # payer_id is the commerce payer ID (cpayer_xxx), not the Clerk user ID (user_xxx)
             payer = data.get("payer", {}) or {}
             user_id = payer.get("user_id") or data.get("user_id")
+            
+            if accounts.ours():
+                # The subscription itself is asked when it matters, so there is nothing to keep.
+                return {"received": True, "processed": False, "reason": "not_needed"}
             
             if not user_id:
                 logger.warning("⚠️ [WEBHOOK] No user_id/payer_id in subscription event")
@@ -6127,36 +6045,49 @@ async def conversation_practice(
 # ADMIN DASHBOARD ENDPOINTS
 # =============================================================================
 
-async def verify_admin(authorization: Optional[str] = Header(None)) -> str:
-    """
-    Verify that the request is from an admin user.
-    Returns the user_id if valid, raises HTTPException if not.
-    """
+def _clerk_record(user_id: str) -> dict[str, Any]:
+    """The member's record in Clerk, or 503 when it can't be read."""
     try:
-        token = _extract_bearer_token(authorization)
-        payload = _decode_clerk_token(token)
-        
-        user_id = payload.get("sub")
-        if not user_id:
-            raise HTTPException(status_code=401, detail="Invalid token: no user ID")
-        
-        # Check if user is admin
-        user = clerk.users.get(user_id=user_id)
-        public_metadata = getattr(user, 'public_metadata', {}) or {}
-        role = public_metadata.get('role')
-        
-        if role != 'admin':
-            logger.warning(f"🚫 [ADMIN] Non-admin user {user_id} attempted admin access")
-            raise HTTPException(status_code=403, detail="Admin access required")
-        
-        logger.info(f"✅ [ADMIN] Admin user {user_id} authenticated")
-        return user_id
-        
-    except HTTPException:
-        raise
+        return clerk.users.get(user_id=user_id, **paid_plans.REQUEST).public_metadata or {}
     except Exception as e:
-        logger.error(f"❌ [ADMIN] Auth error: {e}")
-        raise HTTPException(status_code=401, detail=f"Authentication failed: {str(e)}")
+        if getattr(e, 'status_code', None) == 404:
+            return {}
+        logger.error("Clerk record unread: %s", type(e).__name__)
+        raise HTTPException(status_code=503, detail=accounts.CANNOT_CHECK)
+
+
+def _checked_admin(authorization: Optional[str]) -> str:
+    user_id, member = _checked_member(authorization)
+    if not (member.is_admin if accounts.ours() else _clerk_record(user_id).get('role') == 'admin'):
+        logger.warning("🚫 [ADMIN] Not an admin")
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return user_id
+
+
+async def verify_admin(authorization: Optional[str] = Header(None)) -> str:
+    """The signed-in admin's ID. The same check as every member, then whether they are an admin."""
+    return await run_in_threadpool(_checked_admin, authorization)
+
+
+def member_facts(users: list) -> dict[str, dict[str, Any]]:
+    """What an admin has set for each of these Clerk users, from whichever source decides now."""
+    rows, owners, facts = accounts.read_many([user.id for user in users]), accounts.owners(), {}
+    for user in users:
+        row, record = rows.get(user.id, accounts.Member()), getattr(user, 'public_metadata', {}) or {}
+        if accounts.ours():
+            facts[user.id] = dict(
+                is_premium=row.friends_family or row.given_premium, is_whitelisted=row.friends_family,
+                given_premium=row.given_premium, role='admin' if row.is_admin or user.id in owners else None,
+                is_banned=row.banned and user.id not in owners, is_owner=user.id in owners,
+                plan_name=None, subscription_status=None)
+        else:
+            facts[user.id] = dict(
+                is_premium=bool(record.get('is_premium')),
+                is_whitelisted=bool(record.get('whitelisted') or record.get('is_whitelisted')),
+                given_premium=paid_plans.recorded_standing(record).why == 'given', role=record.get('role'),
+                is_banned=bool(record.get('is_banned')) or row.banned, is_owner=user.id in owners,
+                plan_name=record.get('plan_name'), subscription_status=record.get('subscription_status'))
+    return facts
 
 
 @app.get("/api/admin/stats", response_model=AdminStatsResponse, tags=["Admin"])
@@ -6180,12 +6111,9 @@ async def get_admin_stats(authorization: Optional[str] = Header(None)):
         premium_users = 0
         whitelisted_users = 0
         
-        for user in users:
-            metadata = getattr(user, 'public_metadata', {}) or {}
-            if metadata.get('is_premium'):
-                premium_users += 1
-            if metadata.get('whitelisted') or metadata.get('is_whitelisted'):
-                whitelisted_users += 1
+        for facts in member_facts(users).values():
+            premium_users += facts['is_premium']
+            whitelisted_users += facts['is_whitelisted']
         
         free_users = total_users - premium_users
         
@@ -6774,22 +6702,14 @@ async def get_admin_users(
         if not clerk:
             raise HTTPException(status_code=500, detail="Clerk not initialized")
         
-        # Get users from Clerk (with pagination)
-        # Note: Clerk's list has its own pagination, we'll handle it here
         offset = (page - 1) * per_page
         
-        if search:
-            # Search by email or name - Clerk SDK v4 uses request parameter
-            users_response = clerk.users.list(request={"query": search, "limit": 500})
-        else:
-            # limit=500 is max, default is only 10!
-            users_response = clerk.users.list(request={"limit": 500})
-        
-        all_users = users_response if isinstance(users_response, list) else (users_response.data if hasattr(users_response, 'data') else [])
-        total = len(all_users)
-        
-        # Apply pagination
-        paginated_users = all_users[offset:offset + per_page]
+        # Clerk does the search and the paging, so the list doesn't stop at its 500 at a time.
+        wanted = {"query": search} if search else {}
+        users_response = clerk.users.list(request={**wanted, "limit": per_page, "offset": offset})
+        paginated_users = users_response if isinstance(users_response, list) else (users_response.data if hasattr(users_response, 'data') else [])
+        total = clerk.users.count(request=wanted).total_count
+        facts = member_facts(paginated_users)
         
         # Get database stats for each user
         db_url = os.getenv("DATABASE_URL")
@@ -6800,7 +6720,6 @@ async def get_admin_users(
         admin_users = []
         for user in paginated_users:
             user_id = user.id
-            metadata = getattr(user, 'public_metadata', {}) or {}
             
             # Get user's email
             email = None
@@ -6852,12 +6771,7 @@ async def get_admin_users(
                 first_name=getattr(user, 'first_name', None),
                 last_name=getattr(user, 'last_name', None),
                 image_url=getattr(user, 'image_url', None),
-                is_premium=metadata.get('is_premium', False),
-                is_whitelisted=metadata.get('whitelisted', False) or metadata.get('is_whitelisted', False),
-                is_banned=metadata.get('is_banned', False),
-                role=metadata.get('role'),
-                plan_name=metadata.get('plan_name'),
-                subscription_status=metadata.get('subscription_status'),
+                **facts[user_id],
                 created_at=str(user.created_at) if hasattr(user, 'created_at') else None,
                 last_sign_in=str(user.last_sign_in_at) if hasattr(user, 'last_sign_in_at') else None,
                 last_activity=last_activity,
@@ -6896,14 +6810,23 @@ async def get_admin_user(
     Requires admin role.
     """
     await verify_admin(authorization)
-    
+    return await admin_user_info(user_id)
+
+
+async def admin_user_info(user_id: str) -> AdminUserInfo:
+    """One person for the admin page, once the request has been checked."""
     try:
         if not clerk:
             raise HTTPException(status_code=500, detail="Clerk not initialized")
         
         # Get user from Clerk
         user = clerk.users.get(user_id=user_id)
-        metadata = getattr(user, 'public_metadata', {}) or {}
+        facts = member_facts([user])[user_id]
+        if accounts.ours():
+            # One person's paid plan is asked for here, and never in the list.
+            paid = await run_in_threadpool(paid_plans.running_plan, user_id, clerk)
+            facts.update(is_premium=facts['is_premium'] or bool(paid.premium), plan_name=paid.plan_name,
+                subscription_status='active' if paid.premium else None)
         unsafe_metadata = getattr(user, 'unsafe_metadata', {}) or {}
         
         # Get user's email
@@ -6974,12 +6897,7 @@ async def get_admin_user(
             first_name=getattr(user, 'first_name', None),
             last_name=getattr(user, 'last_name', None),
             image_url=getattr(user, 'image_url', None),
-            is_premium=metadata.get('is_premium', False),
-            is_whitelisted=metadata.get('whitelisted', False) or metadata.get('is_whitelisted', False),
-            is_banned=metadata.get('is_banned', False),
-            role=metadata.get('role'),
-            plan_name=metadata.get('plan_name'),
-            subscription_status=metadata.get('subscription_status'),
+            **facts,
             created_at=str(user.created_at) if hasattr(user, 'created_at') else None,
             last_sign_in=str(user.last_sign_in_at) if hasattr(user, 'last_sign_in_at') else None,
             last_activity=last_activity,
@@ -7003,6 +6921,11 @@ async def get_admin_user(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+def require_edits_on() -> None:
+    if not accounts.edits_on():
+        raise HTTPException(status_code=409, detail=accounts.EDITS_PAUSED)
+
+
 @app.patch("/api/admin/users/{user_id}", response_model=AdminUserUpdateResponse, tags=["Admin"])
 async def update_admin_user(
     user_id: str,
@@ -7010,11 +6933,84 @@ async def update_admin_user(
     authorization: Optional[str] = Header(None)
 ):
     """
-    Update a user's status (premium, whitelist, role).
-    Requires admin role.
+    Update a user's status (premium, whitelist, role) in Clerk.
+    Requires admin role. Pages from before the members table send their changes here.
     """
     admin_user_id = await verify_admin(authorization)
-    
+    require_edits_on()
+    if accounts.ours():
+        raise HTTPException(status_code=409, detail=accounts.RELOAD)
+    return await update_clerk_record(user_id, request, admin_user_id)
+
+
+@app.patch("/api/admin/members/{member_id}", response_model=AdminUserUpdateResponse, tags=["Admin"])
+async def edit_member(member_id: str, request: MemberEditRequest, authorization: Optional[str] = Header(None)):
+    """Set or take back what an admin gives a member. Only the fields that are sent change."""
+    admin_user_id = await verify_admin(authorization)
+    require_edits_on()
+    changes = request.model_dump(exclude_none=True)
+    if not changes:
+        raise HTTPException(status_code=400, detail="Nothing to change")
+    if not accounts.ours():
+        return await update_clerk_record(member_id, AdminUserUpdateRequest(
+            is_premium=changes.get('given_premium'), is_whitelisted=changes.get('friends_family'),
+            is_banned=changes.get('banned'),
+            role=None if 'is_admin' not in changes else 'admin' if changes['is_admin'] else ''), admin_user_id)
+    if not clerk:
+        raise HTTPException(status_code=503, detail=accounts.CANNOT_CHECK)
+
+    def exists() -> bool:
+        try:
+            clerk.users.get(user_id=member_id, **paid_plans.REQUEST)
+            return True
+        except Exception as e:
+            if getattr(e, 'status_code', None) == 404:
+                return False
+            raise HTTPException(status_code=503, detail=accounts.CANNOT_CHECK)
+    try:
+        changed = await run_in_threadpool(accounts.edit, admin_user_id, member_id, changes, exists)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("❌ [ADMIN] Member not changed: %s", type(e).__name__)
+        raise HTTPException(status_code=503, detail="Nothing was changed. Please try again.")
+    logger.info("✅ [ADMIN] Member changed: %s", ', '.join(changed) or 'nothing')
+    return AdminUserUpdateResponse(success=True, user=await admin_user_info(member_id),
+        message="Saved" if changed else "Nothing to change")
+
+
+@app.get("/api/admin/member-changes", response_model=list[MemberChange], tags=["Admin"])
+async def get_member_changes(authorization: Optional[str] = Header(None)):
+    """The last 20 changes to members. Names come from Clerk; without it the IDs still show."""
+    await verify_admin(authorization)
+
+    def look() -> list[dict[str, Any]]:
+        changes = accounts.last_changes()
+        people = sorted({change[key] for change in changes for key in ('changed_by', 'member_id')
+            if change[key].startswith('user_')})
+        names = {}
+        if people and clerk:
+            try:
+                for user in clerk.users.list(request={"user_id": people, "limit": len(people)}, **paid_plans.REQUEST):
+                    emails = getattr(user, 'email_addresses', None) or []
+                    names[user.id] = f"{user.first_name or ''} {user.last_name or ''}".strip() or (
+                        emails[0].email_address if emails else None)
+            except Exception as e:
+                logger.warning("Names for changes unread: %s", type(e).__name__)
+        return [{**change, 'changed_by_name': names.get(change['changed_by']), 'member_name': names.get(change['member_id'])}
+            for change in changes]
+    try:
+        return await run_in_threadpool(look)
+    except Exception as e:
+        logger.error("❌ [ADMIN] Member changes unread: %s", type(e).__name__)
+        raise HTTPException(status_code=503, detail="The changes can't be read right now. Please try again.")
+
+
+async def update_clerk_record(user_id: str, request: AdminUserUpdateRequest, admin_user_id: str) -> AdminUserUpdateResponse:
+    """The same change in the member's record in Clerk, while that is what decides."""
+    if request.is_banned is not None and await run_in_threadpool(accounts.any_rows):
+        # Once our table has been filled, it alone holds the bans.
+        raise HTTPException(status_code=409, detail="Bans can't be changed right now.")
     try:
         if not clerk:
             raise HTTPException(status_code=500, detail="Clerk not initialized")
@@ -7081,7 +7077,7 @@ async def update_admin_user(
         logger.info("✅ [ADMIN] User updated")
         
         # Get updated user info
-        updated_user = await get_admin_user(user_id, authorization)
+        updated_user = await admin_user_info(user_id)
         
         return AdminUserUpdateResponse(
             success=True,
@@ -7266,9 +7262,9 @@ async def get_user_growth(
         from api.admin_analytics import build_user_growth_series
         from api.time_utils import get_guam_date
         signups = []
+        facts = member_facts(users)
         for user in users:
-            metadata = getattr(user, 'public_metadata', {}) or {}
-            signups.append((getattr(user, 'created_at', None), bool(metadata.get('is_premium'))))
+            signups.append((getattr(user, 'created_at', None), facts[user.id]['is_premium']))
         window_end = get_guam_date()
         data = build_user_growth_series(signups, days, window_end)
 

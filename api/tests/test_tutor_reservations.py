@@ -24,7 +24,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.testclient import TestClient
 from starlette.concurrency import run_in_threadpool
 
-from api import chat_requests, paid_plans
+from api import accounts, chat_requests, paid_plans
 from api.counted_sends import CountedSend
 from api.models import UsageIncrementResponse
 from api.provider_errors import report_if_provider_error
@@ -197,7 +197,7 @@ def endpoint(db, monkeypatch):
         UploadFile=UploadFile, HTTPException=HTTPException, JSONResponse=JSONResponse,
         StreamingResponse=StreamingResponse, UsageIncrementResponse=UsageIncrementResponse,
         verify_user=verify, run_in_threadpool=run_in_threadpool,
-        tutor_reservations=reservations, CountedSend=CountedSend, paid_plans=paid_plans, clerk=clerk, conversations=SimpleNamespace(
+        tutor_reservations=reservations, CountedSend=CountedSend, accounts=accounts, paid_plans=paid_plans, clerk=clerk, conversations=SimpleNamespace(
             conversation_belongs_to_user=lambda conversation, owner: conversation == 'conv-a',
             get_db_connection_with_retry=db),
         chat_requests=SimpleNamespace(valid_pending_id=chat_requests.valid_pending_id,

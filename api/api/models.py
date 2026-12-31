@@ -4,7 +4,7 @@ Pydantic models for Chamorro Chatbot API
 Request and response models for the FastAPI endpoints.
 """
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from typing import Literal, Optional
 from datetime import datetime
 from uuid import UUID
@@ -512,11 +512,15 @@ class UsageIncrementResponse(BaseModel):
     is_premium: bool = Field(..., description="Whether user has premium subscription")
 
 
-class SubscriptionStatusResponse(BaseModel):
-    """Response model for user's subscription status"""
-    is_premium: bool = Field(..., description="Whether user has an active premium subscription")
-    plan_name: Optional[str] = Field(None, description="Name of the subscription plan")
-    features: list[str] = Field(default=[], description="List of enabled feature keys")
+class MeResponse(BaseModel):
+    """What the page needs to know about the person signed in"""
+    admin: bool = Field(..., description="Can open the admin page")
+    owner: bool = Field(..., description="Named as an owner in the server's settings")
+    banned: bool = Field(..., description="Can sign in, manage their plan and delete their account, and nothing else")
+    premium: Optional[bool] = Field(..., description="Null when it can't be told: show neither Free nor an upgrade")
+    premium_from: Optional[str] = Field(None, description="friends_family, given, gift or plan")
+    plan_name: Optional[str] = Field(None, description="The paid plan's name")
+    gift_ends_at: Optional[str] = Field(None, description="When the gift for everyone ends; ask again then")
 
 
 # --- Admin Dashboard Models ---
@@ -598,6 +602,8 @@ class AdminUserInfo(BaseModel):
     is_whitelisted: bool = Field(False, description="Is whitelisted for free premium")
     is_banned: bool = Field(False, description="Is user banned")
     role: Optional[str] = Field(None, description="User role (admin, user)")
+    is_owner: bool = Field(False, description="Named as an owner in the server's settings")
+    given_premium: bool = Field(False, description="Premium an admin gave, apart from Friends & Family")
     plan_name: Optional[str] = Field(None, description="Subscription plan name")
     subscription_status: Optional[str] = Field(None, description="active, canceled, past_due, etc.")
     created_at: Optional[str] = Field(None, description="Account creation date")
@@ -634,6 +640,27 @@ class AdminUserUpdateRequest(BaseModel):
     is_banned: Optional[bool] = Field(None, description="Ban or unban user")
     role: Optional[str] = Field(None, description="Set user role")
     plan_name: Optional[str] = Field(None, description="Set plan name (for display)")
+
+
+class MemberEditRequest(BaseModel):
+    """What an admin can set for a member. Only the fields that are sent change."""
+    model_config = ConfigDict(extra="forbid")
+
+    is_admin: Optional[StrictBool] = None
+    friends_family: Optional[StrictBool] = None
+    given_premium: Optional[StrictBool] = None
+    banned: Optional[StrictBool] = None
+
+
+class MemberChange(BaseModel):
+    """One line of the history"""
+    changed_at: datetime
+    changed_by: str
+    changed_by_name: Optional[str] = None
+    member_id: str
+    member_name: Optional[str] = None
+    field: str
+    new_value: bool
 
 
 class AdminUserUpdateResponse(BaseModel):

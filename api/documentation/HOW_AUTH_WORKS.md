@@ -210,6 +210,18 @@ async def chat(request: Request, authorization: str = Header(None)):
 
 Clerk lets you store custom data on users:
 
+### Who someone is here
+
+Every signed-in route goes through `verify_user` or `verify_admin` in `api/main.py`. Both check the sign-in and then the member's row in the `members` table (`api/accounts.py`). No row means an ordinary member. `tests/test_every_route_checks_members.py` fails when a new route skips the check.
+
+| Answer | Meaning |
+|---|---|
+| 401 | Not signed in |
+| 403 | Suspended, or not an admin |
+| 503 | It can't be checked right now |
+
+`ACCOUNTS_SOURCE` says where admins and given Premium are read: `clerk` (also when it isn't set) for the metadata below, or `ours` for the table. `GET /api/me` gives the page the answer either way.
+
 ### Public Metadata (set by admins only)
 
 ```json
