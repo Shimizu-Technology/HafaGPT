@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObjec
 import { flushSync } from 'react-dom';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { ArrowRight, Play, RotateCcw, Search, Star, type LucideIcon } from 'lucide-react';
-import { CLOSE_UP, DAY_MOMENTS, DAY_NUMBERS, DAY_STARS, hasScene, type DayWord, type SceneId, type SceneMoment } from '../../data/day';
+import { fitWord } from '../../lib/largeText';
+import { CLOSE_UP, DAY_MOMENTS, DAY_NUMBERS, DAY_STARS, STAR_WORD, hasScene, type DayWord, type SceneId, type SceneMoment } from '../../data/day';
 import { BrandMark } from '../BrandMark';
 import { PronunciationButton } from '../PronunciationButton';
 import { AboutWords, BackLink, CTA, QUIET, ROOT, ThemeButton } from './DayChrome';
@@ -99,7 +100,7 @@ function PhraseBubble({ moment }: { moment: SceneMoment }) {
     <div className="relative mx-4 mb-5 mt-2 rounded-3xl bg-surface px-5 py-4 text-ink lg:mx-10 lg:mb-6 lg:mt-4 lg:max-w-xl">
       <div className="flex items-center justify-between gap-3 bigtext:flex-wrap lg:flex-wrap">
         <div className="min-w-0">
-          <h1 lang="ch" className="font-chamorro text-[2.125rem] bigtext:!text-[min(2.125rem,15vw)] font-semibold leading-tight tracking-tight max-[359px]:text-2xl lg:text-5xl">{moment.phrase.chamorro}</h1>
+          <h1 lang="ch" style={fitWord(moment.phrase.chamorro)} className="font-chamorro text-[2.125rem] bigtext:!text-[min(2.125rem,14vw,var(--fit))] font-semibold leading-tight tracking-tight max-[359px]:text-2xl lg:text-5xl">{moment.phrase.chamorro}</h1>
           <p className="text-lg text-muted">{moment.phrase.english}</p>
         </div>
         <div className="day-sound day-sound--round"><PronunciationButton text={moment.phrase.chamorro} label="Hear it" /></div>
@@ -196,7 +197,7 @@ function Done({ moment, onAgain }: { moment: SceneMoment; onAgain: () => void })
       <Bloom petals={5} className="mx-auto mb-6 hidden h-44 w-44 lg:block" />
       {/* Tall enough that a quick second tap on the last button can't land on the next link. */}
       <div className="min-h-[7.25rem]">
-        <h2 ref={title} tabIndex={-1} className="text-3xl font-bold tracking-tight">{moment.doneTitle}</h2>
+        <h2 ref={title} tabIndex={-1} style={fitWord(moment.doneTitle)} className="text-3xl bigtext:text-[min(1.875rem,var(--fit))] font-bold tracking-tight">{moment.doneTitle}</h2>
         <p className="mt-2 text-lg leading-relaxed text-muted">{moment.doneText}</p>
       </div>
       <Link to={`${ROOT}/${next.id}`} onClick={rememberNext} className={`${CTA} mt-3`}>Next: {next.place.charAt(0).toLowerCase() + next.place.slice(1)} <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>
@@ -228,7 +229,7 @@ function Collected({ words, places }: { words: DayWord[]; places: number }) {
   return (
     <section aria-label="Words so far" className="mt-6 border-t border-cream-300 pt-4 dark:border-brown-700">
       <h2 className="text-base font-bold">{words.length} of {places} words</h2>
-      <ol className="mt-3 grid grid-cols-2 gap-2 bigtext:grid-cols-1">
+      <ol className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(8.75rem,40%)),1fr))] gap-2">
         {Array.from({ length: places }, (_, index) => {
           const word = words[index];
           return (
@@ -308,7 +309,8 @@ function StarGame({ moment, onAgain }: { moment: SceneMoment; onAgain: () => voi
   const [meaning, setMeaning] = useState(true);
   const [lampOff, setLampOff] = useState(false);
   const all = lit.length === DAY_STARS.length;
-  const word = lampOff ? moment.phrase : saying === undefined ? undefined : DAY_NUMBERS[saying];
+  const word = lampOff ? moment.phrase : saying === undefined ? STAR_WORD : DAY_NUMBERS[saying];
+  usePlayOnOpen(playVoice);
 
   const tap = (key: string) => {
     const star = Number(key.replace('star', ''));
@@ -336,7 +338,7 @@ function StarGame({ moment, onAgain }: { moment: SceneMoment; onAgain: () => voi
       {lampOff ? <Done moment={moment} onAgain={onAgain} /> : (
         <>
           <Controls
-            status={all ? 'Five stars. Time to sleep.' : lit.length ? 'Count along, out loud.' : 'Any star first. The voice counts with you.'}
+            status={all ? 'Five stars. Time to sleep.' : lit.length ? 'Count along, out loud.' : 'Tap any star to light it. The voice counts with you.'}
             label={all ? 'Turn off the light' : 'Light all five stars'}
             icon={Star}
             ready={all}

@@ -6,7 +6,7 @@ import { QUIZ_CATEGORIES, judgeAnswer, type AnswerVerdict, type QuizQuestion } f
 import { HISTORICAL_QUIZ_QUESTIONS, isRetiredQuizQuestion, getHistoricalQuestionConceptId } from '../data/historicalQuizQuestions';
 import { getQuestionConceptId } from '../data/conceptEvidence';
 import { verdictOf } from '../lib/standaloneQuizResume';
-import { browserStorage } from '../lib/browserStorage';
+import { browserStorage, tabStorage } from '../lib/browserStorage';
 import { createClientAttemptId } from '../lib/clientAttemptId';
 import { Button } from './Button';
 import { LessonDock } from './LessonDock';
@@ -43,13 +43,16 @@ interface SavedQuizState {
   timestamp: number;
 }
 
+const GUEST = 'anonymous';
+const storeFor = (ownerId: string) => ownerId === GUEST ? tabStorage : browserStorage;
+
 function getStorageKey(topicId: string, ownerId: string) {
   return `${STORAGE_KEY_PREFIX}${ownerId}_${topicId}`;
 }
 
 function saveQuizState(state: SavedQuizState, ownerId: string) {
   try {
-    browserStorage.set(getStorageKey(state.topicId, ownerId), JSON.stringify(state));
+    storeFor(ownerId).set(getStorageKey(state.topicId, ownerId), JSON.stringify(state));
   } catch (e) {
     console.warn('Failed to save quiz state:', e);
   }
@@ -57,7 +60,7 @@ function saveQuizState(state: SavedQuizState, ownerId: string) {
 
 function loadQuizState(topicId: string, ownerId: string): SavedQuizState | null {
   try {
-    const saved = browserStorage.get(getStorageKey(topicId, ownerId));
+    const saved = storeFor(ownerId).get(getStorageKey(topicId, ownerId));
     if (!saved) return null;
     
     const state: unknown = JSON.parse(saved);
@@ -143,7 +146,7 @@ function loadQuizState(topicId: string, ownerId: string): SavedQuizState | null 
 
 function clearQuizState(topicId: string, ownerId: string) {
   try {
-    browserStorage.remove(getStorageKey(topicId, ownerId));
+    storeFor(ownerId).remove(getStorageKey(topicId, ownerId));
   } catch (e) {
     console.warn('Failed to clear quiz state:', e);
   }
@@ -152,7 +155,7 @@ function clearQuizState(topicId: string, ownerId: string) {
 export function LessonQuiz({ topic, onComplete }: LessonQuizProps) {
   const { isSignedIn, user } = useUser();
   const [generation, setGeneration] = useState(0);
-  const ownerId = user?.id ?? 'anonymous';
+  const ownerId = user?.id ?? GUEST;
   return (
     <LessonQuizSession
       key={`${ownerId}:${topic.id}:${generation}`}
@@ -180,6 +183,8 @@ function LessonQuizSession({
 }: LessonQuizSessionProps) {
   const saveQuizResult = useSaveQuizResult();
   const questionRef = useRef<HTMLHeadingElement>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
+  const justChecked = useRef(false);
   const active = useRef(true);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   // Try to restore saved state first
@@ -274,6 +279,12 @@ function LessonQuizSession({
     if (changed && !showResumePrompt) questionRef.current?.focus();
   }, [currentIndex, showResumePrompt]);
 
+  // The field and "I don't know" both go once a question is answered. Focus goes to the next step instead of being lost.
+  useEffect(() => {
+    if (isAnswered && justChecked.current) nextRef.current?.focus();
+    justChecked.current = false;
+  }, [isAnswered]);
+
   // Save state whenever it changes
   const persistState = useCallback(() => {
     if (allQuestions.length === 0) return;
@@ -367,6 +378,7 @@ function LessonQuizSession({
       ...prev,
       [currentQuestion.id]: { userAnswer, isCorrect: result === 'correct', ...(result === 'close' ? { isClose: true } : {}) },
     }));
+    justChecked.current = true;
     setIsAnswered(true);
   };
 
@@ -498,7 +510,12 @@ function LessonQuizSession({
             aria-describedby="lesson-quiz-instructions"
             value={typedAnswer}
             onChange={(e) => setTypedAnswer(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && !isAnswered && typedAnswer && checkAnswer()}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter') return;
+              // Without this the same press would also land on Next Question, which takes the focus.
+              e.preventDefault();
+              if (!isAnswered && typedAnswer.trim()) checkAnswer();
+            }}
             disabled={isAnswered}
             placeholder="Type your answer..."
             className={`field min-h-14 border-2 text-lg font-semibold ${verdict ? TYPED_ANSWER_CLASS[verdict] : ''}`}
@@ -544,7 +561,7 @@ function LessonQuizSession({
         {!isAnswered ? (
           <Button size="large" onClick={() => checkAnswer()} disabled={isChoice ? !selectedAnswer : !typedAnswer.trim()} className="min-h-[3.25rem] w-full text-[1.0625rem]">Check Answer</Button>
         ) : (
-          <Button size="large" onClick={handleNext} disabled={isSavingResult} className="min-h-[3.25rem] w-full text-[1.0625rem]">
+          <Button ref={nextRef} size="large" onClick={handleNext} disabled={isSavingResult} className="min-h-[3.25rem] w-full text-[1.0625rem]">
             {isSavingResult ? 'Saving Result…' : saveError ? 'Retry Saving Result' : isLastQuestion ? 'See Results' : 'Next Question'}
             <ArrowRight className="h-5 w-5" aria-hidden="true" />
           </Button>

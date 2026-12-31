@@ -169,6 +169,10 @@
   #root :is(input, textarea) { scroll-margin-top: 7rem; }
   /* With large text the bars above and the footer scroll with the page; only the menu stays. */
   [data-large-text] #root { scroll-padding: 1rem 0 7.5rem; }
+  /* The space around the words doesn't grow with them, so a long word has the most room there is. */
+  [data-large-text] :is(.px-3, .px-4, .px-5, .px-6) { padding-inline: 14px; }
+  [data-large-text] :is(.p-4, .p-5, .p-6) { padding: 14px; }
+  [data-large-text] .-mx-4 { margin-inline: -14px; }
 }
 
 @layer components {

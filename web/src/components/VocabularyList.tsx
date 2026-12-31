@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { useVocabularyCategories, useVocabularySearch } from '../hooks/useVocabularyQuery';
-import { findPhrases } from '../data/sayIt';
+import { findPhrases, mainWord } from '../data/sayIt';
 import { appRoutes, currentAppPath } from '../lib/routes';
 import { DictionaryEntryList, DictionaryEntryRow } from './DictionaryEntryRow';
 import { DictionarySearch } from './DictionarySearch';
@@ -143,11 +143,16 @@ export function VocabularyList() {
 /** Words only: a sentence comes back empty, so say that and point somewhere that can help. */
 function NothingFound({ query }: { query: string }) {
   const sentence = /\S\s+\S/.test(query.trim());
+  const word = sentence ? mainWord(query) : undefined;
+  // Offered only once the dictionary has it.
+  const { data } = useVocabularySearch(word ?? '');
+  const offered = word && data?.query === word && data.results.length > 0;
   return (
     <div className="max-w-xl space-y-3 text-lg">
-      <p className="font-semibold">No words found matching "{query}"</p>
-      <p className="text-base text-muted">
-        {sentence ? 'The dictionary has words, not sentences. Try the most important word on its own.' : 'Check the spelling, or try the English word. You can leave out marks like å and \'.'}
+      <p className="font-semibold">{sentence ? "We don't have that phrase yet." : `No words found matching "${query}"`}</p>
+      <p className={offered ? undefined : 'text-base text-muted'}>
+        {offered ? <>Try <Link to={`/vocabulary?q=${encodeURIComponent(word)}`} className="inline-flex min-h-11 items-center font-semibold text-coral-700 underline underline-offset-4">{word}</Link></>
+          : sentence ? 'Try the most important word on its own.' : 'Check the spelling, or try the English word. You can leave out marks like å and \'.'}
       </p>
       {sentence && (
         <Link to="/chat?intent=translate" className="inline-flex min-h-11 items-center gap-2 text-base font-semibold text-coral-700 underline underline-offset-4">

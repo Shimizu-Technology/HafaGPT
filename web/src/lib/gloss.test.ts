@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findPhrases, SAY_IT } from '../data/sayIt';
+import { findPhrases, mainWord, SAY_IT } from '../data/sayIt';
 import manifest from '../../public/audio_manifest.json';
 import { colorSample, glosses } from './gloss';
 
@@ -35,4 +35,12 @@ describe('phrases in dictionary search', () => {
     for (const { soundKey } of SAY_IT) if (soundKey) expect(manifest.words).toHaveProperty([soundKey]);
     expect(SAY_IT.filter(({ soundKey }) => !soundKey).map(({ entryId }) => entryId)).toEqual(['greetings.my_name_is']);
   });
+});
+
+describe('the word to look up from a sentence we do not have', () => {
+  it.each([
+    ['where is the bathroom', 'bathroom'], ['Where is the bathroom?', 'bathroom'], ['I want to go home', 'home'],
+    ['can I have some water please', 'water'], ['how do I say grandmother', 'grandmother'], ["I'm hungry", 'hungry'],
+    ['bathroom', undefined], ['how are you', undefined], ['', undefined],
+  ])('%s: %s', (query, word) => expect(mainWord(query)).toBe(word));
 });

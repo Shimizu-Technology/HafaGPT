@@ -21,7 +21,11 @@ for (const theme of ['light', 'dark'] as const) {
     await page.addInitScript((theme) => localStorage.setItem('theme', theme), theme);
     await page.goto('/pricing');
     const summary = page.getByRole('region', { name: 'Plans at a glance' });
-    await expect(page.getByText(/With no account you can .* do the Greetings lesson with its quiz\./)).toBeVisible();
+    const noAccount = page.getByText(/^With no account you can /);
+    await expect(noAccount).toBeVisible();
+    // Each thing on its own, so taking one away or adding one that isn't free is noticed.
+    for (const promise of ['look up words', 'read stories', 'and take their quizzes', 'play the picture games in My day', 'do the Greetings lesson', 'with its quiz.']) await expect.soft(noAccount).toContainText(promise);
+    for (const account of ['Chat', 'the other lessons', 'the games in Games', 'the other quizzes']) await expect.soft(noAccount).toContainText(new RegExp(`${account}[^.]* need a free account\\.`));
     await expect(summary).toBeVisible();
     const free = summary.getByRole('article', { name: 'Free' });
     const premium = summary.getByRole('article', { name: 'Premium' });

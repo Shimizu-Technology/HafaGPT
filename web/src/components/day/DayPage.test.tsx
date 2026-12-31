@@ -52,6 +52,7 @@ describe('DayPage', () => {
 
   it('counts the stars in the order they are tapped, then turns off the light', async () => {
     open('/day/bedtime/play');
+    expect(screen.getByText("Puti'on")).toBeInTheDocument();
     for (const name of ['Middle star', 'Far left star', 'Far right star', 'Left star', 'Right star']) await tap(name);
     expect(speak.mock.calls.flat()).toEqual(['Unu', 'Dos', 'Tres', 'Kuåtro', 'Sinko']);
     await tap('Turn off the light');

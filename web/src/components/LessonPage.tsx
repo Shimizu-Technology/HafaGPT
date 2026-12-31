@@ -19,7 +19,7 @@ import { getLearningGameReturn, readLearningGameContext } from '../lib/lessonPra
 import { browserStorage } from '../lib/browserStorage';
 
 import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
-import { loadLessonResume, saveLessonResume, emptyLessonResume, type LessonStep } from '../lib/lessonResume';
+import { clearLessonResume, GUEST, loadLessonResume, saveLessonResume, emptyLessonResume, type LessonStep } from '../lib/lessonResume';
 import { useTodaySessionProgress } from '../hooks/useTodaySession';
 
 const STEPS: LessonStep[] = ['intro', 'flashcards', 'quiz', 'complete'];
@@ -84,7 +84,7 @@ function LessonPageSession() {
   const awardXP = useAwardXP();
 
   const cardCount = DEFAULT_FLASHCARD_DECKS[getTopic(topicId ?? '')?.flashcardCategory ?? '']?.cards.length ?? 0;
-  const [resume, setResume] = useState(() => loadLessonResume(user?.id ?? 'guest', topicId ?? '', cardCount));
+  const [resume, setResume] = useState(() => loadLessonResume(user?.id ?? GUEST, topicId ?? '', cardCount));
   const [currentStep, setCurrentStep] = useState<LessonStep>(resume.step);
   const [quizScore, setQuizScore] = useState<number | null>(resume.score);
   const [completionSaved, setCompletionSaved] = useState(resume.saved);
@@ -137,9 +137,11 @@ function LessonPageSession() {
   }, [ownerId, topicId]);
 
   useEffect(() => {
-    // Without an account the place is kept in this browser only. There is nothing to sync, so a finished lesson counts as saved.
-    if (topicId) setResumeStorageAvailable(saveLessonResume(ownerId ?? 'guest', topicId, {
-      ...resume, step: currentStep, score: quizScore, saved: ownerId ? completionSaved : currentStep === 'complete', xpPending,
+    if (!topicId) return;
+    // Without an account the place is kept in this tab only, and a finished lesson leaves nothing behind.
+    if (!ownerId && currentStep === 'complete') { clearLessonResume(GUEST, topicId); return; }
+    setResumeStorageAvailable(saveLessonResume(ownerId ?? GUEST, topicId, {
+      ...resume, step: currentStep, score: quizScore, saved: completionSaved, xpPending,
     }));
   }, [topicId, ownerId, resume, currentStep, quizScore, completionSaved, xpPending]);
 

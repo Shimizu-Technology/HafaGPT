@@ -16,7 +16,7 @@ vi.mock('./XPDisplay', () => ({ XPToast: () => <p>XP award notification</p> }));
 const tree = () => (<MemoryRouter initialEntries={['/learn/greetings?topic=greetings&category=greetings&source=today&return_to=%2F']}><Routes><Route path="/learn/:topicId" element={<LessonPage />} /></Routes></MemoryRouter>);
 const view = () => render(tree());
 beforeEach(() => {
-  localStorage.clear(); vi.clearAllMocks(); mocks.owner = 'lesson-learner';
+  localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks(); mocks.owner = 'lesson-learner';
   mocks.update.mockResolvedValue({}); mocks.exposure.mockResolvedValue({}); mocks.xp.mockResolvedValue({ xp_earned: 10 });
 });
 describe('lesson continuity and save recovery', () => {
@@ -95,7 +95,7 @@ describe('lesson continuity and save recovery', () => {
     expect(mocks.xp.mock.calls.filter(([payload]) => payload.activity_type === 'topic_complete')).toHaveLength(1);
   });
 
-  it('lets a visitor finish the lesson, sends nothing, and keeps the place in this browser until the next day', async () => {
+  it('lets a visitor finish the lesson, sends nothing, and keeps the place in this tab until the lesson is done', async () => {
     mocks.owner = '';
     const user = userEvent.setup();
     const first = view();
@@ -107,18 +107,11 @@ describe('lesson continuity and save recovery', () => {
     const third = view();
     await user.click(screen.getByRole('button', { name: 'Finish quiz' }));
     expect(await screen.findByText(/Your result was not saved/)).toBeInTheDocument();
-    third.unmount();
-    const fourth = view();
-    expect(screen.getByRole('heading', { name: 'Quiz finished' })).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create a free account' })).toBeInTheDocument();
+    third.unmount();
     for (const write of [mocks.mutate, mocks.update, mocks.exposure, mocks.xp]) expect(write).not.toHaveBeenCalled();
-    expect(Object.keys(localStorage).filter(key => key.startsWith('hafagpt'))).toEqual(['hafagpt_lesson_resume_v1_guest_greetings']);
-    fourth.unmount();
-    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 2 * 24 * 60 * 60 * 1000);
-    vi.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
+    for (const store of [localStorage, sessionStorage]) expect(Object.keys(store).filter(key => key.startsWith('hafagpt'))).toEqual([]);
     view();
     expect(screen.getByRole('button', { name: 'Start cards' })).toBeInTheDocument();
-    vi.useRealTimers(); vi.restoreAllMocks();
   });
 });

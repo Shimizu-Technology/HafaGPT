@@ -43,6 +43,23 @@ def test_search_strips_whitespace_and_preserves_exact_chamorro_priority():
     assert service.search('chacha')[0]['chamorro'] == 'chacha'
 
 
+@pytest.mark.parametrize('query,leads,same_spelling', [
+    ('no', ["åhe'", "åhi'"], 'no'),
+    ('ten', ['dies'], 'ten'),
+    ('mango', ['mångga'], "mango'"),
+])
+def test_an_everyday_english_word_leads_with_its_chamorro(query, leads, same_spelling):
+    """"no" is also spelled like a Chamorro word. That word follows the ones that mean no."""
+
+    found = [word['chamorro'] for word in DictionaryService().search(query)]
+    assert found[:len(leads)] == leads
+    assert same_spelling in found[len(leads):]
+
+
+def test_a_chamorro_word_no_lesson_teaches_in_english_still_leads():
+    assert DictionaryService().search('chat')[0]['chamorro'] == 'chat'
+
+
 def test_a_search_reads_the_prepared_forms(monkeypatch):
     """Each search used to read all 20,000 entries again, which took most of a second."""
 

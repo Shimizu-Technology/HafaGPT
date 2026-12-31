@@ -22,7 +22,7 @@ export function PublicWordCardShell({ busy = false, children }: { busy?: boolean
 export function PublicWordCardSkeleton() {
   return (
     <PublicWordCardShell busy>
-      <h2 id="public-word-heading" className="text-2xl font-bold tracking-tight text-ink">Today's word</h2>
+      <h2 id="public-word-heading" className="text-2xl bigtext:text-[min(1.5rem,10.7vw)] font-bold tracking-tight text-ink">Today's word</h2>
       <span className="sr-only">Loading today's word</span>
       <div className="mt-4 animate-pulse space-y-4 motion-reduce:animate-none" aria-hidden="true">
         <div className="h-10 w-40 rounded-lg bg-cream-200 dark:bg-brown-700" />
@@ -36,7 +36,7 @@ export function PublicWordCardSkeleton() {
 export function PublicWordCardUnavailable({ onRetry }: { onRetry?: () => void }) {
   return (
     <PublicWordCardShell>
-      <h2 id="public-word-heading" className="text-2xl font-bold tracking-tight text-ink">Today's word</h2>
+      <h2 id="public-word-heading" className="text-2xl bigtext:text-[min(1.5rem,10.7vw)] font-bold tracking-tight text-ink">Today's word</h2>
       <div role="status" className="mt-4">
         <p className="text-base text-brown-700 dark:text-brown-100">Today's word is not loading right now.</p>
       </div>

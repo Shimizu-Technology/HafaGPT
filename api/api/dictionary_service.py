@@ -223,6 +223,20 @@ def _canonical_trust_index() -> dict[str, dict]:
     return index
 
 
+@lru_cache(maxsize=1)
+def _taught_words() -> dict[str, set[str]]:
+    """Chamorro words the lessons teach from published sources, by the English they teach."""
+
+    taught: dict[str, set[str]] = {}
+    for entry in _canonical_trust_index().values():
+        if entry.get("review_status") == "source_backed" and entry.get("english"):
+            taught[normalize_chamorro(entry["english"])] = {
+                normalize_chamorro(term)
+                for term in (entry.get("canonical_chamorro"), entry.get("recommended_teaching_term")) if term
+            }
+    return taught
+
+
 def _canonical_trust(entry: dict) -> dict:
     """Convert a canonical vocabulary entry into learner-facing trust metadata."""
 
@@ -1101,6 +1115,7 @@ class DictionaryService:
         - English search: "water" finds Chamorro words meaning "water"
         
         Priority system ensures best matches appear first:
+        - Below 0: the query is an English word the lessons teach ("no"), so words that mean it lead
         - Priority 0-1: Exact Chamorro matches
         - Priority 1.6-1.8: Complete English glosses
         - Priority 2.5: English definition starts with a whole query word
@@ -1197,6 +1212,16 @@ class DictionaryService:
             elif query_lower in later_lower:
                 results.append((8.5, entry))
         
+        taught = _taught_words().get(query_normalized)
+        if taught:
+            # "no" is also a Chamorro word. Someone typing an everyday English word wants its Chamorro first.
+            def lead(rank: float, entry: dict) -> float:
+                if starts_with_query.match(entry["definition"].lower()) and normalize_chamorro(entry["chamorro"]) in taught:
+                    return -2
+                return rank - 3 if 1.5 <= rank < 2.5 else rank
+
+            results = [(lead(rank, entry), entry) for rank, entry in results]
+
         # Sort by priority, then alphabetically
         results.sort(key=lambda x: (x[0], len(x[1]["chamorro"]), x[1]["chamorro"].lower()))
         

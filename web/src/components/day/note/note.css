@@ -15,6 +15,7 @@
   --nk-mark: #fbe08a;
   --nk-shelf: #3d7273;
   --nk-chrome: linear-gradient(90deg, #8fa7a7, #f4fbfb 38%, #b9cccc 70%, #7f9797);
+  container: nk / inline-size;
   min-height: 100vh;
   background: var(--nk-wall);
   color: var(--nk-ink);
@@ -101,7 +102,7 @@
 .nk-handle-top { top: calc(max(0.5rem, env(safe-area-inset-top)) + 4.75rem); height: 4.25rem; }
 .nk-handle-door { display: none; }
 
-.nk-title { box-sizing: border-box; height: 6.25rem; padding: 0.125rem 2.75rem 0 1rem; }
+.nk-title { box-sizing: border-box; min-height: 6.25rem; padding: 0.125rem 2.75rem 0 1rem; }
 .nk-title h1 { font-size: 1.625rem; min-height: 2.24em; }
 .nk-title p { margin-top: 0.125rem; font-size: 1rem; line-height: 1.4; }
 
@@ -261,19 +262,22 @@
   .nk-ticks i { width: 1rem; }
 }
 
-/* Widths are in em, so a reader who sets larger text in the browser gets the narrower layout. */
+/* Widths are in rem and measured by the page itself, so they follow the room the text has: at 200% text a
+   1280px screen counts as 640px and keeps the one-column page. (A media query's em ignores the page's own size.) */
 /* ---------- Tablets ---------- */
-@media (min-width: 40em) {
+@container nk (min-width: 40rem) {
   .nk-title h1 { min-height: 0; font-size: 2.25rem; }
   .nk-title { padding-top: 0.75rem; }
   .nk-below, .nk-pack-main, .nk-pack-honest { padding-left: 2rem; padding-right: 2rem; }
 }
 
-/* A phone on its side has no room for a docked slip. */
-@media (max-height: 520px) and (max-width: 62.4375em) { .nk-slip { position: relative; } }
+/* A phone on its side has no room for a docked slip, and neither has a laptop at 200% text (src/lib/largeText.ts).
+   It comes straight after the note there. */
+[data-short-text] .nk-slip { position: relative; order: 1; }
+[data-short-text] .nk-home-honest { order: 2; }
 
 /* ---------- Wide: fridge on the left, the word on the wall ---------- */
-@media (min-width: 62.5em) {
+@container nk (min-width: 62.5rem) {
   .nk-room {
     display: grid;
     grid-template-columns: minmax(0, 1.5fr) minmax(24rem, 1fr);
@@ -354,7 +358,7 @@
 }
 
 /* Keyboard focus scrolls a word clear of the docked slip. */
-@media (max-width: 62.4375em) and (min-height: 521px) { .nk-paper button { scroll-margin-bottom: 11rem; } }
+@container nk (max-width: 62.4375rem) { :root:not([data-short-text]) .nk-paper button { scroll-margin-bottom: 11rem; } }
 
 /* Large text (src/lib/largeText.ts): the slip joins the page after the note, so it covers
    nothing, and every row that would squeeze a word stacks instead. */

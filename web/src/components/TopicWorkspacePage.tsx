@@ -290,9 +290,9 @@ function OpenTopic({ topic }: { topic: LearningTopic }) {
 function TopicLink({ spot, title, description, to }: { spot?: SpotName; title: string; description: string; to: string }) {
   return (
     <li className="border-b border-cream-300 dark:border-brown-700">
-      <Link to={to} className="group flex min-h-[4.5rem] items-center gap-4 py-2.5">
+      <Link to={to} className="group flex min-h-[4.5rem] items-center gap-4 bigtext:flex-wrap bigtext:gap-y-1 py-2.5">
         {spot && <Spot name={spot} className="!h-12 !w-12" />}
-        <span className="min-w-0 flex-1">
+        <span className="min-w-0 flex-1 bigtext:order-last bigtext:basis-full">
           <span className="block break-words text-lg font-semibold leading-snug">{title}</span>
           <span className="block text-base leading-snug text-muted">{description}</span>
         </span>

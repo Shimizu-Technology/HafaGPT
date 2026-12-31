@@ -109,6 +109,12 @@ export const CLOSE_UP: Record<SceneId, [number, number, number, number]> = {
   bedtime: [44, 52, 320, 240],
 };
 
+/**
+ * What Bedtime's game says as it opens. "star" in the Revised Chamorro-English Dictionary and on
+ * Chamoru.info. It isn't a lesson word yet, so it has no entry in the canonical list.
+ */
+export const STAR_WORD: DayWord = { entryId: 'day.star', chamorro: "Puti'on", english: 'Star' };
+
 /** The five stars in the bedroom window, left to right. `x`, `y` are scene units. */
 export const DAY_STARS = [
   { x: 98, y: 116 },

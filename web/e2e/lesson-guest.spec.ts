@@ -63,3 +63,45 @@ test('a visitor keeps their place in Greetings after a reload, and nothing is se
   await expect(page.locator('#lesson-quiz-question')).toHaveText(question);
   expect(writes).toEqual([]);
 });
+
+test('a visitor\'s typed answer survives a reload, is not there for the next person, and a finished lesson leaves nothing', async ({ page, context }) => {
+  const kept = (target: Page) => target.evaluate(() => [localStorage, sessionStorage].map(store => Object.entries(store).filter(([key]) => key.startsWith('hafagpt')).map(([key, value]) => `${key} ${value}`).join('\n')));
+  await page.goto('/learn/greetings');
+  await page.getByRole('button', { name: 'Start the cards' }).click();
+  await page.getByRole('button', { name: /skip/i }).click();
+  let typed = 0;
+  for (let question = 1; question <= 5; question += 1) {
+    await expect(page.getByText(`Question ${question} of 5`)).toBeVisible();
+    const field = page.getByRole('textbox');
+    if (await field.count()) {
+      typed += 1;
+      await field.fill('my own words');
+      await field.press('Enter');
+      const next = page.getByRole('button', { name: /Next Question|See Results/ });
+      await expect(next).toBeFocused();
+      await expect(page.getByText(`Question ${question} of 5`)).toBeVisible();
+      await page.reload();
+      await page.getByRole('button', { name: 'Continue Where I Left Off' }).or(field).first().waitFor();
+      if (await page.getByRole('button', { name: 'Continue Where I Left Off' }).count()) await page.getByRole('button', { name: 'Continue Where I Left Off' }).click();
+      await expect(field).toHaveValue('my own words');
+      const [browser, tab] = await kept(page);
+      expect(browser).toBe('');
+      expect(tab).toContain('my own words');
+      const nextPerson = await context.newPage();
+      await mockLongLists(nextPerson);
+      await nextPerson.goto('/learn/greetings');
+      await expect(nextPerson.getByRole('button', { name: 'Start the cards' })).toBeVisible();
+      expect((await kept(nextPerson)).join('')).not.toContain('my own words');
+      await nextPerson.close();
+    } else {
+      await page.getByRole('group').getByRole('button', { pressed: false }).first().click();
+      await page.getByRole('button', { name: 'Check Answer' }).click();
+    }
+    await page.getByRole('button', { name: /Next Question|See Results/ }).click();
+  }
+  expect(typed).toBeGreaterThan(0);
+  await expect(page.getByText(/Your result was not saved/)).toBeVisible();
+  expect(await kept(page)).toEqual(['', '']);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Start the cards' })).toBeVisible();
+});

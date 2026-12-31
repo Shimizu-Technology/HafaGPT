@@ -2,6 +2,7 @@ import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { DICTIONARY_CONTENT_TRUST } from '../data/contentTrust';
 import { useWordOfTheDay } from '../hooks/useVocabularyQuery';
+import { fitWord, longestPart } from '../lib/largeText';
 import { ContentTrustNote } from './ContentTrustNote';
 import { PronunciationButton } from './PronunciationButton';
 import { TTSDisclaimer } from './TTSDisclaimer';
@@ -35,12 +36,12 @@ export function PublicWordOfTheDay() {
   return (
     <PublicWordCardShell>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <h2 id="public-word-heading" className="text-2xl font-bold tracking-tight text-ink">Today's word</h2>
+        <h2 id="public-word-heading" className="text-2xl bigtext:text-[min(1.5rem,10.7vw)] font-bold tracking-tight text-ink">Today's word</h2>
         {dateLabel && <p className="whitespace-nowrap text-base text-muted">{dateLabel}</p>}
       </div>
 
-      <div className="mt-3 flex min-h-16 items-start justify-between gap-3 bigtext:flex-wrap">
-        <p lang="ch" className={`min-w-0 max-w-full break-words font-chamorro font-semibold leading-tight tracking-tight text-brown-950 dark:text-cream-100 ${isLongWord ? 'text-3xl' : 'text-4xl sm:text-5xl lg:text-4xl'}`}>
+      <div className="mt-3 flex min-h-16 flex-wrap items-start justify-between gap-3">
+        <p lang="ch" style={{ ...fitWord(word.chamorro), flex: `1 1 ${longestPart(word.chamorro) * 0.62}em` }} className={`min-w-0 max-w-full bigtext:!text-[min(2.25rem,var(--fit))] break-words font-chamorro font-semibold leading-tight tracking-tight text-brown-950 dark:text-cream-100 ${isLongWord ? 'text-3xl' : 'text-4xl sm:text-5xl lg:text-4xl'}`}>
           {word.chamorro}
         </p>
         <div className="big-sound flex-none">

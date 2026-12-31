@@ -48,10 +48,15 @@ export async function checkLessonInProgress(page: Page) {
 }
 
 /** Every device has its own letters. The widest common ones find the text that doesn't fit, on any computer. */
+export const WIDE_FONT = 'Verdana, "DejaVu Sans", sans-serif';
+/** Close to a Mac's or an iPhone's letters, on any computer. */
+export const MAC_FONT = '"Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif';
+
 export async function useWideFont(page: Page) {
-  await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+  await page.addInitScript(font => document.addEventListener('DOMContentLoaded', () => {
     const style = document.createElement('style');
-    style.textContent = 'body { font-family: Verdana, "DejaVu Sans", sans-serif !important; }';
+    style.id = 'test-font';
+    style.textContent = `body { font-family: ${font} !important; }`;
     document.head.append(style);
-  }));
+  }), WIDE_FONT);
 }

@@ -212,7 +212,7 @@ describe('topic surface navigation', () => {
     mocks.saveQuizResult.mockReset();
     mocks.saveQuizResult.mockResolvedValue({});
     mocks.userId = 'user_123';
-    window.localStorage.clear();
+    window.localStorage.clear(); sessionStorage.clear();
   });
 
   afterEach(() => {

@@ -1,13 +1,21 @@
+import type { CSSProperties } from 'react';
+
 /**
  * Marks the page when text is large for the space it has: 200% text on a phone,
  * for example. Rows that sit side by side then stack, so words never break apart
  * and nothing covers anything else. Tailwind: `bigtext:`. CSS: `[data-large-text]`.
+ * `data-short-text` says the same about height: no room for anything docked.
  */
 const NARROW_IN_REMS = 18;
+const SHORT_IN_REMS = 32.5;
 
 export function watchLargeText() {
   const root = document.documentElement;
-  const update = () => root.toggleAttribute('data-large-text', window.innerWidth / parseFloat(getComputedStyle(root).fontSize) < NARROW_IN_REMS);
+  const update = () => {
+    const rem = parseFloat(getComputedStyle(root).fontSize);
+    root.toggleAttribute('data-large-text', window.innerWidth / rem < NARROW_IN_REMS);
+    root.toggleAttribute('data-short-text', window.innerHeight / rem <= SHORT_IN_REMS);
+  };
   update();
   window.addEventListener('resize', update);
   if (typeof ResizeObserver === 'undefined') return;
@@ -17,4 +25,14 @@ export function watchLargeText() {
   ruler.style.cssText = 'position:fixed;left:0;top:0;width:1rem;height:1px;visibility:hidden;pointer-events:none';
   document.body.append(ruler);
   new ResizeObserver(update).observe(ruler);
+}
+
+/**
+ * For a word set in large type: the size at which its longest part still fits a narrow screen, as `--fit`.
+ * Use it with large text only: `bigtext:!text-[min(2.25rem,var(--fit))]`.
+ */
+export const longestPart = (text: string) => Math.max(1, ...text.split(/[\s-]+/).map(part => part.length));
+
+export function fitWord(text: string) {
+  return { '--fit': `${Math.round(1200 / longestPart(text)) / 10}vw` } as CSSProperties;
 }

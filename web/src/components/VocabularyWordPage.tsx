@@ -70,7 +70,7 @@ export function VocabularyWordPage() {
         below={(
           <div className="flex items-center justify-between gap-4 bigtext:flex-wrap sm:justify-start sm:gap-8">
             <p className="min-w-0 max-w-2xl break-words text-xl leading-snug sm:text-2xl">
-              {word.part_of_speech && <span className="mr-2 text-lg italic">{word.part_of_speech}</span>}
+              {word.part_of_speech && <span className="mr-1 text-lg italic">{word.part_of_speech}</span>}{' '}
               <span>{word.definition || 'We don’t have a meaning for this word yet.'}</span>
             </p>
             {word.chamorro && <div className="big-sound flex-none"><PronunciationButton text={word.chamorro} label="Hear it" /></div>}

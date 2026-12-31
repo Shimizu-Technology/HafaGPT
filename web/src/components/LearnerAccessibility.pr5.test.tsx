@@ -17,7 +17,7 @@ vi.mock('../data/quizData', async (importOriginal) => ({ ...await importOriginal
   { id: 'choice', type: 'multiple_choice', question: 'Choose a greeting', options: ['Hello', 'Goodbye'], correctAnswer: 'Hello', hint: 'The first word', explanation: 'Hello greets someone.' },
   { id: 'typed', type: 'type_answer', question: 'Type a greeting', correctAnswer: 'Hello', hint: 'Start with H', explanation: 'Hello greets someone.' },
 ] }] }));
-beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); mocks.error = null; mocks.source = null; });
+beforeEach(() => { localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks(); mocks.error = null; mocks.source = null; });
 const quiz = () => {
   localStorage.setItem('hafagpt_quiz_anonymous_greetings', JSON.stringify({ topicId: 'greetings', questionIds: ['choice', 'typed'], currentIndex: 0, correctCount: 0, answeredQuestions: {}, timestamp: Date.now() }));
   return render(<LessonQuiz topic={BEGINNER_PATH[0]} onComplete={vi.fn()} />);

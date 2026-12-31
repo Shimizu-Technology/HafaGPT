@@ -9,6 +9,7 @@ import { VocabularyWordPage } from './VocabularyWordPage';
 const mocks = vi.hoisted(() => ({
   categoryWords: null as unknown,
   searchResults: null as unknown,
+  byQuery: {} as Record<string, unknown>,
   searchUpdating: false,
   wordById: null as unknown,
 }));
@@ -27,7 +28,7 @@ vi.mock('../hooks/useVocabularyQuery', () => ({
     },
     isLoading: false,
   }),
-  useVocabularySearch: () => ({ data: mocks.searchResults, isLoading: false, isPlaceholderData: mocks.searchUpdating }),
+  useVocabularySearch: (query: string) => ({ data: query in mocks.byQuery ? mocks.byQuery[query] : mocks.searchResults, isLoading: false, isPlaceholderData: mocks.searchUpdating }),
   useCategoryWordPages: () => ({ data: { pages: [mocks.categoryWords] }, isLoading: false, error: null }),
   useVocabularyWordById: () => mocks.wordById,
 }));
@@ -110,6 +111,21 @@ describe('stable vocabulary records', () => {
     rerender(view());
     expect(screen.getByRole('link', { name: /hånum/ })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '1 result found' })).toBeInTheDocument();
+  });
+
+  it('offers the main word of a sentence it does not have, once the dictionary has that word', () => {
+    const asked = 'where is the bathroom';
+    const show = () => render(<MemoryRouter initialEntries={[`/vocabulary?q=${encodeURIComponent(asked)}`]}><VocabularyList /></MemoryRouter>);
+    mocks.byQuery = { [asked]: { results: [], query: asked, total: 0 }, bathroom: { results: [word], query: 'bathroom', total: 1 } };
+    const { unmount } = show();
+    expect(screen.getByText("We don't have that phrase yet.")).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'bathroom' })).toHaveAttribute('href', '/vocabulary?q=bathroom');
+    unmount();
+    mocks.byQuery.bathroom = { results: [], query: 'bathroom', total: 0 };
+    show();
+    expect(screen.queryByRole('link', { name: 'bathroom' })).toBeNull();
+    expect(screen.getByText('Try the most important word on its own.')).toBeInTheDocument();
+    mocks.byQuery = {};
   });
 
   it('links category words to the same record with a category return path', () => {

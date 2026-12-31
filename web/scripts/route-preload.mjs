@@ -1,6 +1,7 @@
 // Names each main page's own files in the HTML, so they load beside the app
 // instead of after it has started. Everything still works without it: a file
-// that isn't named here is loaded by its route, as before.
+// that isn't named here is loaded by its route, as before. They ask for low
+// priority, so the styles and the app, which the first paint needs, come first.
 const PAGES = [
   ['^/$', 'HomePage'],
   ['^/vocabulary/?$', 'VocabularyList'],
@@ -41,7 +42,7 @@ export function routePreload() {
           if (!names.includes(name)) names.push(name);
           return names.indexOf(name);
         })]);
-        const script = `(function(f,p){for(var i=0;i<p.length;i++)if(new RegExp(p[i][0]).test(location.pathname)){p[i][1].forEach(function(n){var l=document.createElement('link'),c=/css$/.test(f[n]);l.rel=c?'preload':'modulepreload';if(c)l.as='style';l.crossOrigin='';l.href='/assets/'+f[n];document.head.appendChild(l)});break}})(${JSON.stringify(names)},${JSON.stringify(pages)})`;
+        const script = `(function(f,p){for(var i=0;i<p.length;i++)if(new RegExp(p[i][0]).test(location.pathname)){p[i][1].forEach(function(n){var l=document.createElement('link'),c=/css$/.test(f[n]);l.rel=c?'preload':'modulepreload';if(c)l.as='style';else l.fetchPriority='low';l.crossOrigin='';l.href='/assets/'+f[n];document.head.appendChild(l)});break}})(${JSON.stringify(names)},${JSON.stringify(pages)})`;
         return html.replace('</head>', () => `<script>${script}</script></head>`);
       },
     },

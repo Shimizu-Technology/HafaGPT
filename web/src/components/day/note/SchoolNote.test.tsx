@@ -69,7 +69,7 @@ describe('the note from school: journey', () => {
     open();
     NOTE_WORDS.forEach(word => fireEvent.click(wordButton(word.chamorro)));
     fireEvent.click(screen.getByRole('link', { name: /Pack the bag/ }));
-    fireEvent.click(screen.getByRole('link', { name: 'The note' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Back to the note' }));
     expect(screen.getByRole('link', { name: /Pack the bag/ })).toBeInTheDocument();
   });
 

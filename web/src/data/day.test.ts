@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import canonical from '../../../api/language_content/canonical_vocabulary.json';
+import { readFileSync } from 'node:fs';
 import audio from '../../public/audio_manifest.json';
-import { DAY_MOMENTS, DAY_NUMBERS, EVERYDAY_PHRASES, guamNow, hasScene } from './day';
+import { DAY_MOMENTS, DAY_NUMBERS, EVERYDAY_PHRASES, STAR_WORD, guamNow, hasScene } from './day';
 
 const entries = new Map(canonical.entries.map(entry => [entry.id, entry]));
 const words = [...DAY_MOMENTS.flatMap(moment => [moment.phrase, ...(hasScene(moment) ? moment.objects : [])]), ...DAY_NUMBERS];
@@ -19,6 +20,13 @@ describe('the words on Home and in the day', () => {
     expect(entry?.recommended_teaching_term).toBe(phrase.chamorro);
     expect(['verified', 'source_backed']).toContain(entry?.review_status);
     expect(Object.keys(audio.words)).toContain(phrase.soundKey);
+  });
+
+  it('takes the word for star from both dictionaries, and has its recording', () => {
+    const source = (file: string) => JSON.parse(readFileSync(`../api/dictionary_data/${file}`, 'utf8'));
+    expect(source('chamorro_english_dictionary_TOD.json')[STAR_WORD.chamorro.toLowerCase()].df).toBe('star');
+    expect(source('chamoru_info_dictionary.json')[STAR_WORD.chamorro.toLowerCase()]).toMatch(/^noun\. a star\./);
+    expect((audio.words as Record<string, { english: string }>)[STAR_WORD.chamorro].english).toBe(STAR_WORD.english);
   });
 
   it('keeps every tap target at 44px or more on a 320px screen', () => {
