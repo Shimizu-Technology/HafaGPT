@@ -45,7 +45,7 @@ Open in your browser:
 
 ## API Endpoints
 
-### POST /api/chat
+### POST /api/chat/stream
 
 Send a message to the chatbot.
 
@@ -63,22 +63,13 @@ Send a message to the chatbot.
 - `mode` (optional) - Chat mode: `english`, `chamorro`, or `learn` (default: `english`)
 - `conversation_id` (optional) - Conversation ID for tracking (replaces deprecated `session_id`)
 
-**Response:**
-```json
-{
-  "response": "Good morning in Chamorro is 'Buenas dias' (BWAY-nahs DEE-ahs)...",
-  "mode": "english",
-  "sources": [
-    {
-      "name": "Revised Chamorro Dictionary",
-      "page": 45
-    }
-  ],
-  "used_rag": true,
-  "used_web_search": false,
-  "response_time": 2.1
-}
+**Response:** Server-Sent Events. Each `data:` line is one JSON event:
 ```
+data: {"type": "metadata", "sources": [{"name": "Revised Chamorro Dictionary", "page": 45}], ...}
+data: {"type": "chunk", "content": "..."}
+data: {"type": "done", "saved": true, "response_time": 2.1}
+```
+An `error` event says what went wrong in `content`. `POST /api/chat`, the older form, is closed and answers 410.
 
 **Modes:**
 - `english` - General conversation (default)
@@ -239,7 +230,7 @@ curl -X POST http://localhost:8000/api/conversations \
   -d '{"title": "Learning Greetings"}'
 
 # Send a message in that conversation
-curl -X POST http://localhost:8000/api/chat \
+curl -N -X POST http://localhost:8000/api/chat/stream \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer YOUR_CLERK_JWT" \
   -d '{
@@ -290,16 +281,18 @@ conversation_id = conv_response.json()["id"]
 
 # Send a message in that conversation
 chat_response = requests.post(
-    "http://localhost:8000/api/chat",
+    "http://localhost:8000/api/chat/stream",
     json={
         "message": "How do I say hello?",
         "mode": "english",
         "conversation_id": conversation_id
     },
-    headers=headers
+    headers=headers,
+    stream=True
 )
 
-print(chat_response.json()["response"])
+for line in chat_response.iter_lines(decode_unicode=True):
+    print(line)
 
 # List all conversations
 conversations = requests.get(
@@ -327,7 +320,7 @@ const convResponse = await fetch('http://localhost:8000/api/conversations', {
 const { id: conversationId } = await convResponse.json();
 
 // Send a message in that conversation
-const chatResponse = await fetch('http://localhost:8000/api/chat', {
+const chatResponse = await fetch('http://localhost:8000/api/chat/stream', {
   method: 'POST',
   headers,
   body: JSON.stringify({
@@ -337,8 +330,8 @@ const chatResponse = await fetch('http://localhost:8000/api/chat', {
   })
 });
 
-const data = await chatResponse.json();
-console.log(data.response);
+// The website reads the events as they arrive: web/src/hooks/useChatbot.ts
+console.log(await chatResponse.text());
 
 // List all conversations
 const listResponse = await fetch('http://localhost:8000/api/conversations', {
@@ -535,7 +528,7 @@ const createConversation = async (title) => {
 **2. Send messages in that conversation:**
 ```javascript
 const sendMessage = async (message, conversationId) => {
-  const response = await fetch('/api/chat', {
+  const response = await fetch('/api/chat/stream', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -547,7 +540,7 @@ const sendMessage = async (message, conversationId) => {
       conversation_id: conversationId
     })
   });
-  return await response.json();
+  return response.body; // Server-Sent Events
 };
 ```
 

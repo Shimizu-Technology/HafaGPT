@@ -13,7 +13,7 @@ from fastapi import FastAPI, Form, Header, HTTPException
 from fastapi.testclient import TestClient
 
 from api.dictionary_service import get_dictionary_service
-from api.earlier_cards import MAX_CARDS, MAX_SIDE, read_earlier_cards
+from api.earlier_cards import MAX_CARDS, MAX_SIDE, fits, read_earlier_cards
 
 MAIN = Path(__file__).resolve().parents[1] / 'api' / 'main.py'
 DECKS = Path(__file__).resolve().parents[2] / 'web' / 'src' / 'data' / 'defaultFlashcards.ts'
@@ -82,7 +82,7 @@ def test_the_page_gets_the_message_before_anything_is_looked_up_or_written():
     app = FastAPI()
     names = dict(app=app, Form=Form, Header=Header, Optional=Optional, HTTPException=HTTPException, json=json,
         logger=logging.getLogger(__name__), verify_user=AsyncMock(return_value='member'),
-        GenerateFlashcardsResponse=None, read_earlier_cards=read_earlier_cards)
+        GenerateFlashcardsResponse=None, read_earlier_cards=read_earlier_cards, fits=fits)
     route = next(node for node in ast.parse(MAIN.read_text()).body if getattr(node, 'name', None) == 'generate_flashcards')
     # No search and no model here: reaching either would fail with a 500, not a 400.
     exec(compile(ast.Module(body=[route], type_ignores=[]), str(MAIN), 'exec'), names)

@@ -15,7 +15,7 @@ from fastapi import HTTPException
 from starlette.concurrency import run_in_threadpool
 
 from api import provider_errors
-from api.earlier_cards import read_earlier_cards
+from api.earlier_cards import fits, read_earlier_cards
 from api.feature_generation import feature_json, strip_card_citations, strip_reply_citations
 
 ROOT = Path(__file__).parents[1]
@@ -136,7 +136,7 @@ def flashcard_endpoint(monkeypatch, c):
               feature_json=feature_json, strip_card_citations=strip_card_citations,
               FlashcardResponse=FlashcardResponse, GenerateFlashcardsResponse=GenerateFlashcardsResponse,
               report_if_provider_error=provider_errors.report_if_provider_error)
-    ns.update(read_earlier_cards=read_earlier_cards, run_in_threadpool=run_in_threadpool, get_guam_date=lambda: None,
+    ns.update(read_earlier_cards=read_earlier_cards, fits=fits, run_in_threadpool=run_in_threadpool, get_guam_date=lambda: None,
         flashcard_day=SimpleNamespace(daily_requests=lambda: 40, count_request=lambda *_, **__: True))
     return endpoint('generate_flashcards', ns)
 
@@ -154,6 +154,17 @@ def test_flashcard_endpoint_strips_before_dedupe_and_skips_empty_card(monkeypatc
     kw = c.chat.completions.create.call_args.kwargs
     assert kw['model'] == 'openai/gpt-6-luna' and kw['max_tokens'] == 6000
     assert 'temperature' not in kw
+
+
+def test_a_new_card_too_long_for_the_next_batch_is_left_out(monkeypatch):
+    c = client(json.dumps([
+        {'front': 'a' * 201, 'back': 'Long word'}, {'front': 'Word', 'back': 'b' * 201},
+        {'front': 'a\u030a' * 200, 'back': 'Fits'}, {'front': 'Word', 'back': 'Meaning'},
+    ]))
+    result = asyncio.run(flashcard_endpoint(monkeypatch, c)(topic='food', count=4, variety='basic', previous_cards='[]', authorization=None))
+    assert [card.back for card in result.flashcards] == ['Fits', 'Meaning']
+    sent_back = json.dumps([dict(front=card.front, back=card.back) for card in result.flashcards])
+    assert len(read_earlier_cards(sent_back)) == 2
 
 
 def test_flashcard_endpoint_provider_failure(monkeypatch):

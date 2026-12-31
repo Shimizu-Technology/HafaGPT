@@ -143,6 +143,18 @@ def reserve_usage(user_id: str, usage_type: str, logical_id: str, *, today: date
             is_premium=is_premium, dispatch_token=token if allowed else None, status=state)
 
 
+def release_prepaid(user_id: str, *, today: date, connect: Callable = _connect) -> bool:
+    """Give back a count whose send was refused. Only an unused one can be given back."""
+    with _transaction(user_id, 'chat', prepaid_id(), connect) as cursor:
+        counted_on = _take_prepaid(cursor, user_id, 'chat', today)
+        if counted_on is None:
+            return False
+        _counter(cursor, user_id, 'chat', counted_on)
+        cursor.execute('''UPDATE user_daily_usage SET chat_count=GREATEST(0,chat_count-1),
+            updated_at=now() WHERE user_id=%s AND usage_date=%s''', (user_id, counted_on))
+        return True
+
+
 def claim_send(user_id: str, logical_id: str, dispatch_token: str,
                conversation_id: str | None, *, connect: Callable = _connect) -> dict:
     """The sole permission to invoke generation. Never best effort or reusable.
@@ -205,7 +217,7 @@ def reconcile_send(user_id: str, logical_id: str, *, today: date, abandon: bool 
 
 def finish_send(user_id: str, logical_id: str, status: str, *,
                 provider_started: bool = True, expected_token: str | None = None,
-                connect: Callable = _connect) -> None:
+                tracked_id: str | None = None, connect: Callable = _connect) -> None:
     """Only the finished owning worker can release a claimed, ungenerated send.
 
     Public reconciliation cannot know whether a live worker will call a model.
@@ -228,8 +240,9 @@ def finish_send(user_id: str, logical_id: str, status: str, *,
             cursor.execute('''UPDATE tutor_usage_reservations SET state='retryable',
                 charged=false, generation_started=false, dispatch_token=NULL, updated_at=now()
                 WHERE user_id=%s AND usage_type='chat' AND logical_id=%s''', (user_id, logical_id))
-            cursor.execute('DELETE FROM chat_requests WHERE pending_id=%s AND user_id=%s',
-                (logical_id, user_id))
+            # The status is kept under the page's own ID. A retry must not inherit it.
+            cursor.execute('DELETE FROM chat_requests WHERE pending_id=ANY(%s) AND user_id=%s',
+                ([logical_id, tracked_id or logical_id], user_id))
             return
         cursor.execute('''UPDATE tutor_usage_reservations SET state=%s, updated_at=now()
             WHERE user_id=%s AND usage_type='chat' AND logical_id=%s AND state='running' ''',

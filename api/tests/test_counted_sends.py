@@ -3,6 +3,7 @@ import ast
 import asyncio
 import json
 import logging
+import threading
 from collections.abc import AsyncIterator, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
@@ -12,23 +13,23 @@ from typing import Any
 from unittest.mock import Mock
 
 import pytest
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.testclient import TestClient
 
 from api import counted_sends, paid_plans
 from api.atomic_regeneration import atomic_regeneration_events
-from api.counted_sends import LIMIT_REACHED, CountedSend
-from api.models import ChatResponse, SourceInfo
-from api.provider_errors import TurnFailed
+from api.counted_sends import LIMIT_REACHED, AnswerStream, CountedSend, give_back_unused
 from api.tutor_intent import normalize_tutor_intent  # noqa: F401  The routes import it when called.
 from test_tutor_reservations import (  # noqa: F401
     AUTH, MAIN, TODAY, api_reserve, count, db, endpoint, payload, reserve, reservations)
 
-ROUTES = ('stream', 'chat', 'edit')
+ROUTES = ('stream', 'edit')
 LIMIT = 10  # The test site's free limit
 
 
 @pytest.fixture
 def tutor(endpoint, db):
-    """The three routes that ask a model, with a stand-in model."""
+    """The two routes that ask a model, with a stand-in model."""
     client, stream = endpoint
     names = client.app.state.names
     site = SimpleNamespace(client=client, answers=0, fail=None, db=db)
@@ -46,28 +47,23 @@ def tutor(endpoint, db):
         yield {'type': 'chunk', 'content': 'Local fixture'}
         yield {'type': 'done', 'saved': True, 'complete': True, 'response_time': 0.1}
 
-    def whole(**options):
-        ask(**options)
-        return dict(response='Local fixture', sources=[], used_rag=False, used_web_search=False,
-            response_time=0.1, cancelled=False, saved=True)
     stream.side_effect = streamed
     names['conversations'].get_regeneration_snapshot = lambda *_: SimpleNamespace(revision='r1')
     names['conversations'].regeneration_prefix_rows = lambda _: []
     names['conversations'].replace_regenerated_exchange = lambda *_, **__: 99
     names.update(Any=Any, Iterator=Iterator, AsyncIterator=AsyncIterator, asyncio=asyncio, json=json,
-        LIMIT_REACHED=LIMIT_REACHED, ChatResponse=ChatResponse, SourceInfo=SourceInfo, TurnFailed=TurnFailed,
-        get_chatbot_response=whole,
+        AnswerStream=AnswerStream, give_back_unused=give_back_unused,
         atomic_regeneration_events=atomic_regeneration_events, conversation_rows_to_history=lambda rows: rows,
         is_message_cancelled=lambda _: False)
     for node in ast.parse(MAIN.read_text()).body:
-        if getattr(node, 'name', None) in ('chat', 'regenerate_conversation_message'):
+        if getattr(node, 'name', None) == 'regenerate_conversation_message':
             exec(compile(ast.Module(body=[node], type_ignores=[]), str(MAIN), 'exec'), names)
 
     def send(route, pending_id, **changes):
-        path = {'stream': '/api/chat/stream', 'chat': '/api/chat',
+        path = {'stream': '/api/chat/stream',
             'edit': '/api/conversations/conv-a/messages/2/regenerate'}[route]
-        return client.post(path, headers=AUTH, json=dict(message='English local fixture', mode='english',
-            conversation_id='conv-a', pending_id=pending_id, edit_revision='r1', **changes))
+        return client.post(path, headers=AUTH, json=dict(dict(message='English local fixture', mode='english',
+            conversation_id='conv-a', pending_id=pending_id, edit_revision='r1'), **changes))
     site.send = send
     site.count_first = lambda: client.post('/api/usage/increment/chat', headers=AUTH).json()
     return site
@@ -84,7 +80,7 @@ def test_the_server_counts_each_answer_and_stops_at_the_limit(tutor, db, route):
     refused = tutor.send(route, 'pending_over')
     assert not answered(refused)
     assert "You've used your 10 free messages for today." in refused.text
-    assert refused.status_code == (429 if route == 'chat' else 200)
+    assert refused.status_code == 200  # The page reads the message from the stream
     assert tutor.answers == count(db) == LIMIT
 
 
@@ -177,6 +173,88 @@ def test_a_paid_plan_passes_the_limit(tutor, db, route):
     assert count(db) == LIMIT + 2
 
 
+@pytest.mark.parametrize('wrong,status', [
+    (dict(edit_revision='changed in another tab'), 409), (dict(learning_topic_id='x' * 200), 400), (dict(mode='other'), 400)])
+def test_a_refused_edit_gives_its_count_back_even_at_the_limit(tutor, db, wrong, status):
+    for number in range(LIMIT - 1):
+        assert answered(tutor.send('edit', f'pending_{number}'))
+    for _ in range(3):
+        assert tutor.count_first()['new_count'] == LIMIT
+        assert tutor.send('edit', 'pending_last', **wrong).status_code == status
+        assert count(db) == LIMIT - 1
+    assert tutor.count_first()['success'] and answered(tutor.send('edit', 'pending_last'))
+    assert tutor.answers == count(db) == LIMIT
+
+
+def test_an_edit_that_breaks_before_the_model_gives_its_count_back(tutor, db):
+    tutor.count_first()
+    tutor.client.app.state.names['conversations'].get_regeneration_snapshot = Mock(side_effect=RuntimeError('database'))
+    with pytest.raises(RuntimeError):
+        tutor.send('edit', 'pending_broken')
+    assert count(db) == 0
+
+
+def test_a_refused_edit_gives_back_only_one_unused_count(tutor, db):
+    assert answered(tutor.send('edit', 'pending_done'))
+    tutor.count_first()
+    tutor.count_first()  # Another tab, about to send
+    assert count(db) == 3
+    tutor.send('edit', 'pending_refused', edit_revision='old')
+    assert count(db) == 2
+    assert answered(tutor.send('edit', 'pending_other_tab')) and count(db) == 2
+    # Nothing is left to give back: an answered edit and another member's count stay.
+    reserve(db, logical_id=reservations.prepaid_id(), owner='learner-b')
+    tutor.send('edit', 'pending_refused', edit_revision='old')
+    assert (count(db), count(db, owner='learner-b')) == (2, 1)
+
+
+def test_the_same_edit_again_gives_back_the_count_made_for_it(tutor, db):
+    tutor.count_first()
+    assert answered(tutor.send('edit', 'pending_same'))
+    tutor.count_first()
+    assert not answered(tutor.send('edit', 'pending_same'))
+    assert tutor.answers == count(db) == 1
+
+
+def test_a_count_from_before_midnight_goes_back_to_its_own_day(tutor, db):
+    yesterday = TODAY - timedelta(days=1)
+    tutor.count_first()
+    with db() as conn:
+        conn.execute('UPDATE tutor_usage_reservations SET usage_date=%s', (yesterday,))
+        conn.execute('UPDATE user_daily_usage SET usage_date=%s', (yesterday,))
+    tutor.count_first()
+    tutor.send('edit', 'pending_refused', edit_revision='old')
+    assert (count(db, day=yesterday), count(db)) == (0, 1)
+
+
+def test_an_edit_whose_reader_already_left_gives_its_count_back(tutor, db, monkeypatch):
+    async def gone(_request):
+        return True
+    monkeypatch.setattr(Request, 'is_disconnected', gone)
+    tutor.count_first()
+    assert not answered(tutor.send('edit', 'pending_gone'))
+    assert tutor.answers == count(db) == 0
+
+
+def test_a_send_that_could_not_be_claimed_is_not_counted(tutor, db, monkeypatch):
+    claim = reservations.claim_send
+    monkeypatch.setattr(reservations, 'claim_send', Mock(side_effect=RuntimeError('database')))
+    assert not answered(tutor.send('edit', 'pending_unclaimed'))
+    assert tutor.answers == count(db) == 0
+    monkeypatch.setattr(reservations, 'claim_send', claim)
+    assert answered(tutor.send('edit', 'pending_unclaimed'))
+    assert tutor.answers == count(db) == 1
+
+
+def test_a_retry_does_not_inherit_the_failed_status(tutor, db):
+    with db() as conn:
+        conn.execute("INSERT INTO chat_requests VALUES ('pending_retry', 'learner-a', true), ('pending_other', 'learner-a', true)")
+    tutor.fail = 'before'
+    assert not answered(tutor.send('stream', 'pending_retry'))
+    with db() as conn:
+        assert conn.execute('SELECT pending_id FROM chat_requests').fetchall() == [('pending_other',)]
+
+
 def test_a_send_with_its_own_reservation_leaves_other_counts_alone(tutor, db):
     tutor.count_first()
     approval = api_reserve(tutor.client)
@@ -204,6 +282,10 @@ def ledger(monkeypatch):
     calls = SimpleNamespace(finish=Mock(), claim=Mock(return_value=dict(claimed=True, status='running', conversation_id=None)))
     monkeypatch.setattr(counted_sends.tutor_reservations, 'claim_send', calls.claim)
     monkeypatch.setattr(counted_sends.tutor_reservations, 'finish_send', calls.finish)
+    calls.give_back = Mock()
+    monkeypatch.setattr(counted_sends.tutor_reservations, 'release_prepaid', calls.give_back)
+    calls.reconcile = Mock()
+    monkeypatch.setattr(counted_sends.tutor_reservations, 'reconcile_send', calls.reconcile)
     calls.reserve = Mock(return_value=dict(success=True, status='reserved', dispatch_token='token', limit=8))
     calls.send = lambda **own: CountedSend(calls.reserve, 'member', 'conv-a', 'pending_1', **own)
     return calls
@@ -231,7 +313,46 @@ def test_the_end_of_an_answer_says_whether_a_model_was_asked(ledger, asked):
     if asked:
         send.model_asked()
     send.finish('failed')
-    assert ledger.finish.call_args.kwargs == dict(provider_started=asked, expected_token='token')
+    assert ledger.finish.call_args.kwargs == dict(provider_started=asked, expected_token='token', tracked_id='pending_1')
+
+
+def test_a_send_that_never_started_gives_back_only_what_a_page_counted_first(ledger):
+    ledger.claim.return_value = dict(claimed=False, status='running', conversation_id=None)
+    for own, given_back in ((dict(logical_id='tutor_12345678', token='its-own'), 0), ({}, 1)):
+        send = ledger.send(**own)
+        assert send.begin()['code'] == 'send_already_started'
+        send.finish('failed')
+        assert ledger.give_back.call_count == given_back
+    ledger.finish.assert_not_called()
+
+
+def test_a_failed_claim_releases_its_own_count_and_still_fails(ledger):
+    ledger.claim.side_effect = RuntimeError('database')
+    with pytest.raises(RuntimeError):
+        ledger.send().begin()
+    assert ledger.reconcile.call_args.kwargs['expected_token'] == 'token'
+
+
+@pytest.mark.parametrize('generating,given_back', [(False, 1), (True, 0)])
+def test_a_reader_who_leaves_costs_nothing_only_before_generating(ledger, generating, given_back):
+    started = threading.Event()
+    if generating:
+        started.set()
+
+    async def leave(*_):
+        raise OSError('gone')
+    stream = AnswerStream('member', started, iter(()))
+    with pytest.raises(Exception):
+        asyncio.run(stream({'type': 'http', 'asgi': {'spec_version': '2.4'}}, None, leave))
+    assert ledger.give_back.call_count == given_back
+
+
+def test_the_closed_route_says_to_reload():
+    app = FastAPI()
+    route = next(node for node in ast.parse(MAIN.read_text()).body if getattr(node, 'name', None) == 'chat')
+    exec(compile(ast.Module(body=[route], type_ignores=[]), str(MAIN), 'exec'), dict(app=app, HTTPException=HTTPException))
+    reply = TestClient(app).post('/api/chat', json={'message': 'Hello'})
+    assert reply.status_code == 410 and 'Reload' in reply.json()['detail']
 
 
 def test_the_same_request_keeps_one_id_and_a_request_without_one_gets_its_own():
