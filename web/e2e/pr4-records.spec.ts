@@ -28,9 +28,9 @@ test('category outage preserves the search and has a usable retry', async ({ pag
   await expect(page.getByText('Recovered category definition')).toBeVisible();
 });
 
-test('Library descriptions stay readable and reflow with enlarged text', async ({ page }) => {
+test('The tool descriptions stay readable and reflow with enlarged text', async ({ page }) => {
   await page.goto('/library');
-  const descriptions = page.locator('main a span.block + span');
+  const descriptions = page.locator('main .tool-grid a span.block + span.block:not(:last-child)');
   await expect(descriptions).toHaveCount(6);
   const sizes = await descriptions.evaluateAll(elements => elements.map(element => parseFloat(getComputedStyle(element).fontSize)));
   expect(sizes.every(size => size >= 16)).toBe(true);

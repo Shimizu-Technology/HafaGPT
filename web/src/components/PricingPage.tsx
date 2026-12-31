@@ -119,7 +119,7 @@ export function PricingPage() {
             Questions? Contact us at{' '}
             <a 
               href="mailto:support@shimizu-technology.com"
-              className="break-all text-coral-700 [@media(hover:hover)_and_(pointer:fine)]:hover:underline"
+              className="text-coral-700 [@media(hover:hover)_and_(pointer:fine)]:hover:underline"
             >
               support@shimizu-technology.com
             </a>

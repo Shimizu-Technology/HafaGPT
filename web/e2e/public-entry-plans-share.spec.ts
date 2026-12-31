@@ -73,9 +73,12 @@ for (const failure of ['500', 'offline']) {
 }
 test('Home discloses the account step and links Translate, Support and Plans', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Start learning free' })).toHaveAccessibleDescription(/free account needed/i);
-  const translate = page.getByRole('link', { name: 'Ask or translate', exact: true });
-  await expect(translate).toHaveAccessibleDescription(/free account needed/i);
+  for (const name of [/^Flashcards/, /^Quizzes/, /^Games/, /^Conversation practice/]) {
+    await expect(page.getByRole('main').getByRole('link', { name })).toContainText('Free account');
+  }
+  await expect(page.getByRole('main').getByRole('link', { name: /^Stories/ })).toContainText('Free, no account');
+  const translate = page.getByRole('link', { name: 'Translate', exact: true });
+  await expect(translate.locator('..')).toContainText('Free account');
   await translate.click();
   await expect(page).toHaveURL(/\/chat\?intent=translate$/);
   await expect(page.getByPlaceholder('Paste a phrase, message, or notice…')).toBeVisible();
@@ -104,11 +107,7 @@ test('tall share image keeps Close in landscape bounds and restores keyboard foc
   await expect(trigger).toBeFocused();
 });
 
-test('public cards stay still on hover and reduced-motion plan actions never move', async ({ page }) => {
-  await page.goto('/');
-  const dictionary = page.getByRole('link', { name: /Search the dictionary/ });
-  await dictionary.hover();
-  await expect(dictionary.locator('svg').last()).toHaveCSS('transform', 'none');
+test('reduced-motion plan actions never move', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/pricing');
   // Reduced motion removes movement, not feedback: colour and opacity may

@@ -28,11 +28,11 @@ export function LibraryPage() {
           </section>
         )}
         <ToolLinks guest={!user} descriptions tools={[TOOLS.dictionary, ...PRACTICE_TOOLS]} className="sm:grid-cols-2" />
-        <nav aria-label="What you saved" className="mt-6 flex flex-wrap gap-x-6 text-base font-semibold text-coral-700">
+        {user && <nav aria-label="What you saved" className="mt-6 flex flex-wrap gap-x-6 text-base font-semibold text-coral-700">
           {[['/flashcards/my-decks', 'Saved decks'], ['/dashboard/quiz-history', 'Quiz history'], ['/dashboard/game-history', 'Game history'], ['/settings', 'Learning settings']].map(([to, label]) => (
             <Link key={to} to={to} className="inline-flex min-h-11 items-center underline underline-offset-4">{label}</Link>
           ))}
-        </nav>
+        </nav>}
       </main>
     </LearnerPageShell>
   );

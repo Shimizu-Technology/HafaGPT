@@ -2,8 +2,8 @@ import { Component, type ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
-/** Every state of the Home word card holds at least this height, so the hero does not move as the card loads. */
-const CARD_HEIGHT = 'min-h-[18rem]';
+/** Every state of the word card holds at least this height, so the page does not move as the card loads. */
+const CARD_HEIGHT = 'min-h-[22rem] sm:min-h-[18rem]';
 
 /** Frame shared by the loading, loaded, and unavailable states of the public word of the day. */
 export function PublicWordCardShell({ busy = false, children }: { busy?: boolean; children: ReactNode }) {

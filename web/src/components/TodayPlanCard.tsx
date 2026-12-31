@@ -26,9 +26,9 @@ export function TodayPlanCard({ plan, isLoading = false }: TodayPlanCardProps) {
     <section aria-labelledby="today-session-title" className="rounded-3xl bg-surface p-5 text-ink sm:p-6 lg:grid lg:grid-cols-[1.1fr_1fr] lg:gap-10">
       <div className="flex flex-col">
         <h2 id="today-session-title" className="text-base font-semibold text-muted">{finished ? 'Your session is complete' : completed.length ? 'Pick up where you left off' : 'Your session for today'}</h2>
-        <div className="mt-2 flex items-center gap-4">
+        <div className="mt-2 flex flex-wrap items-center gap-4">
           <Spot name={spot} className="!h-16 !w-16 sm:!h-20 sm:!w-20" />
-          <div className="min-w-0">
+          <div className="min-w-[min(100%,10rem)] flex-1">
             <p className="text-balance text-2xl font-bold leading-tight tracking-tight sm:text-3xl">{next ? next.title : 'All done for today'}</p>
             <p className="mt-1 text-base leading-snug text-muted">{next ? next.description : 'You finished your planned steps. Review again when cards are due.'}</p>
           </div>

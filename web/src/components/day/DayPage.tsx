@@ -41,7 +41,7 @@ function Frame({ moment, back, backLabel, top, picture, children }: {
   return (
     // Bedtime is always dark, whatever the theme: nobody wants a white page in a dark room.
     <div className={moment.id === 'bedtime' ? 'dark min-h-full' : 'min-h-full'}>
-      <main className="day flex min-h-screen flex-col bg-surface text-ink sm:min-h-[calc(100vh-3.5rem)] lg:grid lg:grid-cols-[minmax(0,1.45fr)_minmax(22rem,1fr)]">
+      <main className="day flex min-h-screen flex-col bg-surface text-ink sm:min-h-[calc(100vh-3.5rem)] lg:grid lg:grid-cols-[minmax(0,1.45fr)_minmax(min(22rem,40%),1fr)]">
         <div data-m={moment.id} className="day-sky flex flex-col">
           <header className="flex items-center justify-between gap-3 px-3 pb-1 pt-[max(.75rem,env(safe-area-inset-top))] lg:px-6">
             <BackLink to={back}>{backLabel}</BackLink>
@@ -95,7 +95,7 @@ function PhraseBubble({ moment }: { moment: SceneMoment }) {
     <div className="relative mx-4 mb-5 mt-2 rounded-3xl bg-surface px-5 py-4 text-ink lg:mx-10 lg:mb-6 lg:mt-4 lg:max-w-xl">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 lang="ch" className="font-chamorro whitespace-nowrap text-[2.125rem] font-semibold leading-tight tracking-tight max-[359px]:text-2xl lg:text-5xl">{moment.phrase.chamorro}</h1>
+          <h1 lang="ch" className="font-chamorro text-[2.125rem] font-semibold leading-tight tracking-tight max-[359px]:text-2xl lg:text-5xl">{moment.phrase.chamorro}</h1>
           <p className="text-lg text-muted">{moment.phrase.english}</p>
         </div>
         <div className="day-sound day-sound--round"><PronunciationButton text={moment.phrase.chamorro} label="Hear it" /></div>

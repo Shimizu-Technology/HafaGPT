@@ -145,6 +145,11 @@
     background-color: rgb(var(--surface));
   }
 
+  /* With large text a long word breaks instead of pushing a button off the edge. */
+  :where(main) { overflow-wrap: anywhere; }
+  :where(main button, main label, main select) { overflow-wrap: break-word; }
+  :where(main.grid > *, main .grid > *, main li) { min-width: 0; }
+
   html, body, #root {
     height: 100%;
     margin: 0;

@@ -253,7 +253,7 @@ test('pre-migration cached page recovers without clearing learner browser data',
 
   await page.goto('/?legacy_profile=1');
 
-  await expect(page.getByRole('heading', { name: 'Learn a little Chamorro every day.' })).toBeVisible({ timeout: 6_000 });
+  await expect(page.getByRole('heading', { name: 'Learn Chamorro at home' })).toBeVisible({ timeout: 6_000 });
   await expect(page).not.toHaveURL(/__hafagpt_recovery=/);
   expect(legacyShellLoads).toBe(2);
   await expect.poll(() => page.evaluate(async () => ({
@@ -315,7 +315,7 @@ test('stale entry asset recovers instead of leaving a blank page', async ({ page
 
   await page.goto('/');
 
-  await expect(page.getByRole('heading', { name: 'Learn a little Chamorro every day.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Learn Chamorro at home' })).toBeVisible();
   expect(simulatedMissingAsset).toBe(true);
   await expect.poll(() => page.evaluate(() => (
     sessionStorage.getItem('hafagpt:stale-build-recovery')
@@ -394,7 +394,7 @@ for (const blockedStorage of [false, true]) {
 
 test('an optional preload failure does not reload a working page', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Learn a little Chamorro every day.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Learn Chamorro at home' })).toBeVisible();
   const result = await page.evaluate(() => {
     const event = new Event('vite:preloadError', { cancelable: true });
     window.dispatchEvent(event);
@@ -405,7 +405,7 @@ test('an optional preload failure does not reload a working page', async ({ page
   });
   // Let the optional import reject into its own catch instead of global recovery.
   expect(result).toEqual({ defaultPrevented: false, recoveryVisible: false });
-  await expect(page.getByRole('heading', { name: 'Learn a little Chamorro every day.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Learn Chamorro at home' })).toBeVisible();
 });
 
 test('returning profile still starts when persistent browser storage is unavailable', async ({ page }) => {
@@ -420,7 +420,7 @@ test('returning profile still starts when persistent browser storage is unavaila
 
   await page.goto('/');
 
-  await expect(page.getByRole('heading', { name: 'Learn a little Chamorro every day.' })).toBeVisible({ timeout: 6_000 });
+  await expect(page.getByRole('heading', { name: 'Learn Chamorro at home' })).toBeVisible({ timeout: 6_000 });
   await expect(page.locator('[data-hafagpt-startup-status]')).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('data-hafagpt-booted', 'true');
 
@@ -433,19 +433,20 @@ test('public learner can reach the dictionary and search it', async ({ page }) =
   const errors = monitorRuntimeErrors(page);
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Learn a little Chamorro every day.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Learn Chamorro at home' })).toBeVisible();
 
-  await page.getByRole('link', { name: /Search the dictionary/i }).click();
-  await expect(page).toHaveURL(/\/vocabulary$/);
+  await page.getByRole('searchbox', { name: /Look up a word/ }).fill('guåhu');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/vocabulary\?q=/);
   await expect(page.getByRole('heading', { name: 'Dictionary', exact: true })).toBeVisible();
 
-  await page.getByPlaceholder('Search all Chamorro words...').fill('guåhu');
+  await expect(page.getByRole('textbox', { name: 'Search all Chamorro words' })).toHaveValue('guåhu');
   await expect(page.getByText('guåhu', { exact: true })).toBeVisible();
   await expect(page.getByText('I; me', { exact: true })).toBeVisible();
 
   await page.getByRole('link', { name: 'Back to My day' }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('heading', { name: 'Learn a little Chamorro every day.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Learn Chamorro at home' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -517,11 +518,12 @@ test('public learner can open stories and protected games fail closed', async ({
   await expect(page.getByRole('main').getByRole('button', { name: 'Sign in' })).toBeVisible();
 
   await page.goto('/learning');
-  await expect(page.getByRole('heading', { level: 1, name: 'Learning path' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Lessons' })).toBeVisible();
   await expect(page.locator('main ol > li')).toHaveCount(21);
-  await page.getByRole('link', { name: /Greetings & Basics/ }).click();
-  await expect(page).toHaveURL(/\/learning\/greetings$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Greetings & Basics' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: /Greetings & Basics/ })).toContainText('Free, no account');
+  await page.getByRole('link', { name: /Family Members/ }).click();
+  await expect(page).toHaveURL(/\/learning\/family$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Family Members' })).toBeVisible();
   await expect(page.getByRole('main').getByRole('button', { name: 'Create a free account' })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -531,7 +533,9 @@ test('dictionary category and story reader keep detail interactions accessible',
 
   await page.goto('/vocabulary/greetings');
   await expect(page.getByRole('heading', { name: 'Greetings & Basics' })).toBeVisible();
-  await expect(page.getByLabel('Search in Greetings & Basics')).toHaveCSS('font-size', '16px');
+  // Under 16px, an iPhone zooms the page on focus.
+  const search = page.getByLabel('Search in Greetings & Basics');
+  expect(await search.evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(16);
   await page.getByRole('button', { name: /håfa adai phrase hello/ }).click();
   await expect(page.getByText('Håfa adai, Maria!')).toBeVisible();
 
@@ -646,11 +650,10 @@ test('shared navigation and reduced-motion behavior follow accessibility prefere
 
   const primaryNavigation = page.getByRole('navigation', { name: 'Primary' });
   await expect(primaryNavigation).toBeVisible();
-  await expect(primaryNavigation.getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
-  await primaryNavigation.getByRole('link', { name: 'Library' }).click();
-  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
-  await expect(primaryNavigation.getByRole('link', { name: 'Library' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('link', { name: /Dictionary Look up/ })).toBeVisible();
+  await expect(primaryNavigation.getByRole('link', { name: 'My day' })).toHaveAttribute('aria-current', 'page');
+  await primaryNavigation.getByRole('link', { name: 'Dictionary' }).click();
+  await expect(page.getByRole('heading', { name: 'Dictionary', exact: true })).toBeVisible();
+  await expect(primaryNavigation.getByRole('link', { name: 'Dictionary' })).toHaveAttribute('aria-current', 'page');
 
   expect(errors).toEqual([]);
 });

@@ -52,9 +52,9 @@ export function DayStrip() {
                 <span className="max-lg:sr-only">{moment.name}</span>
                 {index === now.index && <span className="rounded-full bg-surface px-2.5 py-0.5 text-sm text-ink">{now.time} on Guam</span>}
               </p>
-              <div className="flex items-center justify-between gap-2 lg:block">
+              <div className="flex flex-wrap items-center justify-between gap-2 lg:block">
                 <div className="min-w-0">
-                  <h2 id={`day-${moment.id}`} lang="ch" className="whitespace-nowrap font-chamorro text-[2.5rem] font-semibold leading-[1.15] tracking-tight max-[359px]:text-[2rem] lg:mt-1 lg:text-[clamp(2rem,3vw,3.5rem)]">{moment.phrase.chamorro}</h2>
+                  <h2 id={`day-${moment.id}`} lang="ch" className="font-chamorro text-[2.5rem] font-semibold leading-[1.15] tracking-tight sm:max-md:text-[2.125rem] max-[379px]:text-[2.125rem] max-[339px]:text-[1.875rem] lg:mt-1 lg:text-[clamp(2rem,3vw,3.5rem)]">{moment.phrase.chamorro}</h2>
                   <p className="text-lg">{moment.phrase.english}</p>
                 </div>
                 <div className="day-sound day-sound--round lg:mt-3"><PronunciationButton text={moment.phrase.chamorro} label="Hear it" /></div>

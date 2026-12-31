@@ -34,7 +34,7 @@ export function useStreak() {
 
       return response.json();
     },
-    enabled: isSignedIn,
+    enabled: Boolean(isSignedIn),
     staleTime: 1000 * 60 * 5, // 5 minutes - streak doesn't change that often
     refetchOnWindowFocus: true,
     placeholderData: (previousData) => previousData, // Keep previous data while refetching

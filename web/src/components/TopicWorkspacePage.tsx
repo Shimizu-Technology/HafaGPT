@@ -86,7 +86,7 @@ export function TopicWorkspacePage() {
 
   if (isLoading) {
     return (
-      <LearnerPageShell><PageLoading label="Loading the topic…" className="min-h-[80vh]" /></LearnerPageShell>
+      <LearnerPageShell><main><PageLoading label="Loading the topic…" className="min-h-[80vh]" /></main></LearnerPageShell>
     );
   }
 

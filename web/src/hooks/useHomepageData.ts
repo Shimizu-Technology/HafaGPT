@@ -139,7 +139,7 @@ export function useHomepageData() {
 
       return response.json();
     },
-    enabled: isSignedIn,
+    enabled: Boolean(isSignedIn),
     staleTime: 1000 * 60 * 2, // 2 minutes - homepage data changes moderately
     refetchOnWindowFocus: true,
   });

@@ -33,8 +33,8 @@ export function ToolLinks({ tools = PRACTICE_TOOLS, guest, descriptions = false,
       {tools.map(({ to, title, description, spot, open }) => (
         <li key={to} className="border-b border-cream-300 dark:border-brown-700">
           <Link to={to} className="group flex min-h-[4.5rem] items-center gap-4 py-2.5">
-            <Spot name={spot} className="!h-12 !w-12" />
-            <span className="min-w-0 flex-1">
+            <Spot name={spot} className="!h-12 !w-12 max-w-[20vw]" />
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
               <span className="block text-lg font-semibold leading-snug text-ink">{title}</span>
               {descriptions && <span className="block text-base leading-snug text-muted">{description}</span>}
               {guest && <span className="block text-base leading-snug text-muted">{accessNote(open)}</span>}

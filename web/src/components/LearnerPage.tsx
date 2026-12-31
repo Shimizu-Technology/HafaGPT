@@ -77,8 +77,8 @@ export function LearnerPageHeader({
   const compact = isImmersiveRoute(pathname);
   const Title = titleAs;
 
-  const backClass = compact ? roundControl : 'inline-flex min-h-11 min-w-0 items-center gap-2 rounded-full bg-surface py-1 pl-3 pr-4 text-base font-semibold text-ink';
-  const backFace = <><ArrowLeft className="h-5 w-5 flex-none" aria-hidden="true" />{!compact && <span className="min-w-0 truncate">{shortBackLabel(backLabel)}</span>}</>;
+  const backClass = compact ? roundControl : 'inline-flex min-h-11 min-w-0 items-center gap-2 rounded-3xl bg-surface py-1 pl-3 pr-4 text-base font-semibold text-ink';
+  const backFace = <><ArrowLeft className="h-5 w-5 flex-none" aria-hidden="true" />{!compact && <span className="min-w-0 break-words">{shortBackLabel(backLabel)}</span>}</>;
   const back = onBack
     ? <button type="button" onClick={onBack} aria-label={backLabel} className={backClass}>{backFace}</button>
     : <Link to={backTo} replace aria-label={backLabel} className={backClass}>{backFace}</Link>;

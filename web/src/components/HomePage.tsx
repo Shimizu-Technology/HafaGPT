@@ -33,7 +33,7 @@ function HomeHeader({ signedIn }: { signedIn: boolean }) {
   const { isChristmasTheme, isNewYearTheme } = useSubscription();
 
   return (
-    <header className="flex items-center justify-between gap-2 bg-surface px-4 pt-[max(.375rem,env(safe-area-inset-top))] sm:hidden">
+    <header className="flex flex-wrap items-center justify-between gap-2 bg-surface px-4 pt-[max(.375rem,env(safe-area-inset-top))] sm:hidden">
       <Link to="/" className="flex min-h-11 items-center gap-2 rounded-xl">
         <BrandMark className="h-9 w-9" seasonal={isChristmasTheme ? 'christmas' : isNewYearTheme ? 'newyear' : null} />
         <span className="text-lg font-bold text-ink">HåfaGPT</span>
@@ -145,7 +145,7 @@ function TodayDataError({ onRetry }: { onRetry: () => void }) {
 }
 
 function HomeFooter({ children }: { children?: React.ReactNode }) {
-  const link = 'inline-flex min-h-11 items-center font-semibold hover:underline';
+  const link = 'inline-flex min-h-11 min-w-11 items-center font-semibold hover:underline';
   return (
     <footer className="mt-12 border-t border-cream-300 dark:border-brown-700">
       <nav aria-label="Home information" className={`${wrap} flex flex-wrap items-center gap-x-6 py-4 text-base text-muted`}>
@@ -188,16 +188,16 @@ function GuestHome({ onSignUp, onSignIn }: { onSignUp: () => void; onSignIn: () 
           <h1 className="text-balance text-[1.625rem] font-extrabold leading-tight tracking-tight max-[359px]:text-[1.375rem] sm:text-4xl lg:text-5xl">Learn Chamorro at home</h1>
           <p className="mt-2 hidden text-lg text-muted sm:block">Hear a phrase for each part of your day, tap the picture and play a short game. Free, no account.</p>
         </div>
-        <div className="mt-2.5 sm:mt-4 sm:max-w-md lg:mb-1 lg:mt-0 lg:w-80 lg:flex-none"><LookUp /></div>
+        <div className="mt-2.5 sm:mt-4 sm:max-w-md lg:mb-1 lg:mt-0 lg:w-[min(20rem,30vw)] lg:flex-none"><LookUp /></div>
       </div>
 
       <DayStrip />
 
       <section aria-labelledby="first-lesson" className={`${wrap} pt-8 lg:pt-12`}>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-8">
-          <div className="flex flex-1 items-center gap-4 sm:gap-8">
+          <div className="flex flex-1 flex-wrap items-center gap-4 sm:gap-8">
             <Spot name="hand" className="!h-20 !w-20 lg:!h-24 lg:!w-24" />
-            <div className="min-w-0">
+            <div className="min-w-[min(100%,11rem)] flex-1">
               <h2 id="first-lesson" className={heading}>Start with the first lesson</h2>
               <p className="mt-1 text-lg leading-snug">{FIRST_LESSON.title}: a few cards, then five questions. About {FIRST_LESSON.estimatedMinutes} minutes. Free, no account.</p>
             </div>
@@ -334,7 +334,7 @@ export function HomePage() {
           </div>
 
           <div className={`${wrap} py-6 lg:flex lg:items-center lg:gap-10`}>
-            <div className="lg:w-96 lg:flex-none"><LookUp /></div>
+            <div className="lg:w-[min(24rem,40vw)] lg:flex-none"><LookUp /></div>
             <div className="mt-2 lg:mt-0"><AskLinks /></div>
           </div>
 
