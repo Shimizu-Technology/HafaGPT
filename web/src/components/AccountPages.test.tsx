@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MyDecks } from './MyDecks';
@@ -163,6 +163,19 @@ describe('saved decks and account utility pages', () => {
     fireEvent.click(screen.getByRole('button', { name: /^easy/i }));
     expect(screen.getByRole('status')).toHaveTextContent(/finished this deck/i);
     expect(accountMocks.reviewCard).toHaveBeenCalledTimes(2);
+  });
+
+  it('says that a saved deck can include cards written by AI', () => {
+    render(
+      <MemoryRouter initialEntries={['/flashcards/my-deck/deck-1']}>
+        <Routes>
+          <Route path="/flashcards/my-deck/:deckId" element={<SavedDeckViewer />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(within(screen.getByRole('complementary', { name: 'Content source status' })).getByRole('button'));
+    expect(screen.getByText(/can include cards written by AI/)).toBeInTheDocument();
   });
 
   it('retries a saved deck without replacing the recovery page', () => {

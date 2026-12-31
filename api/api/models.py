@@ -183,24 +183,6 @@ class InitResponse(BaseModel):
     active_conversation_id: Optional[str] = Field(None, description="ID of the active conversation")
 
 
-# --- Flashcard Models ---
-
-class FlashcardResponse(BaseModel):
-    """Response model for a single flashcard"""
-    front: str = Field(..., description="Front of card (Chamorro word/phrase)")
-    back: str = Field(..., description="Back of card (English translation)")
-    pronunciation: Optional[str] = Field(None, description="Phonetic pronunciation guide")
-    example: Optional[str] = Field(None, description="Example sentence in Chamorro")
-    category: str = Field(..., description="Category/topic of the card")
-
-
-class GenerateFlashcardsResponse(BaseModel):
-    """Response model for flashcard generation"""
-    flashcards: list[FlashcardResponse] = Field(..., description="Generated flashcards")
-    topic: str = Field(..., description="Topic of the flashcards")
-    count: int = Field(..., description="Number of cards generated")
-
-
 # --- Flashcard Progress Models ---
 
 class FlashcardCard(BaseModel):
@@ -601,6 +583,7 @@ class AdminUserInfo(BaseModel):
     is_premium: Optional[bool] = Field(False, description="Has Premium now, given or paid. Null when Clerk can't tell")
     is_whitelisted: bool = Field(False, description="Is whitelisted for free premium")
     is_banned: bool = Field(False, description="Is user banned")
+    can_change_ban: bool = Field(False, description="Whether a ban can be set or lifted now. Never an owner's")
     role: Optional[str] = Field(None, description="User role (admin, user)")
     is_owner: bool = Field(False, description="Named as an owner in the server's settings")
     given_premium: bool = Field(False, description="Premium an admin gave, apart from Friends & Family")

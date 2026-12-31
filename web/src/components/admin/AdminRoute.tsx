@@ -15,7 +15,8 @@ export function AdminRoute({ children }: AdminRouteProps) {
   
   const timedOut = useAuthLoadTimeout(isLoaded);
   // The server says who is an admin, and checks it again on every admin request.
-  const unchecked = !!user && !me && isError;
+  const noAnswer = useAuthLoadTimeout(!user || !!me || isError, 10_000);
+  const unchecked = !!user && !me && (isError || noAnswer);
   if ((!isLoaded && timedOut) || unchecked) {
     return (
       <main className="grid min-h-screen place-items-center bg-cream-50 px-4 dark:bg-brown-950">

@@ -1,13 +1,13 @@
 import { PageLoading } from './PageState';
-import { useState, useEffect, useLayoutEffect, useRef } from 'react';
-import { Link, useLocation, useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { BookOpen, Loader2, ChevronLeft, ChevronRight, AlertCircle, Save, RefreshCw, Plus, CheckCircle2, Layers3 } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Link, Navigate, useLocation, useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { BookOpen, Loader2, ChevronLeft, ChevronRight, AlertCircle, RefreshCw, Plus, CheckCircle2, Layers3 } from 'lucide-react';
 import { Flashcard } from './Flashcard';
 import { TTSDisclaimer } from './TTSDisclaimer';
 import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
 import { getCuratedCardSourceId } from '../data/conceptEvidence';
-import { useAuth, useUser } from '@clerk/clerk-react';
-import { useSaveDeck, useDictionaryFlashcards, type SaveDeckRequest } from '../hooks/useFlashcardsQuery';
+import { useUser } from '@clerk/clerk-react';
+import { useDictionaryFlashcards } from '../hooks/useFlashcardsQuery';
 import { useRecordReview, type QualityRating } from '../hooks/useSpacedRepetition';
 import { createCardIdentity, resolveReviewSourceKind } from '../lib/cardIdentity';
 import { ReviewRatingButtons } from './ReviewRatingButtons';
@@ -37,12 +37,6 @@ interface FlashcardData {
   trust?: ContentTrust;
 }
 
-interface FlashcardsResponse {
-  flashcards: Array<Omit<FlashcardData, 'contentSource'>>;
-  topic: string;
-  count: number;
-}
-
 const topicTitles: Record<string, string> = {
   greetings: 'Greetings & Basics',
   family: 'Family Members',
@@ -55,12 +49,23 @@ const topicTitles: Record<string, string> = {
   'common-phrases': 'Everyday Phrases'
 };
 
+/** The topic comes from the address, so a name that every object has, such as "constructor", must not count. */
+const own = <T,>(record: Record<string, T>, key: string | undefined): T | undefined =>
+  key && Object.prototype.hasOwnProperty.call(record, key) ? record[key] : undefined;
+
 /** Coordinate curated and dictionary-backed flashcard study with trust context. */
 export function FlashcardViewer() {
   const { user } = useUser();
   const { topic } = useParams();
   const [searchParams] = useSearchParams();
-  // ProtectedRoute preserves children across account/route changes; scope all pending work.
+  const { hash } = useLocation();
+  // An address from when more cards could be written for a set: the topic's ordinary cards, the rest of the address kept.
+  if (searchParams.get('type') === 'custom') {
+    const next = new URLSearchParams(searchParams);
+    next.set('type', own(DEFAULT_FLASHCARD_DECKS, topic) ? 'curated' : 'dictionary');
+    return <Navigate to={{ search: `?${next}`, hash }} replace />;
+  }
+  // ProtectedRoute preserves children across account/route changes; start fresh for each.
   return <FlashcardSession key={`${user?.id ?? 'signed-out'}:${topic}:${searchParams.get('type') ?? 'curated'}`} />;
 }
 
@@ -68,14 +73,9 @@ function FlashcardSession() {
   const { topic } = useParams<{ topic: string }>();
   const location = useLocation();
   const navigate = useNavigate();
-  const { user } = useUser();
-  const { getToken } = useAuth();
   const [searchParams] = useSearchParams();
-  const cardTypeParam = searchParams.get('type') as 'curated' | 'dictionary' | 'default' | 'custom' | null;
-  // Map old values to new ones for backwards compatibility
-  const cardType = cardTypeParam === 'default' || cardTypeParam === 'curated' ? 'curated' 
-                 : cardTypeParam === 'custom' || cardTypeParam === 'dictionary' ? 'dictionary' 
-                 : 'curated';
+  const cardTypeParam = searchParams.get('type') as 'curated' | 'dictionary' | 'default' | null;
+  const cardType = cardTypeParam === 'dictionary' ? 'dictionary' : 'curated'; // 'default' is an old name for curated
   const connectedTopic = ALL_TOPICS.find((candidate) => candidate.flashcardCategory === topic);
   const topicReturn = connectedTopic
     ? readTopicReturn(searchParams.toString(), connectedTopic.id)
@@ -94,48 +94,13 @@ function FlashcardSession() {
   const returnContext = conceptReview ?? learningReturn ?? topicReturn;
   
   const [flashcards, setFlashcards] = useState<FlashcardData[]>([]);
-  const [newCards, setNewCards] = useState<FlashcardData[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [isGeneratingMore, setIsGeneratingMore] = useState(false);
-  const [showNewCardsNotification, setShowNewCardsNotification] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const hasFetchedRef = useRef(false); // Prevent duplicate fetches
-  const hasGeneratedMoreRef = useRef(false); // Prevent duplicate background generation
-  const batchCountRef = useRef(0); // Track how many batches generated
   const [isCardFlipped, setIsCardFlipped] = useState(false); // Track if current card is flipped
-  const [isDeckSaved, setIsDeckSaved] = useState(false);
-  const [savedDeckId, setSavedDeckId] = useState<string | null>(null);
-  const [deckSaveError, setDeckSaveError] = useState<string | null>(null);
-  const saveInFlightRef = useRef(false);
-  const activeCardsRef = useRef(flashcards);
-  const activeUserRef = useRef(user?.id);
-  const sessionActiveRef = useRef(false);
-  const generationTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const saveAttemptRef = useRef<{ cards: FlashcardData[]; request: SaveDeckRequest } | null>(null);
-  useLayoutEffect(() => {
-    if (activeCardsRef.current !== flashcards) saveAttemptRef.current = null;
-    activeCardsRef.current = flashcards;
-    activeUserRef.current = user?.id;
-  }, [flashcards, user?.id]);
-  useLayoutEffect(() => {
-    sessionActiveRef.current = true;
-    const generationTimers = generationTimersRef.current;
-    return () => {
-      sessionActiveRef.current = false;
-      generationTimers.forEach(clearTimeout);
-    };
-  }, []);
-  useEffect(() => {
-    setIsDeckSaved(false);
-    setSavedDeckId(null);
-    setDeckSaveError(null);
-  }, [flashcards]);
   const [cardsStudied, setCardsStudied] = useState(0); // Track total cards studied this session
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [reviewSaved, setReviewSaved] = useState(false);
 
-  // Use React Query mutation for saving decks
-  const saveDeckMutation = useSaveDeck();
   const recordReviewMutation = useRecordReview();
   
   // Use dictionary flashcards API for "dictionary" mode (instant loading from 10,350+ words)
@@ -151,28 +116,9 @@ function FlashcardSession() {
     cardType === 'dictionary' && !!topic // Only fetch when in dictionary mode
   );
 
-  // Helper function to save cards to localStorage (legacy - kept for backwards compatibility)
-  const saveToLocalStorage = (cards: FlashcardData[]) => {
-    if (cardTypeParam === 'custom' && topic) {
-      const tempCardsKey = `flashcards_temp_${topic}`;
-      browserStorage.set(tempCardsKey, JSON.stringify({
-        cards: cards,
-        timestamp: Date.now()
-      }));
-    }
-  };
-
-  // Helper function to clear localStorage
-  const clearLocalStorage = () => {
-    if (topic) {
-      const tempCardsKey = `flashcards_temp_${topic}`;
-      browserStorage.remove(tempCardsKey);
-    }
-  };
-
   // Load cards based on cardType from URL
   useEffect(() => {
-    if (!topic || saveAttemptRef.current) return;
+    if (!topic) return;
     
     if (cardType === 'curated') {
       // Load hardcoded curated cards immediately
@@ -198,7 +144,7 @@ function FlashcardSession() {
   const loadCuratedCards = () => {
     if (!topic) return;
     
-    const deck = DEFAULT_FLASHCARD_DECKS[topic];
+    const deck = own(DEFAULT_FLASHCARD_DECKS, topic);
     if (deck) {
       const formattedCards: FlashcardData[] = deck.cards.map((card, index) => ({
         contentSource: 'curated',
@@ -217,35 +163,14 @@ function FlashcardSession() {
     }
   };
 
-  // Legacy: Clean up any old localStorage temp cards
+  // Cards an older version of this page left behind.
   useEffect(() => {
-    if (!topic) return;
-    
-    // Clean up any stale localStorage data from old "custom" mode
-    const tempCardsKey = `flashcards_temp_${topic}`;
-    const tempCardsData = browserStorage.get(tempCardsKey);
-    
-    if (tempCardsData) {
-      try {
-        const parsedCards = JSON.parse(tempCardsData);
-        const timestamp = parsedCards.timestamp;
-        const oneHourAgo = Date.now() - (60 * 60 * 1000); // 1 hour
-        
-        // Clear if older than 1 hour
-        if (!timestamp || timestamp < oneHourAgo) {
-          browserStorage.remove(tempCardsKey);
-        }
-      } catch (err) {
-        console.error('Failed to parse temp cards:', err);
-        browserStorage.remove(tempCardsKey);
-      }
-    }
+    if (topic) browserStorage.remove(`flashcards_temp_${topic}`);
   }, [topic]);
 
   // Load dictionary cards from API (instant loading from 10,350+ words)
   // This effect runs when dictionary data is fetched
   useEffect(() => {
-    if (saveAttemptRef.current) return; // Keep an uncertain save's exact set through background refetches.
     if (cardType === 'dictionary' && dictionaryData?.cards && dictionaryData.cards.length > 0) {
       // Map dictionary cards to FlashcardData format
       const mappedCards: FlashcardData[] = dictionaryData.cards.map(card => ({
@@ -263,17 +188,12 @@ function FlashcardSession() {
       setFlashcards(mappedCards);
       setCurrentIndex(0);
       setError(null);
-      // Reset custom card state
-      hasFetchedRef.current = false;
-      hasGeneratedMoreRef.current = false;
-      batchCountRef.current = 0;
     }
   }, [dictionaryData, cardType, topic]);
 
   // Load more dictionary cards (for "Load More" button)
   const loadMoreDictionaryCards = () => {
-    if (cardType === 'dictionary' && !saveInFlightRef.current && !isGeneratingMore && !deckSaveError) {
-      saveAttemptRef.current = null;
+    if (cardType === 'dictionary') {
       setCardsStudied(prev => prev + flashcards.length);
       setCurrentIndex(0);
       setIsCardFlipped(false);
@@ -281,97 +201,7 @@ function FlashcardSession() {
     }
   };
 
-  // Background generation of additional cards (legacy - kept for backwards compatibility with ?type=custom)
-  const generateMoreCards = async (variety: 'conversational' | 'advanced', previousCardsList?: FlashcardData[]) => {
-    if (!topic || !sessionActiveRef.current || saveInFlightRef.current || saveAttemptRef.current || hasGeneratedMoreRef.current || batchCountRef.current >= 3) return;
-    
-    hasGeneratedMoreRef.current = true;
-    setIsGeneratingMore(true);
-
-    try {
-      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-      const formData = new FormData();
-      formData.append('topic', topic);
-      formData.append('count', '3'); // Generate 3 more cards
-      formData.append('variety', variety); // Batch 2: conversational, Batch 3: advanced
-      
-      // Pass current flashcards to avoid duplicates
-      // Use provided previousCardsList if available (for chaining), otherwise use state
-      const cardsToCheck = previousCardsList || flashcards;
-      formData.append('previous_cards', JSON.stringify(
-        cardsToCheck.map(card => ({
-          front: card.front,
-          back: card.back
-        }))
-      ));
-      
-      console.log(`🎴 [FRONTEND] Batch ${batchCountRef.current + 1}: Checking against ${cardsToCheck.length} previous cards`);
-      
-      const token = await getToken();
-      if (!sessionActiveRef.current) return;
-      const response = await fetch(`${API_URL}/api/generate-flashcards`, {
-        method: 'POST',
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-        body: formData
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to generate more flashcards');
-      }
-
-      const data: FlashcardsResponse = await response.json();
-      if (!sessionActiveRef.current) return;
-      
-      // Frontend safety net: Remove any duplicates that slipped through
-      const existingFronts = new Set(cardsToCheck.map(c => c.front.toLowerCase().trim()));
-      const existingBacks = new Set(cardsToCheck.map(c => c.back.toLowerCase().trim()));
-      
-      const generatedCards: FlashcardData[] = data.flashcards.map((card) => ({
-        ...card,
-        contentSource: 'custom',
-      }));
-      const uniqueNewCards = generatedCards.filter(card => {
-        const frontLower = card.front.toLowerCase().trim();
-        const backLower = card.back.toLowerCase().trim();
-        return !existingFronts.has(frontLower) && !existingBacks.has(backLower);
-      });
-      
-      if (uniqueNewCards.length < generatedCards.length) {
-        console.warn(`🎴 [FRONTEND] Filtered out ${generatedCards.length - uniqueNewCards.length} duplicate(s) from batch ${batchCountRef.current + 1}`);
-      }
-      
-      setNewCards(uniqueNewCards);
-      // Save remains disabled until the cards and generating flag commit together.
-      generationTimersRef.current.push(setTimeout(() => {
-        if (!sessionActiveRef.current) return;
-        const updatedCards = [...cardsToCheck, ...uniqueNewCards];
-        setFlashcards(updatedCards);
-        saveToLocalStorage(updatedCards);
-        setIsGeneratingMore(false);
-        setShowNewCardsNotification(false);
-        if (batchCountRef.current === 1) {
-          hasGeneratedMoreRef.current = false;
-          batchCountRef.current = 2;
-          generationTimersRef.current.push(setTimeout(() => {
-            void generateMoreCards('advanced', updatedCards);
-          }, 1000));
-        } else {
-          batchCountRef.current += 1;
-          hasGeneratedMoreRef.current = false;
-        }
-      }, 1000));
-
-      setShowNewCardsNotification(true);
-    } catch (err) {
-      if (!sessionActiveRef.current) return;
-      console.error('❌ [FLASHCARDS] Error generating more flashcards:', err);
-      setIsGeneratingMore(false);
-      hasGeneratedMoreRef.current = false; // Allow retry
-    }
-  };
-
   const handlePrevious = () => {
-    if (saveInFlightRef.current) return;
     if (currentIndex > 0) {
       setCurrentIndex(currentIndex - 1);
       setIsCardFlipped(false); // Reset flip state
@@ -379,20 +209,9 @@ function FlashcardSession() {
   };
 
   const handleNext = () => {
-    if (saveInFlightRef.current) return;
     if (currentIndex < flashcards.length - 1) {
       setCurrentIndex(currentIndex + 1);
       setIsCardFlipped(false); // Reset flip state
-
-      if (
-        cardTypeParam === 'custom' &&
-        currentIndex >= flashcards.length - 3 &&
-        !isGeneratingMore &&
-        !hasGeneratedMoreRef.current &&
-        batchCountRef.current < 3
-      ) {
-        void generateMoreCards(batchCountRef.current === 0 ? 'conversational' : 'advanced');
-      }
     }
   };
 
@@ -434,52 +253,6 @@ function FlashcardSession() {
     } catch {
       setReviewError('Your review was not saved. Please try again.');
     }
-  };
-
-  // The legacy custom URL can save its current set. Ordinary ready-made
-  // practice records ratings directly and has no deck-creation action.
-  const handleSaveDeck = () => {
-    if (cardTypeParam !== 'custom' || saveInFlightRef.current || isGeneratingMore || isDeckSaved) return;
-    if (!user || !topic || flashcards.length === 0) {
-      setDeckSaveError('Sign in and load a set of cards before saving it.');
-      return;
-    }
-    const cardsToSave = flashcards;
-    const savingUser = user.id;
-    const stillCurrent = () => sessionActiveRef.current && activeCardsRef.current === cardsToSave && activeUserRef.current === savingUser;
-    if (saveAttemptRef.current?.cards !== cardsToSave) {
-      saveAttemptRef.current = {
-        cards: cardsToSave,
-        request: {
-          request_id: crypto.randomUUID(),
-          user_id: savingUser,
-          topic,
-          title: `My ${topicTitles[topic] || dictionaryData?.category?.title || topic} Cards`,
-          card_type: 'custom',
-          cards: cardsToSave.map(card => ({
-            front: card.front,
-            back: card.back,
-            pronunciation: card.pronunciation || null,
-            example: card.example || null,
-          })),
-        },
-      };
-    }
-    saveInFlightRef.current = true;
-    setDeckSaveError(null);
-    saveDeckMutation.mutate(saveAttemptRef.current.request, {
-      onSuccess: (data) => {
-        saveInFlightRef.current = false;
-        if (!stillCurrent()) return;
-        clearLocalStorage();
-        setIsDeckSaved(true);
-        setSavedDeckId(data.deck_id);
-      },
-      onError: () => {
-        saveInFlightRef.current = false;
-        if (stillCurrent()) setDeckSaveError('We couldn’t confirm the save. Your cards are still here. Try saving again to check safely.');
-      },
-    });
   };
 
   // Keyboard navigation
@@ -554,7 +327,7 @@ function FlashcardSession() {
   }
 
   const currentCard = flashcards[currentIndex];
-  const deckTitle = topicTitles[topic || ''] || dictionaryData?.category?.title || topic || 'Flashcards';
+  const deckTitle = own(topicTitles, topic || '') || dictionaryData?.category?.title || topic || 'Flashcards';
   const progress = ((currentIndex + 1) / flashcards.length) * 100;
   const contentTrust = getFlashcardTrustForCard(
     currentCard,
@@ -563,9 +336,7 @@ function FlashcardSession() {
   );
   const deckSourceLabel = currentCard.contentSource === 'curated'
     ? 'Guided deck'
-    : currentCard.contentSource === 'custom'
-      ? 'Custom practice deck'
-      : 'Dictionary deck';
+    : 'Dictionary deck';
 
   return (
     <LearnerPageShell className="flex flex-col">
@@ -579,7 +350,7 @@ function FlashcardSession() {
           <div className="flex items-center gap-1">
             <TTSDisclaimer variant="tooltip" />
             {cardType === 'dictionary' && (
-              <button type="button" onClick={loadMoreDictionaryCards} disabled={isDictionaryLoading || saveDeckMutation.isPending || isGeneratingMore || !!deckSaveError} aria-label="Get new flashcards" className="flex h-11 w-11 items-center justify-center rounded-xl text-coral-700 hover:bg-coral-100 disabled:opacity-50">
+              <button type="button" onClick={loadMoreDictionaryCards} disabled={isDictionaryLoading} aria-label="Get new flashcards" className="flex h-11 w-11 items-center justify-center rounded-xl text-coral-700 hover:bg-coral-100 disabled:opacity-50">
                 <RefreshCw className={`h-5 w-5 ${isDictionaryLoading ? 'animate-spin' : ''}`} />
               </button>
             )}
@@ -603,23 +374,7 @@ function FlashcardSession() {
         onTouchEnd={onTouchEnd}
       >
         <div className="w-full max-w-md">
-          {cardTypeParam === 'custom' ? (
-            <section aria-label="Save this set" className="mb-4 rounded-2xl border border-cream-200 bg-white p-4 dark:border-brown-700 dark:bg-brown-900">
-              <p className="text-base text-brown-600 dark:text-brown-100">Keep this set in Saved decks to review these cards again.</p>
-              {deckSaveError && <p role="alert" className="mt-2 text-base text-red-700 dark:text-red-300">{deckSaveError}</p>}
-              {isDeckSaved ? (
-                <div role="status" className="mt-2">
-                  <p className="font-semibold">Deck saved.</p>
-                  <Link to={`/flashcards/my-deck/${savedDeckId}`} className="inline-flex min-h-11 items-center font-semibold text-coral-700 underline">Review saved deck</Link>
-                </div>
-              ) : (
-                <button type="button" onClick={handleSaveDeck} disabled={saveDeckMutation.isPending || isGeneratingMore} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-xl bg-action px-4 py-2 font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 disabled:opacity-50">
-                  {saveDeckMutation.isPending ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <Save className="h-5 w-5" aria-hidden="true" />}
-                  {saveDeckMutation.isPending ? 'Saving...' : deckSaveError ? 'Try saving again' : 'Save this set'}
-                </button>
-              )}
-            </section>
-          ) : <p className="mb-4 text-base text-brown-600 dark:text-brown-100">Rate cards as you practice to keep your review progress.</p>}
+          <p className="mb-4 text-base text-brown-600 dark:text-brown-100">Rate cards as you practice to keep your review progress.</p>
           <ContentTrustNote trust={contentTrust} className="mb-4" compact />
           <Flashcard
             front={currentCard.front}
@@ -645,9 +400,7 @@ function FlashcardSession() {
           )}
         </div>
 
-        {/* Rating Buttons (show after flip) */}
-        {/* Rating Buttons - Only show if card is flipped AND (deck is curated/dictionary OR saved) */}
-        {isCardFlipped && (cardType === 'curated' || cardType === 'dictionary' || isDeckSaved) && (
+        {isCardFlipped && (
           <ReviewRatingButtons
             onRate={(quality) => void handleRating(quality)}
             disabled={recordReviewMutation.isPending}
@@ -713,7 +466,7 @@ function FlashcardSession() {
               {cardType === 'dictionary' && (
                 <button
                   onClick={loadMoreDictionaryCards}
-                  disabled={isDictionaryLoading || saveDeckMutation.isPending || isGeneratingMore || !!deckSaveError}
+                  disabled={isDictionaryLoading}
                   className="flex items-center gap-2 mx-auto px-6 py-3 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold rounded-xl transition-colors disabled:opacity-50"
                 >
                   {isDictionaryLoading ? (
@@ -750,29 +503,6 @@ function FlashcardSession() {
         </p>
       </div>
 
-      {/* Generating More Indicator */}
-      {isGeneratingMore && !showNewCardsNotification && (
-        <div className="fixed learner-toast-offset left-1/2 transform -translate-x-1/2 z-20">
-          <div className="bg-white dark:bg-brown-900 rounded-full border-2 border-coral-200 px-6 py-3 flex items-center gap-3">
-            <Loader2 className="w-5 h-5 animate-spin text-coral-700" />
-            <span className="text-sm font-semibold text-brown-800 dark:text-cream-100">
-              Generating 3 more cards...
-            </span>
-          </div>
-        </div>
-      )}
-
-      {/* New Cards Ready - Auto-adding Notification */}
-      {showNewCardsNotification && newCards.length > 0 && (
-        <div className="fixed learner-toast-offset left-1/2 transform -translate-x-1/2 z-20 animate-fade-in">
-          <div className="bg-emerald-700 rounded-xl px-6 py-4 flex items-center gap-3">
-            <Loader2 className="w-5 h-5 animate-spin text-white" />
-            <span className="text-white font-bold">
-              {newCards.length} new cards added to deck!
-            </span>
-          </div>
-        </div>
-      )}
     </LearnerPageShell>
   );
 }

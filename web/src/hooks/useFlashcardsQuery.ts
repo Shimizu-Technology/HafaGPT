@@ -47,13 +47,6 @@ interface DictionaryFlashcardsResponse {
 // Types
 // ===========================
 
-interface FlashcardCard {
-  front: string;
-  back: string;
-  pronunciation?: string | null;
-  example?: string | null;
-}
-
 interface FlashcardProgressInfo {
   times_reviewed: number;
   last_reviewed: string | null;
@@ -79,20 +72,6 @@ interface UserDeck {
   cards_reviewed: number;
   cards_due: number;
   created_at: string;
-}
-
-export interface SaveDeckRequest {
-  request_id?: string;
-  user_id: string;
-  topic: string;
-  title: string;
-  card_type: string;
-  cards: FlashcardCard[];
-}
-
-interface SaveDeckResponse {
-  deck_id: string;
-  message: string;
 }
 
 interface DeckCardsResponse {
@@ -157,24 +136,6 @@ async function fetchDeckCards(deckId: string, userId: string, token: string | nu
   return response.json();
 }
 
-async function saveDeck({ request_id, ...request }: SaveDeckRequest, token: string | null): Promise<SaveDeckResponse> {
-  const response = await fetch(`${API_URL}/api/flashcards/decks`, {
-    method: 'POST',
-    headers: {
-      ...authHeaders(token),
-      'Content-Type': 'application/json',
-      ...(request_id ? { 'Idempotency-Key': request_id } : {}),
-    },
-    body: JSON.stringify(request),
-  });
-  
-  if (!response.ok) {
-    throw new Error('Failed to save deck');
-  }
-  
-  return response.json();
-}
-
 async function reviewCard(request: ReviewCardRequest, token: string | null): Promise<ReviewCardResponse> {
   const response = await fetch(`${API_URL}/api/flashcards/decks/review`, {
     method: 'POST',
@@ -221,24 +182,6 @@ export function useDeckCards(deckId: string | undefined, userId: string | undefi
     queryFn: async () => fetchDeckCards(deckId!, userId!, await getToken()),
     enabled: enabled && isSignedIn && !!deckId && !!userId,
     staleTime: 1000 * 60 * 2, // 2 minutes
-  });
-}
-
-/**
- * Save a deck of flashcards
- */
-export function useSaveDeck() {
-  const queryClient = useQueryClient();
-  const { getToken } = useAuth();
-  
-  return useMutation({
-    mutationFn: async (request: SaveDeckRequest) => saveDeck(request, await getToken()),
-    onSuccess: (_data, variables) => {
-      // Invalidate user decks query to refetch the list
-      queryClient.invalidateQueries({
-        queryKey: flashcardKeys.decks(variables.user_id),
-      });
-    },
   });
 }
 

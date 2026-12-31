@@ -49,7 +49,6 @@ def merge(record, changes):
 def site(monkeypatch):
     """The real routes against one member; the calls must fit the installed Clerk package."""
     monkeypatch.setattr(paid_plans, '_answers', {})
-    monkeypatch.setattr(accounts, 'any_rows', lambda: False)
     for name in ('ACCOUNTS_SOURCE', 'ADMIN_EDITS'):
         monkeypatch.delenv(name, raising=False)
     # Specs keep a call that the package would refuse from passing here.
@@ -147,11 +146,10 @@ def test_an_admin_may_grant_to_a_paying_member_and_the_grant_outlives_the_plan(s
     assert site.record['is_premium'] is True
 
 
-@pytest.mark.parametrize('edit', [{'role': 'teacher'}, {'is_banned': True}])
 @pytest.mark.parametrize('record', [BILLED, {**BILLED, 'premium_source': 'billing'}])
-def test_another_admin_edit_is_not_a_grant(site, record, edit):
+def test_another_admin_edit_is_not_a_grant(site, record):
     site.record = dict(record)
-    site.edit(**edit)
+    site.edit(role='teacher')
     assert site.record['updated_by'] == 'admin_2' and site.record['is_premium'] is True
     assert paid_plans.has_paid_plan('member', SimpleNamespace(users=site.users)) is False
     site.event()

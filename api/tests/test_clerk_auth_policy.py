@@ -76,7 +76,7 @@ def test_clerk_verifier_accepts_real_rs256_and_rejects_der_hmac_forgery(monkeypa
 
     # Execute the production verifier without importing model/DB startup code.
     tree = ast.parse((Path(__file__).parents[1] / 'api/main.py').read_text())
-    function = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == '_decode_clerk_token')
+    functions = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in ('_signing_key', '_decode_clerk_token')]
     private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     pem = private.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
     public_pem = private.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
@@ -90,8 +90,8 @@ def test_clerk_verifier_accepts_real_rs256_and_rejects_der_hmac_forgery(monkeypa
     namespace = {'_get_clerk_jwks': get_keys, '_key_to_dict': lambda value: value,
                  'CLERK_ISSUER': 'https://auth.example', 'CLERK_AUTHORIZED_PARTIES': ('https://hafagpt.com',),
                  'validate_clerk_session_claims': validate_clerk_session_claims,
-                 'HTTPException': HTTPException, 'logger': logging.getLogger(__name__)}
-    exec(compile(ast.Module(body=[function], type_ignores=[]), '<production verifier>', 'exec'), namespace)
+                 'time': time, 'HTTPException': HTTPException, 'logger': logging.getLogger(__name__)}
+    exec(compile(ast.Module(body=functions, type_ignores=[]), '<production verifier>', 'exec'), namespace)
     claims = {'sub': 'real-learner', 'iss': 'https://auth.example', 'azp': 'https://hafagpt.com', 'exp': int(time.time()) + 60}
     calls = []
     decode = jwt.decode

@@ -167,7 +167,7 @@ def send(clerk):
         get_guam_date=lambda: site.today, UsageResponse=UsageResponse, conversations=SimpleNamespace(get_db_connection_with_retry=Connection), datetime=datetime, is_promo_active=lambda: False,
         get_site_setting=lambda key, default=None: site.settings.get(key, default), logger=logging.getLogger(__name__))
     for node in ast.parse(MAIN.read_text()).body:
-        if (getattr(node, 'name', None) in ('increment_usage', 'reserve_member_use', 'get_today_usage', 'is_promo_active_from_db')
+        if (getattr(node, 'name', None) in ('increment_usage', 'reserve_use', 'only_free_limit_said_no', 'reserve_member_use_for_page', 'get_today_usage', 'is_promo_active_from_db')
                 or isinstance(node, ast.Assign) and getattr(node.targets[0], 'id', None) == 'FREE_TIER_LIMITS'):
             exec(compile(ast.Module(body=[node], type_ignores=[]), str(MAIN), 'exec'), names)
 

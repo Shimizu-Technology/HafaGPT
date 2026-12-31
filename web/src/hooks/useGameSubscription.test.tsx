@@ -40,7 +40,7 @@ it('keeps a committed-but-lost approval keyed even when the refreshed allowance 
   lost = true;
   await act(async () => { expect(await result.current.tryUse('game')).toBe(false); });
   await act(async () => { await client.invalidateQueries({ queryKey: ['usage-today'] }); });
-  await waitFor(() => expect(result.current.getRemaining('game')).toBe(0));
+  await waitFor(() => expect(result.current.getCount('game')).toBe(result.current.getLimit('game')));
   expect(result.current.canUse('game')).toBe(true);
   await act(async () => { expect(await result.current.tryUse('game')).toBe(true); });
   expect(increments).toHaveLength(2);
