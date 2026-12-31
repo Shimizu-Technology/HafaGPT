@@ -162,10 +162,16 @@ def test_refund_targets_original_guam_day_and_account_not_current_day(db):
     assert reserve(db)['success'] and count(db) == 1
 
 
-def test_generic_game_reservation_contract_is_idempotent(db):
-    first = reserve(db, usage_type='game')
-    assert reserve(db, usage_type='game')['dispatch_token'] == first['dispatch_token']
-    assert count(db, kind='game') == 1
+@pytest.mark.parametrize('kind', ['game', 'quiz'])
+def test_generic_reservation_contract_is_idempotent(db, kind):
+    first = reserve(db, usage_type=kind, limit=1)
+    # The same start again, on the last use of the day and after midnight.
+    assert reserve(db, usage_type=kind, limit=1)['dispatch_token'] == first['dispatch_token']
+    tomorrow = TODAY + timedelta(days=1)
+    assert reserve(db, usage_type=kind, limit=1, today=tomorrow)['success'] is True
+    assert count(db, kind=kind) == 1
+    assert count(db, kind=kind, day=tomorrow) == 0
+    assert reserve(db, 'another_start_1234', usage_type=kind, limit=1)['success'] is False
 
 
 @pytest.fixture
