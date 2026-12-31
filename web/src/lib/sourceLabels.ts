@@ -19,8 +19,16 @@ const OWN_LIST_NAME = /^(?:HåfaGPT )?canonical (?:vocabulary|evaluation)(?: (?:
 // Names the API has used for the Revised Chamorro dictionary; saved replies still carry them.
 const REVISED_DICTIONARY_NAME = /^(?:local revised chamorro dictionary snapshot|revised and updated chamorro dictionary)$/i;
 
+/** The files our copies of two dictionaries are kept in. The vocabulary list cites them by file. */
+const FILES: Record<string, string> = {
+  'chamorro_english_dictionary_TOD.json': 'Chamorro-English Dictionary by Topping, Ogo, and Dungca',
+  'chamoru_info_dictionary.json': 'Chamoru.info dictionary',
+  'revised_and_updated_chamorro_dictionary.json': REVISED_DICTIONARY,
+};
+
 /** A citation name changes only when it is exactly one of our own sources' earlier names; other titles stay as cited. */
 export function plainSourceName(name: string): string {
+  if (Object.prototype.hasOwnProperty.call(FILES, name)) return FILES[name];
   if (OWN_LIST_NAME.test(name.trim())) return HAFAGPT_LIST;
   return REVISED_DICTIONARY_NAME.test(name.trim()) ? REVISED_DICTIONARY : name;
 }
@@ -36,6 +44,14 @@ export function plainSourceText(text: string): string {
     .replace(/\bcanonical (?:vocabulary )?(?:ledger|index)\b/gi, 'vocabulary list')
     .replace(/\bcanonical (entry|entries)\b/gi, 'vocabulary list $1');
 }
+/** Region and spelling notes the API writes in its own shorthand. */
+const SHORTHAND: Record<string, string> = {
+  'Guåhan and CNMI source lineage': 'Guam and the Northern Marianas',
+  'Entry-specific': 'Each word as its dictionary spells it',
+  'Mixed source lineage': 'Mixed: it follows more than one tradition',
+};
+export const plainSourceNote = (note: string): string => SHORTHAND[note] ?? note;
+
 const readable = (value?: string | null) => value ? descriptions[value] || value.replace(/_/g, ' ') : '';
 /** Shared with public reading: retain locators, provenance and unknown caveats. */
 export function formatSourceLabel(source: SourceInfo): { label: string; detail: string } {

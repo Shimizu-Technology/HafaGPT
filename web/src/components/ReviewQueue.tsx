@@ -155,6 +155,7 @@ function ReviewQueueSession() {
           pronunciation={currentCard.pronunciation ?? undefined}
           example={currentCard.example ?? undefined}
           art={hasGreetingArt(currentCard.front) && <GreetingArt phrase={currentCard.front} className={CARD_ART} />}
+          fromDictionary={currentCard.source_kind === 'dictionary'}
           flipped={isFlipped}
           onFlip={() => setIsFlipped(turned => !turned)}
           cardRef={cardButton}

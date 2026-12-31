@@ -178,6 +178,7 @@ function FlashcardSession({ topic }: { topic: string }) {
       source={fromDictionary ? 'Dictionary' : 'Guided deck'}
       cards={cards.map(card => ({
         ...card,
+        fromDictionary,
         art: hasGreetingArt(card.front) && <GreetingArt phrase={card.front} className={CARD_ART} />,
         notes: (
           <div className="flex flex-col items-start">

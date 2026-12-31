@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
+import { shortMeaning } from '../../lib/gloss';
 import { fitWord } from '../../lib/largeText';
 import { PronunciationButton } from '../PronunciationButton';
 
@@ -20,8 +21,10 @@ function useRoom() {
 }
 
 /** One card: the Chamorro side in coral, the meaning in teal, and its sound always in the same place. */
-export function StudyCard({ front, back, pronunciation, example, art, sayOnFront = false, flipped, onFlip, cardRef }: {
+export function StudyCard({ front, back, pronunciation, example, art, fromDictionary = false, sayOnFront = false, flipped, onFlip, cardRef }: {
   front: string; back: string; pronunciation?: string; example?: string; art?: ReactNode;
+  /** A dictionary lists every meaning, so the first one is large and the others small. */
+  fromDictionary?: boolean;
   /** Lessons write the sound out on the Chamorro side too. */
   sayOnFront?: boolean;
   flipped: boolean; onFlip: () => void; cardRef?: Ref<HTMLButtonElement>;
@@ -30,6 +33,7 @@ export function StudyCard({ front, back, pronunciation, example, art, sayOnFront
   const soundId = useId();
   const said = sayOnFront && pronunciation;
   const room = useRoom();
+  const { main, rest } = fromDictionary ? shortMeaning(back) : { main: back, rest: '' };
   return (
     <div className="relative">
       <button
@@ -54,7 +58,8 @@ export function StudyCard({ front, back, pronunciation, example, art, sayOnFront
           <span className={`${face} bg-teal-800 text-cream-50 ${flipped ? '' : 'invisible opacity-0'}`} aria-hidden={!flipped}>
             <span className="block min-w-0 max-w-full">
               <span id={backId} className="block">
-                <span style={fitWord(back)} className="block max-w-full break-words bigtext:!text-[min(1.875rem,var(--fit))] text-3xl font-bold leading-tight [overflow-wrap:anywhere] sm:text-4xl lg:text-5xl short:!text-[min(2.25rem,8vw)]">{back}</span>{' '}
+                <span style={fitWord(main)} className="block max-w-full break-words bigtext:!text-[min(1.875rem,var(--fit))] text-3xl font-bold leading-tight [overflow-wrap:anywhere] sm:text-4xl lg:text-5xl short:!text-[min(2.25rem,8vw)]">{main}</span>{' '}
+                {rest && <span className="mt-2 block max-w-full break-words text-lg leading-snug [overflow-wrap:anywhere] short:!mt-1 short:!text-base">{rest}</span>}{' '}
                 <span lang="ch" style={fitWord(front)} className="mt-4 block max-w-full break-words bigtext:!text-[min(1.5rem,var(--fit))] font-chamorro text-2xl font-semibold leading-tight [overflow-wrap:anywhere] lg:text-3xl short:!mt-1 short:!text-xl">{front}</span>{' '}
                 {pronunciation && <span className="mt-1 block text-lg italic beside:!mt-0">({pronunciation})</span>}{' '}
                 {example && <span className="mt-4 block border-t border-cream-50/30 pt-3 text-lg short:!mt-1 short:!pt-1">{example}</span>}

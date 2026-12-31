@@ -34,7 +34,7 @@ export function MissedCards({ title, cards, backTo, backLabel, onDone }: { title
       backTo={backTo}
       backLabel={backLabel}
       status={step ? left : ''}
-      card={<StudyCard key={step} front={card.front} back={card.back} pronunciation={card.pronunciation} example={card.example} art={card.art} flipped={flipped} onFlip={() => setFlipped(turned => !turned)} cardRef={cardButton} />}
+      card={<StudyCard key={step} front={card.front} back={card.back} pronunciation={card.pronunciation} example={card.example} art={card.art} fromDictionary={card.fromDictionary} flipped={flipped} onFlip={() => setFlipped(turned => !turned)} cardRef={cardButton} />}
       notes={card.notes}
       ratings={(
         <>
