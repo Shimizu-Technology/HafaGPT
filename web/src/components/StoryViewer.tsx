@@ -1,16 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, BookOpen, HelpCircle, CheckCircle, XCircle, RotateCcw, Info, X, Trophy, ThumbsUp } from 'lucide-react';
-import { getStoryById, StoryWord } from '../data/storyData';
+import { ChevronRight, BookOpen, HelpCircle, CheckCircle, XCircle, RotateCcw, Trophy, ThumbsUp } from 'lucide-react';
+import { getStoryById } from '../data/storyData';
 import { Button } from './Button';
 import { LearnerProgress } from './LearnerProgress';
 import { PronunciationButton } from './PronunciationButton';
 import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
-import { ContentTrustNote } from './ContentTrustNote';
 import { TTSDisclaimer } from './TTSDisclaimer';
-import { STORY_CONTENT_TRUST } from '../data/contentTrust';
 import { getStoryTopicId } from '../data/topicRelationships';
-import { annotateStoryText } from '../lib/storyText';
+import { StoryReader } from './story/StoryReader';
 import { readTopicReturn } from '../lib/topicReturn';
 
 type ViewMode = 'reading' | 'quiz' | 'results';
@@ -19,18 +17,20 @@ type ViewMode = 'reading' | 'quiz' | 'results';
 export function StoryViewer() {
   const { storyId } = useParams<{ storyId: string }>();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const story = getStoryById(storyId || '');
   const storyTopicId = getStoryTopicId(storyId || '');
   const topicReturn = storyTopicId
     ? readTopicReturn(searchParams.toString(), storyTopicId)
     : null;
 
-  // Reading state
-  const [currentParagraph, setCurrentParagraph] = useState(0);
-  const [selectedWord, setSelectedWord] = useState<StoryWord | null>(null);
-  const [showCulturalNote, setShowCulturalNote] = useState(false);
-  const [showEnglish, setShowEnglish] = useState(false);
+  // The page is in the address, so a reload or a shared link opens the same one.
+  const asked = Number(searchParams.get('page')) - 1;
+  const page = Number.isInteger(asked) && asked > 0 && story ? Math.min(asked, story.paragraphs.length - 1) : 0;
+  const goToPage = (next: number) => setSearchParams(params => {
+    if (next > 0) params.set('page', String(next + 1)); else params.delete('page');
+    return params;
+  }, { replace: true });
   const [reviewIds, setReviewIds] = useState<string[] | null>(null);
 
   // Quiz state
@@ -45,7 +45,7 @@ export function StoryViewer() {
   useEffect(() => {
     if (firstView.current) { firstView.current = false; return; }
     contentRef.current?.querySelector<HTMLElement>('h2, h3')?.focus();
-  }, [viewMode, currentQuestion, currentParagraph]);
+  }, [viewMode, currentQuestion]);
 
   if (!story) {
     return (
@@ -60,35 +60,8 @@ export function StoryViewer() {
     );
   }
 
-  const paragraph = story.paragraphs[currentParagraph];
-  const progress = ((currentParagraph + 1) / story.paragraphs.length) * 100;
   const questions = reviewIds ? story.questions.filter(question => reviewIds.includes(question.id)) : story.questions;
   const question = questions[currentQuestion];
-
-  // Handle word tap
-  const handleWordTap = (word: StoryWord) => {
-    setSelectedWord(word);
-  };
-
-  // Handle paragraph navigation
-  const goToPrevParagraph = () => {
-    if (currentParagraph > 0) {
-      setCurrentParagraph(currentParagraph - 1);
-      setSelectedWord(null);
-      setShowEnglish(false);
-    }
-  };
-
-  const goToNextParagraph = () => {
-    if (currentParagraph < story.paragraphs.length - 1) {
-      setCurrentParagraph(currentParagraph + 1);
-      setSelectedWord(null);
-      setShowEnglish(false);
-    } else {
-      // Finished reading, start quiz
-      setViewMode('quiz');
-    }
-  };
 
   // Handle quiz answer
   const handleAnswerSelect = (answerIndex: number) => {
@@ -114,172 +87,19 @@ export function StoryViewer() {
 
   // Restart story
   const restartStory = () => {
-    setCurrentParagraph(0);
-    setSelectedWord(null);
+    goToPage(0);
     setViewMode('reading');
     setCurrentQuestion(0);
     setSelectedAnswer(null);
     setShowExplanation(false);
     setAnswers([]);
     setReviewIds(null);
-    setShowEnglish(false);
   };
 
   // Calculate score
   const correctAnswers = answers.filter(a => a.correct).length;
   const totalQuestions = questions.length;
   const scorePercentage = Math.round((correctAnswers / totalQuestions) * 100);
-
-  // Render reading mode
-  const renderReading = () => (
-    <>
-      {/* Story Header */}
-      <div className="mb-6 rounded-2xl border border-cream-200 bg-white p-5 dark:border-brown-700 dark:bg-brown-900">
-        <div className="flex items-start gap-4">
-          <div className="text-4xl">{story.icon}</div>
-          <div className="flex-1">
-            <h2 tabIndex={-1} className="font-chamorro text-2xl font-semibold text-brown-800 dark:text-cream-100">
-              {story.title}
-            </h2>
-            <p className="text-sm text-brown-600 dark:text-brown-100 italic">
-              {story.titleEnglish}
-            </p>
-            <div className="flex items-center gap-3 mt-2 text-xs text-brown-500 dark:text-brown-300">
-              <span className="px-2 py-0.5 rounded-full font-medium bg-cream-100 text-brown-700 dark:bg-brown-700 dark:text-cream-200">
-                {story.difficulty}
-              </span>
-              <span>{story.readingTime} min read</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <ContentTrustNote trust={STORY_CONTENT_TRUST} className="mb-1" />
-      <TTSDisclaimer variant="inline" className="mb-1 !text-muted" />
-
-      {/* Cultural note Toggle */}
-      {story.culturalNote && (
-        <button
-          onClick={() => setShowCulturalNote(!showCulturalNote)}
-          aria-expanded={showCulturalNote}
-          aria-controls="story-cultural-note"
-          className="mb-4 inline-flex min-h-11 items-center gap-2 rounded-lg text-teal-800 dark:text-teal-200 hover:underline transition-colors"
-        >
-          <Info className="w-4 h-4" />
-          <span className="text-sm font-medium">Cultural note</span>
-          <ChevronRight className={`w-4 h-4 transition-transform ${showCulturalNote ? 'rotate-90' : ''}`} />
-        </button>
-      )}
-      
-      {showCulturalNote && story.culturalNote && (
-        <div id="story-cultural-note" className="mb-4 border-l border-teal-200 pl-4 py-2 dark:border-teal-800">
-          <p className="text-sm text-teal-800 dark:text-teal-200">
-            {story.culturalNote}
-          </p>
-        </div>
-      )}
-
-      {/* Reading Area */}
-      <div className="mb-4 rounded-2xl border border-cream-200 bg-white p-5 dark:border-brown-700 dark:bg-brown-900 sm:p-6">
-        {/* Chamorro Text - Tappable Words */}
-        <div className="mb-6">
-          <p className="text-sm text-brown-500 dark:text-brown-300 mb-2 font-semibold">
-            Tap any word to translate
-          </p>
-          <p className="font-chamorro text-xl leading-loose">
-            {annotateStoryText(paragraph.chamorro, paragraph.words).map((part, idx) => part.word ? (
-              <button key={idx} type="button" onClick={() => handleWordTap(part.word!)} aria-label={`Meaning of ${part.text}`} className={`selectable inline rounded -mx-0.5 px-0.5 py-1 underline decoration-amber-300 decoration-dotted underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 ${selectedWord === part.word ? 'bg-amber-100 text-amber-900 dark:bg-amber-800 dark:text-amber-100' : 'hover:bg-amber-50 dark:hover:bg-amber-900/30'}`}>{part.text}</button>
-            ) : <span key={idx}>{part.text}</span>)}
-          </p>
-        </div>
-
-        {paragraph.needsCheck && (
-          <p className="mb-3 text-sm text-amber-950 dark:text-amber-100">
-            <span className="font-semibold">Not sure about this wording: </span>
-            {paragraph.needsCheck.map((words, index) => (
-              <span key={words}>{index > 0 && ', '}<span lang="ch" className="font-chamorro">{words}</span></span>
-            ))}. A fluent speaker still needs to check it.
-          </p>
-        )}
-
-        <div className="border-t border-cream-200 pt-3 dark:border-brown-700">
-          <button type="button" onClick={() => setShowEnglish(!showEnglish)} aria-expanded={showEnglish} aria-controls="story-english" className="min-h-11 rounded-lg px-2 text-sm font-semibold text-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:text-ocean-300">{showEnglish ? 'Hide English' : 'Reveal English'}</button>
-          {showEnglish && <p id="story-english" className="mt-2 text-brown-700 dark:text-brown-100">{paragraph.english}</p>}
-        </div>
-      </div>
-
-      {/* Word Translation Popup */}
-      {selectedWord && (
-        <div className="story-word-popover mb-4 rounded-2xl border border-amber-300 bg-amber-50 p-5 dark:border-amber-700 dark:bg-amber-950/40">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex-1">
-              <div className="flex flex-wrap items-center gap-2 mb-1">
-                <span className="font-chamorro text-2xl font-semibold text-amber-900 dark:text-amber-100">
-                  {selectedWord.chamorro}
-                </span>
-                <PronunciationButton text={selectedWord.chamorro} className="bg-teal-100 text-teal-800 hover:bg-teal-200 dark:bg-teal-900/30 dark:text-teal-200" />
-              </div>
-              {selectedWord.pronunciation && (
-                <p className="text-sm text-amber-700 dark:text-amber-300 mb-2">
-                  /{selectedWord.pronunciation}/
-                </p>
-              )}
-              <p className="text-amber-900 dark:text-amber-100 font-medium">
-                {selectedWord.english}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSelectedWord(null)}
-              aria-label="Close word translation"
-              className="flex h-11 w-11 items-center justify-center rounded-xl text-amber-700 hover:bg-amber-100 dark:text-amber-300 dark:hover:bg-amber-900/40"
-            >
-              <X className="h-5 w-5" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Progress Bar */}
-      <div className="mb-4">
-        <div className="flex items-center justify-between text-xs text-brown-500 dark:text-brown-300 mb-1">
-          <span>Progress</span>
-          <span>{currentParagraph + 1} / {story.paragraphs.length}</span>
-        </div>
-        <LearnerProgress label="Story progress" value={progress} />
-      </div>
-
-      {/* Navigation Buttons */}
-      <div className="flex items-center justify-between gap-4">
-        <button
-          onClick={goToPrevParagraph}
-          aria-label="Previous paragraph"
-          disabled={currentParagraph === 0}
-          className="flex shrink-0 items-center gap-2 whitespace-nowrap px-4 py-3 rounded-xl bg-white dark:bg-brown-900 border border-cream-200 dark:border-brown-700 text-brown-700 dark:text-brown-100 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-cream-50 dark:hover:bg-brown-700 transition-colors"
-        >
-          <ChevronLeft className="w-5 h-5" />
-          <span className="hidden sm:inline">Previous</span>
-        </button>
-
-        <Button size="large"
-          onClick={goToNextParagraph}
-          className="w-full"
-        >
-          {currentParagraph < story.paragraphs.length - 1 ? (
-            <>
-              <span>Continue</span>
-              <ChevronRight className="w-5 h-5" />
-            </>
-          ) : (
-            <>
-              <HelpCircle className="w-5 h-5" />
-              <span>Take Quiz</span>
-            </>
-          )}
-        </Button>
-      </div>
-    </>
-  );
 
   // Render quiz mode
   const renderQuiz = () => (
@@ -466,23 +286,21 @@ export function StoryViewer() {
     </>
   );
 
+  const back = { backTo: topicReturn?.to ?? '/stories', backLabel: topicReturn?.label ?? 'Back to stories' };
+  if (viewMode === 'reading') return <StoryReader story={story} page={page} onPage={goToPage} onQuiz={() => setViewMode('quiz')} {...back} />;
+
   return (
     <LearnerPageShell>
       <LearnerPageHeader
-        title={viewMode === 'reading' ? 'Read story' : viewMode === 'quiz' ? 'Story quiz' : 'Your results'}
-        subtitle={viewMode === 'reading' ? undefined : story.title}
+        title={viewMode === 'quiz' ? 'Story quiz' : 'Your results'}
+        subtitle={story.title}
         icon={BookOpen}
-        backTo={topicReturn?.to ?? '/stories'}
-        backLabel={topicReturn?.label ?? 'Back to stories'}
+        {...back}
         maxWidthClassName="max-w-2xl"
         iconClassName="bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-300"
-        trailing={viewMode === 'reading' ? (
-          <PronunciationButton text={paragraph.chamorro} label="Hear it" showLabel className="bg-teal-100 text-teal-700 hover:bg-teal-200 dark:bg-teal-900/30 dark:text-teal-300" />
-        ) : undefined}
       />
 
       <main ref={contentRef} className="learner-reading mx-auto max-w-2xl px-4 py-5 sm:py-8">
-        {viewMode === 'reading' && renderReading()}
         {viewMode === 'quiz' && renderQuiz()}
         {viewMode === 'results' && renderResults()}
       </main>

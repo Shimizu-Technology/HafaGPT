@@ -238,6 +238,14 @@
     .action-secondary:not(:disabled):hover, .action-quiet:not(:disabled):hover { @apply bg-cream-200 dark:bg-brown-700; }
     .action-danger:not(:disabled):hover { @apply bg-danger-hover; }
   }
+  /* A story on a computer: the picture and what goes with it on the left, the words on the right. */
+  @media (min-width: 1024px) {
+    .story-page {
+      grid-template: 'picture text' auto 'picture dock' auto 'culture dock' auto 'notices dock' 1fr / minmax(0, 1.25fr) minmax(0, 1fr);
+    }
+    .story-page > .lesson-dock { grid-area: dock; }
+  }
+  .dark .story-art { filter: brightness(.86) saturate(.94); }
   /* Scoped body floor: metadata may stay 12px; lesson/story/practice prose is 16px. */
   .learner-reading .text-sm, .learner-reading p.text-xs { font-size: 1rem; }
   .learner-reading { overflow-wrap: anywhere; }

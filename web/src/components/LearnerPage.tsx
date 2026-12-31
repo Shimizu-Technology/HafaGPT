@@ -100,7 +100,7 @@ export function LearnerPageHeader({
             {back}
             {compact && (
               <div className="min-w-0 flex-1 bigtext:order-last bigtext:basis-full">
-                <Title className="break-words text-lg font-bold leading-tight sm:text-xl">{title}</Title>
+                <Title lang={chamorroTitle ? 'ch' : undefined} className={`break-words text-lg font-bold leading-tight sm:text-xl ${chamorroTitle ? 'font-chamorro' : ''}`}>{title}</Title>
                 {subtitle && <p className="break-words text-sm leading-snug">{subtitle}</p>}
               </div>
             )}

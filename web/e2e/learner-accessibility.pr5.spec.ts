@@ -32,14 +32,14 @@ test('story quiz exposes selected answers and deliberate listening without autop
   let speechRequests = 0;
   await page.route('**/api/tts', route => { speechRequests += 1; return route.fulfill({ status: 503, json: {} }); });
   await page.goto('/stories/hafa-adai-maria');
-  await expect(page.getByRole('heading', { name: 'Read story', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Håfa Adai, Maria!', exact: true })).toBeVisible();
   expect(speechRequests).toBe(0);
-  while (await page.getByRole('button', { name: 'Continue', exact: true }).count()) {
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  while (await page.getByRole('button', { name: 'Next page', exact: true }).count()) {
+    await page.getByRole('button', { name: 'Next page', exact: true }).click();
   }
-  const takeQuiz = page.getByRole('button', { name: 'Take Quiz', exact: true });
+  const takeQuiz = page.getByRole('button', { name: 'Answer 3 questions', exact: true });
   // Check emitted CSS, not only class strings: dynamic variant names can be purged.
-  // Continue and Take Quiz share a position; clear the previous pointer hover.
+  // Next page and the questions button share a position; clear the previous pointer hover.
   await page.mouse.move(0, 0);
   await expect.poll(() => takeQuiz.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(184, 55, 48)');
   await takeQuiz.click();

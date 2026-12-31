@@ -509,7 +509,7 @@ test('public learner can open stories and protected games fail closed', async ({
 
   await page.goto('/stories');
   await expect(page.getByRole('heading', { name: 'Chamorro stories' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Curated/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Our stories' })).toHaveAttribute('aria-pressed', 'true');
 
   await page.goto('/games');
   await expect(page.getByRole('heading', { level: 1, name: 'Games' })).toBeVisible();
@@ -540,11 +540,9 @@ test('dictionary category and story reader keep detail interactions accessible',
   await expect(page.getByText('Håfa adai, Maria!')).toBeVisible();
 
   await page.goto('/stories/hafa-adai-maria');
-  await expect(page.getByRole('heading', { name: 'Read story' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Håfa Adai, Maria!' })).toBeVisible();
   await page.getByRole('button', { name: 'Meaning of Håfa', exact: true }).click();
-  await expect(page.getByText('what', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Close word translation' }).click();
+  await expect(page.locator('.story-word-popover').filter({ visible: true })).toContainText('what');
 
   await expect.poll(async () => page.locator('html').evaluate((element) => element.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
