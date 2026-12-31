@@ -93,9 +93,10 @@ it('fast: stops the clock and the pairs while paused', async () => {
   expect(screen.getByRole('button', { name: 'Resume' })).toHaveFocus();
   act(() => { vi.advanceTimersByTime(90_000); });
   expect(screen.getByText('55 seconds left')).toBeInTheDocument();
-  expect(screen.getAllByRole('button', { name: /=/ })).toHaveLength(count);
-  // The pairs behind the cover can't be reached, with a key either.
-  const covered = screen.getAllByRole('button', { name: /=/ });
+  // The pairs behind the cover aren't read out, and can't be reached with a key.
+  expect(screen.queryByRole('button', { name: /=/ })).not.toBeInTheDocument();
+  const covered = screen.getAllByRole('button', { name: /=/, hidden: true });
+  expect(covered).toHaveLength(count);
   for (const pair of covered) { expect(pair).toBeDisabled(); fireEvent.click(pair); }
   expect(screen.getByRole('status')).toBeEmptyDOMElement();
   expect(screen.getByRole('img', { name: '3 of 3 hearts left' })).toBeInTheDocument();

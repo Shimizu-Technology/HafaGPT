@@ -17,7 +17,7 @@ export function WordScene({ sky, line, hearts, of, paused, onResume, className =
 }) {
   return (
     <div className="fall-scene relative flex min-w-0 flex-col rounded-3xl bg-teal-100 dark:bg-teal-900/50">
-      <div ref={sky} tabIndex={-1} className={`relative flex min-h-0 flex-1 justify-center px-3 focus:outline-none ${className}`}>
+      <div ref={sky} tabIndex={-1} aria-hidden={paused || undefined} className={`relative flex min-h-0 flex-1 justify-center px-3 focus:outline-none ${className}`}>
         <svg className="fall-sky" viewBox="0 0 400 240" preserveAspectRatio="xMidYMin" aria-hidden="true"><path d="M44 74 a18 18 0 0 1 32 -14 a24 24 0 0 1 44 6 a15 15 0 0 1 2 30 H52 a13 13 0 0 1 -8 -22 Z M284 44 a13 13 0 0 1 24 -10 a18 18 0 0 1 33 5 a11 11 0 0 1 1 22 H290 a10 10 0 0 1 -6 -17 Z" /></svg>
         <svg className="fall-shore" viewBox="0 0 400 14" preserveAspectRatio="none" aria-hidden="true"><path d="M0 6 Q100 -2 200 5 T400 3 V14 H0 Z" /></svg>
         {children}

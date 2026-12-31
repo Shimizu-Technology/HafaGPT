@@ -47,7 +47,7 @@ export function CulturalTrivia() {
   const checked = said.length > at;
   const last = at === questions.length - 1;
   const timeUp = checked && level !== null && left === 0;
-  const [paused, setPaused] = useGamePause(stage === 'playing' && level !== null && !checked);
+  const [paused, setPaused] = useGamePause(stage === 'playing' && level !== null && !checked && !run.guard.blocked);
   const count = Math.min(TRIVIA_ROUND, questionsOf(topic.id).length);
 
   const check = () => {
