@@ -74,7 +74,7 @@ export function Honesty({ id }: { id?: string }) {
       </p>
       <p>
         <strong className="font-semibold text-ink">Spelling varies.</strong>{' '}
-        Most words here are spelled as in the Chamoru.info dictionary. The Revised Chamorro-English Dictionary writes some of them differently: <span lang="ch">Månngi'</span> for <span lang="ch">Månnge'</span>, <span lang="ch">Hånum</span> for <span lang="ch">Hånom</span>.
+        Most words here are spelled as in the Chamoru.info dictionary. The Revised Chamorro-English Dictionary writes some of them differently: <span lang="ch">Buenas dihas</span> for <span lang="ch">Buenas dias</span>, <span lang="ch">Månngi'</span> for <span lang="ch">Månnge'</span>, <span lang="ch">Hånum</span> for <span lang="ch">Hånom</span>.
       </p>
     </div>
   );
