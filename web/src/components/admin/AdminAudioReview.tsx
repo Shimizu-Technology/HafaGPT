@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/clerk-react";
 import { ArrowLeft, Check, Mic, Pause, Play, Plus, Search, Square, Upload } from "lucide-react";
+import { nowOrNever } from "../../lib/nowOrNever";
 import { AdminLayout } from "./AdminLayout";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
@@ -72,36 +73,35 @@ export function AdminAudioReview() {
     return () => window.clearTimeout(timer);
   }, [search]);
   const request = useCallback<RequestAPI>(
-    async (path, init = {}) => {
-      const token = await getToken();
-      if (!token) throw new Error("Your sign-in expired. Sign in again to review audio.");
-      const controller = new AbortController();
-      const timer = window.setTimeout(() => controller.abort(), 90000);
-      try {
-        const response = await fetch(`${API_URL}${path}`, {
-          ...init,
-          signal: controller.signal,
-          headers: { ...init.headers, Authorization: `Bearer ${token}` },
-        });
-        if (!response.ok) {
-          const error = await response.json().catch(() => ({}));
-          throw new Error(
-            typeof error.detail === "string"
-              ? error.detail
-              : typeof error.error === "string"
-                ? error.error
-                : "The request failed. Please try again."
-          );
+    (path, init = {}) =>
+      nowOrNever(
+        getToken,
+        async (token, signal) => {
+          if (!token) throw new Error("Your sign-in expired. Sign in again to review audio.");
+          const response = await fetch(`${API_URL}${path}`, {
+            ...init,
+            signal,
+            headers: { ...init.headers, Authorization: `Bearer ${token}` },
+          });
+          if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            throw new Error(
+              typeof error.detail === "string"
+                ? error.detail
+                : typeof error.error === "string"
+                  ? error.error
+                  : "The request failed. Please try again."
+            );
+          }
+          return response;
+        },
+        {
+          lost: init.method
+            ? "We couldn’t confirm whether this went through. Reload this page to check."
+            : "Check your connection and try again.",
+          waitMs: 90_000,
         }
-        return response;
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError")
-          throw new Error("This request took too long. Refresh the candidate list before retrying.");
-        throw error;
-      } finally {
-        window.clearTimeout(timer);
-      }
-    },
+      ),
     [getToken]
   );
   const library = useQuery<Library>({
@@ -116,10 +116,12 @@ export function AdminAudioReview() {
     },
   });
   const syncManifest = useMutation({
+    networkMode: "always",
     mutationFn: () => request("/api/admin/audio/sync-manifest", { method: "POST" }).then(jsonResponse),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-audio"] }),
   });
   const addItem = useMutation({
+    networkMode: "always",
     mutationFn: () =>
       request("/api/admin/audio/pilot-items", {
         method: "POST",
@@ -397,6 +399,7 @@ function AudioComparison({ word, config, request }: { word: Word; config: Librar
     queryClient.invalidateQueries({ queryKey: ["admin-audio"] });
   };
   const generate = useMutation({
+    networkMode: "always",
     mutationFn: () =>
       request(`${path}/regenerate`, {
         method: "POST",
@@ -414,6 +417,7 @@ function AudioComparison({ word, config, request }: { word: Word; config: Librar
     },
   });
   const publish = useMutation({
+    networkMode: "always",
     mutationFn: (id: string) => request(`${path}/candidates/${id}/publish`, { method: "POST" }).then(jsonResponse),
     onSuccess: (result) => {
       stop();
@@ -672,6 +676,7 @@ function CandidateReview({
   const [pronunciationScore, setPronunciationScore] = useState("");
   const [naturalnessScore, setNaturalnessScore] = useState("");
   const review = useMutation({
+    networkMode: "always",
     mutationFn: (status: string) =>
       request(`${path}/candidates/${candidate.id}/review`, {
         method: "PATCH",
@@ -909,6 +914,7 @@ function NativeRecording({
     }
   };
   const upload = useMutation({
+    networkMode: "always",
     mutationFn: () => {
       const data = new FormData();
       data.append("audio_file", clip!, clip?.type.includes("mp4") ? "recording.m4a" : "recording.webm");

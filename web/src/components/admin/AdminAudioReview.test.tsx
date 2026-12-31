@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { beforeEach, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminAudioReview } from "./AdminAudioReview";
-vi.mock("@clerk/clerk-react", () => ({ useAuth: () => ({ getToken: async () => "test-token" }) }));
+const clerk = vi.hoisted(() => ({ getToken: async (): Promise<string> => "test-token" }));
+vi.mock("@clerk/clerk-react", () => ({ useAuth: () => ({ getToken: () => clerk.getToken() }) }));
 vi.mock("./AdminLayout", () => ({
   AdminLayout: ({ children }: { children: React.ReactNode }) => <main>{children}</main>,
 }));
@@ -211,4 +212,86 @@ it("shows a retryable update state when the API has not deployed the studio yet"
   );
   expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Generate candidate" })).not.toBeInTheDocument();
+});
+
+describe("without a connection", () => {
+  let changes: string[];
+  let offline: boolean;
+  const lost = "We couldn’t confirm whether this went through. Reload this page to check.";
+  const connection = (on: boolean) => {
+    offline = !on;
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(on);
+    onlineManager.setOnline(on);
+    window.dispatchEvent(new Event(on ? "online" : "offline"));
+  };
+  const comeBack = () =>
+    act(async () => {
+      connection(true);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+  beforeEach(() => {
+    changes = [];
+    offline = false;
+    const original = global.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init?: RequestInit) => {
+        if (offline) return Promise.reject(new TypeError("Load failed"));
+        if (init?.method) changes.push(url);
+        return original(url, init);
+      })
+    );
+  });
+  afterEach(() => {
+    clerk.getToken = async () => "test-token";
+    vi.restoreAllMocks();
+    onlineManager.setOnline(true);
+  });
+
+  it("never generates, reviews or publishes later by itself", async () => {
+    candidates = ["pending", "approved"].map((status, index) => ({
+      id: `candidate-${index}`, word: word.chamorro, provider: "elevenlabs", model: "eleven_v4", input_mode: "original",
+      input_text: word.chamorro, created_at: "2026-10-08T00:00:00Z", status, published: false,
+    }));
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: /Håfa What/ }));
+    const publish = await screen.findByRole("button", { name: "Publish for learners" });
+    fireEvent.click(screen.getAllByRole("button", { name: "Review this candidate" })[0]);
+    for (const field of ["Chamorro reviewer name", "Island / regional pronunciation", /notes/i])
+      fireEvent.change(screen.getByLabelText(field), { target: { value: "QA fixture" } });
+    act(() => connection(false));
+    fireEvent.click(screen.getByRole("button", { name: "Generate candidate" }));
+    fireEvent.click(publish);
+    fireEvent.click(screen.getByRole("button", { name: "Reject with notes" }));
+    await waitFor(() => expect(screen.getAllByText(lost)).toHaveLength(3));
+    await comeBack();
+    expect(changes).toEqual([]);
+  });
+
+  it("never adds a phrase later by itself", async () => {
+    mount();
+    await screen.findByRole("button", { name: /Håfa What/ });
+    fireEvent.click(screen.getByRole("button", { name: "Add a pilot phrase" }));
+    fireEvent.change(screen.getByLabelText("Chamorro text"), { target: { value: "Håfa" } });
+    fireEvent.change(screen.getByLabelText("English meaning"), { target: { value: "What" } });
+    act(() => connection(false));
+    fireEvent.click(screen.getByRole("button", { name: "Add phrase" }));
+    expect(await screen.findByText(lost)).toBeInTheDocument();
+    await comeBack();
+    expect(changes).toEqual([]);
+  });
+
+  it("sends nothing when the connection goes while it is being prepared", async () => {
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: /Håfa What/ }));
+    await screen.findByText(/No candidates yet|Compare pronunciation first/);
+    let ready: (token: string) => void = () => {};
+    clerk.getToken = () => new Promise((resolve) => { ready = resolve; });
+    fireEvent.click(screen.getByRole("button", { name: "Generate candidate" }));
+    act(() => connection(false));
+    expect(await screen.findByText(lost)).toBeInTheDocument();
+    ready("test-token");
+    await comeBack();
+    expect(changes).toEqual([]);
+  });
 });

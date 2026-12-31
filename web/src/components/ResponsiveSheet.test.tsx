@@ -157,6 +157,22 @@ describe('ResponsiveSheet', () => {
       expect(dialog().style.transform).toBe('');
     });
 
+    it('stays in place while a change is being sent, also when the drag began before', () => {
+      const onClose = vi.fn();
+      const sheet = (busy: boolean) => <ResponsiveSheet open busy={busy} onClose={onClose} title="Tutor options" titleId="t" closeLabel="Close tutor options" viewport={{ top: 0, height: 700 }}><p>Body</p></ResponsiveSheet>;
+      const { rerender } = render(sheet(false));
+      fireEvent.pointerDown(handle(), { pointerId: 1, clientY: 100 });
+      fireEvent.pointerMove(handle(), { pointerId: 1, clientY: 400 });
+      rerender(sheet(true));
+      fireEvent.pointerUp(handle(), { pointerId: 1, clientY: 400 });
+      expect(dialog().style.transform).toBe('');
+      fireEvent.pointerDown(handle(), { pointerId: 2, clientY: 100 });
+      fireEvent.pointerMove(handle(), { pointerId: 2, clientY: 400 });
+      expect(dialog().style.transform).toBe('');
+      fireEvent.pointerUp(handle(), { pointerId: 2, clientY: 400 });
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
     it('ignores a tiny jitter even if it was quick', () => {
       const onClose = vi.fn();
       render(<Harness onClose={onClose} />);

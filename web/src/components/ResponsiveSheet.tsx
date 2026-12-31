@@ -22,6 +22,8 @@ interface ResponsiveSheetProps {
   /** The visible area, so the sheet sits above the on-screen keyboard. */
   viewport: { top: number; height: number };
   children: ReactNode;
+  /** Something is being sent, so a swipe can't put the sheet away. */
+  busy?: boolean;
   /** Focus the page when the control that opened the sheet is gone. */
   restoreFallback?: boolean;
 }
@@ -33,7 +35,7 @@ interface ResponsiveSheetProps {
  * dismiss on the sheet. While it animates out it stays mounted but is hidden
  * from assistive technology and ignores pointer input.
  */
-export function ResponsiveSheet({ open, onClose, title, titleId, closeLabel, viewport, children, restoreFallback }: ResponsiveSheetProps) {
+export function ResponsiveSheet({ open, onClose, title, titleId, closeLabel, viewport, children, busy = false, restoreFallback }: ResponsiveSheetProps) {
   const isPhone = !useTopMenu();
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const variant = isPhone ? 'sheet' : 'dialog';
@@ -75,7 +77,7 @@ export function ResponsiveSheet({ open, onClose, title, titleId, closeLabel, vie
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     const panel = panelRef.current;
-    if (!panel || !open || variant !== 'sheet' || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    if (!panel || !open || busy || variant !== 'sheet' || (event.pointerType === 'mouse' && event.button !== 0)) return;
     // Taps on the close button are taps, not the start of a drag.
     if ((event.target as Element).closest('button')) return;
     panel.getAnimations?.().forEach(animation => animation.cancel());
@@ -108,7 +110,7 @@ export function ResponsiveSheet({ open, onClose, title, titleId, closeLabel, vie
     const velocity = state.offset / elapsed;
     const quickFlick = velocity > SHEET_DISMISS_VELOCITY && state.offset >= SHEET_MIN_DISMISS_DISTANCE;
     const draggedFarEnough = state.offset > panel.offsetHeight * SHEET_DISMISS_FRACTION;
-    if (!cancelled && (quickFlick || draggedFarEnough)) {
+    if (!cancelled && !busy && (quickFlick || draggedFarEnough)) {
       // The exit animation has no "from", so it carries on from the dragged position.
       panel.style.transition = '';
       onClose();
