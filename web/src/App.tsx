@@ -22,6 +22,7 @@ import { PageLoading, PageNotice } from './components/PageState';
 import { useUser } from '@clerk/clerk-react';
 import { ScrollToTop } from './components/ScrollToTop';
 import { lazyNamed, loadRoute } from './lib/lazyNamed';
+import { clearGuestLessons } from './lib/browserStorage';
 import { reconcileDraftAccount } from './lib/guestDraft';
 
 // Each page is loaded only when its route is visited. This keeps games,
@@ -142,6 +143,7 @@ function DraftAccountGuard() {
   const { isLoaded, user } = useUser();
   const userId = user?.id ?? null;
   useEffect(() => { if (isLoaded) reconcileDraftAccount(userId); }, [isLoaded, userId]);
+  useEffect(() => { if (userId) clearGuestLessons(); }, [userId]);
   return null;
 }
 

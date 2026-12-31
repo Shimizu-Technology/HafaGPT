@@ -94,13 +94,16 @@ async function problems(page: Page) {
 /** The four parts: the day, the dictionary, the lessons, and the pages around them. */
 const PAGES = ['/', '/day/morning', '/day/morning/play', '/day/school', '/day/school/play', '/day/school/ready', '/day/dinner', '/day/dinner/play', '/day/bedtime', '/day/bedtime/play', '/vocabulary', '/vocabulary/animals', '/vocabulary?q=where%20is%20the%20bathroom', '/words/w1', '/learning', '/learning/greetings', '/learn/greetings', '/pricing'];
 
+/** An iPhone turned sideways, with Safari's bars. */
+const SIDEWAYS = { width: 750, height: 342 };
+
 /** A page is loaded once, then read at each width and in each font. */
-async function problemsEverywhere(page: Page, widths = [320, 390, 1280]) {
+async function problemsEverywhere(page: Page, widths = [320, 390, 1280, SIDEWAYS.width]) {
   const found: string[] = [];
   for (const [name, font] of [['wide', WIDE_FONT], ['Mac-like', MAC_FONT]]) {
     await page.evaluate(font => { document.getElementById('test-font')!.textContent = `body { font-family: ${font} !important; }`; }, font);
     for (const width of widths) {
-      await page.setViewportSize({ width, height: 844 });
+      await page.setViewportSize({ width, height: width === SIDEWAYS.width ? SIDEWAYS.height : 844 });
       await expect.poll(() => page.evaluate(() => document.documentElement.hasAttribute('data-large-text'))).toBe(width < 576);
       found.push(...(await problems(page)).map(problem => `${width}, ${name} font: ${problem}`));
     }
@@ -117,7 +120,7 @@ for (const path of PAGES) {
 
 test('the school note stays readable at 200% as its words are opened', async ({ page }) => {
   await openLarge(page, '/day/school');
-  const widths = [320, 390, 1024, 1280, 1440];
+  const widths = [320, 390, SIDEWAYS.width, 1024, 1280, 1440];
   await page.locator('main article button').first().click();
   await expect(page.getByText('1 of 6 words open').first()).toBeVisible();
   expect(await problemsEverywhere(page, widths)).toEqual([]);
@@ -172,7 +175,7 @@ test('the Greetings cards and quiz are readable with text at 200%', async ({ pag
     else await page.getByRole('group').getByRole('button', { pressed: false }).first().click();
     await page.getByRole('button', { name: 'Check Answer' }).click();
     if (question === 1) expect(await problemsEverywhere(page)).toEqual([]);
-    await page.getByRole('button', { name: /Next Question|See Results/ }).click();
+    await page.getByRole('button', { name: /Next Question|See Results/ }).press('Enter');
   }
   await expect(page.getByText(/Your result was not saved/)).toBeVisible();
   expect(await problemsEverywhere(page)).toEqual([]);

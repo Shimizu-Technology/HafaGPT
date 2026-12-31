@@ -56,7 +56,10 @@ describe('PR5 lesson accessibility regressions', () => {
     const user = userEvent.setup(); quiz();
     await user.click(screen.getByRole('button', { name: 'Hello' }));
     await user.click(screen.getByRole('button', { name: 'Check Answer' }));
+    // The second half of a double tap lands on Next, and must not skip the answer. A key goes on at once.
     await user.click(screen.getByRole('button', { name: 'Next Question' }));
+    expect(screen.getByRole('button', { name: 'Next Question' })).toHaveFocus();
+    await user.keyboard('{Enter}');
     expect(screen.getByRole('heading', { name: 'Type a greeting' })).toHaveFocus();
     const input = screen.getByRole('textbox', { name: 'Type a greeting' });
     expect(input).toHaveAccessibleDescription(/Type your answer/);

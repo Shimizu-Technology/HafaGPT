@@ -97,11 +97,28 @@ test('a visitor\'s typed answer survives a reload, is not there for the next per
       await page.getByRole('group').getByRole('button', { pressed: false }).first().click();
       await page.getByRole('button', { name: 'Check Answer' }).click();
     }
-    await page.getByRole('button', { name: /Next Question|See Results/ }).click();
+    await page.getByRole('button', { name: /Next Question|See Results/ }).press('Enter');
   }
   expect(typed).toBeGreaterThan(0);
   await expect(page.getByText(/Your result was not saved/)).toBeVisible();
   expect(await kept(page)).toEqual(['', '']);
   await page.reload();
   await expect(page.getByRole('button', { name: 'Start the cards' })).toBeVisible();
+});
+
+test('a double tap on Check Answer still shows the answer', async ({ page }) => {
+  await page.goto('/learn/greetings');
+  await page.getByRole('button', { name: 'Start the cards' }).click();
+  await page.getByRole('button', { name: /skip/i }).click();
+  await expect(page.getByText('Question 1 of 5')).toBeVisible();
+  const field = page.getByRole('textbox');
+  if (await field.count()) await field.fill('my own words');
+  else await page.getByRole('group').getByRole('button', { pressed: false }).first().click();
+  await page.getByRole('button', { name: 'Check Answer' }).dblclick({ delay: 40 });
+  const next = page.getByRole('button', { name: 'Next Question' });
+  await expect(next).toBeVisible();
+  await expect(page.getByText('Question 1 of 5')).toBeVisible();
+  await page.waitForTimeout(550);
+  await next.click();
+  await expect(page.getByText('Question 2 of 5')).toBeVisible();
 });

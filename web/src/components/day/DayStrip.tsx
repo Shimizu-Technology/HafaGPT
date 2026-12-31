@@ -14,6 +14,10 @@ export function DayStrip() {
   const [now, setNow] = useState(() => guamNow());
   const [start] = useState(() => dayMemory.index ?? now.index);
   const [current, setCurrent] = useState(start);
+  // The part that was asked for, by a tap or by opening here. It stays the chosen one until the reader moves the strip.
+  const chosen = useRef<number | null>(start);
+  const shown = useRef(start);
+  const width = useRef(0);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(guamNow()), 20_000);
@@ -26,25 +30,45 @@ export function DayStrip() {
     el.scrollTo?.({ left: (el.scrollWidth - el.clientWidth) * (index / 3), behavior: smooth && !calmMotion() ? 'smooth' : 'instant' });
   }, []);
 
-  useLayoutEffect(() => { goTo(start, false); }, [goTo, start]);
+  useLayoutEffect(() => {
+    const el = strip.current;
+    if (!el) return;
+    // Turning a phone changes the width, and Safari leaves the strip between parts. Go back to the one that was open.
+    const settle = () => {
+      if (el.clientWidth === width.current) return;
+      width.current = el.clientWidth;
+      chosen.current = shown.current;
+      goTo(shown.current, false);
+    };
+    settle();
+    goTo(shown.current, false);
+    if (typeof ResizeObserver === 'undefined') return;
+    const watcher = new ResizeObserver(settle);
+    watcher.observe(el);
+    return () => watcher.disconnect();
+  }, [goTo]);
+
+  const show = (index: number) => { dayMemory.index = index; shown.current = index; setCurrent(index); };
+  const byHand = () => { chosen.current = null; };
 
   const onScroll = () => {
     const el = strip.current;
     const range = el ? el.scrollWidth - el.clientWidth : 0;
-    if (!el || range <= 0) return;
+    // Not the reader's doing: the page has a new width, or is on its way to the part they asked for.
+    if (!el || range <= 0 || el.clientWidth !== width.current || chosen.current !== null) return;
     const index = Math.round(Math.min(1, Math.max(0, el.scrollLeft / range)) * 3);
-    if (index !== current) { dayMemory.index = index; setCurrent(index); }
+    if (index !== current) show(index);
   };
 
   return (
     <div>
       <div role="group" aria-label="Parts of the day" className="grid grid-cols-4 px-2 bigtext:grid-cols-2 lg:hidden">
         {DAY_MOMENTS.map((moment, index) => (
-          <button key={moment.id} type="button" aria-current={index === current ? 'true' : undefined} onClick={() => goTo(index, true)} className={`min-h-11 border-b-4 px-1 text-base max-[359px]:text-sm bigtext:!text-[min(1rem,7.5vw)] ${index === current ? 'border-action font-bold text-ink' : 'border-transparent font-medium text-muted'}`}>{moment.name}</button>
+          <button key={moment.id} type="button" aria-current={index === current ? 'true' : undefined} onClick={() => { chosen.current = index; show(index); goTo(index, true); }} className={`min-h-11 border-b-4 px-1 text-base max-[359px]:text-sm bigtext:!text-[min(1rem,7.5vw)] ${index === current ? 'border-action font-bold text-ink' : 'border-transparent font-medium text-muted'}`}>{moment.name}</button>
         ))}
       </div>
 
-      <div ref={strip} onScroll={onScroll} aria-label="The day, morning to bedtime" role="group" className="day-strip scrollbar-hide flex overflow-x-auto lg:flex-wrap lg:overflow-visible">
+      <div ref={strip} onScroll={onScroll} onPointerDown={byHand} onWheel={byHand} onFocus={byHand} aria-label="The day, morning to bedtime" role="group" className="day-strip scrollbar-hide flex overflow-x-auto lg:flex-wrap lg:overflow-visible">
         {DAY_MOMENTS.map((moment, index) => (
           <section key={moment.id} aria-labelledby={`day-${moment.id}`} data-m={moment.id} className="day-sky relative flex w-full flex-none flex-col sm:w-1/2 lg:w-auto lg:min-w-[15rem] lg:flex-1">
             <div className="px-4 pt-2 lg:px-6 lg:pt-6">

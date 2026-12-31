@@ -5,9 +5,11 @@ import type { CSSProperties } from 'react';
  * for example. Rows that sit side by side then stack, so words never break apart
  * and nothing covers anything else. Tailwind: `bigtext:`. CSS: `[data-large-text]`.
  * `data-short-text` says the same about height: no room for anything docked.
+ * `data-beside` is a phone held sideways with room for a picture beside the words. Tailwind: `beside:`.
  */
 const NARROW_IN_REMS = 18;
 const SHORT_IN_REMS = 32.5;
+const BESIDE_IN_REMS = 32;
 
 export function watchLargeText() {
   const root = document.documentElement;
@@ -21,6 +23,7 @@ export function watchLargeText() {
       document.body.style.width = '';
     }
     root.toggleAttribute('data-short-text', window.innerHeight / rem <= SHORT_IN_REMS);
+    root.toggleAttribute('data-beside', window.innerHeight <= 500 && window.innerWidth < 1024 && window.innerWidth / rem >= BESIDE_IN_REMS);
   };
   update();
   window.addEventListener('resize', update);

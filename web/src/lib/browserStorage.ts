@@ -44,3 +44,12 @@ export const browserStorage = safeStorage(() => window.localStorage);
  * closes. The next person at a shared computer finds nothing.
  */
 export const tabStorage = safeStorage(() => window.sessionStorage);
+
+/** A visitor's lesson and typed answers go when someone signs in, so they aren't there after that person signs out. */
+export function clearGuestLessons() {
+  try {
+    Object.keys(window.sessionStorage)
+      .filter(key => /^hafagpt_(lesson_resume_v1_guest|quiz_anonymous)_/.test(key))
+      .forEach(key => tabStorage.remove(key));
+  } catch { /* No storage, so nothing was kept. */ }
+}

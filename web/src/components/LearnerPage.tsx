@@ -85,7 +85,7 @@ export function LearnerPageHeader({
     : <Link to={backTo} replace aria-label={backLabel} className={backClass}>{backFace}</Link>;
   // The shared app bar carries the theme toggle from the sm breakpoint up.
   const themeToggle = showThemeToggle && (
-    <button type="button" onClick={toggleTheme} aria-label="Toggle theme" className={`${roundControl} ${routeHasAppBar(pathname) ? 'sm:hidden' : ''}`}>
+    <button type="button" onClick={toggleTheme} aria-label="Toggle theme" className={`${roundControl} ${routeHasAppBar(pathname) ? compact ? 'sm:hidden short:!flex' : 'sm:hidden' : ''}`}>
       {theme === 'light' ? <Moon className="h-5 w-5" aria-hidden="true" /> : <Sun className="h-5 w-5" aria-hidden="true" />}
     </button>
   );
@@ -93,7 +93,7 @@ export function LearnerPageHeader({
   return (
     // No box of its own, so the bar can stay in view for the whole page.
     <header className="contents" data-area={pageArea(pathname)}>
-      <div className={`page-bar ${sticky ? 'sticky top-0 z-30 bigtext:relative' : 'relative z-20'}`}>
+      <div className={`page-bar ${sticky ? 'sticky top-0 z-30 bigtext:relative short:!relative' : 'relative z-20'}`}>
         <div className={`mx-auto px-4 pb-2 pt-[max(.5rem,env(safe-area-inset-top))] ${maxWidthClassName}`}>
           <div className={`flex min-h-11 items-center justify-between gap-3 bigtext:gap-[8px] ${compact ? 'bigtext:flex-wrap' : ''}`}>
             {back}
@@ -110,13 +110,13 @@ export function LearnerPageHeader({
       </div>
       {!compact && (
         <div className="page-sky">
-          <div className={`mx-auto px-4 pb-8 pt-3 sm:pb-10 sm:pt-6 ${maxWidthClassName}`}>
+          <div className={`mx-auto px-4 pb-8 pt-3 sm:pb-10 sm:pt-6 short:!pb-4 short:!pt-1 ${maxWidthClassName}`}>
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
-                <Title lang={chamorroTitle ? 'ch' : undefined} style={fitWord(title)} className={titleAs !== 'h1' ? 'break-words text-lg font-bold' : `text-balance break-words leading-tight [overflow-wrap:anywhere] sm:text-5xl ${chamorroTitle ? 'font-chamorro text-4xl bigtext:!text-[min(2.25rem,var(--fit))] font-semibold' : 'text-3xl bigtext:text-[min(1.875rem,10.7vw,var(--fit))] font-extrabold tracking-tight'}`}>{title}</Title>
+                <Title lang={chamorroTitle ? 'ch' : undefined} style={fitWord(title)} className={titleAs !== 'h1' ? 'break-words text-lg font-bold' : `text-balance break-words leading-tight [overflow-wrap:anywhere] sm:text-5xl short:!text-[min(2.25rem,7vw,var(--fit))] ${chamorroTitle ? 'font-chamorro text-4xl bigtext:!text-[min(2.25rem,var(--fit))] font-semibold' : 'text-3xl bigtext:text-[min(1.875rem,10.7vw,var(--fit))] font-extrabold tracking-tight'}`}>{title}</Title>
                 {subtitle && <p className={`break-words text-base ${titleAs === 'h1' ? 'mt-1.5 sm:text-lg' : ''}`}>{subtitle}</p>}
               </div>
-              {spot && <Spot name={spot} className="!h-16 !w-16 bigtext:!hidden sm:!-mb-24 sm:!h-36 sm:!w-36 lg:!mr-10" />}
+              {spot && <Spot name={spot} className="!h-16 !w-16 bigtext:!hidden short:!hidden sm:!-mb-24 sm:!h-36 sm:!w-36 lg:!mr-10" />}
             </div>
             {below && <div className="mt-4">{below}</div>}
           </div>

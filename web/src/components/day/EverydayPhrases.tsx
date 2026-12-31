@@ -8,7 +8,7 @@ export function EverydayPhrases({ className = '' }: { className?: string }) {
     <section aria-labelledby="everyday-heading" className={className}>
       <h2 id="everyday-heading" className="text-2xl font-bold tracking-tight">All day long</h2>
       <p className="mt-1 text-base text-muted">Eight things to say today. Tap to hear each one.</p>
-      <ul className="mt-3 grid gap-x-12 sm:grid-cols-2">
+      <ul className="mt-3 grid gap-x-12 sm:grid-cols-2 short:!grid-cols-1 beside:!grid-cols-2">
         {EVERYDAY_PHRASES.map(phrase => (
           <li key={phrase.entryId} className="flex min-h-[4.5rem] items-center justify-between gap-3 bigtext:flex-col bigtext:items-start border-b border-cream-300 py-2 dark:border-brown-700">
             <div className="min-w-0">

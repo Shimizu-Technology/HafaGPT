@@ -131,5 +131,9 @@ export default {
   plugins: [
     // Text that is large for the width of the screen. Set by src/lib/largeText.ts.
     plugin(({ addVariant }) => addVariant('bigtext', '[data-large-text] &')),
+    // A phone held sideways: no height to spare. Put `!` on these, because sm: and lg: come after them.
+    plugin(({ addVariant }) => addVariant('short', '@media (min-width: 500px) and (max-width: 1023px) and (max-height: 500px)')),
+    // The same, when the text also leaves room for a picture beside the words.
+    plugin(({ addVariant }) => addVariant('beside', '[data-beside] &')),
   ],
 };

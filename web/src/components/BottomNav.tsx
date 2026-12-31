@@ -34,21 +34,21 @@ export function BottomNav() {
   const bedtime = /^\/day\/bedtime(\/|$)/.test(pathname);
   return (
     <div className={bedtime ? 'dark contents' : 'contents'}>
-    <div data-app-bar hidden={keyboardHidden} aria-hidden={keyboardHidden || undefined} {...(keyboardHidden ? { inert: '' } : {})} className={`${keyboardHidden ? '!hidden' : ''} border-cream-300 bg-surface text-ink dark:border-brown-700 sm:relative sm:border-b ${immersive ? 'hidden sm:block' : 'fixed bottom-0 left-0 right-0 z-40 border-t safe-area-bottom sm:block sm:border-t-0'}`}>
-      <div className="mx-auto max-w-6xl sm:flex sm:min-h-14 sm:flex-wrap sm:justify-end sm:items-center sm:gap-4 sm:px-4 lg:px-8">
+    <div data-app-bar hidden={keyboardHidden} aria-hidden={keyboardHidden || undefined} {...(keyboardHidden ? { inert: '' } : {})} className={`${keyboardHidden ? '!hidden' : ''} border-cream-300 bg-surface text-ink dark:border-brown-700 sm:relative sm:border-b ${immersive ? 'hidden sm:block short:!hidden' : 'fixed bottom-0 left-0 right-0 z-40 border-t safe-area-bottom sm:block sm:border-t-0 short:!relative'}`}>
+      <div className="mx-auto max-w-6xl sm:flex sm:min-h-14 sm:flex-wrap short:!min-h-0 short:!flex-nowrap short:!gap-[4px] short:!px-[16px] sm:justify-end sm:items-center sm:gap-4 sm:px-4 lg:px-8">
         {/* On wider screens this bar is the app's only masthead: the mark and
             name, the four destinations, then theme and account. The brand link
             and the controls sit outside the Primary landmark so it keeps four
             destinations. */}
-        <Link to="/" aria-label="HåfaGPT home" className="hidden min-h-11 min-w-11 flex-none items-center gap-2.5 rounded-xl pr-2 sm:mr-auto text-lg font-bold text-ink sm:flex">
-          <BrandMark className="h-8 w-8" seasonal={seasonal} />
+        <Link to="/" aria-label="HåfaGPT home" className="hidden min-h-11 min-w-11 short:!min-h-[48px] short:!min-w-[48px] flex-none items-center gap-2.5 rounded-xl pr-2 sm:mr-auto short:!pr-0 text-lg font-bold text-ink sm:flex">
+          <BrandMark className="h-8 w-8 short:!h-[32px] short:!w-[32px]" seasonal={seasonal} />
           <span aria-hidden="true" className="max-md:hidden">HåfaGPT</span>
         </Link>
-        <nav aria-label="Primary" className="grid min-h-16 grid-cols-4 items-stretch bigtext:min-h-0 bigtext:grid-cols-2 sm:flex sm:min-h-14 sm:gap-1">
+        <nav aria-label="Primary" className="grid min-h-16 grid-cols-4 items-stretch bigtext:min-h-0 bigtext:grid-cols-2 sm:flex sm:min-h-14 sm:gap-1 short:!min-h-[56px]">
           {destinations.map(({ to, label, icon: Icon, areas }) => {
             const active = areas.includes(area);
             return (
-              <Link key={to} to={to} aria-current={active ? 'page' : undefined} className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 border-t-[3px] bigtext:min-h-[48px] bigtext:flex-row bigtext:gap-[6px] bigtext:pb-0 bigtext:text-[min(.875rem,6.4vw)] px-[2px] pb-1 text-center text-xs [overflow-wrap:anywhere] sm:whitespace-nowrap focus-visible:ring-inset focus-visible:ring-offset-0 sm:border-b-[3px] sm:border-t-0 sm:px-2 sm:pb-0 sm:pt-[3px] sm:text-base md:px-4 ${active ? 'border-action font-bold text-ink' : 'border-transparent font-medium text-muted hover:text-ink'}`}>
+              <Link key={to} to={to} aria-current={active ? 'page' : undefined} className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 border-t-[3px] bigtext:min-h-[48px] bigtext:flex-row bigtext:gap-[6px] bigtext:pb-0 bigtext:text-[min(.875rem,6.4vw)] px-[2px] pb-1 text-center text-xs [overflow-wrap:anywhere] sm:whitespace-nowrap short:!min-h-[56px] short:!px-[8px] short:!text-[min(1rem,2.8vw)] focus-visible:ring-inset focus-visible:ring-offset-0 sm:border-b-[3px] sm:border-t-0 sm:px-2 sm:pb-0 sm:pt-[3px] sm:text-base md:px-4 ${active ? 'border-action font-bold text-ink' : 'border-transparent font-medium text-muted hover:text-ink'}`}>
                 <Icon className={`h-6 w-6 flex-none bigtext:h-[24px] bigtext:w-[24px] sm:hidden ${active ? 'text-coral-700' : ''}`} aria-hidden="true" />{label}
               </Link>
             );
@@ -57,17 +57,17 @@ export function BottomNav() {
         <div className="hidden flex-none items-center gap-1 sm:flex">
           {/* Fixed-width slots: Settings and the account control occupy their space
               while Clerk or the menu chunk loads, and for guests, so nothing moves. */}
-          <div data-slot="settings" className="h-11 w-11 flex-none">
+          <div data-slot="settings" className="h-11 w-11 flex-none short:!h-[48px] short:!w-[48px]">
             {user && (
-              <Link to="/settings" aria-label="Learning settings" className="flex h-11 w-11 items-center justify-center rounded-xl text-brown-600 hover:bg-cream-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 dark:text-brown-100 dark:hover:bg-brown-900">
-                <Settings className="h-5 w-5" aria-hidden="true" />
+              <Link to="/settings" aria-label="Learning settings" className="flex h-11 w-11 short:!h-[48px] short:!w-[48px] items-center justify-center rounded-xl text-brown-600 hover:bg-cream-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 dark:text-brown-100 dark:hover:bg-brown-900">
+                <Settings className="h-5 w-5 short:!h-[22px] short:!w-[22px]" aria-hidden="true" />
               </Link>
             )}
           </div>
-          <button type="button" onClick={toggleTheme} aria-label="Toggle theme" className="flex h-11 w-11 items-center justify-center rounded-xl text-brown-600 hover:bg-cream-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 dark:text-brown-100 dark:hover:bg-brown-900">
-            {theme === 'light' ? <Moon className="h-5 w-5" aria-hidden="true" /> : <Sun className="h-5 w-5" aria-hidden="true" />}
+          <button type="button" onClick={toggleTheme} aria-label="Toggle theme" className="flex h-11 w-11 short:!h-[48px] short:!w-[48px] items-center justify-center rounded-xl text-brown-600 hover:bg-cream-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 dark:text-brown-100 dark:hover:bg-brown-900">
+            {theme === 'light' ? <Moon className="h-5 w-5 short:!h-[22px] short:!w-[22px]" aria-hidden="true" /> : <Sun className="h-5 w-5 short:!h-[22px] short:!w-[22px]" aria-hidden="true" />}
           </button>
-          {wide ? <AccountSlot /> : <div data-slot="account" className="h-11 w-24 flex-none" />}
+          {wide ? <AccountSlot /> : <div data-slot="account" className="h-11 w-24 flex-none short:!h-[48px] short:!w-[min(6rem,124px)]" />}
         </div>
       </div>
     </div>

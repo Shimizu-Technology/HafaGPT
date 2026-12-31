@@ -257,7 +257,7 @@ function LessonPageSession() {
         below={<LearnerProgress value={progress} label="Lesson progress" />}
       />
 
-      <main className="learner-reading mx-auto flex min-h-[calc(100svh-6.5rem)] max-w-3xl flex-col px-4 pt-5 sm:min-h-0">
+      <main className="learner-reading mx-auto flex min-h-[calc(100svh-6.5rem)] max-w-3xl flex-col px-4 pt-5 sm:min-h-0 short:!pt-1">
         <h2 ref={stepHeadingRef} tabIndex={-1} className={currentStep === 'intro' ? 'text-3xl font-extrabold tracking-tight focus:outline-none' : 'sr-only'}>{currentStep === 'intro' ? 'You’ll learn to say' : currentStep === 'flashcards' ? 'Practice cards' : currentStep === 'quiz' ? 'Lesson quiz' : 'Lesson results'}</h2>
         {lessonExposureSaveFailed && pendingLessonExposure && (
           <div

@@ -46,16 +46,19 @@ function Frame({ moment, back, backLabel, top, picture, children }: {
   return (
     // Bedtime is always dark, whatever the theme: nobody wants a white page in a dark room.
     <div className={moment.id === 'bedtime' ? 'dark min-h-full' : 'min-h-full'}>
-      <main className="day flex min-h-screen flex-col bg-surface text-ink sm:min-h-[calc(100vh-3.5rem)] lg:grid lg:grid-cols-[minmax(0,1.45fr)_minmax(min(22rem,40%),1fr)]">
-        <div data-m={moment.id} className="day-sky flex flex-col">
-          <header className="flex items-center justify-between gap-3 px-3 pb-1 pt-[max(.75rem,env(safe-area-inset-top))] lg:px-6">
+      <main className="day flex min-h-screen flex-col bg-surface text-ink sm:min-h-[calc(100vh-3.5rem)] lg:grid lg:grid-cols-[minmax(0,1.45fr)_minmax(min(22rem,40%),1fr)] beside:!grid beside:!min-h-0 beside:!grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] beside:!grid-rows-[auto_auto_1fr]">
+        {/* When the words beside it are taller, the ground goes on below the picture. Sideways on a phone these two boxes step aside, and the picture stands beside everything else. */}
+        <div data-m={moment.id} className="day-earth beside:!contents">
+        <div className="day-sky flex flex-col lg:min-h-[calc(100vh-3.5rem)] beside:!contents">
+          <header className="flex items-center justify-between gap-3 px-3 pb-1 pt-[max(.75rem,env(safe-area-inset-top))] lg:px-6 beside:!col-start-2 beside:!pt-2">
             <BackLink to={back}>{backLabel}</BackLink>
-            {moment.id !== 'bedtime' && <span className="sm:hidden"><ThemeButton /></span>}
+            {moment.id !== 'bedtime' && <span className="sm:hidden short:!inline"><ThemeButton /></span>}
           </header>
-          {top}
-          <div className="mt-auto">{picture}</div>
+          <div className="text-ink beside:!col-start-2">{top}</div>
+          <div className="mt-auto beside:!sticky beside:!top-0 beside:!col-start-1 beside:!row-span-3 beside:!row-start-1 beside:!mt-0 beside:!self-start">{picture}</div>
         </div>
-        <div className="mx-auto w-full max-w-xl px-5 pb-12 pt-5 lg:px-10 lg:pt-28">{children}</div>
+        </div>
+        <div className="mx-auto w-full max-w-xl px-5 pb-12 pt-5 lg:px-10 lg:pt-28 beside:!col-start-2 beside:!px-4 beside:!pt-0">{children}</div>
       </main>
     </div>
   );
@@ -97,7 +100,7 @@ const SPEAKER_X: Record<SceneId, string> = { morning: '34%', dinner: '45%', bedt
 
 function PhraseBubble({ moment }: { moment: SceneMoment }) {
   return (
-    <div className="relative mx-4 mb-5 mt-2 rounded-3xl bg-surface px-5 py-4 text-ink lg:mx-10 lg:mb-6 lg:mt-4 lg:max-w-xl">
+    <div className="relative mx-4 mb-5 mt-2 beside:!mb-2 beside:!mt-0 beside:!px-0 beside:!py-1 rounded-3xl bg-surface px-5 py-4 text-ink lg:mx-10 lg:mb-6 lg:mt-4 lg:max-w-xl">
       <div className="flex items-center justify-between gap-3 bigtext:flex-wrap lg:flex-wrap">
         <div className="min-w-0">
           <h1 lang="ch" style={fitWord(moment.phrase.chamorro)} className="font-chamorro text-[2.125rem] bigtext:!text-[min(2.125rem,14vw,var(--fit))] font-semibold leading-tight tracking-tight max-[359px]:text-2xl lg:text-5xl">{moment.phrase.chamorro}</h1>
@@ -105,7 +108,7 @@ function PhraseBubble({ moment }: { moment: SceneMoment }) {
         </div>
         <div className="day-sound day-sound--round"><PronunciationButton text={moment.phrase.chamorro} label="Hear it" /></div>
       </div>
-      <svg viewBox="0 0 30 18" className="absolute top-full h-[18px] w-[30px] -translate-y-px fill-surface lg:hidden" style={{ left: SPEAKER_X[moment.id] }} aria-hidden="true"><path d="M0 0 H30 Q16 4 12 18 Q12 6 0 0 Z" /></svg>
+      <svg viewBox="0 0 30 18" className="absolute top-full h-[18px] w-[30px] -translate-y-px fill-surface lg:hidden beside:!hidden" style={{ left: SPEAKER_X[moment.id] }} aria-hidden="true"><path d="M0 0 H30 Q16 4 12 18 Q12 6 0 0 Z" /></svg>
     </div>
   );
 }
@@ -170,7 +173,7 @@ function Prompt({ voice, word, heading, petals, meaning, onMeaning }: {
   voice: RefObject<HTMLDivElement>; word?: DayWord; heading: string; petals: number; meaning: boolean; onMeaning: () => void;
 }) {
   return (
-    <div className="mx-4 mb-4 mt-2 flex h-24 items-center gap-3 rounded-3xl bg-surface pl-4 pr-3 text-ink bigtext:h-auto bigtext:min-h-24 bigtext:flex-wrap bigtext:justify-between bigtext:py-3 lg:mx-10 lg:mt-4 lg:max-w-xl">
+    <div className="mx-4 mb-4 mt-2 beside:!my-0 beside:!px-0 flex h-24 items-center gap-3 rounded-3xl bg-surface pl-4 pr-3 text-ink bigtext:h-auto bigtext:min-h-24 bigtext:flex-wrap bigtext:justify-between bigtext:py-3 lg:mx-10 lg:mt-4 lg:max-w-xl">
       {word && <div ref={voice} className="day-sound day-sound--round"><PronunciationButton text={word.chamorro} label="Hear the word" /></div>}
       <div className="min-w-0 flex-1 bigtext:order-last bigtext:basis-full">
         <h1 className={word ? 'sr-only' : 'text-[1.375rem] font-bold leading-tight'}>{heading}</h1>
@@ -218,7 +221,7 @@ function Controls({ status, label, icon: Icon, ready, petals, onPress }: { statu
   return (
     <>
       <Bloom petals={petals} className="mx-auto mb-6 hidden h-44 w-44 lg:block" />
-      <p className="flex min-h-14 items-center text-lg leading-snug bigtext:min-h-32" role="status">{status}</p>
+      <p className="flex min-h-14 items-center text-lg leading-snug bigtext:min-h-32 beside:!text-base" role="status">{status}</p>
       <button type="button" aria-disabled={!ready} onClick={() => { if (ready) onPress(); }} className={`mt-2 flex min-h-[3.25rem] w-full items-center justify-center gap-3 rounded-xl px-5 text-[1.0625rem] font-semibold ${ready ? 'bg-action text-on-action' : 'no-press bg-surface-subtle text-muted'}`}><Icon className={SIGN} aria-hidden="true" /> {label}</button>
     </>
   );

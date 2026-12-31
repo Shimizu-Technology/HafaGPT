@@ -45,6 +45,8 @@ interface SavedQuizState {
 }
 
 const GUEST = 'anonymous';
+/** Next takes Check's place, so the second half of a double tap would skip the answer. A key press has no `detail` and is never held back. */
+const isSecondTap = (detail: number, checkedAt: number) => detail > 0 && performance.now() - checkedAt < 500;
 const storeFor = (ownerId: string) => ownerId === GUEST ? tabStorage : browserStorage;
 
 function getStorageKey(topicId: string, ownerId: string) {
@@ -187,6 +189,7 @@ function LessonQuizSession({
   const answerField = usePlaceholder('Type your answer...', 'Type here');
   const nextRef = useRef<HTMLButtonElement>(null);
   const justChecked = useRef(false);
+  const checkedAt = useRef(-Infinity);
   const active = useRef(true);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   // Try to restore saved state first
@@ -381,6 +384,7 @@ function LessonQuizSession({
       [currentQuestion.id]: { userAnswer, isCorrect: result === 'correct', ...(result === 'close' ? { isClose: true } : {}) },
     }));
     justChecked.current = true;
+    checkedAt.current = performance.now();
     setIsAnswered(true);
   };
 
@@ -563,7 +567,7 @@ function LessonQuizSession({
         {!isAnswered ? (
           <Button size="large" onClick={() => checkAnswer()} disabled={isChoice ? !selectedAnswer : !typedAnswer.trim()} className="min-h-[3.25rem] w-full text-[1.0625rem]">Check Answer</Button>
         ) : (
-          <Button ref={nextRef} size="large" onClick={handleNext} disabled={isSavingResult} className="min-h-[3.25rem] w-full text-[1.0625rem]">
+          <Button ref={nextRef} size="large" onClick={event => { if (!isSecondTap(event.detail, checkedAt.current)) void handleNext(); }} disabled={isSavingResult} className="min-h-[3.25rem] w-full text-[1.0625rem]">
             {isSavingResult ? 'Saving Result…' : saveError ? 'Retry Saving Result' : isLastQuestion ? 'See Results' : 'Next Question'}
             <ArrowRight className="h-5 w-5" aria-hidden="true" />
           </Button>

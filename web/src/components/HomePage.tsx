@@ -196,7 +196,7 @@ function GuestHome({ onSignUp, onSignIn }: { onSignUp: () => void; onSignIn: () 
       <DayStrip />
 
       <section aria-labelledby="first-lesson" className={`${wrap} pt-8 lg:pt-12`}>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-8">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-8 short:!flex-col short:!items-stretch beside:!flex-row beside:!items-center">
           <div className="flex flex-1 flex-wrap items-center gap-4 sm:gap-8">
             <Spot name="hand" className="!h-20 !w-20 lg:!h-24 lg:!w-24" />
             <div className="min-w-[min(100%,11rem)] flex-1">
