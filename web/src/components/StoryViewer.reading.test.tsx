@@ -21,7 +21,7 @@ describe('reading a story', () => {
       expect(screen.getByRole('heading', { name: `Page ${index + 1} of ${story.paragraphs.length}` })).toBeInTheDocument();
       expect(text()).toBe(paragraph.chamorro);
       expect(screen.getByText(paragraph.english)).not.toBeVisible();
-      expect(screen.getByRole('img')).toBeInTheDocument();
+      expect(screen.queryAllByRole('img')).toHaveLength(id === 'i-taotaomona' ? 0 : 1);
       expect(!!screen.queryByText(/A fluent speaker still needs to check it/)).toBe(!!paragraph.needsCheck);
       if (index < story.paragraphs.length - 1) fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     });

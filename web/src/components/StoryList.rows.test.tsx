@@ -22,7 +22,8 @@ describe('story list rows', () => {
       expect(link).toHaveTextContent(story.title);
       expect(link).toHaveTextContent(story.titleEnglish);
       expect(link).toHaveTextContent(`${story.paragraphs.length} pages, about ${story.readingTime} minutes`);
-      expect(link.querySelector('.story-art')).not.toBeNull();
+      expect(link.querySelectorAll('.story-art')).toHaveLength(story.id === 'i-taotaomona' ? 0 : 1);
+      expect(link.querySelector('svg')).not.toBeNull();
     });
   });
 

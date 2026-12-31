@@ -3,7 +3,7 @@ import { BookOpen } from 'lucide-react';
 import { CORAL, CORAL_DEEP, CREAM, INK, LEAF, LEAF_DEEP, SAND, SKIN, SKIN_LIGHT, TEAL, TEAL_DEEP, TEAL_MID, WOOD, YELLOW } from '../art/colors';
 import { Head, Hibiscus, PalmTree, Steam, type Hair } from '../art/parts';
 
-/* One drawing for each of our stories, 400 x 200. As the pages turn, the view moves to the part
+/* Drawings for our stories, 400 x 200. As the pages turn, the view moves to the part
    the page tells about, so one drawing carries the whole story. The people are invented. */
 
 const SKIN_DEEP = '#AC7148';
@@ -149,31 +149,6 @@ function House() {
   );
 }
 
-function Banyan() {
-  const roots = [150, 164, 236, 250, 268, 128, 286];
-  return (
-    <>
-      <rect width="400" height="200" fill="#2F5F61" />
-      <circle cx="318" cy="42" r="19" fill="#FBE9B8" /><circle cx="318" cy="42" r="32" fill="#FBE9B8" opacity=".12" />
-      <path d="M0 96 Q60 60 130 84 T270 78 T400 88 V200 H0 Z" fill="#285254" />
-      <path d="M0 150 Q100 136 200 146 T400 140 V200 H0 Z" fill="#35604A" />
-      <path d="M168 200 Q196 172 200 150 L214 150 Q222 176 262 200 Z" fill="#C6A67E" />
-      {/* The old banyan. Nobody is drawn in the trees: only the place. */}
-      <path d="M168 156 C184 130 178 92 168 62 L240 62 C230 94 226 128 246 156 C236 150 230 152 226 156 C220 148 212 150 207 156 C202 148 194 150 190 156 C184 151 176 151 168 156 Z" fill="#6F4A30" />
-      <path d="M190 148 C196 120 194 92 188 66 M208 150 C208 124 208 96 206 66 M224 148 C218 122 220 94 224 66" fill="none" stroke="#553724" strokeWidth="4" strokeLinecap="round" />
-      {roots.map((x, index) => <path key={x} d={`M${x} 56 Q${x + (index % 2 ? 4 : -4)} 104 ${x + (index % 2 ? 2 : -2)} ${146 + (index % 3) * 3}`} fill="none" stroke="#6F4A30" strokeWidth={index % 2 ? 3 : 4.4} strokeLinecap="round" />)}
-      <path d="M84 68 C70 44 92 24 116 30 C122 4 164 -4 184 12 C204 -8 250 -6 258 16 C288 6 316 28 304 50 C322 68 296 84 278 72 C262 86 238 80 230 70 C216 84 190 82 184 70 C168 84 142 82 136 70 C118 84 92 82 84 68 Z" fill="#3F7A5A" />
-      <path d="M104 50 C112 36 130 38 134 48 M168 34 C178 22 196 26 198 38 M232 36 C244 24 262 28 264 42 M150 62 C158 54 172 56 174 64 M210 58 C218 50 232 54 234 62" fill="none" stroke="#5F9A6B" strokeWidth="5" strokeLinecap="round" />
-      {[[36, 170, 1], [346, 168, 1.1], [86, 160, .7]].map(([x, y, s]) => (
-        <g key={x} transform={`translate(${x} ${y}) scale(${s})`}>{[-70, -40, -12, 16, 44, 72].map(a => <path key={a} transform={`rotate(${a})`} d="M0 0 Q9 -24 0 -46 Q-9 -24 0 0 Z" fill={a % 8 ? '#4C8A60' : '#5F9A6B'} />)}</g>
-      ))}
-      {/* A grandmother and a child stop at the edge to ask first. */}
-      <Person x={236} y={194} size={.68} hair="bun" hairColor="#CFC6BE" top={TEAL_MID} dress back />
-      <Person x={270} y={196} size={.52} hair="kid" skin={SKIN_LIGHT} top={YELLOW} bottom={CORAL_DEEP} back left="out" />
-    </>
-  );
-}
-
 function Fiesta({ out }: { out?: string }) {
   const flags = [CORAL, YELLOW, TEAL, CREAM];
   return (
@@ -273,10 +248,6 @@ const SCENES: Record<string, Scene> = {
   'i-gima-hu': {
     art: () => <House />, keep: 'xMid', pages: [all(20), { at: [50, 10, 300], low: 32 }, { at: [244, 26, 138] }],
     text: 'A big house with its front open: three bedrooms upstairs, one of them small and purple, and a kitchen and a living room below.',
-  },
-  'i-taotaomona': {
-    art: () => <Banyan />, keep: 'xMid', pages: [all(64), { at: [166, 80, 220], low: 110 }, { at: [184, 106, 176] }, all(64)],
-    text: 'A grandmother and a child stop at the edge of the jungle, in front of a very old banyan tree.',
   },
   'i-fiesta': {
     art: out => <Fiesta out={out} />, keep: 'xMax',
