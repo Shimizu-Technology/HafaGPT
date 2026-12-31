@@ -318,7 +318,7 @@ def test_a_file_that_is_not_a_chat_upload_of_theirs_is_never_removed(database, s
     message(database, GONE, address)
     delete_account_data(GONE, lambda: Kept(database))
     assert storage.files == THEIRS_THAT_STAY | {address}
-    assert 'kept 1 file(s)' in caplog.text and GONE not in caplog.text
+    assert 'Kept 1 chat file(s)' in caplog.text and GONE not in caplog.text
 
 
 @pytest.mark.parametrize('works', [0, 1, 2])

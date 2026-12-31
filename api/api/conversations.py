@@ -14,6 +14,7 @@ from typing import Any, Callable, Optional
 import logging
 
 from .database_connections import get_db_connection, get_db_connection_with_retry
+from .member_files import addresses, remove_unused
 from .models import (
     ConversationCreate,
     ConversationResponse,
@@ -24,7 +25,7 @@ from .models import (
 )
 from .provider_errors import STORED_FAILURE_PLACEHOLDER, is_stored_failure_marker
 from .source_citations import format_source_citations
-from .upload_storage import delete_private_upload_references, resolve_private_upload_reference
+from .upload_storage import resolve_private_upload_reference
 
 logger = logging.getLogger(__name__)
 
@@ -347,6 +348,16 @@ def replace_regenerated_exchange(
             conn.close()
 
 
+def replaced_uploads(snapshot: RegenerationSnapshot) -> set[str]:
+    """The private files of the exchanges a saved edit has replaced."""
+    boundary = next((index for index, row in enumerate(snapshot.rows) if row[0] == snapshot.message_id), len(snapshot.rows))
+    return addresses((row[8], row[11]) for row in snapshot.rows[boundary:])
+
+
+def remove_unused_uploads(found: set[str], user_id: Optional[str]) -> None:
+    remove_unused(found, user_id, get_db_connection_with_retry)
+
+
 def get_conversation_attachment(
     conversation_id: str, message_id: int, file_index: int, user_id: str,
 ) -> Optional[dict]:
@@ -549,17 +560,17 @@ def delete_conversation(conversation_id: str, user_id: Optional[str] = None) -> 
         if cursor.fetchone() is None:
             return False
 
+        if user_id:
+            # Someone else's message stays theirs, as when an account is deleted.
+            cursor.execute(
+                "UPDATE conversation_logs SET conversation_id = NULL WHERE conversation_id = %s AND user_id <> %s",
+                (conversation_id, user_id),
+            )
         cursor.execute(
             "SELECT image_url, file_urls FROM conversation_logs WHERE conversation_id = %s",
             (conversation_id,),
         )
-        upload_references: list[str] = []
-        for image_url, file_urls in cursor.fetchall():
-            if image_url:
-                upload_references.append(image_url)
-            for file_info in file_urls or []:
-                if isinstance(file_info, dict) and file_info.get("url"):
-                    upload_references.append(file_info["url"])
+        uploads = addresses(cursor.fetchall())
 
         # Delete children explicitly so the behavior is consistent across legacy
         # schemas that predate cascade constraints.
@@ -574,19 +585,8 @@ def delete_conversation(conversation_id: str, user_id: Optional[str] = None) -> 
         conn.commit()
 
         if deleted:
-            try:
-                deleted_uploads = delete_private_upload_references(upload_references)
-                logger.info(
-                    f"Permanently deleted conversation {conversation_id} and "
-                    f"{deleted_uploads} private upload(s)"
-                )
-            except Exception as storage_error:
-                # The personal database content is already gone. Log the storage
-                # cleanup failure for operational follow-up without restoring it.
-                logger.error(
-                    f"Conversation {conversation_id} deleted, but private upload cleanup failed: "
-                    f"{storage_error}"
-                )
+            logger.info(f"Permanently deleted conversation {conversation_id}")
+            remove_unused_uploads(uploads, user_id)
 
         return deleted
     except Exception as e:
@@ -647,7 +647,7 @@ def delete_messages_from(conversation_id: str, message_id: int, user_id: str) ->
     One persisted log row holds both sides of an exchange. The database's exact
     timestamp and ID tie-breaker match message history ordering; no client clock,
     timezone conversion or lost millisecond precision determines the boundary.
-    Upload references remain available for reuse by the regenerated exchange.
+    A page that sends the exchange again sends its files again too.
     """
     conn = None
     cursor = None
@@ -682,6 +682,7 @@ def delete_messages_from(conversation_id: str, message_id: int, user_id: str) ->
                 DELETE FROM conversation_logs
                 WHERE conversation_id = %s AND user_id = %s
                   AND timestamp IS NULL AND id >= %s
+                RETURNING image_url, file_urls
                 """,
                 (conversation_id, user_id, boundary_id),
             )
@@ -692,11 +693,14 @@ def delete_messages_from(conversation_id: str, message_id: int, user_id: str) ->
                 WHERE conversation_id = %s AND user_id = %s
                   AND (timestamp > %s OR (timestamp = %s AND id >= %s)
                        OR timestamp IS NULL)
+                RETURNING image_url, file_urls
                 """,
                 (conversation_id, user_id, timestamp, timestamp, boundary_id),
             )
         deleted_count = cursor.rowcount
+        uploads = addresses(cursor.fetchall())
         conn.commit()
+        remove_unused_uploads(uploads, user_id)
         return deleted_count
     except Exception:
         if conn is not None:
@@ -739,18 +743,22 @@ def delete_messages_after(conversation_id: str, timestamp: int, user_id: Optiona
                 WHERE conversation_id = %s 
                 AND user_id = %s
                 AND timestamp > %s
+                RETURNING image_url, file_urls
             """, (conversation_id, user_id, dt))
         else:
             cursor.execute("""
                 DELETE FROM conversation_logs
                 WHERE conversation_id = %s 
                 AND timestamp > %s
+                RETURNING image_url, file_urls
             """, (conversation_id, dt))
         
         deleted_count = cursor.rowcount
+        uploads = addresses(cursor.fetchall())
         conn.commit()
         cursor.close()
         conn.close()
+        remove_unused_uploads(uploads, user_id)
         
         logger.info(f"🗑️ Deleted {deleted_count} messages after {dt} in conversation {conversation_id} (Edit & Regenerate)")
         return deleted_count

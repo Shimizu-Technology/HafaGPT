@@ -2,6 +2,8 @@ import ast
 from pathlib import Path
 from typing import Optional
 
+from api.member_files import addresses
+
 
 def _load_delete_conversation():
     source_path = Path(__file__).resolve().parents[1] / "api" / "conversations.py"
@@ -23,7 +25,8 @@ def _load_delete_conversation():
     namespace = {
         "Optional": Optional,
         "logger": FakeLogger(),
-        "delete_private_upload_references": lambda _references: 0,
+        "addresses": addresses,
+        "remove_unused_uploads": lambda _found, _user_id: None,
     }
     exec(compile(isolated_module, str(source_path), "exec"), namespace)
     return namespace["delete_conversation"]
@@ -86,8 +89,8 @@ def test_delete_conversation_hard_deletes_owned_data_and_private_uploads():
     connection = FakeConnection()
     cleaned_references = []
     delete_conversation.__globals__["get_db_connection_with_retry"] = lambda: connection
-    delete_conversation.__globals__["delete_private_upload_references"] = (
-        lambda references: cleaned_references.extend(references) or len(references)
+    delete_conversation.__globals__["remove_unused_uploads"] = (
+        lambda found, user_id: cleaned_references.append((found, user_id, connection.committed))
     )
 
     assert delete_conversation("conv-123", user_id="user-123") is True
@@ -98,8 +101,7 @@ def test_delete_conversation_hard_deletes_owned_data_and_private_uploads():
     assert any("DELETE FROM conversation_logs" in query for query in sql)
     assert any("DELETE FROM conversations" in query for query in sql)
     assert cleaned_references == [
-        "s3://private-bucket/uploads/photo.png",
-        "s3://private-bucket/uploads/notes.txt",
+        ({"s3://private-bucket/uploads/photo.png", "s3://private-bucket/uploads/notes.txt"}, "user-123", True),
     ]
     assert connection.committed is True
     assert connection.cursor_instance.closed is True

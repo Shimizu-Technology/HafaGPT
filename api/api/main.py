@@ -1789,7 +1789,7 @@ async def delete_conversation_endpoint(
         user_id = await verify_user(authorization)
         
         # Delete conversation
-        deleted = conversations.delete_conversation(conversation_id, user_id=user_id)
+        deleted = await run_in_threadpool(conversations.delete_conversation, conversation_id, user_id=user_id)
         
         if not deleted:
             raise HTTPException(status_code=404, detail="Conversation not found or access denied")
@@ -1894,8 +1894,9 @@ async def regenerate_conversation_message(
         def cancelled() -> bool:
             return aborted.is_set() or is_message_cancelled(pending_id)
 
+        stored: list[dict[str, Any]] = []
+
         def upload_files() -> list[dict[str, Any]]:
-            stored = []
             for attachment in prepared_files:
                 if cancelled():
                     raise conversations.RegenerationCancelled()
@@ -1955,6 +1956,9 @@ async def regenerate_conversation_message(
                         counted.finish(chat_requests.terminal_status(event_types))
                     finally:
                         finished.set()
+                    # The reply is out. Only files no saved message points to are removed.
+                    unused = conversations.replaced_uploads(snapshot) if committed.is_set() else {file["url"] for file in stored}
+                    conversations.remove_unused_uploads(unused, user_id)
 
             threading.Thread(target=produce, daemon=True).start()
             generating.set()
@@ -2068,7 +2072,8 @@ async def delete_messages_after_endpoint(
         user_id = await verify_user(authorization)
         
         # Delete messages after the timestamp
-        deleted_count = conversations.delete_messages_after(
+        deleted_count = await run_in_threadpool(
+            conversations.delete_messages_after,
             conversation_id, 
             timestamp, 
             user_id=user_id
