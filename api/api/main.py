@@ -5779,14 +5779,11 @@ CLERK_WEBHOOK_SECRET = os.getenv("CLERK_WEBHOOK_SECRET", "")
 @app.post("/api/webhooks/clerk", tags=["Webhooks"])
 async def clerk_webhook(request: Request):
     """
-    Handle Clerk webhook events for subscription changes.
+    Handle Clerk webhook events.
     
-    This endpoint is called by Clerk when subscription events occur:
-    - subscription.created: User subscribes to a plan
-    - subscription.updated: Subscription is modified
-    - subscription.deleted: Subscription is cancelled
-    
-    The webhook updates user's publicMetadata with is_premium status.
+    - subscription.* and subscriptionItem.*: brings the member's is_premium flag in
+      line with their subscription in Clerk. See paid_plans.update_flag.
+    - user.deleted: removes the member's data.
     """
     try:
         # Get the raw body and headers
@@ -5835,23 +5832,11 @@ async def clerk_webhook(request: Request):
         logger.info(f"📋 [WEBHOOK] Data keys: {list(data.keys())}")
         
         # Handle subscription events
-        if event_type.startswith("subscription."):
+        if event_type.startswith(("subscription.", "subscriptionItem.")):
             # Clerk Billing: The actual Clerk user_id is in payer.user_id, NOT payer_id
             # payer_id is the commerce payer ID (cpayer_xxx), not the Clerk user ID (user_xxx)
             payer = data.get("payer", {}) or {}
             user_id = payer.get("user_id") or data.get("user_id")
-            status = data.get("status", "")
-            
-            # Get plan name from items array (Clerk Billing structure)
-            items = data.get("items", [])
-            plan_name = "Premium"
-            if items and len(items) > 0:
-                first_item = items[0]
-                plan_info = first_item.get("plan", {})
-                plan_name = plan_info.get("name", "Premium") if isinstance(plan_info, dict) else "Premium"
-            
-            logger.info(f"🔔 [WEBHOOK] Subscription event for user {user_id}")
-            logger.info(f"   Plan: {plan_name}, Status: {status}")
             
             if not user_id:
                 logger.warning("⚠️ [WEBHOOK] No user_id/payer_id in subscription event")
@@ -5862,46 +5847,13 @@ async def clerk_webhook(request: Request):
                 return {"received": True, "processed": False, "reason": "clerk_not_initialized"}
             
             try:
-                # Determine if user should be premium
-                is_premium = event_type in ["subscription.created", "subscription.updated", "subscription.active"] and status in ["active", "trialing"]
-                
-                # Update user's public metadata
-                if is_premium:
-                    new_metadata = {
-                        "is_premium": True,
-                        "plan_name": plan_name,
-                        "subscription_status": status,
-                        "updated_at": datetime.utcnow().isoformat()
-                    }
-                    logger.info(f"✅ [WEBHOOK] Setting premium status for user {user_id}")
-                else:
-                    new_metadata = {
-                        "is_premium": False,
-                        "plan_name": None,
-                        "subscription_status": status,
-                        "updated_at": datetime.utcnow().isoformat()
-                    }
-                    logger.info(f"🔄 [WEBHOOK] Removing premium status for user {user_id}")
-                
-                # Update via Clerk API
-                clerk.users.update(
-                    user_id=user_id,
-                    public_metadata=new_metadata
-                )
-                
-                logger.info(f"✅ [WEBHOOK] Updated user {user_id} metadata: is_premium={is_premium}")
-                
-                return {
-                    "received": True,
-                    "processed": True,
-                    "event_type": event_type,
-                    "user_id": user_id,
-                    "is_premium": is_premium
-                }
-                
+                plan = await run_in_threadpool(paid_plans.update_flag, user_id, clerk)
             except Exception as e:
-                logger.error(f"❌ [WEBHOOK] Failed to update user metadata: {e}")
-                return {"received": True, "processed": False, "reason": str(e)}
+                # Not a 2xx, so Clerk sends the event again.
+                logger.error("❌ [WEBHOOK] Plan not updated: %s", type(e).__name__)
+                raise HTTPException(status_code=503, detail="Plan not updated")
+            logger.info(f"✅ [WEBHOOK] {event_type}: {plan}")
+            return {"received": True, "processed": True, "event_type": event_type, "plan": plan}
         
         # Handle user.deleted event - clean up user data from our database
         elif event_type == "user.deleted":
@@ -7395,8 +7347,11 @@ async def update_admin_user(
         if not admin_name:
             admin_name = getattr(admin_user, 'email_addresses', [{}])[0].get('email_address', admin_user_id) if hasattr(admin_user, 'email_addresses') and admin_user.email_addresses else admin_user_id
         
-        # Build new metadata
-        new_metadata = dict(current_metadata)
+        # Only what changes: Clerk merges it into the record, and None removes a key
+        new_metadata = {}
+        gives_or_removes = request.is_premium is not None or request.is_whitelisted
+        # Any other edit leaves whoever gave Premium as it was
+        new_metadata['premium_source'] = paid_plans.ADMIN if gives_or_removes else paid_plans.source(current_metadata)
         
         if request.is_premium is not None:
             new_metadata['is_premium'] = request.is_premium
@@ -7404,7 +7359,7 @@ async def update_admin_user(
         if request.is_whitelisted is not None:
             new_metadata['is_whitelisted'] = request.is_whitelisted
             new_metadata['whitelisted'] = request.is_whitelisted  # Also set alias
-            if request.is_whitelisted and not new_metadata.get('is_premium'):
+            if request.is_whitelisted:
                 # Whitelisting automatically grants premium
                 new_metadata['is_premium'] = True
         
@@ -7412,7 +7367,7 @@ async def update_admin_user(
         if request.role is not None:
             if request.role == '':
                 # Empty string means clear the role
-                new_metadata.pop('role', None)
+                new_metadata['role'] = None
             else:
                 new_metadata['role'] = request.role
         
@@ -7433,9 +7388,10 @@ async def update_admin_user(
         new_metadata['updated_by_name'] = admin_name
         
         # Update user in Clerk
-        clerk.users.update(
+        clerk.users.update_metadata(
             user_id=user_id,
-            public_metadata=new_metadata
+            public_metadata=new_metadata,
+            **paid_plans.REQUEST
         )
         
         logger.info(f"✅ [ADMIN] User {user_id} updated by admin {admin_name} ({admin_user_id})")
@@ -7476,9 +7432,10 @@ async def reset_user_onboarding(
     
     try:
         # Clear unsafe metadata (user preferences)
-        clerk.users.update(
+        clerk.users.update_metadata(
             user_id=user_id,
-            unsafe_metadata={}
+            unsafe_metadata={'skill_level': None, 'learning_goal': None, 'onboarding_completed': None},
+            **paid_plans.REQUEST
         )
         
         logger.info(f"✅ [ADMIN] Reset onboarding for user {user_id} by admin {admin_user_id}")
@@ -7516,18 +7473,15 @@ async def update_user_preferences(
         user = clerk.users.get(user_id=user_id)
         current_metadata = dict(user.unsafe_metadata) if user.unsafe_metadata else {}
         
-        # Update with new values
-        if 'skill_level' in request:
-            current_metadata['skill_level'] = request['skill_level']
-        if 'learning_goal' in request:
-            current_metadata['learning_goal'] = request['learning_goal']
-        if 'onboarding_completed' in request:
-            current_metadata['onboarding_completed'] = request['onboarding_completed']
+        # Only what changes: Clerk merges it into the record
+        changes = {key: request[key] for key in ('skill_level', 'learning_goal', 'onboarding_completed') if key in request}
+        current_metadata.update(changes)
         
         # Update in Clerk
-        clerk.users.update(
+        clerk.users.update_metadata(
             user_id=user_id,
-            unsafe_metadata=current_metadata
+            unsafe_metadata=changes,
+            **paid_plans.REQUEST
         )
         
         logger.info(f"✅ [ADMIN] Updated preferences for user {user_id} by admin {admin_user_id}")
