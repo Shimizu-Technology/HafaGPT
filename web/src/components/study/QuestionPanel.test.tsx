@@ -15,9 +15,9 @@ const go = vi.fn();
 function Quiz({ question, page = true }: { question: QuizQuestion; page?: boolean }) {
   const [answer, setAnswer] = useState('');
   const [verdict, setVerdict] = useState<AnswerVerdict | null>(null);
-  return <QuestionPanel id="q" page={page} question={question} answer={answer} verdict={verdict} onAnswer={setAnswer} onCheck={skipped => setVerdict(skipped ? 'incorrect' : judgeAnswer(question, answer))} next={{ label: 'Next Question', go }} />;
+  return <QuestionPanel id="q" page={page} question={question} answer={answer} verdict={verdict} onAnswer={setAnswer} onCheck={skipped => setVerdict(skipped ? 'incorrect' : judgeAnswer(question, answer))} next={{ label: 'Next question', go }} />;
 }
-const check = () => screen.getByRole('button', { name: 'Check Answer' });
+const check = () => screen.getByRole('button', { name: 'Check answer' });
 
 it('waits for Check, then says which answer is right in words and moves on to Next', () => {
   render(<Quiz question={english} />);
@@ -28,7 +28,7 @@ it('waits for Check, then says which answer is right in words and moves on to Ne
   fireEvent.click(check());
   expect(screen.getByText('Not quite.').parentElement).toHaveTextContent('Not quite. The answer is Hello.');
   expect(screen.getByRole('status')).toHaveTextContent('Incorrect. Correct answer: Hello');
-  expect(screen.getByRole('button', { name: 'Next Question' })).toHaveFocus();
+  expect(screen.getByRole('button', { name: 'Next question' })).toHaveFocus();
 });
 
 it('has a voice for Chamorro answers and none for English ones', () => {

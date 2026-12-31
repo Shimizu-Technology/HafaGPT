@@ -513,7 +513,7 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
       : <Link key={label} replace={to === quizReturnTo || to === '/quiz'} to={to} className={look}>{label}{arrow && <ArrowRight className="h-5 w-5 flex-none" aria-hidden="true" />}</Link>;
     const again = (look: string) => (
       <button key="again" type="button" onClick={() => void handleRestart()} disabled={isRestarting || isSavingResult || blocked} className={look}>
-        <RotateCcw className="h-5 w-5 flex-none" aria-hidden="true" />{isRestarting ? 'Loading…' : isDictionaryQuiz ? 'New Questions' : 'Try Again'}
+        <RotateCcw className="h-5 w-5 flex-none" aria-hidden="true" />{isRestarting ? 'Loading…' : isDictionaryQuiz ? 'New questions' : 'Try again'}
       </button>
     );
     const saving = resultSaved ? 'Your result is saved.'
@@ -539,11 +539,11 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
         {main === 'return' ? link(quizReturnLabel, quizReturnTo, mainAction, true)
           : main === 'again' ? again(mainAction)
           : main === 'cards' ? link('Practice the cards', cards!, mainAction, true)
-          : link('Other Quizzes', '/quiz', mainAction, true)}
+          : link('Other quizzes', '/quiz', mainAction, true)}
         {cards && main !== 'cards' && link('Practice the cards', cards, secondAction)}
         <div className="grid grid-cols-2 gap-3 bigtext:grid-cols-1 empty:hidden">
           {main !== 'again' && again(`${secondAction} ${main === 'others' ? 'col-span-full' : ''}`)}
-          {main !== 'others' && link('Other Quizzes', '/quiz', `${secondAction} ${main === 'again' ? 'col-span-full' : ''}`)}
+          {main !== 'others' && link('Other quizzes', '/quiz', `${secondAction} ${main === 'again' ? 'col-span-full' : ''}`)}
         </div>
         {dictionaryQuiz && link('New questions from the dictionary', `/quiz/dict-${dictionaryQuiz}`, thirdAction)}
       </QuizScore>
@@ -566,7 +566,7 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
           page focusFirst id="quiz" question={currentQuestion}
           answer={userAnswer} verdict={answerState === 'unanswered' ? null : answerState}
           onAnswer={setUserAnswer} onCheck={handleCheck}
-          next={{ label: currentIndex < questions.length - 1 ? 'Next Question' : 'See Results', go: () => void handleNext() }}
+          next={{ label: currentIndex < questions.length - 1 ? 'Next question' : 'See results', go: () => void handleNext() }}
           above={<Spot name={quizSpot(categoryId ?? '')} className="mb-6 !h-28 !w-28 max-lg:!hidden" />}
           notes={<>
             <p className="mt-2 text-base text-muted">Ask a grown-up to read this with you if the sound does not play.</p>

@@ -70,7 +70,7 @@ test('a visitor finishes the first lesson without an account, a paid voice or a 
     const typed = page.locator('main').getByRole('textbox');
     if (await typed.count()) await typed.fill('a guess');
     else await page.locator('main button.selectable').first().click();
-    await page.getByRole('button', { name: 'Check Answer' }).click();
+    await page.getByRole('button', { name: 'Check answer' }).click();
     await page.getByRole('button', { name: /Next|See|Finish/ }).press('Enter');
   }
   await expect(page.getByText(/Your result was not saved/)).toBeVisible();

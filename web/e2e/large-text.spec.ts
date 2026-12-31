@@ -173,9 +173,9 @@ test('the Greetings cards and quiz are readable with text at 200%', async ({ pag
     const field = page.getByRole('textbox');
     if (await field.count()) await field.fill('my own words');
     else await page.getByRole('group').getByRole('button', { pressed: false }).first().click();
-    await page.getByRole('button', { name: 'Check Answer' }).click();
+    await page.getByRole('button', { name: 'Check answer' }).click();
     if (question === 1) expect(await problemsEverywhere(page)).toEqual([]);
-    await page.getByRole('button', { name: /Next Question|See Results/ }).press('Enter');
+    await page.getByRole('button', { name: /Next question|See results/ }).press('Enter');
   }
   await expect(page.getByText(/Your result was not saved/)).toBeVisible();
   expect(await problemsEverywhere(page)).toEqual([]);

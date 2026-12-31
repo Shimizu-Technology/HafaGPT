@@ -186,7 +186,7 @@ export function QuestionPanel({ id, question, answer, verdict, onAnswer, onCheck
         <div>
           {next.error && <p role="alert" className="mb-3 text-base font-semibold text-danger">{next.error}</p>}
           {!verdict ? (
-            <Button size="large" onClick={() => check()} disabled={!answer.trim()} className="min-h-[3.25rem] w-full text-[1.0625rem]">Check Answer</Button>
+            <Button size="large" onClick={() => check()} disabled={!answer.trim()} className="min-h-[3.25rem] w-full text-[1.0625rem]">Check answer</Button>
           ) : (
             <Button ref={nextButton} size="large" onClick={event => { if (!isSecondTap(event.detail, checkedAt.current)) next.go(); }} disabled={next.busy} className="min-h-[3.25rem] w-full text-[1.0625rem]">
               {next.label} <ArrowRight className="h-5 w-5" aria-hidden="true" />

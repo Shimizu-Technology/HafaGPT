@@ -436,7 +436,7 @@ function LessonQuizSession({
         answer={isChoice ? selectedAnswer ?? '' : typedAnswer} verdict={verdict}
         onAnswer={isChoice ? setSelectedAnswer : setTypedAnswer} onCheck={checkAnswer}
         next={{
-          label: isSavingResult ? 'Saving Result…' : saveError ? 'Retry Saving Result' : isLastQuestion ? 'See Results' : 'Next Question',
+          label: isSavingResult ? 'Saving result…' : saveError ? 'Retry saving result' : isLastQuestion ? 'See results' : 'Next question',
           go: () => void handleNext(), busy: isSavingResult, error: saveError,
         }}
       />

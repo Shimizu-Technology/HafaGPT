@@ -34,7 +34,7 @@ function answerLessonQuestion(answer: string, typed = false) {
   } else {
     fireEvent.click(screen.getByRole('button', { name: answer }));
   }
-  fireEvent.click(screen.getByRole('button', { name: 'Check Answer' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Check answer' }));
 }
 
 function saveResumableGreetingQuiz(attemptId: string, startedAt: number) {
@@ -111,15 +111,15 @@ describe('lesson concept evidence', () => {
     render(<LessonQuiz topic={greetings} onComplete={onComplete} />);
 
     answerLessonQuestion('Hello / Hi');
-    fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
     answerLessonQuestion("Si Yu'os Ma'åse'");
-    fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
     answerLessonQuestion('Adios', true);
-    fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
     answerLessonQuestion('Adai', true);
-    fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
     answerLessonQuestion('How are you?');
-    fireEvent.click(screen.getByRole('button', { name: 'See Results' }));
+    fireEvent.click(screen.getByRole('button', { name: 'See results' }));
 
     await waitFor(() => expect(onComplete).toHaveBeenCalledOnce());
     expect(onComplete).toHaveBeenCalledWith(100);
@@ -156,13 +156,13 @@ describe('lesson concept evidence', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue Where I Left Off' }));
 
     answerLessonQuestion("Si Yu'os Ma'åse'");
-    fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
     answerLessonQuestion('Adios', true);
-    fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
     answerLessonQuestion('Adai', true);
-    fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
     answerLessonQuestion('How are you?');
-    fireEvent.click(screen.getByRole('button', { name: 'See Results' }));
+    fireEvent.click(screen.getByRole('button', { name: 'See results' }));
 
     await waitFor(() => expect(mocks.saveQuizResult).toHaveBeenCalledOnce());
     const saved = mocks.saveQuizResult.mock.calls[0][0];
@@ -199,9 +199,9 @@ describe('lesson concept evidence', () => {
     const { unmount } = render(<LessonQuiz topic={greetings} onComplete={onComplete} />);
 
     answerLessonQuestion('Hello / Hi');
-    fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
     answerLessonQuestion("Si Yu'os Ma'åse'");
-    fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
     answerLessonQuestion('Adio', true);
     expect(screen.getByRole('status')).toHaveTextContent("Close, so this one isn't scored. The answer here is Adios");
     expect(screen.getByDisplayValue('Adio')).toHaveClass('!border-amber-500');
@@ -214,11 +214,11 @@ describe('lesson concept evidence', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue Where I Left Off' }));
     expect(screen.getByDisplayValue('Adio')).toHaveClass('!border-amber-500');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
     answerLessonQuestion('zzz', true);
-    fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
     answerLessonQuestion('How are you?');
-    fireEvent.click(screen.getByRole('button', { name: 'See Results' }));
+    fireEvent.click(screen.getByRole('button', { name: 'See results' }));
 
     await waitFor(() => expect(onComplete).toHaveBeenCalledWith(75));
     const saved = mocks.saveQuizResult.mock.calls[0][0];
@@ -237,15 +237,15 @@ describe('lesson concept evidence', () => {
     );
 
     answerLessonQuestion('Hello / Hi');
-    fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
     answerLessonQuestion("Si Yu'os Ma'åse'");
-    fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
     answerLessonQuestion('Adios', true);
-    fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
     answerLessonQuestion('Adai', true);
-    fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
     answerLessonQuestion('How are you?');
-    fireEvent.click(screen.getByRole('button', { name: 'See Results' }));
+    fireEvent.click(screen.getByRole('button', { name: 'See results' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Keep this page open and try again.',
@@ -260,7 +260,7 @@ describe('lesson concept evidence', () => {
     unmount();
     render(<LessonQuiz topic={greetings} onComplete={onComplete} />);
     fireEvent.click(screen.getByRole('button', { name: 'Continue Where I Left Off' }));
-    fireEvent.click(screen.getByRole('button', { name: 'See Results' }));
+    fireEvent.click(screen.getByRole('button', { name: 'See results' }));
 
     await waitFor(() => expect(onComplete).toHaveBeenCalledWith(100));
     expect(mocks.saveQuizResult).toHaveBeenCalledTimes(2);
@@ -447,11 +447,11 @@ describe('lesson concept evidence', () => {
     let finish!: () => void;
     mocks.saveQuizResult.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
     const mounted = render(<LessonQuiz topic={greetings} onComplete={onComplete} />);
-    answerLessonQuestion('Hello / Hi'); fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
-    answerLessonQuestion("Si Yu'os Ma'åse'"); fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
-    answerLessonQuestion('Adios', true); fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
-    answerLessonQuestion('Adai', true); fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
-    answerLessonQuestion('How are you?'); fireEvent.click(screen.getByRole('button', { name: 'See Results' }));
+    answerLessonQuestion('Hello / Hi'); fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+    answerLessonQuestion("Si Yu'os Ma'åse'"); fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+    answerLessonQuestion('Adios', true); fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+    answerLessonQuestion('Adai', true); fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+    answerLessonQuestion('How are you?'); fireEvent.click(screen.getByRole('button', { name: 'See results' }));
     await waitFor(() => expect(finish).toBeDefined());
     mocks.userId = 'user_456'; mounted.rerender(<LessonQuiz topic={greetings} onComplete={onComplete} />);
     await act(async () => { finish(); });
@@ -475,12 +475,12 @@ describe('retired embedded quiz history', () => {
     const view = render(<LessonQuiz topic={getTopic('verbs')!} onComplete={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Continue Where I Left Off' }));
     mocks.saveQuizResult.mockRejectedValueOnce(new Error('offline'));
-    fireEvent.click(screen.getByRole('button', { name: /See Results/ }));
+    fireEvent.click(screen.getByRole('button', { name: /See results/ }));
     await waitFor(() => expect(mocks.saveQuizResult).toHaveBeenCalledTimes(1));
     view.unmount();
     render(<LessonQuiz topic={getTopic('verbs')!} onComplete={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Continue Where I Left Off' }));
-    fireEvent.click(screen.getByRole('button', { name: /See Results/ }));
+    fireEvent.click(screen.getByRole('button', { name: /See results/ }));
     await waitFor(() => expect(mocks.saveQuizResult).toHaveBeenCalledTimes(2));
     for (const [payload] of mocks.saveQuizResult.mock.calls) {
       expect(payload.client_attempt_id).toBe('original-attempt');

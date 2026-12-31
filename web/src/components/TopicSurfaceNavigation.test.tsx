@@ -172,7 +172,7 @@ const topicQuery = 'topic=greetings&return_to=%2Flearning%2Fgreetings';
 const learningQuery = `topic=greetings&category=greetings&source=topic&return_to=%2Flearning%2Fgreetings`;
 const todayQuery = 'topic=greetings&category=greetings&source=today&return_to=%2F';
 
-const check = () => fireEvent.click(screen.getByRole('button', { name: 'Check Answer' }));
+const check = () => fireEvent.click(screen.getByRole('button', { name: 'Check answer' }));
 /** The question on the page. The Chamorro it quotes stands out by its type, without the quotes. */
 const spoken = (question: string) => questionParts(question).map(part => part.text).join('');
 const isAsked = (question: string) => Boolean(screen.queryByRole('heading', { name: spoken(question) }));
@@ -192,8 +192,8 @@ function completeCuratedGreetingQuiz() {
     check();
     fireEvent.click(screen.getByRole('button', {
       name: questionNumber === quiz.questions.length - 1
-        ? 'See Results'
-        : 'Next Question',
+        ? 'See results'
+        : 'Next question',
     }));
   }
 }
@@ -504,7 +504,7 @@ describe('topic surface navigation', () => {
     await screen.findByRole('heading', { name: spoken(questions[0].question) });
     fireEvent.click(screen.getByText(questions[0].correctAnswer).closest('button')!);
     check();
-    fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
     const resumedQuestion = questions.find(question => isAsked(question.question))!;
     expect(resumedQuestion).toBeDefined();
     first.unmount();
@@ -526,7 +526,7 @@ describe('topic surface navigation', () => {
       const first = renderSurface(<QuizViewer />, '/quiz/:categoryId', '/quiz/dict-numbers');
       fireEvent.click((await screen.findByText('One')).closest('button')!);
       check();
-      fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
       fireEvent.change(screen.getByRole('textbox'), { target: { value: 'dos' } });
       check();
       const close = /Close, so this one isn't scored\. The answer here is/;
@@ -536,7 +536,7 @@ describe('topic surface navigation', () => {
 
       renderSurface(<QuizViewer />, '/quiz/:categoryId', '/quiz/dict-numbers');
       expect(await screen.findAllByText(close)).toHaveLength(2);
-      fireEvent.click(screen.getByRole('button', { name: 'See Results' }));
+      fireEvent.click(screen.getByRole('button', { name: 'See results' }));
       expect(await screen.findByText('1 out of 1 correct')).toBeInTheDocument();
       expect(screen.getByText('1 close answer is not scored.')).toBeInTheDocument();
       expect(screen.getByText((_, element) => element?.tagName === 'P' && element.textContent === 'You said: dos (close, not scored)')).toBeInTheDocument();
@@ -559,7 +559,7 @@ describe('topic surface navigation', () => {
       renderSurface(<QuizViewer />, '/quiz/:categoryId', '/quiz/dict-numbers');
       fireEvent.change(await screen.findByRole('textbox'), { target: { value: 'doss' } });
       check();
-      fireEvent.click(screen.getByRole('button', { name: 'See Results' }));
+      fireEvent.click(screen.getByRole('button', { name: 'See results' }));
       expect(await screen.findByText('No score this time')).toBeInTheDocument();
       expect(mocks.saveQuizResult).not.toHaveBeenCalled();
     } finally {
@@ -579,7 +579,7 @@ describe('topic surface navigation', () => {
     await screen.findByRole('button', { name: 'Retry saving quiz result' });
     first.unmount();
     renderSurface(<QuizViewer />, '/quiz/:categoryId', '/quiz/greetings');
-    fireEvent.click(await screen.findByRole('button', { name: 'See Results' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'See results' }));
     await waitFor(() => expect(mocks.saveQuizResult).toHaveBeenCalledTimes(2));
     expect(mocks.saveQuizResult.mock.calls[1][0].client_attempt_id).toBe(attempt);
     expect(mocks.tryUse).toHaveBeenCalledOnce();
@@ -628,9 +628,9 @@ describe('topic surface navigation', () => {
     expect(first.client_attempt_id).toMatch(/^[0-9a-f-]{36}$/i);
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Try Again' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.queryByText('Quiz complete')).not.toBeInTheDocument());
     completeCuratedGreetingQuiz();
 
@@ -640,7 +640,7 @@ describe('topic surface navigation', () => {
         .not.toBe(first.client_attempt_id);
     });
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Try Again' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
     });
   });
 
@@ -665,8 +665,8 @@ describe('topic surface navigation', () => {
     );
     expect(screen.queryByText('Your result is saved.')).not.toBeInTheDocument();
     const firstPayload = mocks.saveQuizResult.mock.calls[0][0];
-    expect(screen.getByRole('button', { name: 'Try Again' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Other Quizzes' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Other quizzes' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'New questions from the dictionary' })).toBeDisabled();
 
     const [headerBack, nextStep] = screen.getAllByRole('button', { name: 'Back to Greetings & Basics' });
@@ -702,7 +702,7 @@ describe('topic surface navigation', () => {
     await waitFor(() => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       expect(screen.getByText('Your result is saved.')).toHaveAttribute('role', 'status');
-      expect(screen.getByRole('button', { name: 'Try Again' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
     });
     expect(mocks.saveQuizResult).toHaveBeenCalledTimes(2); // One for two quick taps
     expect(screen.getByText('Your result is saved.')).toHaveFocus();
@@ -837,7 +837,7 @@ describe('topic surface navigation', () => {
       fireEvent.click((await screen.findByText('One')).closest('button')!);
       check();
       expect(credit()).toHaveTextContent('From the Revised dictionary');
-      fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
       expect(credit()).toHaveTextContent('From Chamoru.info');
       quiz.unmount();
 

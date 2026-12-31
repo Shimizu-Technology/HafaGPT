@@ -77,7 +77,7 @@ test('a visitor\'s typed answer survives a reload, is not there for the next per
       typed += 1;
       await field.fill('my own words');
       await field.press('Enter');
-      const next = page.getByRole('button', { name: /Next Question|See Results/ });
+      const next = page.getByRole('button', { name: /Next question|See results/ });
       await expect(next).toBeFocused();
       await expect(page.getByText(`Question ${question} of 5`)).toBeVisible();
       await page.reload();
@@ -95,9 +95,9 @@ test('a visitor\'s typed answer survives a reload, is not there for the next per
       await nextPerson.close();
     } else {
       await page.getByRole('group').getByRole('button', { pressed: false }).first().click();
-      await page.getByRole('button', { name: 'Check Answer' }).click();
+      await page.getByRole('button', { name: 'Check answer' }).click();
     }
-    await page.getByRole('button', { name: /Next Question|See Results/ }).press('Enter');
+    await page.getByRole('button', { name: /Next question|See results/ }).press('Enter');
   }
   expect(typed).toBeGreaterThan(0);
   await expect(page.getByText(/Your result was not saved/)).toBeVisible();
@@ -106,7 +106,7 @@ test('a visitor\'s typed answer survives a reload, is not there for the next per
   await expect(page.getByRole('button', { name: 'Start the cards' })).toBeVisible();
 });
 
-test('a double tap on Check Answer still shows the answer', async ({ page }) => {
+test('a double tap on Check answer still shows the answer', async ({ page }) => {
   await page.goto('/learn/greetings');
   await page.getByRole('button', { name: 'Start the cards' }).click();
   await page.getByRole('button', { name: /skip/i }).click();
@@ -114,8 +114,8 @@ test('a double tap on Check Answer still shows the answer', async ({ page }) => 
   const field = page.getByRole('textbox');
   if (await field.count()) await field.fill('my own words');
   else await page.getByRole('group').getByRole('button', { pressed: false }).first().click();
-  await page.getByRole('button', { name: 'Check Answer' }).dblclick({ delay: 40 });
-  const next = page.getByRole('button', { name: 'Next Question' });
+  await page.getByRole('button', { name: 'Check answer' }).dblclick({ delay: 40 });
+  const next = page.getByRole('button', { name: 'Next question' });
   await expect(next).toBeVisible();
   await expect(page.getByText('Question 1 of 5')).toBeVisible();
   await page.waitForTimeout(550);
