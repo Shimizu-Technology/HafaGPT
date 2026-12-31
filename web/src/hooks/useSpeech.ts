@@ -692,6 +692,7 @@ export function useSpeech() {
    */
   const stop = useCallback(() => {
     stopForHandoff();
+    setSpeechError(null); // The trouble was with the last word
     console.log('🛑 Speech stopped');
   }, [stopForHandoff]);
 
