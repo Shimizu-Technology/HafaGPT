@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { QuizViewer } from './QuizViewer';
@@ -36,7 +36,7 @@ function openQuiz(path = '/quiz/greetings') {
   return render(
     <StrictMode>
       <QueryClientProvider client={client}>
-        <RouterProvider router={createMemoryRouter([{ path: '/quiz/:categoryId', element: <QuizViewer /> }], { initialEntries: [path] })} />
+        <RouterProvider router={createMemoryRouter([{ path: '/quiz/:categoryId', element: <QuizViewer /> }, { path: '/quiz', element: <p>All quizzes</p> }], { initialEntries: [path] })} />
       </QueryClientProvider>
     </StrictMode>,
   );
@@ -260,4 +260,47 @@ it.each([
   expect(await screen.findByText(message, undefined, { timeout: 4000 })).toBeInTheDocument();
   await settle();
   expect(starts).toBe(0);
+});
+
+it.each([
+  ['a quiz with its own questions', '/quiz/greetings'],
+  ['a word list', '/quiz/dict-numbers'],
+])('keeps %s closed after a no, once the offer is closed', async (_, path) => {
+  start = usedUp;
+  const page = openQuiz(path);
+  fireEvent.click(await screen.findByRole('button', { name: 'Close upgrade offer' }));
+  expect(await screen.findByText('All quizzes')).toBeInTheDocument();
+  page.unmount();
+  openQuiz(path);
+  expect(await screen.findByRole('button', { name: 'Close upgrade offer' })).toBeInTheDocument();
+  expect(screen.queryByText('Resumed your quiz on this browser.')).not.toBeInTheDocument();
+  expect(starts).toBe(2);
+});
+
+it("keeps one tab's unanswered start while another tab finishes the old quiz", async () => {
+  start = approved;
+  const first = openQuiz('/quiz/dict-numbers');
+  await within(first.container).findByText('One');
+  const second = openQuiz('/quiz/dict-numbers');
+  await within(second.container).findByText('Resumed your quiz on this browser.');
+  const finish = async (tab: ReturnType<typeof within>) => {
+    fireEvent.click(tab.getByText('One').closest('button')!);
+    fireEvent.click(tab.getByRole('button', { name: 'See Results' }));
+    const restart = await tab.findByRole('button', { name: 'New Questions' });
+    await waitFor(() => expect(restart).toBeEnabled());
+    return restart;
+  };
+
+  start = lostAnswer;
+  fireEvent.click(await finish(within(first.container)));
+  await within(first.container).findByRole('button', { name: 'Try again' });
+  await finish(within(second.container));
+  first.unmount();
+  second.unmount();
+
+  start = approved;
+  openQuiz('/quiz/dict-numbers');
+  expect(await screen.findByText('Test question')).toBeInTheDocument();
+  expect(starts).toBe(3);
+  expect(startIds[2]).toBe(startIds[1]);
 });

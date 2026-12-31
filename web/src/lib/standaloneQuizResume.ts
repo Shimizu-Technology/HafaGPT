@@ -91,6 +91,7 @@ export function newQuizStart(owner: string, category: string, count: number): st
   browserStorage.set(startKey(owner, category, count), id);
   return id;
 }
-export function forgetQuizStart(owner: string, category: string, count: number) {
-  browserStorage.remove(startKey(owner, category, count));
+/** Another tab may have sent a newer start since, so only this one is forgotten. */
+export function forgetQuizStart(owner: string, category: string, count: number, id: string) {
+  if (unopenedQuizStart(owner, category, count) === id) browserStorage.remove(startKey(owner, category, count));
 }

@@ -156,8 +156,8 @@ function QuizViewerSession() {
       attemptId: clientAttemptIdRef.current, startedAt: startTimeRef.current, updatedAt: Date.now(),
     }));
     // These questions are open, so the next start is a new one.
+    if (startIdRef.current) forgetQuizStart(ownerId, categoryId, questionCount, startIdRef.current);
     startIdRef.current = null;
-    forgetQuizStart(ownerId, categoryId, questionCount);
   }, [ownerId, categoryId, questionCount, questions, currentIndex, results, userAnswer, answerState, showResults, pendingQuizResult]);
 
   const category = !isDictionaryQuiz && categoryId ? getQuizCategory(categoryId) : undefined;
@@ -212,8 +212,8 @@ function QuizViewerSession() {
     const { success } = await reserveUse('quiz', startIdRef.current);
     // The server counts free quizzes and knows about promotions, but not about paid plans.
     if (success || subscription?.is_premium) return true;
+    forgetQuizStart(ownerId, category, questionCount, startIdRef.current);
     startIdRef.current = null;
-    forgetQuizStart(ownerId, category, questionCount);
     return false;
   };
 
@@ -222,9 +222,14 @@ function QuizViewerSession() {
     requestPendingRef.current = true;
     setIsStarting(true);
     try {
-      if (!await askToStart()) setShowUpgradePrompt(true);
-      startTimeRef.current = Date.now();
+      const allowed = await askToStart();
       setQuizError(null);
+      if (!allowed) {
+        // Not marked as checked, so closing the offer doesn't open the quiz.
+        setShowUpgradePrompt(true);
+        return;
+      }
+      startTimeRef.current = Date.now();
       setUsageChecked(true);
     } catch (error) {
       // The quiz stays closed until a start is approved.
