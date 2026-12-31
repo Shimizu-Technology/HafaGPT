@@ -129,7 +129,7 @@
       "action": "review_canonical_entry_before_teaching",
       "reason": "Root is source-backed, but the app's standalone 'Hu hånao' first-person phrase is grammar-sensitive. This pass stops broad Hu+verb guidance and defers replacing the card/quiz until native-speaker or teacher review chooses the best beginner form.",
       "path": "web/src/data/quizData.ts",
-      "line": 999,
+      "line": 1001,
       "snippet": "options: ['Hu hånao agupa\\'', 'Bai hu hånao agupa\\'', 'Malago\\' yu\\' hånao', 'Siña yu\\' hånao'],"
     },
     {
@@ -141,7 +141,7 @@
       "action": "review_canonical_entry_before_teaching",
       "reason": "Root is source-backed, but the app's standalone 'Hu hånao' first-person phrase is grammar-sensitive. This pass stops broad Hu+verb guidance and defers replacing the card/quiz until native-speaker or teacher review chooses the best beginner form.",
       "path": "web/src/data/quizData.ts",
-      "line": 1000,
+      "line": 1002,
       "snippet": "correctAnswer: 'Bai hu hånao agupa\\'',"
     },
     {
@@ -153,7 +153,7 @@
       "action": "review_canonical_entry_before_teaching",
       "reason": "Root is source-backed, but the app's standalone 'Hu hånao' first-person phrase is grammar-sensitive. This pass stops broad Hu+verb guidance and defers replacing the card/quiz until native-speaker or teacher review chooses the best beginner form.",
       "path": "web/src/data/quizData.ts",
-      "line": 1001,
+      "line": 1003,
       "snippet": "explanation: '\"Bai hu\" is the future marker — \"Bai hu hånao agupa\\'\" means \"I will go tomorrow\".'"
     },
     {
