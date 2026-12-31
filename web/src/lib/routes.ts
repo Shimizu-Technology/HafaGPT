@@ -127,5 +127,5 @@ export function positivePageFromSearch(value: string | null): number {
 
 /** Routes that draw their own chrome and so do not get the shared app bar. */
 export function routeHasAppBar(pathname: string): boolean {
-  return !pathname.startsWith('/admin') && !pathname.startsWith('/share/');
+  return !pathname.startsWith('/admin') && !pathname.startsWith('/share/') && !/^\/preview\/day(\/|$)/.test(pathname);
 }

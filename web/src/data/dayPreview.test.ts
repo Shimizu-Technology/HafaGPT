@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import canonical from '../../../api/language_content/canonical_vocabulary.json';
+import audio from '../../public/audio_manifest.json';
+import { DAY_MOMENTS, DAY_NUMBERS, guamNow, hasScene } from './dayPreview';
+
+const entries = new Map(canonical.entries.map(entry => [entry.id, entry]));
+const words = [...DAY_MOMENTS.flatMap(moment => [moment.phrase, ...(hasScene(moment) ? moment.objects : [])]), ...DAY_NUMBERS];
+
+describe('day preview words', () => {
+  it.each(words.map(word => [word.chamorro, word] as const))('%s matches a reviewed entry and has a recording', (_text, word) => {
+    const entry = entries.get(word.entryId);
+    expect(entry?.recommended_teaching_term).toBe(word.chamorro);
+    expect(['verified', 'source_backed']).toContain(entry?.review_status);
+    expect(Object.keys(audio.words)).toContain(word.chamorro);
+  });
+
+  it('keeps every tap target at 44px or more on a 320px screen', () => {
+    for (const { box } of DAY_MOMENTS.filter(hasScene).flatMap(moment => moment.objects)) {
+      expect(box[2]).toBeGreaterThanOrEqual(46);
+      expect(box[3]).toBeGreaterThanOrEqual(46);
+    }
+  });
+});
+
+describe('guamNow', () => {
+  it.each([
+    ['2026-10-05T20:20:00Z', '6:20 AM', 0],
+    ['2026-10-05T22:00:00Z', '8:00 AM', 1],
+    ['2026-10-05T08:00:00Z', '6:00 PM', 2],
+    ['2026-10-05T10:30:00Z', '8:30 PM', 3],
+    ['2026-10-05T14:05:00Z', '12:05 AM', 3],
+  ])('reads %s as %s on Guam', (iso, time, index) => {
+    const now = guamNow(new Date(iso));
+    expect(now.time.replace(/\s/g, ' ')).toBe(time);
+    expect(now.index).toBe(index);
+  });
+});
