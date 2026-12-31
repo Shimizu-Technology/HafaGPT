@@ -5,7 +5,7 @@ import { useGameRun } from '../hooks/useGameRun';
 import { useWordPrompt } from '../hooks/useWordPrompt';
 import { petalsFor } from '../lib/deckRatings';
 import { shuffle } from '../lib/listenRounds';
-import { NEW_BOARD, minutes, pairsScore, pairsStars, turnCard } from '../lib/picturePairs';
+import { NEW_BOARD, minutes, pairsScore, pairsStars, secondsSince, turnCard } from '../lib/picturePairs';
 import { BrandMark } from './BrandMark';
 import { Button } from './Button';
 import { LearnerProgress } from './LearnerProgress';
@@ -39,7 +39,7 @@ export function PicturePairs() {
 
   useEffect(() => {
     if (!allFound) return;
-    setSeconds(Math.floor((Date.now() - startedAt.current) / 1000));
+    setSeconds(secondsSince(startedAt.current));
     finishButton.current?.focus({ preventScroll: true });
   }, [allFound]);
 
@@ -51,6 +51,7 @@ export function PicturePairs() {
     setCards(shuffle([...words, ...words]));
     turn('new');
     setShown(null);
+    setSeconds(0);
     startedAt.current = Date.now();
     setStage('playing');
   };

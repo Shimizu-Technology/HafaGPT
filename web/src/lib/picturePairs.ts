@@ -27,4 +27,7 @@ export const pairsScore = (turns: number, seconds: number, pairs: number) =>
 
 export const pairsStars = (turns: number, pairs: number) => (pairs / turns >= 0.8 ? 3 : pairs / turns >= 0.5 ? 2 : 1);
 
+/** The whole seconds since a game began. Never below zero, even when the device's clock was set back meanwhile. */
+export const secondsSince = (start: number) => Math.max(0, Math.floor((Date.now() - start) / 1000));
+
 export const minutes = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;

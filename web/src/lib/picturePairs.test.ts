@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { NEW_BOARD, minutes, pairsScore, pairsStars, turnCard, type Board } from './picturePairs';
+import { describe, expect, it, vi } from 'vitest';
+import { NEW_BOARD, minutes, pairsScore, pairsStars, secondsSince, turnCard, type Board } from './picturePairs';
 
 const [dog, cat] = [{ chamorro: "Ga'lågu", english: 'Dog' }, { chamorro: 'Katu', english: 'Cat' }];
 const cards = [dog, cat, dog, cat];
@@ -31,4 +31,10 @@ it('scores as before: ten off for each extra turn, five for every ten seconds', 
   expect([pairsScore(4, 9, 4), pairsScore(6, 25, 4), pairsScore(90, 0, 4)]).toEqual([400, 370, 0]);
   expect([pairsStars(5, 4), pairsStars(8, 4), pairsStars(9, 4)]).toEqual([3, 2, 1]);
   expect(minutes(65)).toBe('1:05');
+});
+
+it('never counts a time below zero', () => {
+  vi.spyOn(Date, 'now').mockReturnValue(10_000);
+  expect([secondsSince(7_200), secondsSince(10_000), secondsSince(60_000)]).toEqual([2, 0, 0]);
+  vi.restoreAllMocks();
 });

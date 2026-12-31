@@ -3,6 +3,8 @@ import type { HeardWord } from '../../data/listeningWords';
 import { cardArt } from '../CardArt';
 import { Sticker } from '../SpotArt';
 
+const INK = '#3A2A1D';
+const PAPER = '#FFF8F0';
 const CORAL = '#D84639';
 const GOLD = '#F5C443';
 const LEAF = '#5F9A57';
@@ -49,8 +51,18 @@ const EXTRA: Record<string, ReactNode> = {
   ),
 };
 
+/** A number as people write it, next to that many dots, so nobody has to count them. */
+const numeral = (count: number) => (
+  <>
+    <text x="24" y="70" textAnchor="middle" fontSize="66" fontWeight="800" fill={INK} stroke="none">{count}</text>
+    <rect x="50" y="2" width="42" height="92" rx="10" fill={PAPER} />
+    {Array.from({ length: 10 }, (_, at) => <circle key={at} cx={at % 2 ? 80 : 62} cy={14 + Math.floor(at / 2) * 17} r="6" fill={at < count ? CORAL : 'none'} stroke={at < count ? INK : '#CDB9A6'} strokeWidth={at < count ? 3 : 2} />)}
+  </>
+);
+
 /** The picture of a word in a game. Every word has one (ListenGame.test). */
 export function WordArt({ word: { english, card = english }, className }: { word: HeardWord; className?: string }) {
-  const extra = EXTRA[english];
+  const count = /\((\d+)\)$/.exec(card)?.[1];
+  const extra = count ? numeral(Number(count)) : EXTRA[english];
   return extra ? <Sticker className={className}>{extra}</Sticker> : <>{cardArt({ front: '', back: card, colors: true }, className)}</>;
 }

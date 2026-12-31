@@ -51,6 +51,11 @@ describe('a listening game', () => {
     expect(missing).toEqual([]);
   });
 
+  it('writes a number next to its dots', () => {
+    const four = SOUND_MATCH_TOPICS.find(topic => topic.id === 'numbers')!.words[3];
+    expect(render(<WordArt word={four} />).container).toHaveTextContent('4');
+  });
+
   it('is silent until Play is tapped, then says every word by itself', async () => {
     open();
     expect(mocks.speak).not.toHaveBeenCalled();
