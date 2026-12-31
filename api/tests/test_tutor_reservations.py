@@ -207,7 +207,7 @@ def endpoint(db, monkeypatch):
         get_guam_date=lambda: TODAY, get_site_setting=lambda key: False,
         is_promo_active=lambda: False, is_promo_active_from_db=lambda: False,
         FREE_TIER_LIMITS={'chat': 10, 'game': 10, 'quiz': 10},
-        set_user_context=Mock(), set_request_context=Mock(), os=os,
+        os=os,
         read_upload_with_limit=read_upload, validate_uploaded_file_size=Mock(),
         process_uploaded_file=lambda **kwargs: {'text_content': kwargs['file_data'].decode()},
         upload_file_to_s3_background=app.state.uploads,
