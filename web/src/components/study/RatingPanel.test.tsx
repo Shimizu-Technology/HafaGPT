@@ -17,7 +17,7 @@ describe('RatingPanel', () => {
 
   it('explains each choice in view once the card is turned', () => {
     const panel = render(<RatingPanel turned={false} onRate={() => undefined} />);
-    const words = ['I forgot', 'With help', 'I knew it', 'Right away'];
+    const words = ['Forgot', 'Barely', 'Got it', 'At once'];
     for (const word of words) expect(screen.getByText(word)).toHaveClass('invisible'); // Its place is there already
     panel.rerender(<RatingPanel turned onRate={() => undefined} />);
     for (const word of words) expect(screen.getByText(word)).not.toHaveClass('invisible');

@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type CSSProperties, type ReactNode, type Re
 import { fitWord } from '../../lib/largeText';
 import { PronunciationButton } from '../PronunciationButton';
 
-const face = 'col-start-1 row-start-1 flex min-w-0 flex-col items-center justify-center rounded-3xl px-5 pb-24 pt-8 text-center transition-opacity duration-150 beside:!flex-row beside:!justify-start beside:!gap-4 beside:!py-2 beside:!pr-28 beside:!text-left bigtext:!px-[14px] lg:px-10';
+const face = 'col-start-1 row-start-1 flex min-w-0 flex-col items-center justify-center rounded-3xl px-5 pb-24 pt-8 tiny:pb-[5.5rem] tiny:pt-3 text-center transition-opacity duration-150 beside:!flex-row beside:!justify-start beside:!gap-4 beside:!py-2 beside:!pr-28 beside:!text-left bigtext:!px-[14px] lg:px-10';
 
 /**
  * Just under half the screen, measured once. Chrome on an iPhone changes even `svh` when its bars come and go, and
@@ -15,7 +15,7 @@ function useRoom() {
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
   }, []);
-  return Math.round(size.height * 0.47);
+  return Math.round(Math.min(size.height * 0.47, size.height - 325)); // On the smallest phones, what the bar and the ratings leave
 }
 
 /** One card: the Chamorro side in coral, the meaning in teal, and its sound always in the same place. */

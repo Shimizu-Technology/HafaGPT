@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import { useDueCards, useRecordReview, type DueCard, type QualityRating } from '../hooks/useSpacedRepetition';
 import { useTodaySessionProgress } from '../hooks/useTodaySession';
+import { CARD_ART } from '../lib/cardArt';
 import { readTodayStep } from '../lib/todaySession';
 import { Button } from './Button';
 import { GreetingArt, hasGreetingArt } from './GreetingArt';
@@ -153,7 +154,7 @@ function ReviewQueueSession() {
           back={currentCard.back}
           pronunciation={currentCard.pronunciation ?? undefined}
           example={currentCard.example ?? undefined}
-          art={hasGreetingArt(currentCard.front) && <GreetingArt phrase={currentCard.front} className="mb-4 !h-24 !w-24 beside:!mb-0 beside:!h-20 beside:!w-20 lg:!h-32 lg:!w-32" />}
+          art={hasGreetingArt(currentCard.front) && <GreetingArt phrase={currentCard.front} className={CARD_ART} />}
           flipped={isFlipped}
           onFlip={() => setIsFlipped(turned => !turned)}
           cardRef={cardButton}

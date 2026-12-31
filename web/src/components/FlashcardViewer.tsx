@@ -9,6 +9,7 @@ import { ALL_TOPICS } from '../data/learningPath';
 import { useDictionaryFlashcards } from '../hooks/useFlashcardsQuery';
 import { useRecordReview, type QualityRating } from '../hooks/useSpacedRepetition';
 import { browserStorage } from '../lib/browserStorage';
+import { CARD_ART } from '../lib/cardArt';
 import { createCardIdentity, resolveReviewSourceKind } from '../lib/cardIdentity';
 import { readConceptReview } from '../lib/conceptReview';
 import { keepDeckCards, keptDeckCards } from '../lib/deckPlace';
@@ -167,7 +168,7 @@ function FlashcardSession({ topic }: { topic: string }) {
       source={fromDictionary ? 'Dictionary' : 'Guided deck'}
       cards={cards.map(card => ({
         ...card,
-        art: hasGreetingArt(card.front) && <GreetingArt phrase={card.front} className="mb-4 !h-24 !w-24 beside:!mb-0 beside:!h-20 beside:!w-20 lg:!h-32 lg:!w-32" />,
+        art: hasGreetingArt(card.front) && <GreetingArt phrase={card.front} className={CARD_ART} />,
         notes: (
           <div className="flex flex-col items-start">
             {notLoaded}

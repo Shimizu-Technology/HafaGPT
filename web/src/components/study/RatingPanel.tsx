@@ -6,10 +6,10 @@ import '../day/day.css';
 
 /** The better a word is known, the more of the hibiscus is open. */
 const RATINGS: { quality: QualityRating; label: string; hint: string; short: string; petals: number }[] = [
-  { quality: 2, label: 'Again', hint: 'I did not remember', short: 'I forgot', petals: 1 },
-  { quality: 3, label: 'Hard', hint: 'I remembered with help', short: 'With help', petals: 2 },
-  { quality: 4, label: 'Good', hint: 'I remembered', short: 'I knew it', petals: 4 },
-  { quality: 5, label: 'Easy', hint: 'I knew it right away', short: 'Right away', petals: 5 },
+  { quality: 2, label: 'Again', hint: 'I did not remember', short: 'Forgot', petals: 1 },
+  { quality: 3, label: 'Hard', hint: 'I remembered with help', short: 'Barely', petals: 2 },
+  { quality: 4, label: 'Good', hint: 'I remembered', short: 'Got it', petals: 4 },
+  { quality: 5, label: 'Easy', hint: 'I knew it right away', short: 'At once', petals: 5 },
 ];
 
 const arrow = 'flex h-12 w-12 flex-none items-center justify-center rounded-full border border-brown-300 bg-surface-subtle text-ink aria-disabled:cursor-default aria-disabled:opacity-40 dark:border-brown-500';
@@ -36,7 +36,7 @@ export function RatingPanel({ turned, saving, saved = false, error, resend, onRa
       <div className="flex min-h-12 items-center justify-between gap-2 bigtext:flex-wrap short:!contents">
         {moves && <button type="button" aria-label="Previous card" aria-disabled={!moves.onPrevious} onClick={moves.onPrevious} className={`${arrow} short:order-1`}><ArrowLeft className="h-5 w-5" aria-hidden="true" /></button>}
         {/* A new element for a problem, so it is read out. */}
-        <p key={error ? 'error' : again ? 'again' : 'question'} id={questionId} role={error || again ? 'alert' : undefined} className={`min-w-0 flex-1 text-center text-base font-semibold leading-6 bigtext:order-first bigtext:basis-full short:!basis-full short:pb-1 ${error ? 'text-red-700 dark:text-red-300' : ''}`}>
+        <p key={error ? 'error' : again ? 'again' : 'question'} id={questionId} role={error || again ? 'alert' : undefined} className={`min-w-0 flex-1 text-center text-base font-semibold leading-6 bigtext:order-first bigtext:min-h-[3lh] bigtext:basis-full short:!basis-full short:pb-1 ${error ? 'text-red-700 dark:text-red-300' : ''}`}>
           {again ? (
             <button type="button" data-resend="" aria-disabled={again.busy} onClick={again.go} className="min-h-12 w-full font-semibold text-red-700 underline underline-offset-4 dark:text-red-300">{again.busy ? 'Saving…' : `${again.failed} ${again.failed === 1 ? 'rating' : 'ratings'} not saved. Save again`}</button>
           ) : error ?? (busy ? 'Saving…' : turned ? 'How well did you remember?' : saved ? 'Saved. Now turn this card' : 'Turn the card, then rate it')}
@@ -57,7 +57,7 @@ export function RatingPanel({ turned, saving, saved = false, error, resend, onRa
             <span aria-hidden="true" className="flex-none group-disabled:opacity-45"><Bloom petals={petals} className="h-7 w-7 lg:h-9 lg:w-9" /></span>
             <span className="min-w-0">
               <span className="block text-base font-bold leading-tight">{label}</span>{' '}
-              {/* A phone has room for two words. Their place is there before the card is turned, so nothing moves. */}
+              {/* A phone has room for a word or two. Their place is there before the card is turned, so nothing moves. */}
               <span aria-hidden="true" className={`block text-base leading-tight lg:hidden ${turned ? '' : 'invisible'}`}>{short}</span>
               <span className="sr-only lg:not-sr-only lg:block lg:text-base lg:leading-snug lg:text-muted">{hint}</span>
             </span>

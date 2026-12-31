@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useDeckCards, useReviewCard } from '../hooks/useFlashcardsQuery';
 import type { QualityRating } from '../hooks/useSpacedRepetition';
 import { SAVED_DECK_CONTENT_TRUST } from '../data/contentTrust';
+import { CARD_ART } from '../lib/cardArt';
 import { NotFoundError } from '../lib/readState';
 import { Button } from './Button';
 import { ContentTrustNote } from './ContentTrustNote';
@@ -55,7 +56,7 @@ function SavedDeckSession({ deckId }: { deckId: string | undefined }) {
       source="Saved deck"
       cards={cards.map(({ front, back: meaning, pronunciation, example, progress }) => ({
         front, back: meaning, pronunciation: pronunciation || undefined, example: example || undefined,
-        art: hasGreetingArt(front) && <GreetingArt phrase={front} className="mb-4 !h-24 !w-24 beside:!mb-0 beside:!h-20 beside:!w-20 lg:!h-32 lg:!w-32" />,
+        art: hasGreetingArt(front) && <GreetingArt phrase={front} className={CARD_ART} />,
         notes: (
           <>
             <ContentTrustNote trust={SAVED_DECK_CONTENT_TRUST} compact />
