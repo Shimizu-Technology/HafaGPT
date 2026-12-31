@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Landmark, Timer } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import type { QuizQuestion } from '../data/quizData';
 import type { TriviaQuestion } from '../data/triviaQuestions';
 import { useGamePause } from '../hooks/useGamePause';
 import { useGameRun } from '../hooks/useGameRun';
 import { petalsFor } from '../lib/deckRatings';
+import { askedTopic } from '../lib/playAgain';
 import { TRIVIA_ROUND, TRIVIA_TIME, TRIVIA_TOPICS, dealTrivia, questionsOf, triviaPoints, triviaStars, type TriviaLevel } from '../lib/trivia';
 import { LearnerProgress } from './LearnerProgress';
 import { WIDE } from './LearnerPage';
@@ -28,7 +30,8 @@ const asQuiz = ({ question, options, correctIndex, explanation }: TriviaQuestion
 
 /** Up to ten questions about Guam and Chamorro culture, asked like the ones of a quiz. */
 export function CulturalTrivia() {
-  const [topic, setTopic] = useState(TRIVIA_TOPICS[0]);
+  const asked = askedTopic(useLocation().search)?.id;
+  const [topic, setTopic] = useState(TRIVIA_TOPICS.find(one => one.id === asked) ?? TRIVIA_TOPICS[0]);
   const [level, setLevel] = useState<TriviaLevel | null>(null);
   const [stage, setStage] = useState<'setup' | 'playing' | 'complete'>('setup');
   const run = useGameRun({ playing: stage === 'playing', complete: stage === 'complete' });

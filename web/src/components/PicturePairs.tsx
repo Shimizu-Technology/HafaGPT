@@ -1,11 +1,13 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { ArrowRight, Image as ImageIcon } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import { PICTURE_PAIRS_TOPICS, type HeardWord } from '../data/listeningWords';
 import { useGameRun } from '../hooks/useGameRun';
 import { useWordPrompt } from '../hooks/useWordPrompt';
 import { petalsFor } from '../lib/deckRatings';
 import { shuffle } from '../lib/listenRounds';
 import { NEW_BOARD, minutes, pairsScore, pairsStars, secondsSince, turnCard } from '../lib/picturePairs';
+import { askedTopic } from '../lib/playAgain';
 import { sentence } from '../lib/sentence';
 import { BrandMark } from './BrandMark';
 import { Button } from './Button';
@@ -25,7 +27,8 @@ type Level = keyof typeof LEVELS;
 export function PicturePairs() {
   const sound = useWordPrompt();
   const { say, sayRecorded, stop, openPlayer } = sound;
-  const [topic, setTopic] = useState(PICTURE_PAIRS_TOPICS[0]);
+  const asked = askedTopic(useLocation().search)?.id;
+  const [topic, setTopic] = useState(PICTURE_PAIRS_TOPICS.find(one => one.id === asked) ?? PICTURE_PAIRS_TOPICS[0]);
   const [level, setLevel] = useState<Level>('easy');
   const { pairs, across } = LEVELS[level];
   const [stage, setStage] = useState<'setup' | 'playing' | 'complete'>('setup');
