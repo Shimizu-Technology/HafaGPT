@@ -1,9 +1,9 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readNextDays } from '../lib/studyAnswers';
-import { useDeckProgress, useLastQuizScores, useNextDays } from './useStudyProgress';
+import { useDeckProgress, useDeckRecord, useLastQuizScores, useNextDays } from './useStudyProgress';
 const auth = vi.hoisted(() => ({ userId: 'a' as string | null, isSignedIn: true, getToken: vi.fn<() => Promise<string | null>>() }));
 vi.mock('@clerk/clerk-react', () => ({ useAuth: () => auth }));
 function makeWrapper(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
@@ -73,6 +73,17 @@ describe('what the server keeps about a learner', () => {
     await waitFor(() => expect(result.current).toBeUndefined());
     await act(() => client.invalidateQueries({ queryKey: ['deckProgress'] }));
     await waitFor(() => expect(result.current).toEqual(mine));
+  });
+
+  it('tells the progress page that the decks could not be read, offline too, and reads them again when asked', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ ok: true, json: async () => ({ decks: {} }) }));
+    onlineManager.setOnline(false);
+    try {
+      const { result } = renderHook(() => useDeckRecord(), { wrapper: makeWrapper() });
+      await waitFor(() => expect(result.current).toMatchObject({ data: undefined, isError: true }));
+      await act(async () => { await result.current.refetch(); });
+      await waitFor(() => expect(result.current).toMatchObject({ data: {}, isError: false }));
+    } finally { onlineManager.setOnline(true); }
   });
 
   it.each([{}, { decks: null }, { decks: [] }, null])('does not take %j for a learner who has no decks yet', async body => {

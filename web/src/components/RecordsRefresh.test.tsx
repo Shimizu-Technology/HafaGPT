@@ -11,8 +11,8 @@ vi.mock('@clerk/clerk-react', () => ({
 }));
 vi.mock('../hooks/useSubscription', () => ({ usePromoStatus: () => ({}), useSubscription: () => ({}) }));
 vi.mock('./LearnerPage', () => ({ WIDE: '', LearnerPageShell: ({ children }: {children: React.ReactNode}) => <div>{children}</div>, LearnerPageHeader: ({ title, below }: {title: string; below?: React.ReactNode}) => <><h1>{title}</h1>{below}</> }));
-vi.mock('../hooks/useStreak', () => ({ useStreak: () => ({}) }));
-vi.mock('../hooks/useStudyProgress', () => ({ useDeckProgress: () => undefined }));
+vi.mock('../hooks/useStreak', () => ({ useStreak: () => ({ streak: { current_streak: 0, longest_streak: 0, is_today_active: false, today_activities: { chat: 0, games: 0, quizzes: 0 }, last_activity_date: null } }) }));
+vi.mock('../hooks/useStudyProgress', () => ({ useDeckRecord: () => ({ data: {} }) }));
 afterEach(() => vi.unstubAllGlobals());
 function renderPage(child: React.ReactNode, path = '/') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

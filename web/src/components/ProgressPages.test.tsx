@@ -79,7 +79,7 @@ vi.mock('../hooks/useGamesQuery', () => ({
 
 vi.mock('../hooks/useStreak', () => ({ useStreak: () => mocks.streak() }));
 vi.mock('../hooks/useSpacedRepetition', () => ({ useDueCards: () => ({ data: mocks.due() }) }));
-vi.mock('../hooks/useStudyProgress', () => ({ useDeckProgress: () => mocks.decks() }));
+vi.mock('../hooks/useStudyProgress', () => ({ useDeckRecord: () => mocks.decks() }));
 
 function ReturnLocation() {
   const location = useLocation();
@@ -93,7 +93,7 @@ describe('progress pages', () => {
     mocks.refetchReview.mockReset();
     mocks.streak.mockReturnValue({ streak: { current_streak: 4, longest_streak: 6, is_today_active: true, today_activities: { chat: 1, games: 2, quizzes: 0 }, last_activity_date: null } });
     mocks.due.mockReturnValue({ total_due: 0 });
-    mocks.decks.mockReturnValue({ 'curated:greetings': { rated: 5, remembered: 3 }, 'curated:colors': { rated: 11, remembered: 9 }, 'saved:1': { rated: 4, remembered: 0 } });
+    mocks.decks.mockReturnValue({ data: { 'curated:greetings': { rated: 5, remembered: 3 }, 'curated:colors': { rated: 11, remembered: 9 }, 'saved:1': { rated: 4, remembered: 0 } } });
     mocks.quizHistory.mockReturnValue({
       data: {
         results: [
@@ -207,10 +207,10 @@ describe('progress pages', () => {
 
   it('says so when the days in a row or the decks are unknown', () => {
     mocks.streak.mockReturnValue({ streak: undefined, error: new Error('offline'), refetch: vi.fn() });
-    mocks.decks.mockReturnValue(undefined);
+    mocks.decks.mockReturnValue({ data: undefined, isError: true, refetch: vi.fn() });
     open();
-    expect(screen.getByRole('alert')).toHaveTextContent('Your days in a row are unavailable');
-    expect(screen.queryByText(/remembered|in a row$/)).toBeNull();
+    expect(screen.getAllByRole('alert').map(alert => alert.querySelector('p')?.textContent)).toEqual(['Your days in a row are unavailable', 'Your remembered cards are unavailable']);
+    expect(screen.queryByText(/\d remembered|in a row$/)).toBeNull();
     expect(screen.getAllByRole('link').filter(link => link.getAttribute('href')?.includes('type=curated'))).toHaveLength(4);
   });
 

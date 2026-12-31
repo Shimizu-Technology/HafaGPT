@@ -6,7 +6,8 @@ const amount = (count: number, one: string, many: string, atLeast = false) => `$
 
 export const quizCount = (count: number, atLeast = false) => amount(count, 'quiz', 'quizzes', atLeast);
 export const gameCount = (count: number, atLeast = false) => amount(count, 'game', 'games', atLeast);
-export const chatCount = (count: number) => amount(count, 'chat', 'chats');
+/** The server sends the latest 50 chats, so at 50 there may be more. */
+export const chatCount = (count: number) => amount(count, 'chat', 'chats', count >= 50);
 
 /** "3 games, 1 quiz and 2 chats", without what there is none of. */
 export function listInWords(parts: Array<string | false | undefined>): string {

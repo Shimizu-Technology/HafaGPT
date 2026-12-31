@@ -9,7 +9,8 @@ import { useGameStats } from '../hooks/useGamesQuery';
 import { useQuizStats } from '../hooks/useQuizQuery';
 import { useDueCards } from '../hooks/useSpacedRepetition';
 import { useStreak, type StreakData } from '../hooks/useStreak';
-import { useDeckProgress } from '../hooks/useStudyProgress';
+import { useDeckRecord } from '../hooks/useStudyProgress';
+import { dayWhen } from '../lib/quizWhen';
 import { appRoutes } from '../lib/routes';
 import { chatCount, gameCount, listInWords, quizCount, weekInWords } from '../lib/weekInWords';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
@@ -18,13 +19,6 @@ import { GameRow } from './progress/GameRow';
 import { RecordsError } from './RecordsError';
 import { GuidedDeckTile } from './study/DeckTile';
 import { QuizRow } from './study/QuizRow';
-
-/** "Today", "Yesterday" or "Dec 28", on this reader's clock. */
-function day(date: string) {
-  const at = new Date(date), now = new Date();
-  const ago = (days: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - days).toDateString();
-  return at.toDateString() === ago(0) ? 'Today' : at.toDateString() === ago(1) ? 'Yesterday' : at.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-}
 
 /** The days in a row, as the server counts them. */
 function headline({ current_streak: days, is_today_active: today }: StreakData) {
@@ -54,13 +48,15 @@ export function Dashboard() {
   const games = useGameStats();
   const { streak, error: streakError, refetch: readStreak, isLoading: streakLoading } = useStreak();
   const { data: due } = useDueCards(undefined, 20);
-  const decks = useDeckProgress();
+  const deckRecord = useDeckRecord();
+  const decks = deckRecord.data;
 
   const talks = chats.data?.conversations.length;
   const quizStats = quizzes.data, gameStats = games.data;
-  // Only a whole answer can say there is nothing yet.
-  const nothingYet = chats.isSuccess && quizzes.isSuccess && games.isSuccess && talks === 0 && quizStats?.total_quizzes === 0 && gameStats?.total_games === 0
-    && !streak?.current_streak && !Object.values(decks ?? {}).some(deck => deck.rated);
+  const ratedDecks = Object.values(decks ?? {}).filter(deck => deck.rated > 0);
+  // Said only when all five were read, and all five are empty.
+  const nothingYet = chats.isSuccess && talks === 0 && quizzes.isSuccess && quizStats?.total_quizzes === 0 && games.isSuccess && gameStats?.total_games === 0
+    && !streakError && streak?.current_streak === 0 && streak.longest_streak === 0 && !!decks && ratedDecks.length === 0;
 
   const today = streak && listInWords([
     streak.today_activities.quizzes > 0 && quizCount(streak.today_activities.quizzes), streak.today_activities.games > 0 && gameCount(streak.today_activities.games),
@@ -68,7 +64,6 @@ export function Dashboard() {
   ]);
   const week = weekInWords(quizStats && { total: quizStats.total_quizzes, recent: quizStats.recent_results }, gameStats && { total: gameStats.total_games, recent: gameStats.recent_results });
 
-  const ratedDecks = Object.values(decks ?? {}).filter(deck => deck.rated > 0);
   const remembered = ratedDecks.reduce((sum, deck) => sum + deck.remembered, 0);
   const knownDecks = ratedDecks.filter(deck => deck.remembered > 0).length;
   const known = (topic: string) => decks?.[`curated:${topic}`]?.remembered ?? 0;
@@ -82,7 +77,8 @@ export function Dashboard() {
       : next ? { to: `/flashcards/${next.topic}?type=curated`, label: `Start ${next.title}` }
         : { to: '/quiz', label: 'Take a quiz' };
 
-  const best = QUIZ_CATEGORIES.find(category => category.id === quizStats?.best_category);
+  // A dictionary quiz isn't among ours, so the server's title comes first.
+  const best = quizStats?.best_category_title || QUIZ_CATEGORIES.find(category => category.id === quizStats?.best_category)?.title;
   const since = user?.createdAt && new Date(user.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
   return (
@@ -116,6 +112,7 @@ export function Dashboard() {
 
         <Section id="cards" title={nothingYet ? 'Decks to start with' : 'Cards you remember'} to="/flashcards" more="All decks"
           line={!decks ? '' : remembered ? `You knew ${remembered} ${remembered === 1 ? 'card' : 'cards'} in ${knownDecks} ${knownDecks === 1 ? 'deck' : 'decks'} the last time you saw them.` : 'Rate a card after you turn it, and it counts here.'}>
+          {deckRecord.isError && <div className="mt-3"><RecordsError title="Your remembered cards are unavailable" retrying={deckRecord.isFetching} onRetry={() => void deckRecord.refetch()} /></div>}
           <ul className="mt-3 grid grid-cols-2 gap-3 bigtext:grid-cols-1 sm:gap-5 lg:grid-cols-4">
             {shown.map(deck => <GuidedDeckTile key={deck.topic} deck={deck} remembered={decks?.[`curated:${deck.topic}`]?.remembered} />)}
           </ul>
@@ -125,7 +122,7 @@ export function Dashboard() {
           <Section id="quizzes" title="Last quizzes" to={quizStats?.total_quizzes === 0 ? '/quiz' : '/dashboard/quiz-history'} more={quizStats?.total_quizzes === 0 ? 'Take a quiz' : 'Quiz history'}
             line={quizStats && (quizStats.total_quizzes === 0 ? 'No quizzes yet.' : <>
               {quizCount(quizStats.total_quizzes)} so far, {Math.round(quizStats.average_score)}% right on average.
-              {best && quizStats.total_quizzes > 1 && ` Best topic: ${best.title}, ${Math.round(quizStats.best_category_percentage ?? 0)}%.`}
+              {best && quizStats.total_quizzes > 1 && ` Best topic: ${best}, ${Math.round(quizStats.best_category_percentage ?? 0)}%.`}
             </>)}>
             {quizzes.isError && <div className="mt-3"><RecordsError title="Quiz progress is unavailable" hasData={Boolean(quizStats)} retrying={quizzes.isFetching} onRetry={() => void quizzes.refetch()} /></div>}
             {quizzes.isLoading && <PageLoading label="Loading your quizzes…" className="min-h-80" />}
@@ -133,7 +130,7 @@ export function Dashboard() {
               {quizStats?.recent_results.slice(0, 4).map(result => (
                 <QuizRow key={result.id} quiz={result.category_id} to={appRoutes.quizReview(result.id, { returnTo: '/dashboard' })} title={result.category_title || 'Quiz'}
                   end={<span className="block text-right text-base"><span className="block text-lg font-bold">{result.score} of {result.total}</span><span className="block text-muted">{Math.round(result.percentage)}%</span></span>}>
-                  {result.category_id.startsWith('dict-') && 'Dictionary quiz · '}<time dateTime={result.created_at}>{day(result.created_at)}</time>
+                  {result.category_id.startsWith('dict-') && 'Dictionary quiz · '}<time dateTime={result.created_at}>{dayWhen(result.created_at)}</time>
                 </QuizRow>
               ))}
             </ul>
@@ -143,7 +140,7 @@ export function Dashboard() {
             line={gameStats && (gameStats.total_games === 0 ? 'No games yet.' : `${gameCount(gameStats.total_games)} so far, ${gameStats.average_stars.toFixed(1)} of 3 stars on average.`)}>
             {games.isError && <div className="mt-3"><RecordsError title="Game progress is unavailable" hasData={Boolean(gameStats)} retrying={games.isFetching} onRetry={() => void games.refetch()} /></div>}
             {games.isLoading && <PageLoading label="Loading your games…" className="min-h-80" />}
-            <ul className="mt-1">{gameStats?.recent_results.slice(0, 4).map(result => <GameRow key={result.id} game={result} when={day(result.created_at)} returnTo="/dashboard" />)}</ul>
+            <ul className="mt-1">{gameStats?.recent_results.slice(0, 4).map(result => <GameRow key={result.id} game={result} when={dayWhen(result.created_at)} returnTo="/dashboard" />)}</ul>
           </Section>
         </div>
 
