@@ -14,7 +14,7 @@ import pytest
 from fastapi import HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
-from api import account_deletion
+from api import account_deletion, upload_storage
 from api.account_deletion import ACTED, DELETED_ACCOUNT, OWNED, delete_account_data
 
 API = Path(__file__).resolve().parents[1]
@@ -187,6 +187,7 @@ def rows(connection):
 @pytest.fixture
 def members(database, monkeypatch):
     fill(database, STAYS)
+    monkeypatch.setenv('AWS_PRIVATE_UPLOADS_BUCKET', 'private-test')
     monkeypatch.setattr(account_deletion, 'delete_private_upload_references', Mock(return_value=3))
     return database
 
@@ -230,3 +231,106 @@ def test_a_failure_leaves_the_database_as_it_was(members, monkeypatch, part):
         delete_account_data(GONE, lambda: kept)
     assert rows(members) == before
     assert kept.log == ['commit', 'rollback', 'close']
+
+
+class Storage:
+    """Stands in for the private bucket. Like S3, removing a file that is already gone is no error."""
+    def __init__(self, *addresses, works=99):
+        self.files, self.works = set(addresses), works
+
+    def delete_object(self, Bucket, Key):
+        if not self.works:
+            raise ConnectionError('storage is down')
+        self.works -= 1
+        self.files.discard(f's3://{Bucket}/{Key}')
+
+
+@pytest.fixture
+def storage(database, monkeypatch):
+    """Two members in the database, and every file any row points to in the storage."""
+    monkeypatch.setenv('AWS_PRIVATE_UPLOADS_BUCKET', 'private-test')
+    fill(database, STAYS)
+    fill(database, GONE)
+    held = Storage(*(upload(user, name) for user in (GONE, STAYS) for name in ('one', 'two', 'three')))
+    monkeypatch.setattr(upload_storage, '_storage_client', lambda: held)
+    return held
+
+
+THEIRS_THAT_STAY = {upload(STAYS, name) for name in ('one', 'two', 'three')}
+
+
+def message(connection, user, address, conversation=None):
+    """A message with one more file, in both columns."""
+    connection.execute("""INSERT INTO conversation_logs (session_id, user_id, conversation_id, mode, user_message,
+        bot_response, image_url, file_urls) VALUES ('s', %s, %s, 'english', 'q', 'a', %s, %s)""",
+        (user, conversation, address, json.dumps([{'url': address}])))
+
+
+def test_only_the_members_own_files_leave_the_storage(database, storage):
+    delete_account_data(GONE, lambda: Kept(database))
+    assert storage.files == THEIRS_THAT_STAY
+
+
+@pytest.mark.parametrize('column', ['image_url', 'file_urls'])
+@pytest.mark.parametrize('other', [STAYS, None])
+def test_a_file_another_row_points_to_is_kept(database, storage, other, column):
+    both = 's3://private-test/chamorro_uploads/both'
+    own = 's3://private-test/chamorro_uploads/mine'
+    storage.files |= {both, own}
+    message(database, GONE, both)
+    message(database, GONE, own)
+    message(database, other, both)
+    database.execute(f"UPDATE conversation_logs SET {column} = NULL WHERE image_url = %s AND user_id IS DISTINCT FROM %s",
+        (both, GONE))
+    delete_account_data(GONE, lambda: Kept(database))
+    assert storage.files == THEIRS_THAT_STAY | {both}
+    if other:
+        delete_account_data(other, lambda: Kept(database))
+        assert storage.files == set()
+
+
+def test_someone_elses_message_and_file_inside_the_conversation_stay_theirs(database, storage):
+    address = 's3://private-test/chamorro_uploads/theirs.jpg'
+    storage.files.add(address)
+    message(database, STAYS, address, conversation=f'{GONE}-chat')
+    delete_account_data(GONE, lambda: Kept(database))
+    assert storage.files == THEIRS_THAT_STAY | {address}
+    assert database.execute('SELECT user_id, conversation_id FROM conversation_logs WHERE image_url = %s',
+        (address,)).fetchall() == [(STAYS, None)]
+
+
+@pytest.mark.parametrize('address', [
+    f's3://private-test/uploads/{STAYS}/four',  # Another member's folder
+    f's3://private-test/uploads/{GONE}2/four',  # An ID that only starts the same
+    's3://private-test/audio/hafa_adai.mp3',    # The site's own files
+    's3://private-test/four',
+    f's3://another-bucket/uploads/{GONE}/four',
+])
+def test_a_file_that_is_not_a_chat_upload_of_theirs_is_never_removed(database, storage, address, caplog):
+    storage.files.add(address)
+    message(database, GONE, address)
+    delete_account_data(GONE, lambda: Kept(database))
+    assert storage.files == THEIRS_THAT_STAY | {address}
+    assert 'kept 1 file(s)' in caplog.text and GONE not in caplog.text
+
+
+@pytest.mark.parametrize('works', [0, 1, 2])
+def test_storage_down_partway_keeps_every_row_and_the_next_try_finishes(database, storage, works):
+    storage.works = works
+    before = rows(database)
+    with pytest.raises(ConnectionError):
+        delete_account_data(GONE, lambda: Kept(database))
+    assert len(storage.files) == 6 - works and storage.files > THEIRS_THAT_STAY
+    assert rows(database) == before
+    storage.works = 99  # Back up: the ones already gone are asked for again, and that is no error
+    delete_account_data(GONE, lambda: Kept(database))
+    assert storage.files == THEIRS_THAT_STAY
+    assert not [row for found in rows(database).values() for row in found if GONE in row]
+
+
+def test_storage_not_set_up_keeps_the_rows_that_say_where_the_files_are(database, storage, monkeypatch):
+    monkeypatch.delenv('AWS_PRIVATE_UPLOADS_BUCKET')
+    before = rows(database)
+    with pytest.raises(RuntimeError, match='not configured'):
+        delete_account_data(GONE, lambda: Kept(database))
+    assert rows(database) == before and len(storage.files) == 6
