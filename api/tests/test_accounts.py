@@ -340,7 +340,7 @@ def test_edits_go_to_clerk_until_the_switch_from_either_page(web, table, monkeyp
 
 
 @pytest.mark.parametrize('body,sent', [
-    ({'is_admin': True}, {'role': 'admin'}), ({'is_admin': False}, {'role': None}), ({'banned': True}, {'is_banned': True}),
+    ({'is_admin': True}, {'role': 'admin'}), ({'is_admin': False}, {'role': None}),
     ({'given_premium': True}, {'is_premium': True, 'premium_source': 'admin'}),
 ])
 def test_each_new_field_has_its_old_one(web, body, sent):
@@ -393,13 +393,29 @@ def test_an_edit_says_exactly_what_changes(web, table, monkeypatch):
     assert web(ME, 'PATCH', NEW, is_admin=True) == (403, 'Admin access required')
 
 
-def test_going_back_keeps_bans_and_closes_ban_edits(web, table):
+@pytest.mark.parametrize('rows', [{}, {ME: Member(banned=True)}])
+@pytest.mark.parametrize('banned', [True, False])
+def test_until_our_table_decides_a_ban_is_refused_and_nothing_is_written(web, table, rows, banned):
+    table.rows = rows
+    clerk = web.clerk(record={'role': 'admin'})
+    for path, body in ((NEW, {'banned': banned}), (NEW, {'banned': banned, 'given_premium': True}), (OLD, {'is_banned': banned})):
+        assert web(ADMIN, 'PATCH', path, **body) == (409, "Bans can't be changed right now.")
+    clerk.users.update_metadata.assert_not_called()
+
+
+def test_a_person_says_whether_their_ban_can_be_changed(main, web, table, monkeypatch):  # noqa: F811
+    monkeypatch.setenv('OWNER_ADMIN_IDS', OWNER)
+    asked = [SimpleNamespace(id=name, public_metadata={}) for name in (ME, OWNER)]
+    assert [facts['can_change_ban'] for facts in main.member_facts(asked).values()] == [False, False]
+    monkeypatch.setenv('ACCOUNTS_SOURCE', 'ours')
+    assert [facts['can_change_ban'] for facts in main.member_facts(asked).values()] == [True, False]
+
+
+def test_going_back_keeps_bans(web, table):
     """ACCOUNTS_SOURCE=clerk again, after the table was filled and used."""
     table.rows = {ME: Member(banned=True), 'user_2': Member(is_admin=True)}
     web.clerk(record={'role': 'admin'})
     assert web(ME, 'GET', '/api/admin/member-changes') == (403, accounts.BANNED)
-    for path, body in ((NEW, {'banned': False}), (OLD, {'is_banned': False})):
-        assert web(ADMIN, 'PATCH', path, **body) == (409, "Bans can't be changed right now.")
     web.clerk(record={'role': 'user'})
     assert web('user_2', 'GET', '/api/admin/member-changes')[0] == 403  # Clerk decides who is an admin again
 

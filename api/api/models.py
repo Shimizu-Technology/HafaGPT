@@ -601,6 +601,7 @@ class AdminUserInfo(BaseModel):
     is_premium: Optional[bool] = Field(False, description="Has Premium now, given or paid. Null when Clerk can't tell")
     is_whitelisted: bool = Field(False, description="Is whitelisted for free premium")
     is_banned: bool = Field(False, description="Is user banned")
+    can_change_ban: bool = Field(False, description="Whether a ban can be set or lifted now. Never an owner's")
     role: Optional[str] = Field(None, description="User role (admin, user)")
     is_owner: bool = Field(False, description="Named as an owner in the server's settings")
     given_premium: bool = Field(False, description="Premium an admin gave, apart from Friends & Family")

@@ -6122,6 +6122,7 @@ def member_facts(users: list) -> dict[str, dict[str, Any]]:
                 is_banned=user.id not in owners and (row.banned if our_bans else bool(record.get('is_banned'))),
                 is_owner=user.id in owners,
                 plan_name=record.get('plan_name'), subscription_status=record.get('subscription_status'))
+        facts[user.id]['can_change_ban'] = accounts.ours() and user.id not in owners
     return facts
 
 
@@ -7058,8 +7059,8 @@ async def get_member_changes(authorization: Optional[str] = Header(None)):
 
 async def update_clerk_record(user_id: str, request: AdminUserUpdateRequest, admin_user_id: str) -> AdminUserUpdateResponse:
     """The same change in the member's record in Clerk, while that is what decides."""
-    if request.is_banned is not None and await run_in_threadpool(accounts.any_rows):
-        # Once our table has been filled, it alone holds the bans.
+    if request.is_banned is not None:
+        # Only our table stops anyone, so a ban written in Clerk would say something that isn't so.
         raise HTTPException(status_code=409, detail="Bans can't be changed right now.")
     try:
         if not clerk:
@@ -7100,13 +7101,6 @@ async def update_clerk_record(user_id: str, request: AdminUserUpdateRequest, adm
                 new_metadata['role'] = None
             else:
                 new_metadata['role'] = request.role
-        
-        if request.is_banned is not None:
-            new_metadata['is_banned'] = request.is_banned
-            if request.is_banned:
-                new_metadata['banned_at'] = datetime.utcnow().isoformat()
-                new_metadata['banned_by'] = admin_user_id
-                new_metadata['banned_by_name'] = admin_name
         
         if request.plan_name is not None:
             new_metadata['plan_name'] = request.plan_name
