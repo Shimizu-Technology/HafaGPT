@@ -1,6 +1,7 @@
 import { keepPreviousData, queryOptions, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import type { ContentTrust } from '../data/contentTrust';
+import { failsWhenOffline, NotFoundError, retryUnlessMissing } from '../lib/readState';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
@@ -96,6 +97,7 @@ export function useVocabularyCategories() {
   return useQuery({
     queryKey: ['vocabulary', 'categories'],
     queryFn: fetchCategories,
+    ...failsWhenOffline,
     staleTime: 1000 * 60 * 60, // 1 hour - dictionary data doesn't change often
     gcTime: 1000 * 60 * 60 * 24, // 24 hours
   });
@@ -119,6 +121,7 @@ export function useCategoryWordPages(categoryId: string | undefined, query: stri
     queryFn: async ({ pageParam, signal }): Promise<CategoryWordsResponse> => {
       const params = new URLSearchParams({ limit: String(limit), offset: String(pageParam), q: query.trim() });
       const response = await fetch(`${API_URL}/api/vocabulary/categories/${encodeURIComponent(categoryId!)}?${params}`, { signal });
+      if (response.status === 404) throw new NotFoundError('Dictionary category not found');
       if (!response.ok) throw new Error('Could not load dictionary words');
       let result: CategoryWordsResponse = await response.json();
       if (!query.trim() || result.category_total !== undefined) return result;
@@ -148,6 +151,8 @@ export function useCategoryWordPages(categoryId: string | undefined, query: stri
     },
     placeholderData: (previous, previousQuery) => previousQuery?.queryKey[2] === categoryId ? keepPreviousData(previous) : undefined,
     enabled: !!categoryId,
+    ...failsWhenOffline,
+    retry: retryUnlessMissing,
     staleTime: 1000 * 60 * 60,
   });
 }
@@ -156,6 +161,7 @@ export function useVocabularySearch(query: string) {
   return useQuery({
     queryKey: ['vocabulary', 'search', query],
     queryFn: () => searchVocabulary(query),
+    ...failsWhenOffline,
     // Avoid collapsing the scroll container between keystrokes.
     placeholderData: keepPreviousData,
     enabled: query.length >= 2,
@@ -257,6 +263,7 @@ export function wordOfTheDayQueryOptions(date: string = guamDateKey()) {
   return queryOptions({
     queryKey: ['vocabulary', 'word-of-the-day', date],
     queryFn: fetchWordOfTheDay,
+    ...failsWhenOffline,
     // A reply for another day (the device asked for a date the API had not reached) is not this key's word.
     staleTime: (query) => (query.state.data && query.state.data.date !== date ? 0 : 1000 * 60 * 60), // word changes daily
     gcTime: 1000 * 60 * 60 * 24, // 24 hours
@@ -463,11 +470,8 @@ async function fetchVocabularyWordById(wordId: string): Promise<VocabularyWord> 
     `${API_URL}/api/vocabulary/words/${encodeURIComponent(wordId)}`,
   );
   if (!response.ok) {
-    throw new Error(
-      response.status === 404
-        ? 'Dictionary word not found'
-        : 'Failed to fetch dictionary word',
-    );
+    if (response.status === 404) throw new NotFoundError('Dictionary word not found');
+    throw new Error('Failed to fetch dictionary word');
   }
   return response.json();
 }
@@ -477,6 +481,7 @@ export function useVocabularyWordById(wordId: string | undefined) {
   return useQuery({
     queryKey: ['vocabulary', 'word-id', wordId],
     queryFn: () => fetchVocabularyWordById(wordId!),
+    ...failsWhenOffline,
     enabled: !!wordId,
     staleTime: 1000 * 60 * 60,
     gcTime: 1000 * 60 * 60 * 24,

@@ -33,13 +33,13 @@ beforeEach(() => {
   mocks.decks = { ...success, data: { decks: [] } };
 });
 describe('dictionary unavailable vs empty', () => {
-  it('keeps the query and offers Retry instead of claiming zero matches', () => {
+  it('keeps the query and offers Try again instead of claiming zero matches', () => {
     mocks.search = { ...mocks.search, data: undefined, isError: true, isSuccess: false };
     view(<VocabularyList />, '/vocabulary?q=known');
     expect(screen.getByRole('alert')).toHaveTextContent(/search is unavailable/i);
     expect(screen.getByRole('textbox')).toHaveValue('known');
     expect(screen.queryByText(/no words found|0 results found/i)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(mocks.retry).toHaveBeenCalledOnce();
   });
   it('retains last loaded search results during a failed refresh', () => {
@@ -88,7 +88,7 @@ describe('dashboard independent panel truth', () => {
     expect(screen.getByText('7')).toBeInTheDocument();
     expect(screen.getByText('3')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(/last loaded/i);
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(mocks.retry).toHaveBeenCalledOnce();
   });
   it('does not display an empty record while a section is loading', () => {

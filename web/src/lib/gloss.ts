@@ -8,12 +8,6 @@ export function glosses(definition: string): string[] {
     .filter(Boolean);
 }
 
-/** The meaning to look for other words by, when it is short enough to be one. */
-export function mainGloss(definition: string): string {
-  const [first = ''] = glosses(definition);
-  return first.length >= 3 && first.split(/\s+/).length <= 2 ? first : '';
-}
-
 const COLORS: Record<string, string> = {
   red: '#c9302c', yellow: '#f5c332', blue: '#2b6cb8', green: '#3c8a4e', white: '#ffffff', black: '#1c1512',
   brown: '#7a4a2b', gray: '#8b8b8b', grey: '#8b8b8b', pink: '#ef9bb4', orange: '#ee8130', purple: '#7a4fa3',

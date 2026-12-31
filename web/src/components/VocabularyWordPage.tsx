@@ -1,51 +1,23 @@
 import { PageLoading } from './PageState';
-import { ArrowRight, ExternalLink } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { DICTIONARY_CONTENT_TRUST } from '../data/contentTrust';
-import { useVocabularySearch, useVocabularyWordById, type VocabularyWord } from '../hooks/useVocabularyQuery';
-import { glosses, mainGloss } from '../lib/gloss';
+import { useVocabularyWordById } from '../hooks/useVocabularyQuery';
+import { NotFoundError } from '../lib/readState';
 import { appRoutes, safeInternalReturnPath } from '../lib/routes';
 import { ContentTrustNote } from './ContentTrustNote';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
+import { RecordsError } from './RecordsError';
 import { MoreMeaningsNote } from './MoreMeaningsNote';
 import { SourceDoubtNote } from './SourceDoubtNote';
 import { PronunciationButton } from './PronunciationButton';
 import { TTSDisclaimer } from './TTSDisclaimer';
 
-/** Other entries whose meaning is the same short word, so a parent can see what else to say for "water". */
-function OtherWords({ word, returnTo }: { word: VocabularyWord; returnTo: string }) {
-  const gloss = mainGloss(word.definition);
-  const { data } = useVocabularySearch(gloss);
-  const others = data?.query !== gloss ? [] : data.results
-    .filter(other => other.word_id && other.word_id !== word.word_id && other.chamorro !== word.chamorro && glosses(other.definition).includes(gloss))
-    .slice(0, 6);
-  if (!others.length) return null;
-  return (
-    <section aria-labelledby="other-words-heading">
-      <h2 id="other-words-heading" className="text-2xl font-bold tracking-tight">Other words for “{gloss}”</h2>
-      <p className="mt-1 text-base text-muted">They may not mean quite the same. Open one to compare.</p>
-      <ul className="mt-2">
-        {others.map(other => (
-          <li key={other.word_id} className="border-b border-cream-300 dark:border-brown-700">
-            <Link to={appRoutes.word(other.word_id!, { returnTo })} className="flex min-h-14 items-center gap-3 py-2">
-              <span className="min-w-0 flex-1">
-                <span lang="ch" className="block break-words font-chamorro text-xl font-semibold leading-snug">{other.chamorro}</span>
-                <span className="line-clamp-2 text-base leading-snug text-muted">{other.definition}</span>
-              </span>
-              <ArrowRight className="h-5 w-5 flex-none text-coral-700" aria-hidden="true" />
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 /** Show one exact, linkable dictionary record without fuzzy headword resolution. */
 export function VocabularyWordPage() {
   const { wordId } = useParams<{ wordId: string }>();
   const [searchParams] = useSearchParams();
-  const { data: word, isLoading, error } = useVocabularyWordById(wordId);
+  const { data: word, isLoading, isFetching, error, refetch } = useVocabularyWordById(wordId);
   const requestedReturnTo = searchParams.get('return_to');
   const safeRequestedReturnTo = safeInternalReturnPath(requestedReturnTo, '');
   const returnTo = safeRequestedReturnTo || appRoutes.vocabulary;
@@ -60,12 +32,23 @@ export function VocabularyWordPage() {
     );
   }
 
-  if (error || !word) {
+  if (!word && error instanceof NotFoundError) {
     return (
       <LearnerPageShell>
         <LearnerPageHeader title="Word not found" backTo={returnTo} backLabel={backLabel} maxWidthClassName={WIDE} />
         <main className={`mx-auto px-4 py-8 ${WIDE}`}>
           <p className="max-w-xl text-lg">The dictionary may have changed, or this link may be incomplete. Try <Link to="/vocabulary" className="font-semibold text-coral-700 underline underline-offset-4">searching for the word</Link>.</p>
+        </main>
+      </LearnerPageShell>
+    );
+  }
+
+  if (!word) {
+    return (
+      <LearnerPageShell>
+        <LearnerPageHeader title="This word isn’t loading" backTo={returnTo} backLabel={backLabel} maxWidthClassName={WIDE} />
+        <main className={`mx-auto px-4 py-8 ${WIDE}`}>
+          <RecordsError title="The dictionary is unavailable" retrying={isFetching} onRetry={() => void refetch()} />
         </main>
       </LearnerPageShell>
     );
@@ -92,6 +75,7 @@ export function VocabularyWordPage() {
 
       <main className={`mx-auto grid gap-x-16 gap-y-8 px-4 py-6 sm:py-8 lg:grid-cols-2 ${WIDE}`}>
         <div className="space-y-6">
+          {error && <RecordsError title="The dictionary is unavailable" hasData retrying={isFetching} onRetry={() => void refetch()} />}
           {!!word.other_meanings?.length && (
             <section>
               <h2 className="text-2xl font-bold tracking-tight">{word.definition ? 'It can also mean' : 'Meanings'}</h2>
@@ -131,7 +115,6 @@ export function VocabularyWordPage() {
             </a>
           </div>
         </div>
-        <OtherWords word={word} returnTo={requestedReturnTo ? returnTo : appRoutes.vocabulary} />
       </main>
     </LearnerPageShell>
   );

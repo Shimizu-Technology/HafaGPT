@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLearnerAuth } from './useLearnerAuth';
+import { failsWhenOffline } from '../lib/readState';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
@@ -133,6 +134,7 @@ export function useAllProgress() {
       return response.json();
     },
     enabled: isSignedIn && !!userId,
+    ...failsWhenOffline,
     staleTime: 1000 * 60 * 2, // 2 minutes - progress doesn't change that often
   });
 }

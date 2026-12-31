@@ -10,7 +10,7 @@ test('dictionary outage keeps the query and retries to genuine results', async (
   await expect(page.getByRole('textbox', { name: 'Search all Chamorro words' })).toHaveValue('known');
   await expect(page.getByText(/No words found/)).toHaveCount(0);
   unavailable = false;
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await page.getByRole('button', { name: 'Try again', exact: true }).click();
   await expect(page.getByText('Recovered test definition')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
@@ -24,7 +24,7 @@ test('category outage preserves the search and has a usable retry', async ({ pag
   await expect(page.getByRole('alert')).toContainText('Dictionary words are unavailable', { timeout: 20_000 });
   await expect(page.getByRole('textbox')).toHaveValue('known');
   unavailable = false;
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await page.getByRole('button', { name: 'Try again', exact: true }).click();
   await expect(page.getByText('Recovered category definition')).toBeVisible();
 });
 
@@ -61,7 +61,7 @@ test('a new query keeps Searching, failure and successful empty states distinct'
   await expect(page.getByRole('textbox')).toHaveValue('next');
   await expect(page.getByText(/No words found/)).toHaveCount(0);
   unavailable = false;
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await page.getByRole('button', { name: 'Try again', exact: true }).click();
   await expect(page.getByText('No words found matching "next"')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
 });

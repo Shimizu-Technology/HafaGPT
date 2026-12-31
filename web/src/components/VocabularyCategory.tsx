@@ -12,6 +12,7 @@ import { DICTIONARY_CONTENT_TRUST } from '../data/contentTrust';
 import { DICTIONARY_SPOTS } from './SpotArt';
 import { RecordsError } from './RecordsError';
 import { colorSample } from '../lib/gloss';
+import { NotFoundError } from '../lib/readState';
 import { currentAppPath } from '../lib/routes';
 
 const PAGE_SIZE = 50;
@@ -59,19 +60,20 @@ export function VocabularyCategory() {
     );
   }
 
-  // Error or not found
+  // "Not found" only when the server said so. Anything else is a topic we couldn't load.
   if (!category) {
+    const missing = error instanceof NotFoundError || Boolean(data);
     return (
       <LearnerPageShell>
         <LearnerPageHeader
-          title={error ? 'Dictionary category is unavailable' : 'Category not found'}
+          title={missing ? 'Category not found' : 'Dictionary category is unavailable'}
           backTo="/vocabulary"
           backLabel="Back to dictionary"
           maxWidthClassName={WIDE}
-          below={error ? <DictionarySearch value={searchQuery} onChange={setSearchQuery} label="Search in this category" clearLabel="Clear category search" placeholder="Search in this category" /> : undefined}
+          below={!missing ? <DictionarySearch value={searchQuery} onChange={setSearchQuery} label="Search in this category" clearLabel="Clear category search" placeholder="Search in this category" /> : undefined}
         />
         <main className={`mx-auto px-4 py-6 ${WIDE}`}>
-          {error
+          {!missing
             ? <RecordsError title="Dictionary words are unavailable" retrying={isFetching} onRetry={() => void refetch()} />
             : <p className="text-lg">The link may be old. Every topic is in the <Link to="/vocabulary" replace className="font-semibold text-coral-700 underline underline-offset-4">dictionary</Link>.</p>}
         </main>
