@@ -7,7 +7,8 @@ export interface DeckProgress { rated: number; remembered: number }
 export interface QuizScore { score: number; total: number }
 
 const isCount = (value: unknown, least = 0): value is number => Number.isInteger(value) && (value as number) >= least;
-const fields = (value: unknown) => (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+export const isFields = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const fields = (value: unknown) => (isFields(value) ? value : {});
 
 /* Each of these reads one answer of the server, and gives nothing for one that isn't whole: then the page leaves it out, as if it never came. */
 
