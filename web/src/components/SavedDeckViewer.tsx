@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useDeckCards, useReviewCard } from '../hooks/useFlashcardsQuery';
 import type { QualityRating } from '../hooks/useSpacedRepetition';
 import { SAVED_DECK_CONTENT_TRUST } from '../data/contentTrust';
+import { NotFoundError } from '../lib/readState';
 import { Button } from './Button';
 import { ContentTrustNote } from './ContentTrustNote';
 import { GreetingArt, hasGreetingArt } from './GreetingArt';
@@ -18,12 +19,13 @@ const back = <Link to={BACK.backTo} replace className="action-button action-prim
 
 export function SavedDeckViewer() {
   const { deckId } = useParams<{ deckId: string }>();
-  return <SavedDeckSession key={deckId || 'missing-deck'} deckId={deckId} />;
+  const { user } = useUser();
+  return <SavedDeckSession key={`${user?.id}:${deckId}`} deckId={deckId} />;
 }
 
 function SavedDeckSession({ deckId }: { deckId: string | undefined }) {
   const { user, isLoaded } = useUser();
-  const { data, isLoading, isError, refetch } = useDeckCards(deckId, user?.id, isLoaded && !!user);
+  const { data, isLoading, isError, error, refetch } = useDeckCards(deckId, user?.id, isLoaded && !!user);
   const reviewCard = useReviewCard(deckId || '');
   const cards = data?.cards || [];
   const title = data?.title || 'Saved deck';
@@ -43,6 +45,7 @@ function SavedDeckSession({ deckId }: { deckId: string | undefined }) {
   );
   if (isLoaded && !user) return page(<PageNotice title="Sign in to study this deck" action={back}>Saved decks and your review progress are connected to your account.</PageNotice>);
   if (!isLoaded || isLoading) return page(<PageLoading label="Loading your deck…" className="min-h-64" />);
+  if (error instanceof NotFoundError && !data) return page(<PageNotice title="This deck is gone" action={back}>It may have been deleted. Your other decks and your review progress are still here.</PageNotice>);
   if (isError && !data) return page(<PageNotice alert title="This deck is unavailable" action={<Button size="large" onClick={() => void refetch()}>Try again</Button>}>Your saved cards and review progress have not been changed. Try loading the deck again.</PageNotice>);
   if (!cards.length) return page(<PageNotice title="This deck has no cards" action={back}>Choose another saved deck or study a topic from the flashcard library.</PageNotice>);
 

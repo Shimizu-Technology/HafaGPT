@@ -9,6 +9,7 @@ import { ALL_TOPICS } from '../data/learningPath';
 import { getQuizCategory, judgeAnswer, shuffleQuestions, type AnswerVerdict, type QuizQuestion } from '../data/quizData';
 import { usePendingNavigationBlocker } from '../hooks/usePendingNavigationBlocker';
 import { useSaveQuizResult, type SaveQuizResultParams } from '../hooks/useQuizQuery';
+import { inSeconds, useOpenTime } from '../hooks/useOpenTime';
 import { useSubscription } from '../hooks/useSubscription';
 import { useTodaySessionProgress } from '../hooks/useTodaySession';
 import { useDictionaryQuiz, type DictionaryQuizQuestion } from '../hooks/useVocabularyQuery';
@@ -78,7 +79,6 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
   const ownerId = user?.id ?? 'guest';
   const { completeStep } = useTodaySessionProgress();
   const saveQuizResultMutation = useSaveQuizResult();
-  const startTimeRef = useRef<number>(Date.now());
   const clientAttemptIdRef = useRef(createClientAttemptId());
   const { canUse, reserveUse, hasOwnPremium, getCount, getLimit, isLoading: subscriptionLoading } = useSubscription();
   const [showUpgradePrompt, setShowUpgradePrompt] = useState(false);
@@ -97,6 +97,8 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
   const loadSaved = () => loadStandaloneQuiz(ownerId, categoryId ?? '', questionCount, categoryId ? askedNow(categoryId) : undefined);
   const [savedQuiz] = useState(loadSaved);
   const [storageAvailable, setStorageAvailable] = useState(true);
+  const startTimeRef = useRef(savedQuiz?.startedAt ?? Date.now());
+  const openTime = useOpenTime(savedQuiz ? savedQuiz.spentMs ?? null : 0);
   
   // Fetch dictionary quiz if needed
   const {
@@ -125,6 +127,7 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
   const [isSavingResult, setIsSavingResult] = useState(false);
   const [resultSaveFailed, setResultSaveFailed] = useState(false);
   const [resultSaved, setResultSaved] = useState(false); // Only once the server has it
+  const [keptInstead, setKeptInstead] = useState<{ score: number; total: number } | null>(null); // Another tab finished this quiz first, with this score
   const [resultWasRefused, setResultWasRefused] = useState(false); // Its box keeps its place while the result is sent again
   const sendingResultRef = useRef(false);
   const savedLineRef = useRef<HTMLParagraphElement>(null);
@@ -136,25 +139,27 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
 
   const initializedAttemptRef = useRef(false);
   if (!initializedAttemptRef.current) {
-    if (savedQuiz) {
-      startTimeRef.current = savedQuiz.startedAt;
-      clientAttemptIdRef.current = savedQuiz.attemptId;
-    }
+    if (savedQuiz) clientAttemptIdRef.current = savedQuiz.attemptId;
     initializedAttemptRef.current = true;
   }
+
+  const category = !isDictionaryQuiz && categoryId ? getQuizCategory(categoryId) : undefined;
+  const categoryTitle = isDictionaryQuiz ? dictQuizData?.category ?? savedQuiz?.title ?? (actualCategoryId && actualCategoryId[0].toUpperCase() + actualCategoryId.slice(1)) : category?.title;
+  const keptTitle = isDictionaryQuiz ? dictQuizData?.category ?? savedQuiz?.title : undefined;
+
   useEffect(() => {
     // The last answer was kept when it was checked. Storing a finished quiz again could bring it back after its result is saved.
     if (!categoryId || !questions.length || showResults) return;
     setStorageAvailable(saveStandaloneQuiz(ownerId, categoryId, questionCount, {
       version: 1, questions, currentIndex, results, userAnswer, answerState,
       attemptId: clientAttemptIdRef.current, startedAt: startTimeRef.current, updatedAt: Date.now(),
+      spentMs: openTime.count() ?? undefined, title: keptTitle,
     }));
     // These questions are open, so the next start is a new one.
     if (startRef.current) forgetQuizStart(ownerId, categoryId, questionCount, startRef.current.id);
     startRef.current = null;
-  }, [ownerId, categoryId, questionCount, questions, currentIndex, results, userAnswer, answerState, showResults]);
+  }, [ownerId, categoryId, questionCount, questions, currentIndex, results, userAnswer, answerState, showResults, openTime, keptTitle]);
 
-  const category = !isDictionaryQuiz && categoryId ? getQuizCategory(categoryId) : undefined;
   const curatedTopic = !isDictionaryQuiz
     ? ALL_TOPICS.find((topic) => topic.quizCategory === categoryId)
     : undefined;
@@ -194,7 +199,6 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [isQuizInProgress, isResultNavigationBlocked, storageAvailable]);
-  const categoryTitle = isDictionaryQuiz ? dictQuizData?.category ?? (actualCategoryId && actualCategoryId[0].toUpperCase() + actualCategoryId.slice(1)) : category?.title;
 
   /** Whether the server lets this quiz open. It throws when the answer is lost; asking again is then the same start. */
   const askToStart = async (canJoin: boolean, secondAsk = false): Promise<boolean> => {
@@ -233,6 +237,7 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
         return;
       }
       startTimeRef.current = Date.now();
+      openTime.restart();
       setUsageChecked(true);
     } catch (error) {
       // The quiz stays closed until a start is approved.
@@ -291,9 +296,11 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
       setPendingQuizResult(null);
       setResultSaveFailed(false);
       setResultSaved(false);
+      setKeptInstead(null);
       setResultWasRefused(false);
       clientAttemptIdRef.current = createClientAttemptId();
-      startTimeRef.current = Date.now(); // Reset timer
+      startTimeRef.current = Date.now();
+      openTime.restart();
     } finally {
       requestPendingRef.current = false;
       setIsRestarting(false);
@@ -408,7 +415,9 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
     setIsSavingResult(true);
     setResultSaveFailed(false);
     try {
-      await saveQuizResultMutation.mutateAsync(payload);
+      const kept = await saveQuizResultMutation.mutateAsync(payload);
+      // One quiz has one result: the server answers with the first one it got.
+      if (typeof kept?.score === 'number' && (kept.score !== payload.score || kept.total !== payload.total)) setKeptInstead({ score: kept.score, total: kept.total });
       setPendingQuizResult(null);
       setResultSaved(true);
       if (categoryId) clearStandaloneQuiz(ownerId, categoryId, questionCount, clientAttemptIdRef.current);
@@ -433,8 +442,7 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
       // When every answer was close there is no score to keep.
       if (categoryId && categoryTitle && scoredResults.length > 0) {
         const finalScore = correctCount;
-        const timeSpent = Math.round((Date.now() - startTimeRef.current) / 1000);
-        
+
         // Always save to localStorage (works offline)
         saveQuizAttempt(categoryId, finalScore, scoredResults.length);
         
@@ -459,7 +467,7 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
             category_title: categoryTitle,
             score: finalScore,
             total: scoredResults.length,
-            time_spent_seconds: timeSpent,
+            time_spent_seconds: inSeconds(openTime.count()),
             answers,
             client_attempt_id: clientAttemptIdRef.current,
             ...((validatedLearningContext || topicReturn) && curatedTopic ? {
@@ -517,7 +525,8 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
         <RotateCcw className="h-5 w-5 flex-none" aria-hidden="true" />{isRestarting ? 'Loading…' : isDictionaryQuiz ? 'New questions' : 'Try again'}
       </button>
     );
-    const saving = resultSaved ? 'Your result is saved.'
+    const saving = keptInstead ? `Another tab saved ${keptInstead.score} out of ${keptInstead.total} first.`
+      : resultSaved ? 'Your result is saved.'
       : pendingQuizResult ? `${blockedNavigationCount > 0 ? 'Navigation paused. ' : ''}${resultSaveFailed ? 'Quiz result has not saved yet.' : 'Saving your quiz result…'}` : '';
     const main = returns ? 'return' : isDictionaryQuiz ? 'again' : cards && missed ? 'cards' : 'others';
     return (
@@ -529,7 +538,7 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
           {resultWasRefused ? (
             <div className={`mx-auto mt-2 max-w-xl rounded-2xl p-4 text-base text-ink ${resultSaved ? '' : 'bg-amber-50 dark:bg-amber-950'}`}>
               <p key={resultSaveFailed ? 'refused' : 'sending'} ref={savedLineRef} tabIndex={-1} role={resultSaveFailed ? 'alert' : 'status'} className="font-semibold focus:outline-none">{saving}</p>
-              <Button data-retry="" className={`mt-2 min-w-[14.5rem] aria-disabled:opacity-60 ${resultSaved ? 'invisible' : ''}`} onClick={() => pendingQuizResult && void persistQuizResult(pendingQuizResult)} aria-disabled={isSavingResult}>{isSavingResult ? 'Saving…' : 'Retry saving quiz result'}</Button>
+              <Button data-retry="" className={`mt-2 min-w-[min(100%,14.5rem)] aria-disabled:opacity-60 ${resultSaved ? 'invisible' : ''}`} onClick={() => pendingQuizResult && void persistQuizResult(pendingQuizResult)} aria-disabled={isSavingResult}>{isSavingResult ? 'Saving…' : 'Retry saving quiz result'}</Button>
             </div>
           ) : (
             <p role="status" className="min-h-6 text-base text-muted">{saving}</p>

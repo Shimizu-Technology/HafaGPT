@@ -81,8 +81,8 @@ test('a visitor\'s typed answer survives a reload, is not there for the next per
       await expect(next).toBeFocused();
       await expect(page.getByText(`Question ${question} of 5`)).toBeVisible();
       await page.reload();
-      await page.getByRole('button', { name: 'Continue Where I Left Off' }).or(field).first().waitFor();
-      if (await page.getByRole('button', { name: 'Continue Where I Left Off' }).count()) await page.getByRole('button', { name: 'Continue Where I Left Off' }).click();
+      await page.getByRole('button', { name: 'Continue where I left off' }).or(field).first().waitFor();
+      if (await page.getByRole('button', { name: 'Continue where I left off' }).count()) await page.getByRole('button', { name: 'Continue where I left off' }).click();
       await expect(field).toHaveValue('my own words');
       const [browser, tab] = await kept(page);
       expect(browser).toBe('');

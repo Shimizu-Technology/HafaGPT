@@ -40,6 +40,8 @@ describe('StudyCard', () => {
     expect(front()).not.toHaveTextContent('HAH-fah');
     rerender(<Turning sayOnFront />);
     expect(front()).toHaveTextContent('HAH-fah');
+    // The button has its own name, so the sound is its description
+    expect(screen.getByRole('button', { name: 'Show the meaning of Håfa Adai' })).toHaveAccessibleDescription('(HAH-fah ah-DIE)');
   });
 
   it('keeps the sound in reach on both sides, apart from the turn', async () => {

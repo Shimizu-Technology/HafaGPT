@@ -16,6 +16,16 @@ describe('standalone quiz resume', () => {
     clearStandaloneQuiz('one', 'greetings', 10, saved.attemptId);
     expect(loadStandaloneQuiz('one', 'greetings', 10)).toBeNull();
   });
+  it('opens a kept quiz only for the learner it belongs to, and an older one without a name', () => {
+    saveStandaloneQuiz('one', 'greetings', 10, saved);
+    const [name] = Object.keys(localStorage);
+    const kept = JSON.parse(localStorage.getItem(name)!);
+    localStorage.setItem(name, JSON.stringify({ ...kept, owner: 'two' }));
+    expect(loadStandaloneQuiz('one', 'greetings', 10)).toBeNull();
+    expect(unfinishedQuizzes('one')).toEqual([]);
+    localStorage.setItem(name, JSON.stringify({ ...kept, owner: undefined }));
+    expect(unfinishedQuizzes('one')).toHaveLength(1);
+  });
   it('rejects inconsistent indexes, missing prior answers and obsolete questions', () => {
     saveStandaloneQuiz('one', 'greetings', 10, { ...saved, currentIndex: 4 });
     expect(loadStandaloneQuiz('one', 'greetings', 10)).toBeNull();

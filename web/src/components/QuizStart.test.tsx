@@ -29,6 +29,8 @@ let usedToday: number;
 let promo: boolean;
 let premium: boolean | null;
 let questions: Answer;
+let kept: (sent: { score: number; total: number }) => object;
+let sentResults: { score: number; total: number; time_spent_seconds?: number; category_title: string }[];
 const firstQuestion = () => questionParts(getQuizCategory('greetings')!.questions[0].question).find(part => part.chamorro)!.text;
 const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 150)); });
 
@@ -51,11 +53,18 @@ beforeEach(() => {
   usedToday = 0;
   promo = false;
   premium = false;
+  kept = sent => sent;
+  sentResults = [];
   questions = () => Response.json({ category: 'Numbers', questions: [{ id: 'q1', word_id: 'w1', type: 'multiple_choice', question: 'Test question', options: ['One', 'Two'], correct_answer: 0, explanation: '' }] });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   vi.spyOn(Math, 'random').mockReturnValue(0.999);
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
+    if (url.endsWith('/api/quiz/results')) {
+      const sent = JSON.parse(String(init?.body));
+      sentResults.push(sent);
+      return Response.json(kept(sent));
+    }
     if (url.includes('/api/usage/increment/quiz')) {
       starts += 1;
       startIds.push(new URL(url, 'http://localhost').searchParams.get('logical_send_id'));
@@ -430,4 +439,69 @@ it('counts New questions separately when another tab used its start first', asyn
   expect(startIds[2]).toBe(startIds[1]);
   expect(startIds).toHaveLength(4);
   expect(startIds[3]).not.toBe(startIds[1]);
+});
+
+const onScreen = (state: 'visible' | 'hidden') => act(() => {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+  document.dispatchEvent(new Event('visibilitychange'));
+});
+
+it('counts the time a quiz is on the screen, over two visits, and not the time in between', async () => {
+  let now = 1_000_000;
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
+  const later = (minutes: number) => { now += minutes * 60_000; };
+  start = approved;
+  const page = openQuiz('/quiz/dict-numbers');
+  await screen.findByText('Test question');
+  later(1);
+  onScreen('hidden');
+  later(120);
+  onScreen('visible');
+  later(2);
+  answerOne(page);
+  page.unmount();
+  later(600);
+  openQuiz('/quiz/dict-numbers');
+  const last = await screen.findByRole('button', { name: 'See results' });
+  later(1);
+  fireEvent.click(last);
+  await screen.findByText('Your result is saved.');
+  expect(sentResults).toHaveLength(1);
+  expect(sentResults[0].time_spent_seconds).toBe(4 * 60);
+});
+
+it("sends no time for a quiz that was started before the page kept it", async () => {
+  start = approved;
+  const page = openQuiz('/quiz/dict-numbers');
+  await screen.findByText('Test question');
+  page.unmount();
+  const [name] = Object.keys(localStorage).filter(key => key.startsWith('hafagpt_standalone_quiz_v1_'));
+  const { spentMs, ...older } = JSON.parse(localStorage.getItem(name)!);
+  expect(spentMs).toEqual(expect.any(Number));
+  localStorage.setItem(name, JSON.stringify({ ...older, startedAt: Date.now() - 2 * 3600_000 }));
+  openQuiz('/quiz/dict-numbers');
+  await finishNumbers();
+  await screen.findByText('Your result is saved.');
+  expect(sentResults[0]).not.toHaveProperty('time_spent_seconds');
+});
+
+it('says which score was kept when another tab finished the same quiz first', async () => {
+  start = approved;
+  kept = () => ({ id: 'r1', score: 0, total: 1 });
+  openQuiz('/quiz/dict-numbers');
+  await finishNumbers();
+  expect(await screen.findByText('Another tab saved 0 out of 1 first.')).toBeInTheDocument();
+  expect(screen.queryByText('Your result is saved.')).not.toBeInTheDocument();
+});
+
+it('keeps the full name of a dictionary quiz after a reload', async () => {
+  start = approved;
+  questions = () => Response.json({ category: 'Body Parts', questions: [{ id: 'q1', word_id: 'w1', type: 'multiple_choice', question: 'Test question', options: ['One', 'Two'], correct_answer: 0, explanation: '' }] });
+  const page = openQuiz('/quiz/dict-body');
+  await screen.findByText('Test question');
+  page.unmount();
+  openQuiz('/quiz/dict-body');
+  expect(await screen.findByRole('heading', { name: 'Body Parts' })).toBeInTheDocument();
+  await finishNumbers();
+  await waitFor(() => expect(sentResults[0].category_title).toBe('Body Parts'));
 });

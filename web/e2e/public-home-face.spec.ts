@@ -62,7 +62,7 @@ test('a visitor finishes the first lesson without an account, a paid voice or a 
   await page.goto('/learn/greetings');
   await page.getByRole('button', { name: 'Start the cards' }).click();
   await page.getByRole('button', { name: /^Hear it/ }).first().click();
-  const quiz = page.getByRole('button', { name: 'Continue to Quiz' });
+  const quiz = page.getByRole('button', { name: 'Continue to quiz' });
   while (!(await quiz.isVisible())) await page.getByRole('button', { name: 'Next card' }).click();
   await quiz.click();
   for (let question = 1; question <= 5; question += 1) {

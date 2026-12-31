@@ -31,6 +31,7 @@ export function StudyDeck({ title, source, cards, set = 0, startAt = 0, backTo, 
   finish: (restart: () => void) => ReactNode;
 }) {
   const [index, setIndex] = useState(startAt); // One past the last card is the finish page
+  const [from, setFrom] = useState(startAt); // The earliest card reached this time through
   const [flipped, setFlipped] = useState(false);
   const [rated, setRated] = useState<Record<string, Sent>>({});
   const [status, setStatus] = useState('');
@@ -55,6 +56,7 @@ export function StudyDeck({ title, source, cards, set = 0, startAt = 0, backTo, 
     landing.current = finishHeading.current ? 'top' : document.activeElement?.closest('[role="group"]') ? 'card' : null;
     page.current.index = next;
     setIndex(next);
+    setFrom(first => Math.min(first, next));
     setFlipped(false);
     setStatus(next < cards.length ? `${said}Card ${next + 1} of ${cards.length}` : '');
   }, [cards.length]);
@@ -148,7 +150,7 @@ export function StudyDeck({ title, source, cards, set = 0, startAt = 0, backTo, 
   };
 
   const header = { title, backTo, backLabel, trailing };
-  if (done) return <DeckFinished {...header} source={source} total={cards.length} rated={sent} headingRef={finishHeading} resending={resending} onResend={() => void resend()}>{finish(startOver)}</DeckFinished>;
+  if (done) return <DeckFinished {...header} source={source} total={cards.length - from} rated={sent} headingRef={finishHeading} resending={resending} onResend={() => void resend()}>{finish(startOver)}</DeckFinished>;
 
   const card = cards[index];
   const mine = ratingOf(index);

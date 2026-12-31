@@ -236,7 +236,7 @@ describe('topic surface navigation', () => {
     for (let cardNumber = 2; cardNumber <= 14; cardNumber += 1) {
       fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to Quiz' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to quiz' }));
 
     expect(screen.getByText('Question 1 of 5')).toBeInTheDocument();
     await waitFor(() => {
@@ -265,7 +265,7 @@ describe('topic surface navigation', () => {
     for (let cardNumber = 2; cardNumber <= 14; cardNumber += 1) {
       fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to Quiz' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to quiz' }));
 
     await waitFor(() => expect(mocks.recordLessonExposure).toHaveBeenCalledOnce());
     const firstPayload = mocks.recordLessonExposure.mock.calls[0][0];
@@ -319,7 +319,7 @@ describe('topic surface navigation', () => {
     for (let cardNumber = 2; cardNumber <= 14; cardNumber += 1) {
       fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to Quiz' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to quiz' }));
     await waitFor(() => expect(mocks.recordLessonExposure).toHaveBeenCalledOnce());
 
     fireEvent.click(screen.getByRole('button', { name: 'Open family lesson' }));
@@ -365,7 +365,7 @@ describe('topic surface navigation', () => {
     for (let cardNumber = 2; cardNumber <= 14; cardNumber += 1) {
       fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to Quiz' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to quiz' }));
     fireEvent.click(screen.getByRole('button', { name: 'Open family lesson' }));
 
     expect(screen.getByRole('alert')).toHaveTextContent('Card activity has not saved yet');
@@ -389,7 +389,7 @@ describe('topic surface navigation', () => {
     for (let cardNumber = 2; cardNumber <= 14; cardNumber += 1) {
       fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to Quiz' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to quiz' }));
 
     expect(screen.getByText('Question 1 of 5')).toBeInTheDocument();
     await waitFor(() => {

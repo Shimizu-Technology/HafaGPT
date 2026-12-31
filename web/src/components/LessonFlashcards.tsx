@@ -70,7 +70,7 @@ export function LessonFlashcards({ topic, onComplete, onSkip, initialIndex = 0, 
     <>
       <div className="flex min-h-11 items-center justify-between gap-3 text-base text-muted">
         <span>Card {currentIndex + 1} of {cards.length}</span>
-        {!allViewed && <button type="button" onClick={onSkip} className="min-h-11 font-semibold text-coral-700 underline underline-offset-4">Skip to Quiz</button>}
+        {!allViewed && <button type="button" onClick={onSkip} className="min-h-11 font-semibold text-coral-700 underline underline-offset-4">Skip to quiz</button>}
       </div>
       <div className="short:hidden"><LearnerProgress value={progress} label="Cards viewed" /></div>
 
@@ -96,7 +96,7 @@ export function LessonFlashcards({ topic, onComplete, onSkip, initialIndex = 0, 
             <Button size="large" onClick={handleNext} className="min-h-[3.25rem] flex-1 text-[1.0625rem]">Next card <ArrowRight className="h-5 w-5" aria-hidden="true" /></Button>
           ) : (
             <Button size="large" onClick={() => onComplete(cards.length, getCuratedDeckConceptIds(topic.flashcardCategory))} disabled={!allViewed} className="min-h-[3.25rem] flex-1 text-[1.0625rem]">
-              {allViewed ? <>Continue to Quiz <ArrowRight className="h-5 w-5" aria-hidden="true" /></> : 'View all cards first'}
+              {allViewed ? <>Continue to quiz <ArrowRight className="h-5 w-5" aria-hidden="true" /></> : 'View all cards first'}
             </Button>
           )}
         </div>

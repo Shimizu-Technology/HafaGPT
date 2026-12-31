@@ -32,6 +32,21 @@ describe('StudyDeck', () => {
     expect(screen.getByRole('button', { name: /^Good/ })).toBeDisabled();
   });
 
+  it('counts from the card someone started on, and from an earlier one they went back to', async () => {
+    const deck = show({ startAt: 2 });
+    turn('tres-front'); rate(/^Good/);
+    expect(await screen.findByText(/^You knew 1 of 1 card\./)).toBeInTheDocument();
+    deck.unmount();
+    show({ startAt: 2 });
+    fireEvent.click(screen.getByRole('button', { name: 'Previous card' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Finish this deck' }));
+    expect(screen.getByText('You looked through 2 cards.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Again from the start' }));
+    for (const name of ['Next card', 'Next card', 'Finish this deck']) fireEvent.click(screen.getByRole('button', { name }));
+    expect(screen.getByText('You looked through 3 cards.')).toBeInTheDocument();
+  });
+
   it('says saved only after the server has the rating', async () => {
     let save!: (answer: object) => void;
     onRate.mockReturnValueOnce(new Promise(resolve => { save = resolve; }));
@@ -187,7 +202,7 @@ describe('StudyDeck', () => {
     expect(screen.getByText('Card 3 of 3', { selector: 'header p' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Finish this deck' }));
     expect(screen.getByRole('heading', { name: 'Deck finished' })).toHaveFocus();
-    expect(screen.getByText('You looked through 3 cards.')).toBeInTheDocument();
+    expect(screen.getByText('You looked through 1 card.')).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'ArrowRight' });
     expect(screen.getByRole('heading', { name: 'Deck finished' })).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'ArrowLeft' });

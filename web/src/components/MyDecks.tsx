@@ -14,9 +14,9 @@ export function MyDecks() {
   const { user, isLoaded } = useUser();
   const { data, isLoading, isError, refetch } = useUserDecks(user?.id, isLoaded && !!user);
   const decks = data?.decks || [];
-  // Counted from the same list as the review page: the decks' own dates are from an older schedule. If the list isn't all here, say nothing.
-  const { data: due } = useDueCards(undefined, 100);
-  const complete = due && due.due_cards.length >= due.total_due;
+  // Counted from the same list as the review page: the decks' own dates are from an older schedule. If the list isn't all here, or is an old one, say nothing.
+  const { data: due, isError: dueFailed } = useDueCards(undefined, 100);
+  const complete = due && !dueFailed && due.due_cards.length >= due.total_due;
   const dueIn = (deckId: string) => due!.due_cards.filter(card => card.deck_id === `saved:${deckId}`).length;
   const cardsDue = complete ? decks.reduce((total, deck) => total + dueIn(deck.id), 0) : 0;
 

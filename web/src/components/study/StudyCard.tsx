@@ -26,6 +26,8 @@ export function StudyCard({ front, back, pronunciation, example, art, sayOnFront
   flipped: boolean; onFlip: () => void; cardRef?: Ref<HTMLButtonElement>;
 }) {
   const backId = useId();
+  const soundId = useId();
+  const said = sayOnFront && pronunciation;
   const room = useRoom();
   return (
     <div className="relative">
@@ -34,7 +36,7 @@ export function StudyCard({ front, back, pronunciation, example, art, sayOnFront
         type="button"
         aria-pressed={flipped}
         aria-label={flipped ? `Show the Chamorro side for ${back}` : `Show the meaning of ${front}`}
-        aria-describedby={flipped ? backId : undefined}
+        aria-describedby={flipped ? backId : said ? soundId : undefined}
         onClick={onFlip}
         className="selectable block w-full cursor-pointer rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role focus-visible:ring-offset-4 focus-visible:ring-offset-surface"
       >
@@ -44,7 +46,7 @@ export function StudyCard({ front, back, pronunciation, example, art, sayOnFront
             {art}
             <span className="block min-w-0 max-w-full">
               <span lang="ch" style={fitWord(front)} className="block max-w-full break-words bigtext:!text-[min(2.25rem,var(--fit))] font-chamorro text-4xl font-semibold leading-tight [overflow-wrap:anywhere] sm:text-5xl lg:text-6xl short:!text-[min(3rem,9vw)]">{front}</span>
-              {sayOnFront && pronunciation && <span className="mt-3 block text-lg italic text-muted beside:!mt-1">({pronunciation})</span>}
+              {said && <span id={soundId} className="mt-3 block text-lg italic text-muted beside:!mt-1">({pronunciation})</span>}
               <span className="mt-5 block text-base text-muted short:!mt-1">Tap to see what it means</span>
             </span>
           </span>

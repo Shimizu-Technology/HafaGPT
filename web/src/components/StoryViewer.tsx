@@ -394,12 +394,12 @@ export function StoryViewer() {
         >
           {currentQuestion < questions.length - 1 ? (
             <>
-              <span>Next Question</span>
+              <span>Next question</span>
               <ChevronRight className="w-5 h-5" />
             </>
           ) : (
             <>
-              <span>See Results</span>
+              <span>See results</span>
               <ChevronRight className="w-5 h-5" />
             </>
           )}

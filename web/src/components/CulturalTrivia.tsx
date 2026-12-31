@@ -762,7 +762,7 @@ export function CulturalTrivia() {
             onClick={nextQuestion}
             className="min-h-12 w-full rounded-xl bg-action px-4 font-bold text-white transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-action-hover"
           >
-            {currentQuestionIndex < questions.length - 1 ? 'Next Question →' : 'See Results'}
+            {currentQuestionIndex < questions.length - 1 ? 'Next question →' : 'See results'}
           </button>
         )}
       </main>

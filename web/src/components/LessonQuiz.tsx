@@ -11,6 +11,7 @@ import { Button } from './Button';
 import { LessonDock } from './LessonDock';
 import { LearnerProgress } from './LearnerProgress';
 import { QuestionPanel } from './study/QuestionPanel';
+import { inSeconds, useOpenTime } from '../hooks/useOpenTime';
 import { useSaveQuizResult } from '../hooks/useQuizQuery';
 
 interface LessonQuizProps {
@@ -28,6 +29,8 @@ interface SavedQuizState {
   topicId: string;
   attemptId?: string;
   startedAt?: number;
+  /** How long the quiz was open so far. A quiz kept by an older page has none. */
+  spentMs?: number;
   questionIds: string[];  // Preserve the randomized order
   currentIndex: number;
   correctCount: number;
@@ -116,6 +119,7 @@ function loadQuizState(topicId: string, ownerId: string): SavedQuizState | null 
       || ('startedAt' in state && state.startedAt !== undefined && (
         typeof state.startedAt !== 'number' || !Number.isFinite(state.startedAt)
       ))
+      || ('spentMs' in state && state.spentMs !== undefined && !(typeof state.spentMs === 'number' && Number.isFinite(state.spentMs) && state.spentMs >= 0))
     ) {
       clearQuizState(topicId, ownerId);
       return null;
@@ -206,6 +210,7 @@ function LessonQuizSession({
   }, [topic.id, topic.quizCategory, ownerId]);
   const attemptIdRef = useRef(savedState?.attemptId ?? createClientAttemptId());
   const startedAtRef = useRef(savedState?.startedAt ?? Date.now());
+  const openTime = useOpenTime(savedState ? savedState.spentMs ?? null : 0);
   const completionStartedRef = useRef(false);
   
   // Get questions for this topic - preserve order if we have saved state
@@ -267,6 +272,7 @@ function LessonQuizSession({
       topicId: topic.id,
       attemptId: attemptIdRef.current,
       startedAt: startedAtRef.current,
+      spentMs: openTime.count() ?? undefined,
       questionIds: allQuestions.map(q => q.id),
       currentIndex,
       correctCount,
@@ -274,7 +280,7 @@ function LessonQuizSession({
       timestamp: Date.now(),
     };
     saveQuizState(state, ownerId);
-  }, [topic.id, ownerId, allQuestions, currentIndex, correctCount, answeredQuestions]);
+  }, [topic.id, ownerId, allQuestions, currentIndex, correctCount, answeredQuestions, openTime]);
 
   // Persist on state changes
   useEffect(() => {
@@ -323,14 +329,14 @@ function LessonQuizSession({
   if (showResumePrompt && savedState) {
     return (
       <>
-        <h3 className="pt-4 text-3xl font-extrabold tracking-tight">Continue Quiz?</h3>
+        <h3 className="pt-4 text-3xl font-extrabold tracking-tight">Continue quiz?</h3>
         <p className="mt-2 text-lg">
           You were on question {savedState.currentIndex + 1} of {allQuestions.length} with {savedState.correctCount} correct answer{savedState.correctCount !== 1 ? 's' : ''}.
         </p>
         <LessonDock>
           <div className="flex flex-col gap-2 sm:flex-row-reverse">
-            <Button size="large" onClick={() => setShowResumePrompt(false)} className="min-h-[3.25rem] w-full text-[1.0625rem]">Continue Where I Left Off</Button>
-            <Button size="large" variant="secondary" onClick={handleStartFresh} className="w-full">Start Fresh</Button>
+            <Button size="large" onClick={() => setShowResumePrompt(false)} className="min-h-[3.25rem] w-full text-[1.0625rem]">Continue where I left off</Button>
+            <Button size="large" variant="secondary" onClick={handleStartFresh} className="w-full">Start fresh</Button>
           </div>
         </LessonDock>
       </>
@@ -392,10 +398,7 @@ function LessonQuizSession({
               category_title: categoryTitle,
               score: correctCount,
               total: scoredQuestions.length,
-              time_spent_seconds: Math.max(
-                0,
-                Math.round((Date.now() - startedAtRef.current) / 1000),
-              ),
+              time_spent_seconds: inSeconds(openTime.count()),
               answers,
               client_attempt_id: attemptIdRef.current,
               learning_context: {
