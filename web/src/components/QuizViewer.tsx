@@ -80,9 +80,10 @@ export function QuizViewer() {
   const { categoryId } = useParams<{ categoryId: string }>();
   const { user } = useUser();
   const [searchParams] = useSearchParams();
-  return <QuizViewerSession key={`${user?.id ?? 'guest'}:${categoryId}:${searchParams.get('count') || ''}`} />;
+  const [joined, setJoined] = useState(0); // Goes up to reopen the page on a quiz that another tab saved
+  return <QuizViewerSession key={`${user?.id ?? 'guest'}:${categoryId}:${searchParams.get('count') || ''}:${joined}`} onJoinSaved={() => setJoined(count => count + 1)} />;
 }
-function QuizViewerSession() {
+function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
   const { categoryId } = useParams<{ categoryId: string }>();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -101,7 +102,7 @@ function QuizViewerSession() {
   const [quizError, setQuizError] = useState<string | null>(null);
   const usageCheckRef = useRef(false); // The page asks once by itself; after a failure only the learner asks again
   const requestPendingRef = useRef(false); // One start or restart request at a time
-  const startIdRef = useRef<string | null>(null); // A start that was sent and hasn't opened, when storage can't hold it
+  const startRef = useRef<{ id: string; stored: boolean } | null>(null); // The start this page sent, until its quiz opens
   const restartApprovedRef = useRef(false); // An approved restart that still needs its questions
   
   // Check if this is a dictionary quiz (category starts with "dict-")
@@ -109,8 +110,9 @@ function QuizViewerSession() {
   const actualCategoryId = isDictionaryQuiz ? categoryId?.replace('dict-', '') : categoryId;
   const parsedCount = Number(searchParams.get('count') || '10');
   const questionCount = Number.isInteger(parsedCount) ? Math.max(1, Math.min(50, parsedCount)) : 10;
-  const [savedQuiz] = useState(() => loadStandaloneQuiz(ownerId, categoryId ?? '', questionCount,
-    !isDictionaryQuiz && categoryId ? new Set(getQuizCategory(categoryId)?.questions.map(question => question.id) ?? []) : undefined));
+  const loadSaved = () => loadStandaloneQuiz(ownerId, categoryId ?? '', questionCount,
+    !isDictionaryQuiz && categoryId ? new Set(getQuizCategory(categoryId)?.questions.map(question => question.id) ?? []) : undefined);
+  const [savedQuiz] = useState(loadSaved);
   const [storageAvailable, setStorageAvailable] = useState(true);
   
   // Fetch dictionary quiz if needed
@@ -156,8 +158,8 @@ function QuizViewerSession() {
       attemptId: clientAttemptIdRef.current, startedAt: startTimeRef.current, updatedAt: Date.now(),
     }));
     // These questions are open, so the next start is a new one.
-    if (startIdRef.current) forgetQuizStart(ownerId, categoryId, questionCount, startIdRef.current);
-    startIdRef.current = null;
+    if (startRef.current) forgetQuizStart(ownerId, categoryId, questionCount, startRef.current.id);
+    startRef.current = null;
   }, [ownerId, categoryId, questionCount, questions, currentIndex, results, userAnswer, answerState, showResults, pendingQuizResult]);
 
   const category = !isDictionaryQuiz && categoryId ? getQuizCategory(categoryId) : undefined;
@@ -203,17 +205,23 @@ function QuizViewerSession() {
   const categoryTitle = isDictionaryQuiz ? dictQuizData?.category ?? actualCategoryId : category?.title;
 
   /** Whether the server lets this quiz open. It throws when the answer is lost; asking again is then the same start. */
-  const askToStart = async (): Promise<boolean> => {
+  const askToStart = async (canJoin: boolean, secondAsk = false): Promise<boolean> => {
     const category = categoryId ?? '';
-    const unanswered = startIdRef.current ?? unopenedQuizStart(ownerId, category, questionCount);
+    const waiting = unopenedQuizStart(ownerId, category, questionCount);
+    // A stored start that is gone has been used by another tab, so this page needs its own.
+    const unanswered = waiting ? { id: waiting, stored: true } : startRef.current?.stored ? null : startRef.current;
     // An unanswered start may be the one that used the last quiz of the day, so only the server can tell.
     if (!unanswered && !canUse('quiz')) return false;
-    startIdRef.current = unanswered ?? newQuizStart(ownerId, category, questionCount);
-    const { success } = await reserveUse('quiz', startIdRef.current);
-    // The server counts free quizzes and knows about promotions, but not about paid plans.
-    if (success || subscription?.is_premium) return true;
-    forgetQuizStart(ownerId, category, questionCount, startIdRef.current);
-    startIdRef.current = null;
+    const sent = unanswered ?? newQuizStart(ownerId, category, questionCount);
+    startRef.current = sent;
+    const { success } = await reserveUse('quiz', sent.id);
+    // The page lets a paid plan through itself, in case the server couldn't tell.
+    if (success || subscription?.is_premium) {
+      const usedElsewhere = sent.stored && unopenedQuizStart(ownerId, category, questionCount) !== sent.id;
+      return usedElsewhere && !secondAsk && !(canJoin && loadSaved()) ? askToStart(canJoin, true) : true;
+    }
+    forgetQuizStart(ownerId, category, questionCount, sent.id);
+    startRef.current = null;
     return false;
   };
 
@@ -222,7 +230,10 @@ function QuizViewerSession() {
     requestPendingRef.current = true;
     setIsStarting(true);
     try {
-      const allowed = await askToStart();
+      // Another tab may have opened this quiz since the page loaded, or while the server answered.
+      if (loadSaved()) { onJoinSaved(); return; }
+      const allowed = await askToStart(true);
+      if (allowed && loadSaved()) { onJoinSaved(); return; }
       setQuizError(null);
       if (!allowed) {
         // Not marked as checked, so closing the offer doesn't open the quiz.
@@ -248,11 +259,11 @@ function QuizViewerSession() {
     setIsRestarting(true);
 
     try {
-      if (categoryId) clearStandaloneQuiz(ownerId, categoryId, questionCount);
+      if (categoryId) clearStandaloneQuiz(ownerId, categoryId, questionCount, clientAttemptIdRef.current);
       // Check usage limits before restarting
       if (isSignedIn && !restartApprovedRef.current) {
         try {
-          if (!await askToStart()) {
+          if (!await askToStart(false)) {
             setShowUpgradePrompt(true);
             return;
           }
@@ -495,7 +506,7 @@ function QuizViewerSession() {
     try {
       await saveQuizResultMutation.mutateAsync(payload);
       setPendingQuizResult(null);
-      if (categoryId) clearStandaloneQuiz(ownerId, categoryId, questionCount);
+      if (categoryId) clearStandaloneQuiz(ownerId, categoryId, questionCount, clientAttemptIdRef.current);
       completeStep();
     } catch (error) {
       console.warn('Failed to save quiz result:', error);
@@ -558,7 +569,7 @@ function QuizViewerSession() {
         }
       }
       setShowResults(true);
-      if (categoryId) clearStandaloneQuiz(ownerId, categoryId, questionCount);
+      if (categoryId) clearStandaloneQuiz(ownerId, categoryId, questionCount, clientAttemptIdRef.current);
       completeStep();
     }
   };

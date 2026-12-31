@@ -72,8 +72,12 @@ export function loadStandaloneQuiz(owner: string, category: string, count: numbe
 export function saveStandaloneQuiz(owner: string, category: string, count: number, saved: StandaloneQuizResume) {
   return browserStorage.set(key(owner, category, count), JSON.stringify({ ...saved, updatedAt: Date.now() }));
 }
-export function clearStandaloneQuiz(owner: string, category: string, count: number) {
-  browserStorage.remove(key(owner, category, count));
+/** Only this attempt: another tab may have saved a newer quiz in the same place. */
+export function clearStandaloneQuiz(owner: string, category: string, count: number, attemptId: string) {
+  try {
+    const saved = JSON.parse(browserStorage.get(key(owner, category, count)) ?? 'null') as StandaloneQuizResume | null;
+    if (saved?.attemptId === attemptId) browserStorage.remove(key(owner, category, count));
+  } catch { /* Not a quiz that could be resumed, so there is nothing to clear. */ }
 }
 
 /*
@@ -86,10 +90,10 @@ export function unopenedQuizStart(owner: string, category: string, count: number
   const id = browserStorage.get(startKey(owner, category, count));
   return id && /^[\w.:-]{8,200}$/.test(id) ? id : null;
 }
-export function newQuizStart(owner: string, category: string, count: number): string {
+/** `stored` is false when the browser can't keep it, so only this page knows the ID. */
+export function newQuizStart(owner: string, category: string, count: number): { id: string; stored: boolean } {
   const id = createClientAttemptId();
-  browserStorage.set(startKey(owner, category, count), id);
-  return id;
+  return { id, stored: browserStorage.set(startKey(owner, category, count), id) };
 }
 /** Another tab may have sent a newer start since, so only this one is forgotten. */
 export function forgetQuizStart(owner: string, category: string, count: number, id: string) {

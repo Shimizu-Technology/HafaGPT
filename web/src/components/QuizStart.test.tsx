@@ -304,3 +304,121 @@ it("keeps one tab's unanswered start while another tab finishes the old quiz", a
   expect(starts).toBe(3);
   expect(startIds[2]).toBe(startIds[1]);
 });
+
+/** A tab whose question list hasn't arrived yet, and the function that lets it in. */
+function holdQuestions(reply: Answer) {
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  questions = async () => { await held; return reply(); };
+  return () => act(async () => { release(); await held; });
+}
+const inTab = (page: ReturnType<typeof openQuiz>) => within(page.container);
+const answerOne = (page: ReturnType<typeof openQuiz>) => fireEvent.click(inTab(page).getByText('One').closest('button')!);
+
+it('asks for a new start when another tab has already used this one', async () => {
+  start = lostAnswer;
+  const first = openQuiz('/quiz/dict-numbers');
+  const again = await inTab(first).findByRole('button', { name: 'Try again' });
+  start = approved;
+  const second = openQuiz('/quiz/dict-numbers');
+  await inTab(second).findByText('One');
+  answerOne(second);
+  fireEvent.click(inTab(second).getByRole('button', { name: 'See Results' }));
+  await inTab(second).findByRole('button', { name: 'New Questions' });
+
+  fireEvent.click(again);
+  await inTab(first).findByText('One');
+  expect(startIds[1]).toBe(startIds[0]);
+  expect(startIds).toHaveLength(3);
+  expect(startIds[2]).not.toBe(startIds[0]);
+});
+
+it.each([
+  ['is still open', false],
+  ['is already finished', true],
+])('counts two tabs that start at the same moment fairly when the first quiz %s', async (_, finished) => {
+  const answers: (() => void)[] = [];
+  start = () => new Promise(resolve => { answers.push(() => { void Promise.resolve(approved()).then(resolve); }); });
+  const first = openQuiz('/quiz/dict-numbers');
+  await waitFor(() => expect(starts).toBe(1));
+  const second = openQuiz('/quiz/dict-numbers');
+  await waitFor(() => expect(starts).toBe(2));
+  expect(startIds[1]).toBe(startIds[0]);
+
+  answers[0]();
+  await inTab(first).findByText('One');
+  if (finished) {
+    answerOne(first);
+    fireEvent.click(inTab(first).getByRole('button', { name: 'See Results' }));
+    await waitFor(() => expect(inTab(first).getByRole('button', { name: 'New Questions' })).toBeEnabled());
+    start = approved;
+  }
+  answers[1]();
+  await inTab(second).findByText('One');
+  // One use is one quiz: the second tab joins the open quiz, or asks for its own.
+  if (finished) expect(startIds[2]).not.toBe(startIds[0]);
+  else expect(inTab(second).getByText('Resumed your quiz on this browser.')).toBeInTheDocument();
+  expect(starts).toBe(finished ? 3 : 2);
+});
+
+it('joins a quiz another tab opened while the questions were loading', async () => {
+  start = lostAnswer;
+  const first = openQuiz('/quiz/dict-numbers');
+  const again = await inTab(first).findByRole('button', { name: 'Try again' });
+  const letIn = holdQuestions(numbers('Slow question'));
+  const second = openQuiz('/quiz/dict-numbers');
+  start = approved;
+  fireEvent.click(again);
+  await inTab(first).findByText('Test question');
+  await letIn();
+  expect(await inTab(second).findByText('Test question')).toBeInTheDocument();
+  expect(starts).toBe(2);
+});
+
+it("leaves another tab's answers alone when a retry fails again", async () => {
+  start = approved;
+  const first = openQuiz('/quiz/dict-numbers');
+  await inTab(first).findByText('One');
+  answerOne(first);
+  fireEvent.click(inTab(first).getByRole('button', { name: 'See Results' }));
+  const restart = await inTab(first).findByRole('button', { name: 'New Questions' });
+  await waitFor(() => expect(restart).toBeEnabled());
+  start = lostAnswer;
+  fireEvent.click(restart);
+  const again = await inTab(first).findByRole('button', { name: 'Try again' });
+
+  start = approved;
+  const second = openQuiz('/quiz/dict-numbers');
+  await inTab(second).findByText('One');
+  answerOne(second);
+  start = lostAnswer;
+  fireEvent.click(again);
+  await waitFor(() => expect(starts).toBe(4));
+  second.unmount();
+  const reopened = openQuiz('/quiz/dict-numbers');
+  expect(await inTab(reopened).findByText('Resumed your quiz on this browser.')).toBeInTheDocument();
+  expect(inTab(reopened).getByRole('button', { name: 'See Results' })).toBeInTheDocument();
+});
+
+it('counts New Questions separately when another tab used its start first', async () => {
+  start = approved;
+  const first = openQuiz('/quiz/dict-numbers');
+  await inTab(first).findByText('One');
+  answerOne(first);
+  fireEvent.click(inTab(first).getByRole('button', { name: 'See Results' }));
+  const restart = await inTab(first).findByRole('button', { name: 'New Questions' });
+  await waitFor(() => expect(restart).toBeEnabled());
+  let answer!: () => void;
+  start = () => new Promise(resolve => { answer = () => { void Promise.resolve(approved()).then(resolve); }; });
+  fireEvent.click(restart);
+  await waitFor(() => expect(starts).toBe(2));
+
+  start = approved;
+  const second = openQuiz('/quiz/dict-numbers');
+  await inTab(second).findByText('One');
+  answer();
+  await inTab(first).findByText('One');
+  expect(startIds[2]).toBe(startIds[1]);
+  expect(startIds).toHaveLength(4);
+  expect(startIds[3]).not.toBe(startIds[1]);
+});
