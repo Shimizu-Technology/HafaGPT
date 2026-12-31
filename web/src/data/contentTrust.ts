@@ -52,16 +52,16 @@ const GDOE_STANDARDS: ContentTrustSource = {
 
 export const TRUST_LABELS: Record<ContentTrustLevel, { label: string; description: string }> = {
   current_source: {
-    label: 'Current-source aligned',
-    description: 'Checked against a current, named language authority for the stated region or spelling system.',
+    label: 'Compared with official word lists',
+    description: 'We compared the words with a current list from a named language authority, such as the Kumisión. No fluent speaker has checked the whole lesson.',
   },
   source_backed: {
-    label: 'Source-backed',
-    description: 'Supported by named references in HåfaGPT. It has not necessarily received independent human review.',
+    label: 'From published sources',
+    description: 'The words come from the dictionaries and references named here. No fluent speaker has checked how HåfaGPT uses them.',
   },
   developing: {
-    label: 'Developing material',
-    description: 'Kept available for learning while its examples, variants, or source lineage are still being strengthened.',
+    label: 'Not yet checked by a fluent speaker',
+    description: 'HåfaGPT put this together for practice. Some words, spellings or sentences may be wrong.',
   },
   ai_practice: {
     label: 'AI practice',
@@ -72,12 +72,12 @@ export const TRUST_LABELS: Record<ContentTrustLevel, { label: string; descriptio
 const SOURCE_BACKED_LESSON: ContentTrust = {
   level: 'source_backed',
   label: TRUST_LABELS.source_backed.label,
-  summary: 'Core terms are tied to entries in the HåfaGPT vocabulary list and named dictionary references. Regional variants may appear.',
+  summary: 'The main words come from the HåfaGPT vocabulary list and published dictionaries. Guam and CNMI spellings may both appear.',
   sources: [HAFAGPT_CANONICAL, LOCAL_DICTIONARIES],
   region: 'Guåhan and CNMI source lineage',
   orthography: 'Entry-specific',
   independentlyReviewed: false,
-  notes: ['Independent educator or native-speaker review has not been completed.'],
+  notes: ['No teacher or fluent speaker has checked this lesson yet.'],
 };
 
 const CURRENT_GUAHAN_LESSON: ContentTrust = {
@@ -94,7 +94,7 @@ const CURRENT_GUAHAN_LESSON: ContentTrust = {
 const DEVELOPING_LESSON: ContentTrust = {
   level: 'developing',
   label: TRUST_LABELS.developing.label,
-  summary: 'This lesson remains available while its phrases, examples, and regional forms receive deeper source-by-source checks.',
+  summary: 'No teacher or fluent speaker has checked this lesson’s phrases and examples yet, so some may be wrong.',
   sources: [LOCAL_DICTIONARIES, GDOE_STANDARDS],
   region: 'Mixed or not yet fully labeled',
   orthography: 'Source-specific',
@@ -103,14 +103,14 @@ const DEVELOPING_LESSON: ContentTrust = {
 
 export const CUSTOM_FLASHCARD_CONTENT_TRUST: ContentTrust = {
   ...DEVELOPING_LESSON,
-  summary: 'This custom deck can combine generated practice cards with other learning material, so each phrase should be treated as developing content.',
+  summary: 'This deck can include cards written by AI. No fluent speaker has checked them, so some may be wrong.',
   sources: [HAFAGPT_CANONICAL, LOCAL_DICTIONARIES],
-  notes: ['Generated cards are practice material and have not received independent language review.'],
+  notes: ['Look a word up in the dictionary before you rely on it.'],
 };
 
 const GRAMMAR_LESSON: ContentTrust = {
   ...DEVELOPING_LESSON,
-  summary: 'Vocabulary roots are source-backed, but some sentence frames are grammar-sensitive and still being reconciled.',
+  summary: 'The words come from published sources, but no fluent speaker has checked the sentences yet, so some may be wrong.',
   sources: [HAFAGPT_CANONICAL, CHUNG_GRAMMAR],
   notes: ['Treat examples as guided practice rather than a complete grammar rule.'],
 };
@@ -161,7 +161,7 @@ export function getFlashcardTrustForCard(
 export const STORY_CONTENT_TRUST: ContentTrust = {
   level: 'developing',
   label: TRUST_LABELS.developing.label,
-  summary: 'This HåfaGPT practice story remains available while its full translation, annotations, and cultural notes receive deeper source checks.',
+  summary: 'HåfaGPT put this story together for reading practice. No fluent speaker has checked its Chamorro, translation or notes yet, so some may be wrong.',
   sources: [HAFAGPT_CANONICAL, LOCAL_DICTIONARIES],
   region: 'Mixed or not yet fully labeled',
   orthography: 'Story-specific',
@@ -182,7 +182,7 @@ export const CONVERSATION_CONTENT_TRUST: ContentTrust = {
 export const DICTIONARY_CONTENT_TRUST: ContentTrust = {
   level: 'source_backed',
   label: TRUST_LABELS.source_backed.label,
-  summary: 'Dictionary entries come from the Revised Chamorro dictionary, a CNMI reference. Guåhan spelling may differ, so search keeps regional variants discoverable.',
+  summary: 'These entries come from the Revised Chamorro dictionary, published in the CNMI. Guåhan spelling may differ. Our copy is missing some meanings, and those words say so.',
   sources: [
     {
       name: 'Revised Chamorro dictionary',
@@ -198,7 +198,7 @@ export const DICTIONARY_CONTENT_TRUST: ContentTrust = {
 export const GAME_CONTENT_TRUST: ContentTrust = {
   level: 'developing',
   label: TRUST_LABELS.developing.label,
-  summary: 'Guided word games reuse lesson decks. Challenge modes can draw from the labeled dictionary corpus, while specialty listening and cultural games still have their own curated sets.',
+  summary: 'Games use words from the lessons and the dictionary. No fluent speaker has checked the game word sets yet.',
   sources: [HAFAGPT_CANONICAL, LOCAL_DICTIONARIES],
   region: 'Game and category-specific',
   orthography: 'Source-specific',

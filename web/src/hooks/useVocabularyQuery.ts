@@ -13,6 +13,11 @@ export interface VocabularyCategory {
   word_count: number;
 }
 
+export interface WordMeaning {
+  definition: string;
+  source?: string;
+}
+
 export interface VocabularyWord {
   word_id?: string;
   source_id?: string;
@@ -23,6 +28,10 @@ export interface VocabularyWord {
     chamorro: string;
     english: string;
   }[];
+  /** The word's other meanings, in the dictionary's order, each with its source when it isn't the entry's own. */
+  other_meanings?: WordMeaning[];
+  /** Set when the published dictionary has meanings for this word that we don't show. */
+  more_meanings_url?: string;
   trust?: ContentTrust;
 }
 
@@ -373,6 +382,8 @@ export interface EnhancedWordResponse {
     definition: string;
     part_of_speech: string;
     examples: { chamorro: string; english: string }[];
+    other_meanings?: WordMeaning[];
+    more_meanings_url?: string;
   } | null;
   root_word: string | null;
   morphology_note: string | null;
@@ -382,6 +393,8 @@ export interface EnhancedWordResponse {
 export interface SingleWordResponse {
   chamorro: string;
   definition: string;
+  otherMeanings?: WordMeaning[];
+  moreMeaningsUrl?: string;
   partOfSpeech?: string;
   pronunciation?: string;
   examples?: string[];
@@ -404,6 +417,8 @@ async function fetchWord(word: string): Promise<SingleWordResponse> {
       found: data.found,
       chamorro: data.definition?.chamorro || data.root_word || word,
       definition: data.definition?.definition || '',
+      otherMeanings: data.definition?.other_meanings,
+      moreMeaningsUrl: data.definition?.more_meanings_url,
       partOfSpeech: data.definition?.part_of_speech,
       examples: data.definition?.examples?.map((e) => 
         e.chamorro || e.english || ''

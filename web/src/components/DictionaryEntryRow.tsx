@@ -26,7 +26,10 @@ function EntryText({ word, clampMeaning }: { word: VocabularyWord; clampMeaning:
         {word.part_of_speech && <span className="ml-2 text-sm italic text-brown-600 dark:text-brown-100">{word.part_of_speech}</span>}
       </span>
       {' '}
-      <span className={`min-w-0 break-words text-base leading-snug text-brown-700 [overflow-wrap:anywhere] dark:text-cream-200 ${clampMeaning ? 'line-clamp-2' : ''}`}>{word.definition}</span>
+      <span className={`min-w-0 break-words text-base leading-snug text-brown-700 [overflow-wrap:anywhere] dark:text-cream-200 ${clampMeaning ? 'line-clamp-2' : ''}`}>
+        {word.definition || 'We don’t have a meaning for this word yet.'}
+        {word.more_meanings_url && word.definition && <span className="text-sm text-brown-600 dark:text-brown-100"> · has other meanings</span>}
+      </span>
     </>
   );
 }

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { BookOpen, ExternalLink, Loader2, LockKeyhole, ShieldCheck, Sparkles } from 'lucide-react';
-import { STORY_CATEGORIES, getStoryCount } from '../data/storyData';
+import { countStoryWords, STORY_CATEGORIES, getStoryCount } from '../data/storyData';
 import { useAvailableStories, AvailableStory } from '../hooks/useStoryQuery';
 import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
 import { useRestorableViewParam } from '../hooks/useRestorableViewParam';
@@ -138,7 +138,7 @@ export function StoryList() {
                           {story.description}
                         </span>
                         <span className={storyMetaClass}>
-                          {[story.difficulty, `${story.readingTime} min`, `${story.wordCount} words`, `${story.questions.length} questions`].join(' · ')}
+                          {[story.difficulty, `${story.readingTime} min`, `${countStoryWords(story)} words`, `${story.questions.length} questions`].join(' · ')}
                         </span>
                       </Link>
                     </li>

@@ -18,6 +18,7 @@ export interface StoryParagraph {
   chamorro: string;           // Full Chamorro text
   english: string;            // English translation
   words: StoryWord[];         // Word-by-word breakdown
+  needsCheck?: string[];      // Wording our sources don't settle; shown as waiting for a fluent speaker
 }
 
 export interface ComprehensionQuestion {
@@ -35,7 +36,6 @@ export interface Story {
   description: string;
   difficulty: 'beginner' | 'intermediate' | 'advanced';
   readingTime: number;        // Minutes
-  wordCount: number;
   icon: string;
   culturalNote?: string;
   paragraphs: StoryParagraph[];
@@ -62,7 +62,6 @@ const beginnerStories: Story[] = [
     description: 'A simple greeting conversation between two friends',
     difficulty: 'beginner',
     readingTime: 2,
-    wordCount: 28,
     icon: '👋',
     culturalNote: '"Håfa Adai" is the traditional Chamorro greeting, similar to "Aloha" in Hawaiian, and is used as a friendly hello or hi.',
     paragraphs: [
@@ -136,19 +135,14 @@ const beginnerStories: Story[] = [
     description: 'Learn family words through a simple introduction',
     difficulty: 'beginner',
     readingTime: 3,
-    wordCount: 42,
     icon: '👨‍👩‍👧‍👦',
     culturalNote: 'Family is central to Chamorro culture. Extended family (familian) often live together or nearby, and respect for elders is paramount.',
     paragraphs: [
       {
         id: 'p1',
-        chamorro: 'Hu na\'an-hu si Juan. Guåhu ginen Guåhan.',
-        english: 'My name is Juan. I am from Guam.',
+        chamorro: 'Guåhu ginen Guåhan.',
+        english: 'I am from Guam.',
         words: [
-          { chamorro: 'Hu', english: 'my (possessive)', pronunciation: 'hoo' },
-          { chamorro: 'na\'an-hu', english: 'my name', pronunciation: 'nah-AHN-hoo' },
-          { chamorro: 'si', english: '(name marker)', pronunciation: 'see' },
-          { chamorro: 'Juan', english: 'Juan (name)', pronunciation: 'HWAHN' },
           { chamorro: 'Guåhu', english: 'I/me', pronunciation: 'GWAH-hoo' },
           { chamorro: 'ginen', english: 'from', pronunciation: 'GEE-nen' },
           { chamorro: 'Guåhan', english: 'Guam', pronunciation: 'GWAH-hahn' },
@@ -223,7 +217,6 @@ const beginnerStories: Story[] = [
     description: 'Learn words for rooms and household items',
     difficulty: 'beginner',
     readingTime: 3,
-    wordCount: 38,
     icon: '🏠',
     culturalNote: 'Traditional Chamorro houses were built with thatched roofs and open sides to allow airflow in the tropical climate.',
     paragraphs: [
@@ -302,7 +295,6 @@ const intermediateStories: Story[] = [
     description: 'Learn about the spirits of Chamorro ancestors',
     difficulty: 'intermediate',
     readingTime: 5,
-    wordCount: 65,
     icon: '👻',
     culturalNote: 'Taotao Mo\'na are believed to be the spirits of ancient Chamorros. They are said to live in the jungle and can be helpful or harmful depending on how you treat their land.',
     paragraphs: [
@@ -327,6 +319,7 @@ const intermediateStories: Story[] = [
         id: 'p2',
         chamorro: 'Yanggen un hånao para i halom tåno\', debi di un fangågao lisensa.',
         english: 'When you go to the jungle, you must ask permission.',
+        needsCheck: ['fangågao'],
         words: [
           { chamorro: 'Yanggen', english: 'if/when', pronunciation: 'DZAHNG-gen' },
           { chamorro: 'un', english: 'you', pronunciation: 'oon' },
@@ -359,6 +352,7 @@ const intermediateStories: Story[] = [
         id: 'p4',
         chamorro: 'Yanggen un rispeta siha, siha para u protehiyi hao.',
         english: 'If you respect them, they will protect you.',
+        needsCheck: ['siha para u protehiyi hao'],
         words: [
           { chamorro: 'Yanggen', english: 'if/when', pronunciation: 'DZAHNG-gen' },
           { chamorro: 'un', english: 'you', pronunciation: 'oon' },
@@ -402,7 +396,6 @@ const intermediateStories: Story[] = [
     description: 'Learn about traditional Chamorro village celebrations',
     difficulty: 'intermediate',
     readingTime: 5,
-    wordCount: 72,
     icon: '🎉',
     culturalNote: 'Village fiestas are annual celebrations honoring patron saints. They feature traditional food, music, and bring the community together.',
     paragraphs: [
@@ -422,16 +415,14 @@ const intermediateStories: Story[] = [
       },
       {
         id: 'p2',
-        chamorro: 'Kada songsong gai patron santos-ña. Kada såkkan, manelebra i fiestas.',
-        english: 'Every village has its patron saint. Every year, they celebrate the fiesta.',
+        chamorro: 'Kada songsong gai patron santos-ña.',
+        english: 'Every village has its patron saint.',
         words: [
           { chamorro: 'Kada', english: 'every/each', pronunciation: 'KAH-dah' },
           { chamorro: 'songsong', english: 'village', pronunciation: 'SONG-song' },
           { chamorro: 'gai', english: 'has/have', pronunciation: 'gai' },
           { chamorro: 'patron', english: 'patron', pronunciation: 'PAH-trohn' },
           { chamorro: 'santos-ña', english: 'its saint', pronunciation: 'SAHN-tohs-nyah' },
-          { chamorro: 'såkkan', english: 'year', pronunciation: 'SAHK-kahn' },
-          { chamorro: 'manelebra', english: 'celebrate', pronunciation: 'mah-neh-LEH-brah' },
         ]
       },
       {
@@ -453,15 +444,10 @@ const intermediateStories: Story[] = [
       },
       {
         id: 'p4',
-        chamorro: 'I familia yan amigo siha mañetne gi lamasa. Magof i taotao siha!',
-        english: 'Family and friends sit at the table. The people are happy!',
+        chamorro: 'Magof i taotao siha!',
+        english: 'The people are happy!',
         words: [
-          { chamorro: 'familia', english: 'family', pronunciation: 'fah-MEE-lee-ah' },
-          { chamorro: 'amigo', english: 'friend', pronunciation: 'ah-MEE-goh' },
           { chamorro: 'siha', english: 'they (plural)', pronunciation: 'SEE-hah' },
-          { chamorro: 'mañetne', english: 'sit (plural)', pronunciation: 'mah-NYET-neh' },
-          { chamorro: 'gi', english: 'at', pronunciation: 'gee' },
-          { chamorro: 'lamasa', english: 'table', pronunciation: 'lah-MAH-sah' },
           { chamorro: 'Magof', english: 'happy', pronunciation: 'MAH-gof' },
           { chamorro: 'taotao', english: 'people', pronunciation: 'tow-TOW' },
         ]
@@ -505,7 +491,6 @@ const advancedStories: Story[] = [
     description: 'Learn about the ancient stone pillars of the Mariana Islands',
     difficulty: 'advanced',
     readingTime: 6,
-    wordCount: 85,
     icon: '🗿',
     culturalNote: 'Latte stones are ancient stone pillars that supported the houses of high-ranking Chamorros. They are a symbol of Chamorro heritage and can be found throughout the Mariana Islands.',
     paragraphs: [
@@ -513,6 +498,7 @@ const advancedStories: Story[] = [
         id: 'p1',
         chamorro: 'I Latte siha un antigu na estuktutå gi Islas Mariånas. Manmafa\'tinas ni\' i mañainå-ta.',
         english: 'Latte stones are ancient structures in the Mariana Islands. They were made by our ancestors.',
+        needsCheck: ['estuktutå', 'Manmafa\'tinas ni\' i mañainå-ta'],
         words: [
           { chamorro: 'Latte', english: 'latte stones', pronunciation: 'LAH-teh' },
           { chamorro: 'siha', english: 'they (plural marker)', pronunciation: 'SEE-hah' },
@@ -530,14 +516,13 @@ const advancedStories: Story[] = [
       },
       {
         id: 'p2',
-        chamorro: 'Dos påtte gi Latte: i haligi yan i tasa. I haligi i pilon. I tasa i ulu.',
-        english: 'There are two parts to the Latte: the pillar and the capstone. The haligi is the pillar. The tasa is the head.',
+        chamorro: 'Dos påtte gi Latte: i haligi yan i tasa. I tasa i ulu.',
+        english: 'There are two parts to the Latte: the pillar and the capstone. The tasa is the head.',
         words: [
           { chamorro: 'Dos', english: 'two', pronunciation: 'dohs' },
           { chamorro: 'påtte', english: 'part', pronunciation: 'PAHT-teh' },
           { chamorro: 'haligi', english: 'pillar/post', pronunciation: 'hah-LEE-gee' },
           { chamorro: 'tasa', english: 'cup/capstone', pronunciation: 'TAH-sah' },
-          { chamorro: 'pilon', english: 'pillar', pronunciation: 'pee-LOHN' },
           { chamorro: 'ulu', english: 'head', pronunciation: 'OO-loo' },
         ]
       },
@@ -545,6 +530,7 @@ const advancedStories: Story[] = [
         id: 'p3',
         chamorro: 'I Latte siha manggågaige gi halom tåno\' yan gi kånton tåsi.',
         english: 'Latte stones are found in the jungle and by the seashore.',
+        needsCheck: ['manggågaige'],
         words: [
           { chamorro: 'manggågaige', english: 'are located/found', pronunciation: 'mahng-gah-GAI-geh' },
           { chamorro: 'halom', english: 'inside', pronunciation: 'HAH-lom' },
@@ -555,15 +541,12 @@ const advancedStories: Story[] = [
       },
       {
         id: 'p4',
-        chamorro: 'I Latte un simbolo para i Chamorro siha. Manrespeta hit i kutturå-ta.',
-        english: 'The Latte is a symbol for the Chamorro people. We respect our culture.',
+        chamorro: 'I Latte un simbolo para i Chamorro siha.',
+        english: 'The Latte is a symbol for the Chamorro people.',
         words: [
           { chamorro: 'simbolo', english: 'symbol', pronunciation: 'seem-BOH-loh' },
           { chamorro: 'para', english: 'for', pronunciation: 'PAH-rah' },
           { chamorro: 'Chamorro', english: 'Chamorro', pronunciation: 'chah-MOH-roh' },
-          { chamorro: 'Manrespeta', english: 'respect (we)', pronunciation: 'mahn-res-PEH-tah' },
-          { chamorro: 'hit', english: 'we', pronunciation: 'hit' },
-          { chamorro: 'kutturå-ta', english: 'our culture', pronunciation: 'koo-too-RAH-tah' },
         ]
       },
     ],
@@ -596,6 +579,11 @@ const advancedStories: Story[] = [
 // ============================================
 // STORY CATEGORIES
 // ============================================
+
+/** How many Chamorro words the story really has, counted from its text. */
+export function countStoryWords(story: Story): number {
+  return story.paragraphs.reduce((total, { chamorro }) => total + chamorro.split(/\s+/).filter(Boolean).length, 0);
+}
 
 export const STORY_CATEGORIES: StoryCategory[] = [
   {

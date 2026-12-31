@@ -21,7 +21,7 @@ const WORD: WordOfTheDay = {
   date: '2026-11-04',
   trust: {
     level: 'source_backed',
-    label: 'Source-backed',
+    label: 'From a published dictionary',
     summary: 'This word matches a HåfaGPT canonical entry supported by named references.',
     sources: [{ name: 'revised_and_updated_chamorro_dictionary.json' }],
     independentlyReviewed: false,
@@ -58,7 +58,7 @@ describe('public word of the day', () => {
     expect(screen.getByText('Nuebi')).toHaveAttribute('lang', 'ch');
     expect(screen.getByText('Nine')).not.toHaveAttribute('lang');
     expect(screen.getByText('Wed, Nov 4')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /source-backed/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /from a published dictionary/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /see the full entry/i })).toHaveAttribute('href', '/words/word-1');
     expect(String(fetchMock.mock.calls[0][0])).toContain('/api/vocabulary/word-of-the-day');
   });

@@ -1,0 +1,291 @@
+{
+  "about": "Repairs to the bundled Revised dictionary snapshot, applied when it is read. The snapshot file is not edited.",
+  "headwords": {
+    "bumarångka (TBD?)": "bumarångka",
+    "gera (Tita starts here up to \"guaha\")": "gera",
+    "guaha na biåhi (Liz starts here)": "guaha na biåhi",
+    "linipis (Manny ends here, assigned 9/27/2012)": "linipis",
+    "liniti (Tita starts here, assigned 9/27/2012)": "liniti",
+    "påsu (Tita H starts here to planeta ‑-indiv. editing)": "påsu",
+    "plånta (Liz R starts here to puyitus--indiv editing) assigned Feb 2012.": "plånta",
+    "reprimånda (Manny ends here-assigned 9-27-2012)": "reprimånda",
+    "reprisenta (Tita starts here-assigned 9-27-2012)": "reprisenta",
+    "sitenta sopblu (Manny ends here)": "sitenta sopblu",
+    "sitentai unu (Tita starts here)": "sitentai unu",
+    "susomuk TBD?": "susomuk",
+    "talu'åni (MB ends here)": "talu'åni",
+    "tálulu' (TH starts here and ends at tanganu)": "tálulu'"
+  },
+  "definitions": {
+    "Ada": {
+      "definition": "family name (pronounced adda')",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "Agrihan": {
+      "definition": "island located in the northern part of the Mariana Islands, the sixth island north of Saipan (pronounced agrigan)",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "las": {
+      "definition": "particle used in telling time (same as alas)",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "Må'uk": {
+      "definition": "Maug, the eighth island north of Saipan (pronounced må'uk)",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "Merizo": {
+      "definition": "village in southern Guam (pronounced malessu)",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "Mongmong": {
+      "definition": "village in central Guam (pronounced Mongmung), linked with Toto and Maite",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "iya'": {
+      "definition": "by the way, incidentally (used to begin a new thought or give a subtle nudge or reminder); shortened form of hiya'",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "tinemtum": {
+      "definition": "wisdom, good judgement",
+      "reason": "Unmatched closing bracket removed."
+    },
+    "abrigånas": {
+      "definition": "",
+      "reason": "The field held an editor's note ('tocheck later with Kuri Ogo'), not a meaning."
+    },
+    "girigirik": {
+      "definition": "type of bird or fish (the source is not sure which)",
+      "reason": "The field read 'type of bird or fish??'."
+    },
+    "Agat": {
+      "definition": "village in southern Guam (pronounced hagat)",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text. The source says 'central Guam', which is wrong: Hågat is on the southwest coast.",
+      "evidence": [
+        "https://www.guampedia.com/agat-hagat/",
+        "https://mcog.guam.gov/villages-list?village=6"
+      ]
+    },
+    "Hågat": {
+      "definition": "village in southern Guam (pronounced hågat)",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text. The source says 'central Guam', which is wrong: Hågat is on the southwest coast.",
+      "evidence": [
+        "https://www.guampedia.com/agat-hagat/",
+        "https://mcog.guam.gov/villages-list?village=6"
+      ]
+    },
+    "chada' gueru": {
+      "definition": "egg with chick that failed to hatch",
+      "reason": "An editor's note was left at the end of the meaning."
+    },
+    "kumpletu": {
+      "definition": "completed, finished",
+      "reason": "An editor's note was left at the end of the meaning."
+    },
+    "líliu": {
+      "definition": "lily",
+      "reason": "An editor's note was left at the end of the meaning."
+    },
+    "sasanlagu": {
+      "definition": "west side (CNMI)",
+      "reason": "An editor's note was left at the end of the meaning."
+    },
+    "sasanlichan": {
+      "definition": "south side (CNMI)",
+      "reason": "An editor's note was left at the end of the meaning."
+    },
+    "fa'sahngi": {
+      "definition": "exclude, isolate, set aside, segregate",
+      "reason": "The meaning ended with an editor's note saying they were not sure about these definitions."
+    }
+  },
+  "later_senses": {
+    "tåta": {
+      "senses": [
+        "grandfather"
+      ],
+      "reason": "The extraction deleted the first meaning's words from this sense. They are put back."
+    },
+    "bakalåo": {
+      "senses": [
+        "cod liver oil"
+      ],
+      "reason": "The extraction deleted the first meaning's words from this sense. They are put back."
+    },
+    "bisnis": {
+      "senses": [
+        "business (concern)"
+      ],
+      "reason": "The extraction deleted the first meaning's words from this sense. They are put back."
+    },
+    "historia": {
+      "senses": [
+        "history, a narrative of events"
+      ],
+      "reason": "The extraction deleted the first meaning's words from this sense. They are put back."
+    },
+    "kunfitma": {
+      "senses": [
+        "confirm (in the Catholic church), administer confirmation to"
+      ],
+      "reason": "The extraction deleted the first meaning's words from this sense. They are put back."
+    },
+    "setbisiu": {
+      "senses": [
+        "military duty, military service"
+      ],
+      "reason": "The extraction deleted the first meaning's words from this sense. They are put back."
+    },
+    "rai": {
+      "senses": [
+        "king (in a suit of cards)"
+      ],
+      "reason": "The extraction deleted the first meaning's words from this sense. They are put back."
+    }
+  },
+  "supplied_meanings_rule": "Only for a common word whose main meaning the extraction lost, and only from a source HåfaGPT already shows learners. Text is quoted, credited, and at most 10 words.",
+  "supplied_meanings": {
+    "nåna": {
+      "definition": "mother / mom",
+      "source": {
+        "name": "HåfaGPT vocabulary list"
+      },
+      "source_headword": "Nåna"
+    },
+    "mångga": {
+      "definition": "Mango (fruit).",
+      "source": {
+        "name": "Chamoru.info dictionary",
+        "url": "http://www.chamoru.info/dictionary/"
+      },
+      "source_headword": "mångga"
+    },
+    "tåsa": {
+      "definition": "Cup; saucer.",
+      "source": {
+        "name": "Chamoru.info dictionary",
+        "url": "http://www.chamoru.info/dictionary/"
+      },
+      "source_headword": "tåsa"
+    },
+    "guini": {
+      "definition": "Here; in this place.",
+      "source": {
+        "name": "Chamoru.info dictionary",
+        "url": "http://www.chamoru.info/dictionary/"
+      },
+      "source_headword": "guini"
+    },
+    "guåfi": {
+      "definition": "Fire",
+      "source": {
+        "name": "Chamoru.info dictionary",
+        "url": "http://www.chamoru.info/dictionary/"
+      },
+      "source_headword": "guåfi"
+    },
+    "ngånga'": {
+      "definition": "duck (fowl).",
+      "source": {
+        "name": "Chamoru.info dictionary",
+        "url": "http://www.chamoru.info/dictionary/"
+      },
+      "source_headword": "ngånga'"
+    },
+    "buenas": {
+      "definition": "Greetings. A shortened form for buenas dias, etc.",
+      "source": {
+        "name": "Chamoru.info dictionary",
+        "url": "http://www.chamoru.info/dictionary/"
+      },
+      "source_headword": "buenas"
+    },
+    "såhyan": {
+      "definition": "automobile; small vehicle; jeep; sedan; car.",
+      "source": {
+        "name": "Chamoru.info dictionary",
+        "url": "http://www.chamoru.info/dictionary/"
+      },
+      "source_headword": "såhyan"
+    },
+    "fan": {
+      "definition": "Please; polite particle.",
+      "source": {
+        "name": "Chamoru.info dictionary",
+        "url": "http://www.chamoru.info/dictionary/"
+      },
+      "source_headword": "fan"
+    },
+    "pika": {
+      "definition": "hot, spicy, piquant (food)",
+      "source": {
+        "name": "Chamoru.info dictionary",
+        "url": "http://www.chamoru.info/dictionary/"
+      },
+      "source_headword": "pika"
+    },
+    "esta": {
+      "definition": "A word marking completion.",
+      "source": {
+        "name": "Chamoru.info dictionary",
+        "url": "http://www.chamoru.info/dictionary/"
+      },
+      "source_headword": "esta"
+    },
+    "pesa": {
+      "definition": "Weigh; hoist.",
+      "source": {
+        "name": "Chamoru.info dictionary",
+        "url": "http://www.chamoru.info/dictionary/"
+      },
+      "source_headword": "pesa"
+    },
+    "såga": {
+      "definition": "to stay; to rest; to dwell; to remain; to reside.",
+      "source": {
+        "name": "Chamoru.info dictionary",
+        "url": "http://www.chamoru.info/dictionary/"
+      },
+      "source_headword": "såga"
+    },
+    "labatoriu": {
+      "definition": "Laboratory; lab; testing place; experimental room.",
+      "source": {
+        "name": "Chamoru.info dictionary",
+        "url": "http://www.chamoru.info/dictionary/"
+      },
+      "source_headword": "låbatorio"
+    },
+    "songsung": {
+      "definition": "town; village.",
+      "source": {
+        "name": "Chamoru.info dictionary",
+        "url": "http://www.chamoru.info/dictionary/"
+      },
+      "source_headword": "songsong"
+    },
+    "åmut": {
+      "definition": "Medicine; herb; drug; narcotic drug.",
+      "source": {
+        "name": "Chamoru.info dictionary",
+        "url": "http://www.chamoru.info/dictionary/"
+      },
+      "source_headword": "åmot"
+    },
+    "guålu'": {
+      "definition": "to farm; cultivate land; till soil",
+      "source": {
+        "name": "Chamoru.info dictionary",
+        "url": "http://www.chamoru.info/dictionary/"
+      },
+      "source_headword": "guålo'"
+    },
+    "onsi": {
+      "definition": "Eleven.",
+      "source": {
+        "name": "Chamoru.info dictionary",
+        "url": "http://www.chamoru.info/dictionary/"
+      },
+      "source_headword": "onse"
+    }
+  }
+}

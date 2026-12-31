@@ -74,7 +74,6 @@ export const conversationScenarios: ConversationScenario[] = [
       'Say thank you'
     ],
     usefulPhrases: [
-      { chamorro: 'Håfa tatatmånu?', english: 'What do you have?', pronunciation: 'HAH-fah tah-taht-MAH-noo' },
       { chamorro: 'Malago\' yu\'...', english: 'I want...', pronunciation: 'mah-LAH-go dzoo' },
       { chamorro: 'kelaguen', english: 'kelaguen (meat dish)', pronunciation: 'keh-lah-GWEN' },
       { chamorro: 'hineksa\' agaga\'', english: 'red rice', pronunciation: 'hee-NECK-sah ah-GAH-gah' },
@@ -171,13 +170,12 @@ export const conversationScenarios: ConversationScenario[] = [
       { chamorro: 'Dispensa yu\'', english: 'Excuse me', pronunciation: 'dees-PEN-sah dzoo' },
       { chamorro: 'Manu nai gaigi...?', english: 'Where is...?', pronunciation: 'MAH-noo nai GYE-gee' },
       { chamorro: 'i guma\' Yu\'os', english: 'the church', pronunciation: 'ee GOO-mah DZOOS' },
-      { chamorro: 'agupa\'', english: 'right', pronunciation: 'ah-GOO-pah' },
       { chamorro: 'akague\'', english: 'left', pronunciation: 'ah-kah-GWAY' },
       { chamorro: 'tuhu', english: 'straight', pronunciation: 'TOO-hoo' },
     ],
     openingLine: {
-      chamorro: 'Håfa Adai! Kao siña hu ayuda hao? Manli\'e\' hao palaoan.',
-      english: 'Hello! Can I help you? You look lost.'
+      chamorro: 'Håfa Adai! Kao siña hu ayuda hao?',
+      english: 'Hello! Can I help you?'
     },
     estimatedTurns: 6
   },

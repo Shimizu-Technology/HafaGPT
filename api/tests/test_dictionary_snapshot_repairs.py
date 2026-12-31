@@ -1,0 +1,143 @@
+"""The bundled dictionary's known extraction faults stay repaired or plainly marked."""
+
+import json
+import re
+
+import pytest
+
+from api import dictionary_snapshot
+from api.dictionary_service import DictionaryService, dictionary_word_id
+
+EDITOR_NOTE = re.compile(r"\d{2}/[A-Z][a-z]{2}/\d{4}|TBD|\?\?|ends here|tocheck|\bedr\b|\\st|\(Tita ")
+
+
+@pytest.fixture(scope="module")
+def service():
+    return DictionaryService()
+
+
+def meanings(entry):
+    return [entry["definition"], *(meaning["definition"] for meaning in entry.get("other_meanings", []))]
+
+
+def test_no_editor_note_reaches_a_headword_or_meaning(service):
+    leaked = [
+        (entry["chamorro"], text)
+        for entry in service._word_list
+        for text in [entry["chamorro"], *meanings(entry)]
+        if EDITOR_NOTE.search(text)
+    ]
+    assert leaked == []
+
+
+def test_a_cleaned_headword_keeps_the_id_saved_cards_and_links_use(service):
+    raw = json.loads(dictionary_snapshot.SNAPSHOT_PATH.read_text(encoding="utf-8"))
+    raw_key = next(key for key in raw if key.startswith("sitenta sopblu") and "Manny" in key)
+    entry = service.get_word_by_id(dictionary_word_id(raw_key))
+
+    assert entry["chamorro"] == "sitenta sopblu"
+    assert service.get_word("sitenta sopblu")["word_id"] == entry["word_id"]
+    assert len(service._word_list) == len(raw)
+
+
+def test_every_repair_still_matches_a_snapshot_record():
+    raw = json.loads(dictionary_snapshot.SNAPSHOT_PATH.read_text(encoding="utf-8"))
+    raw_keys = {dictionary_snapshot.one_line(key) for key in raw}
+    shown = {dictionary_snapshot.display_headword(key) for key in raw}
+    repairs = dictionary_snapshot.repairs()
+
+    assert set(repairs["headwords"]) <= raw_keys
+    assert set(repairs["definitions"]) <= raw_keys
+    assert set(repairs["later_senses"]) <= raw_keys
+    assert set(repairs["supplied_meanings"]) <= shown
+    assert dictionary_snapshot.incomplete_headwords() <= shown
+
+
+def test_agat_reads_as_a_whole_sentence_in_the_right_place(service):
+    for headword in ("Agat", "Hågat"):
+        definition = service.get_word(headword)["definition"]
+        assert definition.startswith("village in southern Guam (pronounced ")
+        assert definition.endswith(")")
+
+
+def test_a_word_with_lost_meanings_says_so_and_links_to_the_source(service):
+    pulan = service.get_word("pulan")
+    assert pulan["more_meanings_url"] == "https://natibunmarianas.org/p/"
+    assert "more_meanings_url" not in service.get_word("unu")
+
+
+def test_later_senses_already_in_the_snapshot_are_shown(service):
+    assert "grandfather" in " ".join(meanings(service.get_word("tåta"))[1:])
+
+
+def test_a_supplied_meaning_leads_and_names_its_own_source(service):
+    for headword, supplied in dictionary_snapshot.repairs()["supplied_meanings"].items():
+        entry = service.get_word(headword)
+        assert entry["definition"] == supplied["definition"]
+        assert entry["trust"]["sources"][0] == supplied["source"]
+        assert supplied["source"]["name"] in {"HåfaGPT vocabulary list", "Chamoru.info dictionary"}
+        # The dictionary's own meaning stays, credited to the dictionary.
+        assert entry["other_meanings"][0]["source"] == "Revised Chamorro dictionary"
+
+
+def test_words_with_lost_meanings_are_never_taught(service, monkeypatch):
+    filled = set(dictionary_snapshot.repairs()["supplied_meanings"])
+    partial = dictionary_snapshot.incomplete_headwords() - filled
+    listed = {entry["chamorro"] for words in service._categories_cache.values() for entry in words}
+    assert listed.isdisjoint(partial)
+
+    monkeypatch.setattr("random.shuffle", lambda _items: None)
+    quiz = service.generate_quiz_questions("all", count=20_000, question_types=["type_answer"])
+    assert quiz["questions"]
+    assert {question["chamorro_word"] for question in quiz["questions"]}.isdisjoint(partial)
+
+
+def test_today_word_never_uses_a_word_with_lost_meanings(service, monkeypatch):
+    """Walk two years of days, so a bad word can't be waiting on a later date."""
+
+    import datetime
+
+    from api import dictionary_service
+
+    start = datetime.date(2027, 1, 1)
+    seen = set()
+    for offset in range(730):
+        day = start + datetime.timedelta(days=offset)
+        monkeypatch.setattr(dictionary_service, "get_guam_date", lambda moment=None, day=day: day)
+        seen.add(service.get_word_of_the_day()["chamorro"])
+    folded = {dictionary_service._spelling_fold(word) for word in seen}
+    assert len(seen) > 50
+    assert folded.isdisjoint(dictionary_service._partial_headword_keys())
+
+
+def test_numbers_count_from_one_to_ten_first(service):
+    words = service.get_category_words("numbers", limit=100)["words"]
+    assert [word["definition"] for word in words[:10]] == [
+        "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+    ]
+
+
+@pytest.mark.parametrize("category, headwords", [
+    ("animals", ["antikristu", "barigeta", "deris"]),
+    ("food", ["åfuk", "heggåo"]),
+    ("family", ["lilis", "anadót"]),
+])
+def test_categories_hold_only_what_they_name(service, category, headwords):
+    listed = {word["chamorro"] for word in service.get_category_words(category, limit=500)["words"]}
+    for headword in headwords:
+        assert service.get_word(headword) is not None, headword
+        assert headword not in listed
+    assert not any(re.search(r"antichrist|teacher|battalion", word, re.I) for word in listed)
+
+
+@pytest.mark.parametrize("definition, category, expected", [
+    ("Antichrist", "animals", False),
+    ("ant", "animals", True),
+    ("type of insect: red ant", "animals", True),
+    ("teach, educate", "food", False),
+    ("limestone", "nature", False),
+    ("seven of hearts (cards)", "numbers", False),
+    ("two hundred", "numbers", True),
+])
+def test_a_category_needs_a_whole_word(service, definition, category, expected):
+    assert service._matches_category(definition, "n.", category, []) is expected

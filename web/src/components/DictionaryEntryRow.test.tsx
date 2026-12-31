@@ -55,6 +55,12 @@ describe('dictionary entry rows', () => {
     expect(screen.queryByText('Gimen hånum.')).not.toBeInTheDocument();
   });
 
+  it('marks a word that has more meanings than the row shows', () => {
+    renderRows({ ...linked, more_meanings_url: 'https://natibunmarianas.org/h/' }, { ...linked, word_id: 'w-2', chamorro: 'abrigånas', definition: '' });
+    expect(screen.getByRole('link', { name: /hånum/ })).toHaveTextContent('water; liquid · has other meanings');
+    expect(screen.getByRole('link', { name: /abrigånas/ })).toHaveTextContent('We don’t have a meaning for this word yet.');
+  });
+
   it('wraps a very long headword and meaning instead of widening the row', () => {
     const long = { ...linked, chamorro: 'a'.repeat(80), definition: 'meaning '.repeat(60) };
     renderRows(long);

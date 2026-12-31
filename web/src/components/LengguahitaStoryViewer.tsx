@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, ExternalLink, Loader2, BookOpen, X } from 'lucide-react';
 import { useStory } from '../hooks/useStoryQuery';
 import { useVocabularyWord } from '../hooks/useVocabularyQuery';
+import { MoreMeaningsNote } from './MoreMeaningsNote';
 import { PronunciationButton } from './PronunciationButton';
 import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
 
@@ -121,7 +122,8 @@ function WordPopup({
             
             <div>
               <p className="text-sm font-medium text-brown-500 dark:text-brown-300">Definition</p>
-              <p className="text-brown-800 dark:text-cream-100">{wordData.definition}</p>
+              <p className="text-brown-800 dark:text-cream-100">{[wordData.definition, ...(wordData.otherMeanings ?? []).map((meaning) => meaning.definition)].filter(Boolean).join('; ')}</p>
+              {wordData.moreMeaningsUrl && <MoreMeaningsNote url={wordData.moreMeaningsUrl} hasMeaning={!!wordData.definition} className="mt-1" />}
             </div>
             {wordData.partOfSpeech && (
               <div>

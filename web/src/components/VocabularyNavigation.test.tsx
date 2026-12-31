@@ -51,7 +51,7 @@ const word = {
   examples: [{ chamorro: 'Gimen hånum.', english: 'Drink water.' }],
   trust: {
     level: 'source_backed' as const,
-    label: 'Source-backed',
+    label: 'From a published dictionary',
     summary: 'Named dictionary record.',
     sources: [{ name: 'Named dictionary' }],
     independentlyReviewed: false,
@@ -148,10 +148,39 @@ describe('stable vocabulary records', () => {
     expect(screen.getByRole('heading', { name: 'hånum', level: 1 })).toBeInTheDocument();
     expect(screen.getByText('water; liquid')).toBeInTheDocument();
     expect(screen.getByText('Gimen hånum.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Content source status')).toHaveTextContent('Source-backed');
+    expect(screen.getByLabelText('Content source status')).toHaveTextContent('From a published dictionary');
 
     fireEvent.click(screen.getByRole('link', { name: 'Back to where you were' }));
     expect(screen.getByText('Restored dictionary search')).toBeInTheDocument();
+  });
+
+  it('says a word has more meanings than we show, and links to them', () => {
+    const page = (data: object) => {
+      mocks.wordById = { data: { ...word, ...data }, isLoading: false, error: null };
+      return render(
+        <MemoryRouter initialEntries={['/words/revised-word-v1-stable']}>
+          <Routes><Route path="/words/:wordId" element={<VocabularyWordPage />} /></Routes>
+        </MemoryRouter>,
+      );
+    };
+    const url = 'https://natibunmarianas.org/h/';
+    const partial = page({
+      other_meanings: [{ definition: 'juice' }, { definition: 'sap', source: 'Chamoru.info dictionary' }],
+      more_meanings_url: url,
+    });
+    expect(screen.getByRole('heading', { name: 'It can also mean' })).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['juice', 'sap(Chamoru.info dictionary)']);
+    expect(screen.getByText(/This word has other meanings/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /See them in the Revised Dictionary/ })).toHaveAttribute('href', url);
+    partial.unmount();
+
+    const missing = page({ definition: '', more_meanings_url: url });
+    expect(screen.getByText('We don’t have a meaning for this word yet.')).toBeInTheDocument();
+    expect(screen.queryByText(/other meanings/)).not.toBeInTheDocument();
+    missing.unmount();
+
+    page({});
+    expect(screen.queryByText(/other meanings|It can also mean/)).not.toBeInTheDocument();
   });
 
   it('rejects an external return target and falls back to the dictionary', () => {
