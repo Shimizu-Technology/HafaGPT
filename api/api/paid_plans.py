@@ -65,6 +65,12 @@ def known_source(record: dict) -> str | None:
         BILLING if record.get('subscription_status') and not record.get('updated_by') else None)
 
 
+def free_plan_marked(record: dict) -> bool:
+    """The flag was written along with the free plan, and nobody has touched the record since. Not Premium."""
+    return bool(record.get('is_premium') and record.get('subscription_status')) and record.get('plan_name') == 'Free' and not any(
+        record.get(key) for key in ('premium_source', 'updated_by', 'is_whitelisted', 'whitelisted'))
+
+
 def _given_by_hand(record: dict) -> bool:
     """An admin's grant, which has no subscription behind it."""
     return bool(record.get('is_premium')) and (
@@ -220,7 +226,7 @@ def standing(user_id: str, clerk: Any, member: accounts.Member) -> Standing:
 
 def recorded_standing(record: dict) -> Standing:
     """The same with ACCOUNTS_SOURCE=clerk: what the flag in Clerk says, as the page reads it today."""
-    if not record.get('is_premium'):
+    if not record.get('is_premium') or free_plan_marked(record):
         return Standing(False)
     if record.get('is_whitelisted') or record.get('whitelisted'):
         return Standing(True, 'friends_family')

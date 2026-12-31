@@ -75,7 +75,10 @@ def giver_is_unclear(record: dict[str, Any]) -> bool:
     """Premium that isn't Friends & Family, and the record doesn't say whether an admin or billing gave it.
 
     Billing always writes a status with Premium. "Billing" without one can be a grant made by hand after a plan ended.
+    A free plan marked as Premium is clear: nobody gave anything.
     """
+    if paid_plans.free_plan_marked(record):
+        return False
     given_by = record.get('premium_source')
     return bool(record.get('is_premium')) and not _is_friend(record) and given_by != paid_plans.ADMIN and not (
         given_by == paid_plans.BILLING and record.get('subscription_status'))
@@ -125,6 +128,7 @@ def report(records: dict[str, dict[str, Any]], rows: dict[str, accounts.Member],
     say(f'Friends & Family:              {totals["friends_family"]}')
     say(f'Given Premium:                 {totals["given_premium"]}')
     say(f'  of these, also a plan on record: {sum(map(given_with_plan, records.values()))}')
+    say(f'Free plan marked as Premium, not copied: {sum(map(paid_plans.free_plan_marked, records.values()))}')
     say(f'Premium, giver unclear:        {sum(map(giver_is_unclear, records.values()))}')
     stopped = sum(person.banned for name, person in zip(records, people) if name not in owners)  # A ban never stops an owner
     say(f'Banned (will be stopped):      {stopped}')

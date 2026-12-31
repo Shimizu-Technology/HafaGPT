@@ -333,6 +333,22 @@ def test_premium_with_no_clear_giver_is_counted_apart_and_stops_the_copy(move, c
     assert move.write() == 1 and "don't say who gave Premium" in capsys.readouterr().out and saved(connect) == {}
 
 
+def test_a_free_plan_marked_as_premium_has_its_own_line_and_does_not_stop_the_copy(move, connect, capsys):
+    marks = dict(is_premium=True, subscription_status='active', plan_name='Free')
+    move.held.people.append(person('free', **marks))
+    assert move() == 0
+    said = capsys.readouterr().out
+    assert 'Free plan marked as Premium, not copied: 1' in said and 'Premium, giver unclear:        0' in said
+    assert 'Given Premium:                 3' in said
+    assert move('--list-to-check') == 0 and 'user_free' not in capsys.readouterr().out
+    assert move.write() == 0 and saved(connect) == COPIED
+    capsys.readouterr()
+    before = history(connect)
+    move.held.people.append(person('touched', **marks, updated_by='user_x'))  # An admin's edit: someone has to look
+    assert move() == 0 and 'Premium, giver unclear:        1' in capsys.readouterr().out
+    assert move.write() == 1 and "don't say who gave Premium" in capsys.readouterr().out and history(connect) == before
+
+
 def test_given_premium_with_a_plan_on_record_needs_the_exact_number_confirmed(move, connect, capsys):
     name = connect.watching.info.dbname
     assert move('--write', '--database', name) == 1
@@ -421,6 +437,7 @@ def test_the_admin_pages_show_what_decides_now(connect, main, monkeypatch, sourc
     accounts.edit(A, ME, {'friends_family': True, 'banned': True}, YES, connect)
     records = {A: {'role': 'admin'}, B: {'is_premium': True, 'updated_by': 'x'}, ME: {'is_premium': True, 'subscription_status': 'active'},
         OWNER: {}} | {f'user_{number}': {} for number in range(600)}
+    records['user_0'] = {'is_premium': True, 'subscription_status': 'active', 'plan_name': 'Free'}  # Not Premium
     people = [SimpleNamespace(id=name, public_metadata=record, unsafe_metadata={}, email_addresses=[], first_name='Demo',
         last_name=name, image_url=None, created_at=1, last_sign_in_at=None) for name, record in records.items()]
     clerk = Mock()
@@ -437,6 +454,7 @@ def test_the_admin_pages_show_what_decides_now(connect, main, monkeypatch, sourc
         assert reply.status_code == 200, reply.json()
         return reply.json()
     first = get('/api/admin/users?page=1&per_page=4')
+    assert get('/api/admin/users?page=2&per_page=4')['users'][0]['is_premium'] is False
     assert first['total'] == 604 and get('/api/admin/users?page=61&per_page=10')['users'][0]['user_id'] == 'user_596'  # Past 500
     shown = {person['user_id']: {key: person[key] for key in ('role', 'is_premium', 'is_whitelisted', 'given_premium', 'is_banned', 'is_owner')}
         for person in first['users']}
@@ -452,6 +470,9 @@ def test_the_admin_pages_show_what_decides_now(connect, main, monkeypatch, sourc
     one = get(f'/api/admin/users/{B}')
     assert (one['is_premium'], one['plan_name']) == ((True, None) if source == 'clerk' else (True, 'Premium'))
     assert [line['field'] for line in get('/api/admin/member-changes')] == ['banned', 'friends_family']
-    assert get('/api/admin/stats')['total_users'] == 604
+    stats = get('/api/admin/stats')
+    assert (stats['total_users'], stats['premium_users']) == (604, 2 if source == 'clerk' else 1)
     people[-1].created_at = time.time() * 1000  # The newest account is past the first 500
-    assert get('/api/admin/analytics/growth?period=7d')['data'][-1]['new_users'] == 1
+    people[-1].public_metadata = records['user_0']
+    today = get('/api/admin/analytics/growth?period=7d')['data'][-1]
+    assert (today['new_users'], today['premium_users']) == (1, 0)
