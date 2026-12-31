@@ -13,11 +13,13 @@ from unittest.mock import Mock
 import httpx
 import pytest
 from clerk_backend_api.models import SDKError
+from clerk_backend_api.types import UNSET
 from fastapi import Header, HTTPException, Query
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from api import paid_plans
+from api.models import UsageResponse
 
 MAIN = Path(__file__).resolve().parents[1] / 'api' / 'main.py'
 DAY = 24 * 60 * 60 * 1000
@@ -31,6 +33,10 @@ def item(status='active', *, default=False, ends_in=20 * DAY, period='month'):
 FREE = item(default=True, ends_in=None)
 # What the billing webhook writes.
 FLAG = {'is_premium': True, 'plan_name': 'Premium', 'subscription_status': 'active'}
+
+
+def unnamed(plan=None, status='active'):
+    return SimpleNamespace(status=status, plan=plan, period_end=int(time.time() * 1000) + DAY)
 
 
 def refusal(status):
@@ -64,6 +70,11 @@ def clerk(monkeypatch):
     pytest.param(FLAG, [item('ended', ends_in=-DAY), FREE], False, id='ended'),
     pytest.param({'is_premium': False}, [item('past_due')], False, id='payment failed'),
     pytest.param(FLAG, [FREE], False, id='flagged by the free plan itself'),
+    pytest.param(FLAG, [unnamed()], True, id='plan not named, flagged'),
+    pytest.param(FLAG, [unnamed(UNSET)], True, id='plan left out, flagged'),
+    pytest.param({}, [unnamed()], False, id='plan not named, not flagged'),
+    pytest.param({}, [unnamed(), item()], True, id='one plan not named, one paid'),
+    pytest.param(FLAG, [unnamed(status='ended'), FREE], False, id='plan not named, but over'),
     pytest.param({'is_premium': True, 'is_whitelisted': True, 'updated_by': 'admin'}, [FREE], True, id='friends and family'),
     pytest.param({**FLAG, 'updated_by': 'admin'}, [FREE], True, id='granted by an admin'),
     pytest.param({'is_premium': True}, [FREE], True, id='granted in Clerk'),
@@ -118,9 +129,29 @@ def test_a_yes_is_remembered_for_minutes_and_a_no_for_seconds(clerk):
 
 @pytest.fixture
 def send(clerk):
-    """The real counting route and gift rule, with the count kept in memory."""
+    """The real usage routes and gift rule, with the count kept in memory."""
     site = SimpleNamespace(today=date(2027, 1, 1), used=0, clerk=clerk,
-        settings={'promo_enabled': 'true', 'promo_end_date': '2026-12-31'})
+        settings={'promo_enabled': 'true', 'promo_end_date': '2026-12-31'}, row=None, open=0, fails=None)
+
+    class Connection:
+        """One row of counts, and whether it is still open."""
+        def __init__(self):
+            self.closed = False
+            site.open += 1
+        cursor = lambda self: self
+        commit = lambda self: None
+
+        def execute(self, query, values):
+            if site.fails and site.fails in query:
+                raise RuntimeError('database fault')
+
+        def fetchone(self):
+            return site.row
+
+        def close(self):
+            # The route closes its cursor through here too.
+            if not self.closed:
+                self.closed, site.open = True, site.open - 1
 
     def reserve_usage(user_id, usage_type, logical_id, *, today, limit, is_premium):
         allowed = is_premium or site.used < limit
@@ -129,21 +160,27 @@ def send(clerk):
 
     async def verify(authorization):
         return 'member'
-    names = dict(app=Mock(**{'post.return_value': lambda function: function}), Optional=Optional, Query=Query,
+    names = dict(app=Mock(**{'post.return_value': lambda function: function, 'get.return_value': lambda function: function}), Optional=Optional, Query=Query,
         Header=Header, HTTPException=HTTPException, JSONResponse=JSONResponse, UsageIncrementResponse=Mock,
         run_in_threadpool=run_in_threadpool, verify_user=verify, paid_plans=paid_plans, clerk=clerk,
         tutor_reservations=SimpleNamespace(valid_logical_id=lambda value: True, reserve_usage=reserve_usage),
-        get_guam_date=lambda: site.today, datetime=datetime, is_promo_active=lambda: False,
+        get_guam_date=lambda: site.today, UsageResponse=UsageResponse, conversations=SimpleNamespace(get_db_connection_with_retry=Connection), datetime=datetime, is_promo_active=lambda: False,
         get_site_setting=lambda key, default=None: site.settings.get(key, default), logger=logging.getLogger(__name__))
     for node in ast.parse(MAIN.read_text()).body:
-        if (getattr(node, 'name', None) in ('increment_usage', 'is_promo_active_from_db')
+        if (getattr(node, 'name', None) in ('increment_usage', 'get_today_usage', 'is_promo_active_from_db')
                 or isinstance(node, ast.Assign) and getattr(node.targets[0], 'id', None) == 'FREE_TIER_LIMITS'):
             exec(compile(ast.Module(body=[node], type_ignores=[]), str(MAIN), 'exec'), names)
 
     def message():
         reply = asyncio.run(names['increment_usage']('chat', 'send_number_1', 'token'))
         return json.loads(reply.body)['success']
-    return SimpleNamespace(message=message, site=site, clerk=clerk)
+    def usage(*counts):
+        site.row = counts
+        return asyncio.run(names['get_today_usage']('token'))
+
+    def plain():
+        return asyncio.run(names['increment_usage']('chat', None, 'token'))
+    return SimpleNamespace(message=message, usage=usage, plain=plain, site=site, clerk=clerk)
 
 
 def test_a_free_member_gets_eight_and_not_nine(send):
@@ -178,3 +215,46 @@ def test_the_gift_covers_everyone_until_midnight_and_nobody_after(send):
     send.clerk.member(FLAG, item())
     send.clerk.clock.now += paid_plans.FREE_SECONDS
     assert send.message() is True
+
+
+@pytest.mark.parametrize('counts', [(8, 0, 0), (0, 10, 0), (0, 0, 5)])
+def test_the_page_hears_unlimited_when_a_canceled_plan_is_still_paid_for(send, counts):
+    send.clerk.member({'is_premium': False}, item('canceled'), item('upcoming', default=True))
+
+    def closed_first(**_):
+        assert send.site.open == 0
+        return SimpleNamespace(public_metadata={})
+    send.clerk.users.get.side_effect = closed_first
+    usage = send.usage(*counts)
+    assert usage.is_premium and (usage.chat_limit, usage.game_limit, usage.quiz_limit) == (-1, -1, -1)
+    assert (usage.chat_count, usage.game_count, usage.quiz_count) == counts
+
+
+def test_the_page_hears_the_free_limits_for_a_free_member(send):
+    assert send.usage(7, 9, 4).chat_limit == 8
+    send.clerk.users.get.assert_not_called()
+    usage = send.usage(8, 10, 5)
+    assert not usage.is_premium and (usage.chat_limit, usage.game_limit, usage.quiz_limit) == (8, 10, 5)
+
+
+def test_the_page_hears_unlimited_during_the_gift_without_asking_clerk(send):
+    send.site.today = date(2026, 12, 31)
+    assert send.usage(8, 10, 5).chat_limit == -1
+    send.clerk.users.get.assert_not_called()
+
+
+@pytest.mark.parametrize('fails', ['SELECT', 'INSERT'])
+def test_a_database_fault_leaves_no_connection_open(send, fails):
+    send.site.row, send.site.fails = (8, 0, 0), fails
+    send.clerk.member(FLAG, item())
+    with pytest.raises(HTTPException):
+        send.plain()
+    assert send.site.open == 0
+
+
+def test_a_stopped_plan_check_leaves_no_connection_open(send, monkeypatch):
+    send.site.row = (8, 0, 0)
+    monkeypatch.setattr(paid_plans, 'has_paid_plan', Mock(side_effect=asyncio.CancelledError))
+    with pytest.raises(asyncio.CancelledError):
+        send.plain()
+    assert send.site.open == 0

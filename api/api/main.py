@@ -160,6 +160,8 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+# At INFO, httpx logs every address it calls, and some hold a member's ID.
+logging.getLogger('httpx').setLevel(logging.WARNING)
 
 # Initialize Sentry for error tracking (if configured)
 try:
@@ -4279,7 +4281,7 @@ async def get_today_usage(
         # Verify user
         user_id = await verify_user(authorization)
         
-        # Check if user is premium OR if promo period is active (from DB or env)
+        # The promotion counts for everyone. A paid plan is checked below, once a free limit is reached.
         is_premium = is_promo_active_from_db() if get_site_setting("promo_enabled") else is_promo_active()
         
         # Get database connection
@@ -4305,6 +4307,11 @@ async def get_today_usage(
         cursor.close()
         conn.close()
         
+        # So the page doesn't stop a member the server would let through
+        if not is_premium and (chat_count >= FREE_TIER_LIMITS["chat"] or game_count >= FREE_TIER_LIMITS["game"]
+                or quiz_count >= FREE_TIER_LIMITS["quiz"]):
+            is_premium = await run_in_threadpool(paid_plans.has_paid_plan, user_id, clerk)
+
         # Premium users have unlimited (-1 means no limit)
         if is_premium:
             return UsageResponse(
@@ -4362,6 +4369,7 @@ async def increment_usage(
             detail=f"Invalid usage type: {usage_type}. Must be 'chat', 'game', or 'quiz'"
         )
     
+    conn = None
     try:
         # Verify user
         user_id = await verify_user(authorization)
@@ -4463,6 +4471,9 @@ async def increment_usage(
             status_code=500,
             detail=f"Failed to increment usage: {str(e)}"
         )
+    finally:
+        if conn is not None:
+            conn.close()
 
 
 # ==========================================

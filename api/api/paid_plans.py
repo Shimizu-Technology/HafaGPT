@@ -35,10 +35,7 @@ def _given_by_hand(record: dict) -> bool:
         record.get('is_whitelisted') or record.get('updated_by') or 'subscription_status' not in record)
 
 
-def _pays_now(item: Any) -> bool:
-    plan = item.plan
-    if not plan or plan.is_default:
-        return False
+def _runs_now(item: Any) -> bool:
     # A canceled plan was paid for, so it runs to the end of its period.
     return item.status == 'active' or (
         item.status == 'canceled' and (item.period_end or 0) > time.time() * 1000)
@@ -55,7 +52,11 @@ def _ask(user_id: str, clerk: Any) -> bool:
             raise
         logger.warning('PLAN_CHECK subscription_unread=%s', type(error).__name__)
         return bool(record.get('is_premium'))
-    return any(_pays_now(item) for item in subscription.subscription_items)
+    plans = [item.plan for item in subscription.subscription_items if _runs_now(item)]
+    if any(plan and not plan.is_default for plan in plans):
+        return True
+    # A plan that isn't named can't be told from the free one, so the website's flag decides.
+    return bool(record.get('is_premium')) and not all(plans)
 
 
 def has_paid_plan(user_id: str, clerk: Any) -> bool:
