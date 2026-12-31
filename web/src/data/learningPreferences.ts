@@ -6,16 +6,6 @@ export type DailySessionMinutes = 5 | 10 | 15 | 20;
 export type DailyGoalMinutes = 0 | DailySessionMinutes;
 export const DEFAULT_DAILY_SESSION_MINUTES: DailySessionMinutes = 10;
 
-export function normalizeDailySessionMinutes(value: unknown): DailySessionMinutes {
-  return value === 5 || value === 10 || value === 15 || value === 20
-    ? value
-    : DEFAULT_DAILY_SESSION_MINUTES;
-}
-
-export function normalizeDailyGoalMinutes(value: unknown): DailyGoalMinutes {
-  return value === 0 ? 0 : normalizeDailySessionMinutes(value);
-}
-
 export interface LearningPreferenceOption<T extends string | number> {
   id: T;
   title: string;

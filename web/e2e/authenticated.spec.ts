@@ -34,6 +34,7 @@ test('authenticated learner can reach learning settings', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   await expect(page.getByText('Choose how HåfaGPT supports your learning.')).toBeVisible();
   await expect(page.getByRole('button', { name: /Save/i })).toHaveCount(0);
+  await page.getByRole('button', { name: /^How you are learning/ }).click();
   await page.getByRole('button', { name: /Helping family/i }).click();
   await expect(page.getByRole('button', { name: /Save/i })).toBeVisible();
 });

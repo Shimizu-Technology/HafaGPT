@@ -2,17 +2,18 @@ import { expect, test } from '@playwright/test';
 
 test('settings draft survives navigation and browser Back until deliberately discarded', async ({ page }) => {
   await page.goto('/settings');
-  const choice = page.getByRole('button', { name: /Helping family/ });
-  const wasSelected = await choice.getAttribute('aria-pressed') === 'true';
+  const setting = page.getByRole('button', { name: /^How you are learning/ });
+  const wasSelected = /Helping family/.test(await setting.innerText());
   const target = wasSelected ? /Learning with a child/ : /Helping family/;
-  await page.getByRole('button', { name: target }).click();
+  await setting.click();
+  await page.getByRole('group', { name: 'How you are learning' }).getByRole('button', { name: target }).click();
   await page.getByRole('link', { name: 'Dictionary', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Dictionary' })).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole('button', { name: target })).toHaveAttribute('aria-pressed', 'true');
+  await expect(setting).toContainText(target);
   await expect(page.getByText(/Unsaved choices stay here/)).toBeVisible();
   await page.getByRole('button', { name: 'Discard changes' }).click();
-  await expect(page.getByRole('button', { name: target })).toHaveAttribute('aria-pressed', 'false');
+  await expect(setting).not.toContainText(target);
   await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
 });
 
