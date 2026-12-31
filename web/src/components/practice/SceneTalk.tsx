@@ -49,7 +49,7 @@ function Bubble({ message, name, english }: { message: PracticeMessage; name: st
 }
 
 /** The conversation, with the field to answer in at the bottom. */
-export function SceneTalk({ scene, talk, waiting, failed, english, saved, keyboard, text, onText, onPhrase, onSend, onRecap }: {
+export function SceneTalk({ scene, talk, waiting, failed, english, saved, earlierKept, keyboard, text, onText, onPhrase, onSend, onRecap }: {
   scene: ConversationScenario;
   talk: PracticeDraft;
   waiting: boolean;
@@ -58,6 +58,8 @@ export function SceneTalk({ scene, talk, waiting, failed, english, saved, keyboa
   english: boolean;
   /** Whether this device keeps the conversation. */
   saved: boolean;
+  /** Whether it still holds the talk before this one, because nothing was answered here yet. */
+  earlierKept: boolean;
   keyboard: boolean;
   text: string;
   onText: (text: string) => void;
@@ -106,7 +108,7 @@ export function SceneTalk({ scene, talk, waiting, failed, english, saved, keyboa
     <main className="flex min-h-0 flex-1 flex-col">
       <div ref={list} role="log" aria-label={`Conversation with ${scene.characterName}`} tabIndex={0} className="relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-role">
         <div className="mx-auto max-w-3xl space-y-5 px-4">
-          <p className="text-base text-muted">{saved ? 'Saved on this device for 7 days.' : 'This device can’t save the conversation. Keep this page open.'}</p>
+          <p className="text-base text-muted">{earlierKept ? 'Your earlier conversation stays saved until you answer here.' : saved ? 'Saved on this device for 7 days.' : 'This device can’t save the conversation. Keep this page open.'}</p>
           {talk.messages.map((message, at) => <div key={message.id} id={at === heard ? 'talk-newest' : undefined} data-from={message.role} tabIndex={-1} className="rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus-role"><Bubble message={message} name={scene.characterName} english={english} /></div>)}
           {waiting && <p className="animate-pulse text-base text-muted motion-reduce:animate-none">{scene.characterName} is typing…</p>}
         </div>
