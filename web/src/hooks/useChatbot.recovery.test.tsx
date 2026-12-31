@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useChatbot } from './useChatbot';
-import { ConnectionLostError } from '../lib/sendErrors';
+import { ConnectionLostError, EditUnconfirmedError } from '../lib/sendErrors';
 
 vi.mock('@clerk/clerk-react', () => ({
   useUser: () => ({ user: { id: 'learner' }, isLoaded: true }),
@@ -52,6 +52,19 @@ describe('tutor stream recovery transport', () => {
     const { failure, handlers } = await send(result);
     expect(failure).toBeInstanceOf(ConnectionLostError);
     expect((failure as ConnectionLostError).pendingId).toMatch(/^pending_/);
+    expect(handlers.onError).not.toHaveBeenCalled();
+    expect(result.current.error).toBeNull();
+  });
+
+  it('keeps an edit that could not be confirmed apart from one that failed', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(sse(['data: {"type":"error","code":"save_unknown","content":"Words for an older page"}\n\n']));
+    const { result } = renderHook(() => useChatbot());
+    const handlers = callbacks();
+    let failure: unknown;
+    await act(async () => {
+      await result.current.sendMessageStream('Edited', 'english', 'conv-1', handlers, undefined, undefined, undefined, undefined, { messageId: 1, revision: 'rev' }).catch(error => { failure = error; });
+    });
+    expect(failure).toBeInstanceOf(EditUnconfirmedError);
     expect(handlers.onError).not.toHaveBeenCalled();
     expect(result.current.error).toBeNull();
   });

@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-rou
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Chat } from './Chat';
 import { CancelledError } from '../hooks/useChatbot';
-import { ConnectionLostError, HttpStatusError } from '../lib/sendErrors';
+import { ConnectionLostError, EditUnconfirmedError, HttpStatusError } from '../lib/sendErrors';
 import { clearTutorDrafts, readPendingReply, readTutorDraft, rememberPendingReply } from '../lib/pendingReply';
 
 const state = vi.hoisted(() => ({
@@ -1039,6 +1039,34 @@ describe('Chat stable conversation route', () => {
     expect(screen.queryByRole('button', { name: /^(Retry|Send again)$/ })).not.toBeInTheDocument();
     if (newerDraft) expect(screen.getByRole('textbox')).toHaveValue('A newer edited question');
     else expect(screen.queryByRole('button', { name: 'Save & Regenerate' })).not.toBeInTheDocument();
+  });
+
+  it.each([true, false])('says an edit could not be confirmed and offers no retry (conversation reloads: %s)', async reloads => {
+    state.realMessages = true;
+    const original = { id: 42, role: 'user', content: 'Original message', timestamp: '2026-10-06T00:00:00Z', edit_protocol: 'atomic-v1' as const, edit_revision: 'rev-original' };
+    state.messages = [original, { id: 43, role: 'assistant', content: 'Original answer', timestamp: '2026-10-06T00:01:00Z' }];
+    state.editRequest.mockResolvedValue({ messages: state.messages });
+    state.sendMessageStream.mockImplementationOnce(async (_message, _mode, _id, callbacks) => {
+      callbacks.onChunk('Replacement answer', 'Replacement answer');
+      // It was saved after all: that is what the server has now.
+      if (reloads) state.queryClient!.setQueryData(['messages', 'conv-old', 'user-1'], [
+        { ...original, id: 44, content: 'My edited question' }, { id: 45, role: 'assistant', content: 'Replacement answer', timestamp: '2026-10-06T00:02:00Z' }]);
+      throw new EditUnconfirmedError();
+    });
+    renderChat('/chat/conv-old');
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit message' }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'My edited question' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save & Regenerate' }));
+    const notice = await screen.findByText(/couldn’t confirm whether your edit was saved/);
+    expect(notice).toHaveTextContent(reloads ? 'This is the conversation as it is saved now.' : 'Reopen this conversation in a moment to check.');
+    expect(screen.queryByRole('button', { name: /^(Retry|Send again)$/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Message not sent|unchanged/)).not.toBeInTheDocument();
+    if (reloads) {
+      expect(screen.getByText('Replacement answer')).toBeInTheDocument();
+      expect(screen.queryByText('Original answer')).not.toBeInTheDocument();
+    } else expect(screen.getByText('Original answer')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByText(/couldn’t confirm whether/)).not.toBeInTheDocument();
   });
 
   it('does not acknowledge an unsent composer draft when an unrelated edit commits identical text', async () => {

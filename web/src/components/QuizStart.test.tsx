@@ -11,7 +11,7 @@ import { getQuizCategory } from '../data/quizData';
 vi.mock('@clerk/clerk-react', () => {
   const auth = { isLoaded: true, isSignedIn: true, userId: 'member-1', sessionId: 'session-1', getToken: async () => 'token', has: () => false };
   const session = { id: 'session-1' };
-  return { useAuth: () => auth, useSession: () => ({ session }), useUser: () => ({ isLoaded: true, isSignedIn: true, user: member }) };
+  return { useAuth: () => auth, useSession: () => ({ session }), useUser: () => ({ isLoaded: true, isSignedIn: true, user: { id: 'member-1' } }) };
 });
 vi.mock('../hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }) }));
 
@@ -26,7 +26,7 @@ let starts: number;
 let startIds: (string | null)[];
 let usedToday: number;
 let promo: boolean;
-let member: { id: string; publicMetadata: Record<string, unknown> };
+let premium: boolean | null;
 let questions: Answer;
 const firstQuestion = () => getQuizCategory('greetings')!.questions[0].question;
 const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 150)); });
@@ -49,7 +49,7 @@ beforeEach(() => {
   startIds = [];
   usedToday = 0;
   promo = false;
-  member = { id: 'member-1', publicMetadata: {} };
+  premium = false;
   questions = () => Response.json({ category: 'Numbers', questions: [{ id: 'q1', word_id: 'w1', type: 'multiple_choice', question: 'Test question', options: ['One', 'Two'], correct_answer: 0, explanation: '' }] });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   vi.spyOn(Math, 'random').mockReturnValue(0.999);
@@ -66,6 +66,7 @@ beforeEach(() => {
       return Response.json({ chat_count: 0, game_count: 0, quiz_count: usedToday, chat_limit: 8, game_limit: 10, quiz_limit: 5, is_premium: false });
     }
     if (url.includes('/api/promo/status')) return Response.json({ active: promo, end_date: promo ? '2099-01-01' : null, message: null, theme: 'default' });
+    if (url.endsWith('/api/me')) return Response.json({ admin: false, owner: false, banned: false, premium: premium, premium_from: promo ? 'gift' : premium ? 'plan' : null, plan_name: null, gift_ends_at: null });
     return Response.json({ words: {} });
   }));
 });
@@ -234,6 +235,7 @@ it('shows the new questions when a resumed quiz is restarted', async () => {
 
 it('believes the server when it says no, even if a promotion looked active', async () => {
   promo = true;
+  premium = true;
   start = usedUp;
   openQuiz();
   await waitFor(() => expect(starts).toBe(1));
@@ -242,7 +244,7 @@ it('believes the server when it says no, even if a promotion looked active', asy
 });
 
 it('opens for a paid member, whom the server counts as free', async () => {
-  member = { id: 'member-1', publicMetadata: { is_premium: true } };
+  premium = true;
   usedToday = 5;
   start = usedUp;
   openQuiz();

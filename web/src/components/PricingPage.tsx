@@ -12,8 +12,8 @@ const secondaryAction = 'flex min-h-12 w-full items-center justify-center rounde
 export function PricingPage() {
   const { isSignedIn } = useAuth();
   const { openUserProfile } = useClerk();
-  const { isPremium, isLoading: subscriptionLoading } = useSubscription();
   const [showCheckout, setShowCheckout] = useState(false);
+  const { isPremium, premiumUnknown, isLoading: subscriptionLoading } = useSubscription({ checkingOut: showCheckout });
 
   return (
     <PublicPage title="Plans and prices" subtitle="Start free, or choose Premium for unlimited chat, games, and quizzes." icon={Crown} maxWidthClassName="max-w-5xl" stickyHeader={false}>
@@ -39,7 +39,7 @@ export function PricingPage() {
                 <SignUpButton mode="modal"><button className={primaryAction}>Sign Up &amp; Upgrade</button></SignUpButton>
               ) : subscriptionLoading ? (
                 <p role="status" className="py-3 text-base text-brown-600 dark:text-brown-100">Checking your plan…</p>
-              ) : isPremium ? (
+              ) : isPremium || premiumUnknown ? (
                 <button onClick={() => openUserProfile()} className={primaryAction}><Settings className="h-4 w-4 shrink-0" aria-hidden="true" /> Manage Subscription</button>
               ) : (
                 <button onClick={() => setShowCheckout(!showCheckout)} aria-expanded={showCheckout} aria-controls="pricing-checkout" className={primaryAction}>
@@ -51,8 +51,8 @@ export function PricingPage() {
         </div>
         <p className="mx-auto mt-4 max-w-2xl text-center text-base text-brown-600 dark:text-brown-100">Premium is at early-adopter pricing during the beta, and the yearly plan saves {PREMIUM_PRICING.annualSavings} over paying monthly. Your subscription helps cover AI and hosting costs while we continue improving the platform.</p>
         {!isSignedIn && <p className="mt-3 text-center text-base text-brown-600 dark:text-brown-100">With no account you can look up words, read stories and take their quizzes, play the picture games in My day, and do the Greetings lesson with its quiz. Chat, the other lessons, the games in Games, and the other quizzes need a free account.</p>}
-        {isSignedIn && !subscriptionLoading && <p className="mt-3 text-center text-base text-brown-600 dark:text-brown-100">Your current plan: {isPremium ? 'Premium' : 'Free'}</p>}
-        {isSignedIn && !isPremium && !subscriptionLoading && showCheckout && (
+        {isSignedIn && !subscriptionLoading && <p className="mt-3 text-center text-base text-brown-600 dark:text-brown-100">{premiumUnknown ? 'We can’t check your plan right now. Nothing about it has changed.' : `Your current plan: ${isPremium ? 'Premium' : 'Free'}`}</p>}
+        {isSignedIn && !isPremium && !premiumUnknown && !subscriptionLoading && showCheckout && (
           <div id="pricing-checkout" className="mt-4 rounded-xl border border-cream-200 bg-white p-3 dark:border-brown-700 dark:bg-brown-900"><div className="pricing-table-compact">
             <style>{`.pricing-table-compact [data-localization-key*="free"], .pricing-table-compact > div > div > div:first-child { display: none !important; }`}</style>
             <PricingTable />

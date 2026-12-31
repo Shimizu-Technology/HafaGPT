@@ -2,6 +2,7 @@ import { useUser } from '@clerk/clerk-react';
 import { Navigate, Link } from 'react-router-dom';
 import { Shield, Loader2 } from 'lucide-react';
 
+import { useMe } from '../../hooks/useMe';
 import { useAuthLoadTimeout } from '../../hooks/useAuthLoadTimeout';
 
 interface AdminRouteProps {
@@ -10,16 +11,20 @@ interface AdminRouteProps {
 
 export function AdminRoute({ children }: AdminRouteProps) {
   const { user, isLoaded } = useUser();
+  const { data: me, isError, refetch } = useMe();
   
   const timedOut = useAuthLoadTimeout(isLoaded);
-  if (!isLoaded && timedOut) {
+  // The server says who is an admin, and checks it again on every admin request.
+  const noAnswer = useAuthLoadTimeout(!user || !!me || isError, 10_000);
+  const unchecked = !!user && !me && (isError || noAnswer);
+  if ((!isLoaded && timedOut) || unchecked) {
     return (
       <main className="grid min-h-screen place-items-center bg-cream-50 px-4 dark:bg-brown-950">
         <section role="alert" className="max-w-md rounded-2xl border border-cream-300 bg-white p-6 text-center dark:border-brown-700 dark:bg-brown-950">
-          <h1 className="text-xl font-bold text-brown-900 dark:text-cream-100">We could not check your sign-in</h1>
+          <h1 className="text-xl font-bold text-brown-900 dark:text-cream-100">{unchecked ? 'We could not check your account' : 'We could not check your sign-in'}</h1>
           <p className="mt-3 text-brown-600 dark:text-brown-100">Check your connection and try again to open administration.</p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
-            <button type="button" onClick={() => window.location.reload()} className="min-h-11 rounded-xl bg-action px-4 font-semibold text-white [@media(hover:hover)]:hover:bg-action-hover">Try again</button>
+            <button type="button" onClick={() => { if (unchecked) void refetch(); else window.location.reload(); }} className="min-h-11 rounded-xl bg-action px-4 font-semibold text-white [@media(hover:hover)]:hover:bg-action-hover">Try again</button>
             <Link to="/" className="inline-flex min-h-11 items-center rounded-xl border border-cream-300 px-4 text-brown-800 dark:text-cream-100">Return home</Link>
           </div>
         </section>
@@ -28,7 +33,7 @@ export function AdminRoute({ children }: AdminRouteProps) {
   }
 
   // Show loading while auth is being checked
-  if (!isLoaded) {
+  if (!isLoaded || (user && !me)) {
     return (
       <div className="min-h-screen bg-cream-50 dark:bg-brown-900 flex items-center justify-center">
         <div className="text-center">
@@ -44,10 +49,7 @@ export function AdminRoute({ children }: AdminRouteProps) {
     return <Navigate to="/" replace />;
   }
   
-  // Check if user has admin role
-  const isAdmin = user.publicMetadata?.role === 'admin';
-  
-  if (!isAdmin) {
+  if (!me?.admin) {
     return (
       <div className="min-h-screen bg-cream-50 dark:bg-brown-900 flex items-center justify-center p-4">
         <div className="bg-white dark:bg-brown-900 rounded-2xl p-8 max-w-md w-full text-center border border-cream-200 dark:border-brown-700">

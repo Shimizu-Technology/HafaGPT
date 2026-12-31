@@ -81,7 +81,7 @@ All completed features are documented in [`IMPROVEMENT_GUIDE_V1_ARCHIVE.md`](./I
 ```
 
 **Completed Features:**
-- [x] Admin role check (via `publicMetadata.role`)
+- [x] Admin role check (the server decides; the website asks `GET /api/me`)
 - [x] Dashboard stats cards (total users, premium, free, whitelisted, active today)
 - [x] Platform activity stats (conversations, messages, quizzes, games)
 - [x] User list table with pagination and search
@@ -327,7 +327,7 @@ Users select a learning goal during onboarding (conversation, culture, family, t
 |-----------|--------------|--------|
 | **Render Plan** | Standard ($25/month) | ✅ 2GB RAM |
 | **Gunicorn Workers** | 3 workers | ✅ Parallel requests |
-| **Neon Connection Pooling** | PgBouncer via `-pooler` endpoint | ✅ Handles 100+ connections |
+| **Neon address** | Direct, without `-pooler` | ✅ One connection per request |
 | **Cloud Embeddings** | OpenAI (not local) | ✅ Saves 500MB RAM |
 
 **Render Start Command:**
@@ -352,10 +352,9 @@ gunicorn api.main:app -w 3 -k uvicorn.workers.UvicornWorker --bind 0.0.0.0:$PORT
 - More workers = more parallel requests, but diminishing returns
 - Rule of thumb: `2 * CPU cores + 1`, but RAM is our constraint
 
-**Neon Connection Pooling:**
-- Enabled via Neon dashboard (PgBouncer)
-- `DATABASE_URL` uses `-pooler` suffix: `ep-xxx-pooler.us-east-2.aws.neon.tech`
-- Handles connection reuse automatically - no app-side pooling needed
+**Neon address:**
+- `DATABASE_URL` is Neon's direct address, not the pooled one (`-pooler`)
+- Some places have to be tried before anyone switches: see "Before switching to the pooled address" in `HOW_DEPLOYMENT_WORKS.md`
 
 **How Gunicorn Workers Differ from Uvicorn:**
 
@@ -1328,7 +1327,7 @@ const speak = async (text: string) => {
 | AWS S3 | $0.02-0.10 |
 | **Total** | **~$26-30/month** |
 
-> **Note:** Upgraded from Render Starter ($7) to Standard ($25) for 1GB RAM and 2 Gunicorn workers. Database moved from Render PostgreSQL to Neon (free tier with connection pooling).
+> **Note:** Upgraded from Render Starter ($7) to Standard ($25) for 1GB RAM and 2 Gunicorn workers. Database moved from Render PostgreSQL to Neon (free tier).
 
 ---
 

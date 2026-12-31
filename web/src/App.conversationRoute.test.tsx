@@ -11,6 +11,7 @@ vi.mock('@clerk/clerk-react', () => ({
 }));
 
 vi.mock('./hooks/useAuthLoadTimeout', () => ({ useAuthLoadTimeout: () => false }));
+vi.mock('./components/AccountGate', () => ({ AccountGate: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock('./hooks/useSubscription', () => ({ usePromoStatus: () => ({ data: null }) }));
 vi.mock('./components/BottomNav', () => ({ BottomNav: () => null }));
 vi.mock('./components/ScrollToTop', () => ({ ScrollToTop: () => null }));

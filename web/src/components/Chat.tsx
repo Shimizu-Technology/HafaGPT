@@ -2,7 +2,7 @@ import { useCallback, useState, useRef, useEffect, type CSSProperties } from 're
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { RefreshCw, Moon, Sun, Download, ArrowDown, ArrowLeft, Share2, Link2, Check, Copy, X, FileText, Braces, Eye, MoreHorizontal, Menu, Settings, Plus } from 'lucide-react';
 import { useChatbot, ChatMessage, CancelledError } from '../hooks/useChatbot';
-import { ConnectionLostError, describeSendFailure } from '../lib/sendErrors';
+import { ConnectionLostError, describeSendFailure, EditUnconfirmedError } from '../lib/sendErrors';
 import { waitForReplyOutcome, waitOrWake, type RecoveryOutcome } from '../lib/replyRecovery';
 import { adoptGuestDraft, captureDispatchedDraft, confirmDispatchedDraft, forgetPreparingSend, keepTutorDraft, readTutorDraft, moveTutorDraft, tutorDraftKey, GUEST_DRAFT_SCOPE, forgetPendingReply, hasSavedPendingReply, rememberPendingReply, type PendingReply } from '../lib/pendingReply';
 import { useResumedReply } from '../hooks/useResumedReply';
@@ -277,6 +277,8 @@ function ChatSession() {
   });
   const [failedAttempt, setFailedAttempt] = useState<SendAttempt | null>(null);
   const [failureTitle, setFailureTitle] = useState('Message not sent');
+  // An edit that may or may not be saved: what the reloaded conversation shows is the answer.
+  const [editNotice, setEditNotice] = useState<{ conversationId: string; text: string } | null>(null);
   // A dropped connection on a sent message: check the server before calling it lost.
   const recoveryRef = useRef<ReplyRecovery | null>(null);
   // An exchange whose saved copy has not loaded yet stays on screen until the
@@ -588,6 +590,7 @@ function ChatSession() {
     setError(null);
     setUnsavedReply(false);
     setFailedAttempt(null);
+    setEditNotice(null);
     setPreparingSend(true);
     // A new send supersedes any pinned, unconfirmed exchange; later refreshes show the server's truth.
     pinnedExchangeRef.current = null;
@@ -1065,6 +1068,21 @@ function ChatSession() {
         setError(null);
         setFailedAttempt(null);
         return true;
+      }
+      if (err instanceof EditUnconfirmedError && attempt.edit) {
+        const conversationId = attempt.conversationId!;
+        let text = 'We couldn’t confirm whether your edit was saved. This is the conversation as it is saved now.';
+        try {
+          await queryClient.invalidateQueries({ queryKey: ['messages', conversationId, user?.id] }, { throwOnError: true });
+          const saved = queryClient.getQueryData<ConversationMessage[]>(['messages', conversationId, user?.id]);
+          if (!saved) throw new Error('Not loaded');
+          if (isCurrent()) setMessages(toChatMessages(saved));
+        } catch {
+          restoreEdit();
+          text = 'We couldn’t confirm whether your edit was saved. Reopen this conversation in a moment to check.';
+        }
+        if (isCurrent()) setEditNotice({ conversationId, text });
+        return false;
       }
       restoreEdit();
       if (!(err instanceof CancelledError)) {
@@ -1746,6 +1764,13 @@ End of Export
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
+          ) : editNotice && editNotice.conversationId === activeConversationId ? (
+            <div role="status" className="mb-2 flex items-center gap-3 rounded-xl border border-cream-300 bg-cream-50 px-3 py-2 text-base text-brown-800 dark:border-brown-600 dark:bg-brown-900 dark:text-cream-100">
+              <p className="min-w-0 flex-1">{editNotice.text}</p>
+              <button type="button" onClick={() => setEditNotice(null)} aria-label="Dismiss" className="-mr-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg hover:bg-cream-200 dark:hover:bg-brown-700">
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
           ) : error && unsavedReply ? <div role="alert" className="mb-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">{error}</div> : undefined}
           completedSend={completedSend}
           disabled={loading || replyPending || preparingSend || failedAttempt?.reservationPending || savedConversationRequiresSignIn || conversationUnavailable}

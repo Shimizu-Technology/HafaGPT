@@ -1,15 +1,15 @@
 import { useState, useEffect } from 'react';
-import { SignInButton, SignedIn, SignedOut, UserButton, useUser } from '@clerk/clerk-react';
+import { SignInButton, SignedIn, SignedOut, UserButton } from '@clerk/clerk-react';
 import { dark } from '@clerk/themes';
 import { Sparkles, Settings, Shield, Sliders } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useMe } from '../hooks/useMe';
 import { useSubscription } from '../hooks/useSubscription';
 
 export function AuthButton() {
   const navigate = useNavigate();
-  const { isPremium } = useSubscription();
-  const { user } = useUser();
-  const isAdmin = user?.publicMetadata?.role === 'admin';
+  const { isPremium, premiumUnknown, isLoading } = useSubscription();
+  const { data: me } = useMe();
   
   // Check dark mode from DOM directly (syncs with global theme toggle)
   const [isDark, setIsDark] = useState(() => 
@@ -69,7 +69,7 @@ export function AuthButton() {
           {/* Custom menu items */}
           <UserButton.MenuItems>
             {/* Admin Dashboard link - only for admins */}
-            {isAdmin && (
+            {me?.admin && (
               <UserButton.Action
                 label="Admin Dashboard"
                 labelIcon={<Shield className="w-4 h-4" style={{ color: '#ef4444' }} />}
@@ -86,6 +86,12 @@ export function AuthButton() {
             {isPremium ? (
               <UserButton.Action
                 label="Manage Subscription"
+                labelIcon={<Settings className="w-4 h-4" style={{ color: isDark ? '#9ca3af' : '#6b7280' }} />}
+                onClick={() => navigate('/pricing')}
+              />
+            ) : premiumUnknown || isLoading ? (
+              <UserButton.Action
+                label="Plans and prices"
                 labelIcon={<Settings className="w-4 h-4" style={{ color: isDark ? '#9ca3af' : '#6b7280' }} />}
                 onClick={() => navigate('/pricing')}
               />

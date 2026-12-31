@@ -49,6 +49,10 @@ const topicTitles: Record<string, string> = {
   'common-phrases': 'Everyday Phrases'
 };
 
+/** The topic comes from the address, so a name that every object has, such as "constructor", must not count. */
+const own = <T,>(record: Record<string, T>, key: string | undefined): T | undefined =>
+  key && Object.prototype.hasOwnProperty.call(record, key) ? record[key] : undefined;
+
 /** Coordinate curated and dictionary-backed flashcard study with trust context. */
 export function FlashcardViewer() {
   const { user } = useUser();
@@ -58,7 +62,7 @@ export function FlashcardViewer() {
   // An address from when more cards could be written for a set: the topic's ordinary cards, the rest of the address kept.
   if (searchParams.get('type') === 'custom') {
     const next = new URLSearchParams(searchParams);
-    next.set('type', topic && DEFAULT_FLASHCARD_DECKS[topic] ? 'curated' : 'dictionary');
+    next.set('type', own(DEFAULT_FLASHCARD_DECKS, topic) ? 'curated' : 'dictionary');
     return <Navigate to={{ search: `?${next}`, hash }} replace />;
   }
   // ProtectedRoute preserves children across account/route changes; start fresh for each.
@@ -140,7 +144,7 @@ function FlashcardSession() {
   const loadCuratedCards = () => {
     if (!topic) return;
     
-    const deck = DEFAULT_FLASHCARD_DECKS[topic];
+    const deck = own(DEFAULT_FLASHCARD_DECKS, topic);
     if (deck) {
       const formattedCards: FlashcardData[] = deck.cards.map((card, index) => ({
         contentSource: 'curated',
@@ -323,7 +327,7 @@ function FlashcardSession() {
   }
 
   const currentCard = flashcards[currentIndex];
-  const deckTitle = topicTitles[topic || ''] || dictionaryData?.category?.title || topic || 'Flashcards';
+  const deckTitle = own(topicTitles, topic || '') || dictionaryData?.category?.title || topic || 'Flashcards';
   const progress = ((currentIndex + 1) / flashcards.length) * 100;
   const contentTrust = getFlashcardTrustForCard(
     currentCard,

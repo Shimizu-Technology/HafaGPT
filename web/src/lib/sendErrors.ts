@@ -24,6 +24,14 @@ export class ConnectionLostError extends Error {
   }
 }
 
+/** The server sent an edit to be saved and never heard back, so it may be saved or not. */
+export class EditUnconfirmedError extends Error {
+  constructor() {
+    super('The edit could not be confirmed');
+    this.name = 'EditUnconfirmedError';
+  }
+}
+
 // Browser wording for a dropped or refused connection: Safari ("Load failed",
 // "The network connection was lost."), Chrome ("Failed to fetch",
 // "network error"), and Firefox ("NetworkError when attempting to fetch resource.").

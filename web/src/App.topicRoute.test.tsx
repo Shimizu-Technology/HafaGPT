@@ -14,6 +14,7 @@ vi.mock('./hooks/useAuthLoadTimeout', () => ({
   useAuthLoadTimeout: () => false,
 }));
 
+vi.mock('./components/AccountGate', () => ({ AccountGate: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock('./hooks/useSubscription', () => ({
   usePromoStatus: () => ({ data: null }),
 }));

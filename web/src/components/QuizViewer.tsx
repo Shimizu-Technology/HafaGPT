@@ -95,7 +95,7 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
   const saveQuizResultMutation = useSaveQuizResult();
   const startTimeRef = useRef<number>(Date.now());
   const clientAttemptIdRef = useRef(createClientAttemptId());
-  const { canUse, reserveUse, subscription, getCount, getLimit, isLoading: subscriptionLoading } = useSubscription();
+  const { canUse, reserveUse, hasOwnPremium, getCount, getLimit, isLoading: subscriptionLoading } = useSubscription();
   const questionRef = useRef<HTMLHeadingElement>(null);
   const [showUpgradePrompt, setShowUpgradePrompt] = useState(false);
   const [usageChecked, setUsageChecked] = useState(false);
@@ -216,7 +216,7 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
     startRef.current = sent;
     const { success } = await reserveUse('quiz', sent.id);
     // The page lets a paid plan through itself, in case the server couldn't tell.
-    if (success || subscription?.is_premium) {
+    if (success || hasOwnPremium) {
       const usedElsewhere = sent.stored && unopenedQuizStart(ownerId, category, questionCount) !== sent.id;
       return usedElsewhere && !secondAsk && !(canJoin && loadSaved()) ? askToStart(canJoin, true) : true;
     }

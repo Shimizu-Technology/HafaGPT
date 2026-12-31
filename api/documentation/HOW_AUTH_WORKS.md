@@ -252,13 +252,7 @@ Every signed-in route goes through `verify_user` or `verify_admin` in `api/main.
 ```tsx
 const { user } = useUser();
 
-// Check if admin
-const isAdmin = user?.publicMetadata?.role === 'admin';
-
-// Check if premium
-const isPremium = user?.publicMetadata?.is_premium === true;
-
-// Get preferences
+// Preferences only. Who is an admin, suspended or has Premium comes from the server: useMe()
 const skillLevel = user?.unsafeMetadata?.skill_level;
 ```
 
@@ -272,7 +266,7 @@ const skillLevel = user?.unsafeMetadata?.skill_level;
 | User ID, metadata | Clerk | Quick access, synced automatically |
 | Conversations | Our PostgreSQL | App-specific data |
 | Quiz results | Our PostgreSQL | App-specific data |
-| Premium status | Clerk (publicMetadata) | Read on frontend without API call |
+| Admin, suspended, Premium | The server, `GET /api/me` | One answer for the website and the API |
 
 ---
 
@@ -314,10 +308,10 @@ def get_current_user(authorization: str = Header(None)):
 ### Check if Admin (Frontend)
 
 ```tsx
-const { user } = useUser();
-const isAdmin = user?.publicMetadata?.role === 'admin';
+const { data: me } = useMe();   // GET /api/me
 
-if (isAdmin) {
+// Only decides what to show. Every admin address checks again on the server.
+if (me?.admin) {
   return <AdminDashboard />;
 }
 ```
@@ -334,7 +328,7 @@ if (isAdmin) {
 | Login form | Custom form + API | `<SignIn />` component |
 | User data | Your users table | Clerk + your tables |
 | "Is logged in?" | Check JWT in middleware | `useUser().isSignedIn` |
-| "Is admin?" | Check role in DB | Check `publicMetadata.role` |
+| "Is admin?" | Check role in DB | `useMe().data?.admin` |
 
 ---
 
