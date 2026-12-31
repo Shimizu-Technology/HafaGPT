@@ -74,6 +74,7 @@ export const conversationScenarios: ConversationScenario[] = [
       'Say thank you'
     ],
     usefulPhrases: [
+      { chamorro: 'Kao guaha?', english: 'Is there? / Do you have?' },
       { chamorro: 'Malago\' yu\'...', english: 'I want...', pronunciation: 'mah-LAH-go dzoo' },
       { chamorro: 'kelaguen', english: 'kelaguen (meat dish)', pronunciation: 'keh-lah-GWEN' },
       { chamorro: 'hineksa\' agaga\'', english: 'red rice', pronunciation: 'hee-NECK-sah ah-GAH-gah' },
@@ -170,6 +171,7 @@ export const conversationScenarios: ConversationScenario[] = [
       { chamorro: 'Dispensa yu\'', english: 'Excuse me', pronunciation: 'dees-PEN-sah dzoo' },
       { chamorro: 'Manu nai gaigi...?', english: 'Where is...?', pronunciation: 'MAH-noo nai GYE-gee' },
       { chamorro: 'i guma\' Yu\'os', english: 'the church', pronunciation: 'ee GOO-mah DZOOS' },
+      { chamorro: 'agapa\'', english: 'right' },
       { chamorro: 'akague\'', english: 'left', pronunciation: 'ah-kah-GWAY' },
     ],
     openingLine: {
