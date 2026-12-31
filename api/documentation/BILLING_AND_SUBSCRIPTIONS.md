@@ -26,8 +26,8 @@
 ┌─────────────────────────────────────────────────────────────────┐
 │                         FRONTEND                                │
 │  ┌─────────────────┐    ┌──────────────────┐                   │
-│  │ useSubscription │───▶│ Clerk useUser()  │                   │
-│  │      hook       │    │ publicMetadata   │                   │
+│  │ useSubscription │───▶│ GET /api/me      │                   │
+│  │      hook       │    │ (the server)     │                   │
 │  └────────┬────────┘    └──────────────────┘                   │
 │           │                                                     │
 │           ▼                                                     │
@@ -69,7 +69,7 @@
 3. **Clerk sends webhook** (`subscription.created`, `subscription.updated`)
 4. **Backend receives webhook** at `/api/webhooks/clerk`
 5. **Backend updates user** via Clerk API: `user.publicMetadata.is_premium = true`
-6. **Frontend reads** `publicMetadata.is_premium` from Clerk's `useUser()` hook
+6. **Frontend asks the server**, `GET /api/me` (the `useMe()` hook). `premium` is `null` when it can't be told: then the page shows neither Free nor an upgrade
 
 ### Key: `publicMetadata`
 
@@ -85,7 +85,7 @@ The user's premium status is stored in Clerk's `publicMetadata`:
 ```
 
 This metadata is:
-- ✅ Readable from frontend (via `useUser().user.publicMetadata`)
+- ❌ Not read by the frontend, which asks `GET /api/me`
 - ✅ Writable from backend (via Clerk SDK)
 - ✅ Persisted across sessions
 
@@ -379,8 +379,8 @@ Clerk sends webhooks with this structure:
 
 ### "Frontend not updating after subscribing"
 
-1. The frontend reads from `user.publicMetadata`
-2. Try: Sign out → Sign in (forces metadata refresh)
+1. The frontend asks `GET /api/me`. The pricing page asks again every 15 seconds while the checkout is open
+2. Other open pages ask again after five minutes, or when they are opened again
 3. Or: Hard refresh the page
 
 ---

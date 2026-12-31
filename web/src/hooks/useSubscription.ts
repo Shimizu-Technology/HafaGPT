@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useAuth, useSession, useUser } from '@clerk/clerk-react';
+import { useAuth } from '@clerk/clerk-react';
 import { HttpError, useAccountRequest, useAccountMutation } from './useAccountRequest';
+import { useMe } from './useMe';
 import { FREE_TIER_LIMITS } from '../lib/planConfig';
 import { useEffect } from 'react';
 import { forgetPreparingSend, preparingSends, rememberPreparingSend } from '../lib/preparingSends';
@@ -49,12 +50,6 @@ type UsageReservationResult = UsageIncrementResult | {
   dispatch_token?: never;
 };
 
-export interface SubscriptionStatus {
-  is_premium: boolean;
-  plan_name: string | null;
-  features: string[];
-}
-
 export type UsageType = 'chat' | 'game' | 'quiz';
 
 /**
@@ -81,58 +76,6 @@ export function usePromoStatus() {
     },
     staleTime: 1000 * 60 * 5, // 5 minutes
     refetchOnWindowFocus: false,
-  });
-}
-
-/**
- * Hook to get the current user's subscription status.
- * 
- * Checks user's publicMetadata for subscription info.
- * This is set by Clerk webhooks when subscription events occur.
- */
-export function useSubscriptionStatus(enabled: boolean = true) {
-  const { isSignedIn, isLoaded } = useAuth();
-  const { session } = useSession();
-  const { user } = useUser();
-
-  // Check if user has access to premium features
-  const checkPremiumStatus = (): SubscriptionStatus => {
-    if (!isSignedIn || !isLoaded) {
-      return { is_premium: false, plan_name: null, features: [] };
-    }
-
-    let isPremium = false;
-    let planName: string | null = null;
-    const features: string[] = [];
-
-    // Check user's public metadata for subscription info (set by webhook)
-    if (user?.publicMetadata) {
-      const metadata = user.publicMetadata as Record<string, unknown>;
-      
-      // Check for is_premium flag (set by our webhook)
-      if (metadata.is_premium) {
-        isPremium = true;
-        planName = (metadata.plan_name as string) || 'Premium';
-        features.push('unlimited_chat', 'unlimited_games', 'unlimited_quizzes');
-      }
-    }
-
-    return {
-      is_premium: isPremium,
-      plan_name: planName,
-      features,
-    };
-  };
-
-  // Use React Query to cache the result
-  return useQuery<SubscriptionStatus>({
-    queryKey: ['subscription-status', session?.id, user?.id, user?.publicMetadata],
-    queryFn: async () => {
-      return checkPremiumStatus();
-    },
-    enabled: enabled && isSignedIn && isLoaded,
-    staleTime: 1000 * 60 * 5, // 5 minutes
-    refetchOnWindowFocus: true,
   });
 }
 
@@ -171,12 +114,13 @@ export function useIncrementUsage() {
  * 
  * Provides convenient methods to check if a feature can be used.
  */
-export function useSubscription() {
+export function useSubscription({ checkingOut = false } = {}) {
   const queryClient = useQueryClient();
   const { isSignedIn, sessionId } = useAuth();
   const owner = useAccountRequest();
   const { data: usage, isLoading: usageLoading } = useUsage(isSignedIn);
-  const { data: status, isLoading: statusLoading } = useSubscriptionStatus(isSignedIn);
+  // While someone is paying, ask again until the plan is there.
+  const { data: me, isLoading: statusLoading } = useMe(checkingOut && 15_000);
   const { data: promo } = usePromoStatus();
   const incrementMutation = useIncrementUsage();
   const ownerId = owner.ownerId;
@@ -200,7 +144,11 @@ export function useSubscription() {
   
   // User is premium if they have a subscription OR if promo is active
   // This ensures all users get unlimited access during promo periods
-  const isPremium = (status?.is_premium ?? false) || isPromoActive;
+  const isPremium = me?.premium === true || isPromoActive;
+  /** Theirs to keep: a plan, or given by an admin. The free gift is over the moment the server says so. */
+  const hasOwnPremium = me?.premium === true && me.premium_from !== 'gift';
+  /** Signed in, and the server can't tell: show neither Free nor an upgrade. The server's own limits still apply. */
+  const premiumUnknown = Boolean(isSignedIn) && !statusLoading && !isPremium && me?.premium !== false;
 
   /**
    * Check if a feature can be used (under limit or premium).
@@ -311,9 +259,10 @@ export function useSubscription() {
     // Status
     isLoading,
     isPremium,
+    hasOwnPremium,
+    premiumUnknown,
     isSignedIn,
     usage,
-    subscription: status,
     
     // Promo status
     isPromoActive,

@@ -17,6 +17,7 @@ vi.mock('@clerk/clerk-react', () => ({
   UserButton: () => null,
 }));
 
+vi.mock('../hooks/useMe', () => ({ useMe: () => ({ data: undefined }) }));
 vi.mock('../hooks/useSubscription', () => ({
   useSubscription: () => ({ isChristmasTheme: false, isNewYearTheme: false, isPremium: false }),
   usePromoStatus: () => ({ data: undefined }),

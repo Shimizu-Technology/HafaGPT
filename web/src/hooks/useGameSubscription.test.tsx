@@ -8,7 +8,7 @@ const account = vi.hoisted(() => ({ premium: false }));
 vi.mock('@clerk/clerk-react', () => ({
   useAuth: () => ({ isSignedIn: true, isLoaded: true, userId: 'game-learner', sessionId: 'game-session', getToken: async () => 'test-token' }),
   useSession: () => ({ session: { id: 'game-session' } }),
-  useUser: () => ({ user: { id: 'game-learner', publicMetadata: { is_premium: account.premium } } }),
+  useUser: () => ({ user: { id: 'game-learner' } }),
 }));
 let increments: URL[];
 let lost: boolean;
@@ -24,6 +24,7 @@ beforeEach(() => {
       if (lost) { lost = false; throw new Error('Lost approval'); }
       return Response.json({ success: !denied, new_count: 1, dispatch_token: legacy || denied ? undefined : 'game-dispatch' });
     }
+    if (url.pathname === '/api/me') return Response.json({ admin: false, owner: false, banned: false, premium: account.premium, premium_from: null, plan_name: null, gift_ends_at: null });
     return Response.json(url.pathname.endsWith('/promo/status') ? { active: false } : { game_count: used, game_limit: 1, is_premium: false });
   });
 });

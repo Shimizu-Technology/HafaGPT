@@ -8,7 +8,7 @@
 
 - **Hosting**: Render Standard ($25/month, 2GB RAM)
 - **Server**: Gunicorn with 3 Uvicorn workers
-- **Database**: Neon PostgreSQL with connection pooling and idle scale-to-zero
+- **Database**: Neon PostgreSQL at its direct address, with idle scale-to-zero
 - **Auto-deploy**: Push to `main` → deploys automatically
 
 ---
@@ -50,7 +50,7 @@ gunicorn api.main:app -w 3 -k uvicorn_worker.UvicornWorker --bind 0.0.0.0:$PORT 
 | Component | Configuration |
 |-----------|---------------|
 | **Gunicorn Workers** | 3 workers for parallel request handling |
-| **Neon Pooling** | PgBouncer via `-pooler` URL suffix (handles 100+ connections) |
+| **Neon address** | The direct one, without `-pooler`. See [before switching to the pooled address](#before-switching-to-the-pooled-address) |
 | **Embeddings** | OpenAI cloud (not local) - saves 500MB RAM |
 | **RAM** | 2GB total, ~400MB per worker |
 
@@ -59,9 +59,32 @@ gunicorn api.main:app -w 3 -k uvicorn_worker.UvicornWorker --bind 0.0.0.0:$PORT 
 ## What Works with Multiple Workers
 
 - ✅ **Freemium limits** - Stored in database, shared across workers
-- ✅ **Database concurrency** - Workers connect through the Neon pooled endpoint;
+- ✅ **Database concurrency** - Each request opens its own connection to Neon's direct address;
   application-managed pooling is still roadmap work
 - ⚠️ **IP rate limiting** - In-memory, so ~3x more lenient with 3 workers (minor issue)
+
+---
+
+## Before switching to the pooled address
+
+Neon also offers a pooled address (`-pooler` in the host name). We don't use it, and
+changing `DATABASE_URL` to it is not enough. The pooler can refuse a connection that
+sends server settings when it opens (`options='-c statement_timeout=…'`), and these
+places send them. Try each one against the pooled address first:
+
+| Where | What it does |
+|-------|--------------|
+| `api/accounts.py` | Checks who is signed in, on every signed-in request |
+| `api/account_deletion.py` | Deletes an account |
+| `api/activity_results.py` (two places) | Saves and reads results |
+| `api/concept_evidence.py` | Saves what a learner has practiced |
+| `api/flashcard_day.py` | Daily flashcard limit |
+| `api/learning_workspace.py` | Reads a topic's saved work |
+| `api/speech_usage.py` | Speech limits |
+| `api/tutor_reservations.py` | Tutor limits |
+| `src/rag/retrieval_runtime.py` | Search behind the tutor |
+
+`git grep -n "options" -- api/api api/src | grep statement_timeout` finds any added since.
 
 ---
 

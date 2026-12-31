@@ -5,7 +5,7 @@ import type { ChatIntent } from '../lib/chatIntent';
 import { browserStorage } from '../lib/browserStorage';
 import { createStreamTextBatcher } from '../lib/streamTextBatcher';
 import type { RecoveryPhase, ReplyStatus } from '../lib/replyRecovery';
-import { ConnectionLostError, HttpStatusError, describeSendFailure, isConnectionFailure, readErrorDetail } from '../lib/sendErrors';
+import { ConnectionLostError, EditUnconfirmedError, HttpStatusError, describeSendFailure, isConnectionFailure, readErrorDetail } from '../lib/sendErrors';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
@@ -108,6 +108,7 @@ interface StreamCancelled {
 interface StreamError {
   type: 'error';
   content: string;
+  code?: string;
 }
 
 interface StreamStatus {
@@ -487,6 +488,7 @@ export function useChatbot() {
                   throw new CancelledError();
                   
                 case 'error':
+                  if (edit && event.code === 'save_unknown') throw new EditUnconfirmedError();
                   throw new StreamResponseError(event.content);
 
                 case 'status':
@@ -497,6 +499,7 @@ export function useChatbot() {
               // Skip invalid JSON (might be partial)
               if (
                 parseError instanceof CancelledError ||
+                parseError instanceof EditUnconfirmedError ||
                 parseError instanceof StreamResponseError
               ) {
                 throw parseError;
@@ -542,6 +545,7 @@ export function useChatbot() {
         textBatcher.flush();
         throw new ConnectionLostError(pendingId);
       }
+      if (err instanceof EditUnconfirmedError) throw err;
       const errorMessage = describeSendFailure(err);
       setError(errorMessage);
       callbacks.onError(errorMessage);

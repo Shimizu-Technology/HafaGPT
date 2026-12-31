@@ -15,6 +15,7 @@ import {
   Routes,
 } from 'react-router-dom';
 import { LessonRoute, OpenRoute } from './components/OpenRoute';
+import { AccountGate } from './components/AccountGate';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AdminRoute } from './components/admin/AdminRoute';
 import { BottomNav } from './components/BottomNav';
@@ -152,6 +153,7 @@ function AppRoutes() {
     <>
       <DraftAccountGuard />
       <ScrollToTop />
+      <AccountGate>
       <BottomNav />
       <RouteErrorBoundary>
         <Suspense fallback={<RouteLoadingFallback />}>
@@ -256,7 +258,7 @@ function AppRoutes() {
           <BootSuccessMarker />
         </Suspense>
       </RouteErrorBoundary>
-      
+      </AccountGate>
     </>
   );
 }

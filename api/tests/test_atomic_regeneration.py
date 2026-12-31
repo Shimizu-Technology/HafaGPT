@@ -85,6 +85,14 @@ def test_storage_or_commit_failures_never_emit_terminal_success(failure: str) ->
     if failure == 'storage': replace.assert_not_called()
 
 
+def test_a_save_nobody_could_confirm_is_not_called_unchanged() -> None:
+    replace = Mock(side_effect=conversations.SaveUnknown('private database detail'))
+    result = list(atomic_regeneration_events(lambda: iter(COMPLETE), Mock(return_value=[]), replace, lambda: False))
+    assert result[-1]['type'] == 'error' and result[-1]['code'] == 'save_unknown'
+    assert "couldn't confirm" in result[-1]['content'] and not any(word in result[-1]['content'] for word in ('private', 'unchanged', 'try again'))
+    assert not any(event['type'] == 'done' for event in result)
+
+
 def test_cancel_after_generation_before_commit_preserves_original() -> None:
     cancelled = False
     def store() -> list[dict[str, Any]]:

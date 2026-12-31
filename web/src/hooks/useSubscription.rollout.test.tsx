@@ -10,7 +10,7 @@ const auth = vi.hoisted(() => ({ isSignedIn: true, isLoaded: true, userId: 'roll
 vi.mock('@clerk/clerk-react', () => ({
   useAuth: () => auth,
   useSession: () => ({ session: { id: auth.sessionId } }),
-  useUser: () => ({ isSignedIn: true, isLoaded: true, user: { id: auth.userId, publicMetadata: {}, unsafeMetadata: {} } }),
+  useUser: () => ({ isSignedIn: true, isLoaded: true, user: { id: auth.userId, unsafeMetadata: {} } }),
 }));
 let sequence = 0;
 let now: number;
@@ -48,6 +48,7 @@ beforeEach(() => {
       streams.push(JSON.parse(String(init?.body)));
       return new Response('data: {"type":"chunk","content":"Saved rollout reply"}\n\ndata: {"type":"done","saved":true}\n\ndata: [DONE]\n\n');
     }
+    if (url.pathname === '/api/me') return Response.json({ admin: false, owner: false, banned: false, premium: false, premium_from: null, plan_name: null, gift_ends_at: null });
     return Response.json(url.pathname.endsWith('/promo/status') ? { active: false } : { chat_count: 0, chat_limit: 8 });
   });
 });

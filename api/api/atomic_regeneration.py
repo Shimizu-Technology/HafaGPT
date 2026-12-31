@@ -4,7 +4,7 @@ import logging
 from collections.abc import Callable, Iterator
 from typing import Any
 
-from .conversations import RegenerationCancelled, RegenerationConflict
+from .conversations import RegenerationCancelled, RegenerationConflict, SaveUnknown
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +55,11 @@ def atomic_regeneration_events(
         yield {"type": "cancelled", "content": "[Message was cancelled by user]"}
     except RegenerationConflict:
         yield {"type": "error", "content": "This conversation changed. Reopen it before editing. Your saved conversation is unchanged."}
+    except SaveUnknown:
+        # It may be saved, so "unchanged" could be wrong and trying again could fail.
+        logger.error("An edit's save could not be confirmed")
+        yield {"type": "error", "code": "save_unknown",
+            "content": "We couldn't confirm whether your edit was saved. Reopen this conversation to check."}
     except Exception:
         logger.exception("Atomic regeneration failed before commit")
         yield {"type": "error", "content": "Could not update this message. Your saved conversation is unchanged. Please try again."}
