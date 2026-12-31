@@ -225,16 +225,27 @@ def _canonical_trust_index() -> dict[str, dict]:
 
 @lru_cache(maxsize=1)
 def _taught_words() -> dict[str, set[str]]:
-    """Chamorro words the lessons teach from published sources, by the English they teach."""
+    """Chamorro words the lessons teach from published sources, by the English they teach.
+
+    "Mother / mom" is two English words. They stay as typed: folding them would read *mango'* as "mango".
+    """
 
     taught: dict[str, set[str]] = {}
     for entry in _canonical_trust_index().values():
-        if entry.get("review_status") == "source_backed" and entry.get("english"):
-            taught[normalize_chamorro(entry["english"])] = {
-                normalize_chamorro(term)
-                for term in (entry.get("canonical_chamorro"), entry.get("recommended_teaching_term")) if term
-            }
+        if entry.get("review_status") != "source_backed":
+            continue
+        for english in (entry.get("english") or "").split("/"):
+            if english.strip():
+                # "I buy", *Hu fåhan*: the dictionary lists the verb alone.
+                taught.setdefault(_typed_english(english).removeprefix("i "), set()).update(
+                    normalize_chamorro(term).removeprefix("hu ")
+                    for term in (entry.get("canonical_chamorro"), entry.get("recommended_teaching_term")) if term
+                )
     return taught
+
+
+def _typed_english(text: str) -> str:
+    return text.strip(" !?.").casefold()
 
 
 def _canonical_trust(entry: dict) -> dict:
@@ -1212,12 +1223,15 @@ class DictionaryService:
             elif query_lower in later_lower:
                 results.append((8.5, entry))
         
-        taught = _taught_words().get(query_normalized)
+        taught = _taught_words().get(_typed_english(query))
         if taught:
             # "no" is also a Chamorro word. Someone typing an everyday English word wants its Chamorro first.
             def lead(rank: float, entry: dict) -> float:
-                if starts_with_query.match(entry["definition"].lower()) and normalize_chamorro(entry["chamorro"]) in taught:
-                    return -2
+                begins = bool(starts_with_query.match(entry["definition"].lower()))
+                # Only a whole meaning counts, so a bird that is "white-throated" does not lead for "white".
+                means = begins or 1 < rank < 3 or query_lower in entry["definition"].lower().split(" / ")
+                if means and normalize_chamorro(entry["chamorro"]) in taught:
+                    return rank / 10 - (4 if begins else 3)
                 return rank - 3 if 1.5 <= rank < 2.5 else rank
 
             results = [(lead(rank, entry), entry) for rank, entry in results]

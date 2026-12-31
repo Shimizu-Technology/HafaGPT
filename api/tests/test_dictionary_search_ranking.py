@@ -56,6 +56,22 @@ def test_an_everyday_english_word_leads_with_its_chamorro(query, leads, same_spe
     assert same_spelling in found[len(leads):]
 
 
+@pytest.mark.parametrize('query,lead', [
+    ('mom', 'nåna'), ('son', 'låhi'), ('buy', 'fåhan'), ('love', 'guaiya'), ('help', 'åyuda'), ('White', "å'paka'"),
+])
+def test_each_english_word_a_lesson_lists_leads_with_the_word_it_teaches(query, lead):
+    """The lessons list "Mother / mom" together, and "I buy" as *Hu fåhan*."""
+
+    assert DictionaryService().search(query)[0]['chamorro'] == lead
+
+
+@pytest.mark.parametrize('query', ["mango'", 'mango’', " Mango' "])
+def test_a_glottal_stop_means_the_chamorro_word(query):
+    """*mango'* is turmeric. Only plain "mango" is the English word."""
+
+    assert DictionaryService().search(query)[0]['chamorro'] == "mango'"
+
+
 def test_a_chamorro_word_no_lesson_teaches_in_english_still_leads():
     assert DictionaryService().search('chat')[0]['chamorro'] == 'chat'
 
