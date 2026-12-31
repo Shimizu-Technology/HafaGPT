@@ -103,7 +103,7 @@ export function WordScramble() {
       {stage === 'playing' && word && (
         <main className={`word-round mx-auto w-full px-4 ${WIDE}`}>
           <p role="status" className="sr-only">{game.result ? `${game.result === 'right' ? 'Right.' : 'Not quite.'} The word is ${word.chamorro}.` : game.picked.length ? `Your word: ${game.picked.map(at => game.tiles[at]).join(' ')}.` : ''}</p>
-          <div className="word-picture" aria-hidden="true">{cardArt({ front: word.chamorro, back: word.english }) ?? <Spot name={topicSpot(topic.id)} />}</div>
+          <div className="word-picture" aria-hidden="true">{cardArt({ front: word.chamorro, back: word.english, colors: topic.id === 'colors' }) ?? <Spot name={topicSpot(topic.id)} />}</div>
           <div className="word-clue min-w-0 text-center">
             <h2 ref={meaning} tabIndex={-1} className={`break-words font-bold leading-tight focus:outline-none ${word.english.length > 40 ? 'text-lg' : 'text-2xl lg:text-4xl'}`}>{word.english}</h2>
             {/* One group for each written word, so a line breaks between words. */}

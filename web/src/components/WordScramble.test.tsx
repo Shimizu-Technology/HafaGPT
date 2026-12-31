@@ -6,7 +6,8 @@ import { WordScramble } from './WordScramble';
 const mocks = vi.hoisted(() => ({ save: vi.fn() }));
 // Synthetic spelling fixtures exercise game mechanics, not language acceptance.
 vi.mock('../data/defaultFlashcards', () => ({
-  DEFAULT_FLASHCARD_DECKS: { greetings: { displayName: 'Test topic', cards: ['AB CD', 'EFG', 'HIJ', 'KLM', 'NOP', 'A PHRASE FAR TOO LONG'].map(front => ({ front, back: `Fixture ${front}` })) } },
+  DEFAULT_FLASHCARD_DECKS: { greetings: { displayName: 'Test topic', cards: ['AB CD', 'EFG', 'HIJ', 'KLM', 'NOP', 'A PHRASE FAR TOO LONG'].map(front => ({ front, back: `Fixture ${front}` })) },
+    colors: { displayName: 'Colors', cards: ['AB', 'CDE', 'FGH', 'IJK', 'LMN', 'OPQ'].map(front => ({ front, back: 'Orange' })) } },
 }));
 vi.mock('../data/conceptEvidence', () => ({ getCuratedConceptId: () => undefined }));
 vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ isSignedIn: true }) }));
@@ -70,4 +71,10 @@ it('takes a keyboard, and gives a letter back', async () => {
   for (const letter of letters) fireEvent.keyDown(window, { key: letter });
   fireEvent.keyDown(window, { key: 'Enter' });
   expect(screen.getByText('Bunitu! You got it.')).toBeInTheDocument();
+});
+
+it('shows the color itself in Colors, not a picture of a palette', async () => {
+  const { container } = render(<GameTestRouter initialEntries={['/games/scramble?topic=colors&category=colors&source=topic&return_to=%2Flearning%2Fcolors']}><WordScramble /></GameTestRouter>);
+  await screen.findByText('Word 1 of 5');
+  expect(container.querySelector('.word-picture rect')).toHaveAttribute('width', '76');
 });
