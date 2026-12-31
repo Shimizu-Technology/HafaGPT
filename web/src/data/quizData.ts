@@ -1,4 +1,5 @@
-import { checkFuzzyAnswer, normalizeChamorro, similarityScore } from '../utils/fuzzyMatch';
+import { normalizeChamorro, similarityScore } from '../utils/fuzzyMatch';
+import guidedAnswers from './guidedAnswers.json';
 import type { ContentTrust } from './contentTrust';
 
 // Quiz question types
@@ -68,7 +69,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
         type: 'fill_blank',
         question: 'Complete: "Håfa ___" (Hello)',
         correctAnswer: 'Adai',
-        acceptableAnswers: ['Adai', 'adai', 'ADAI'],
+        acceptableAnswers: ['Adai', 'adai', 'ADAI', 'Ådai', 'ådai'],
         hint: 'Starts with "A" - it\'s part of the famous greeting!',
         explanation: '"Håfa Adai" is the complete greeting.'
       },
@@ -597,7 +598,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
         type: 'type_answer',
         question: 'Type the Chamorro word for "Where"',
         correctAnswer: 'Manu',
-        acceptableAnswers: ['Manu', 'manu', 'MANU'],
+        acceptableAnswers: ['Manu', 'manu', 'MANU', 'Månu', 'månu'],
         hint: 'Starts with "M"',
         explanation: '"Manu" means "where" or "which".'
       },
@@ -1454,35 +1455,6 @@ export function shuffleQuestions(questions: QuizQuestion[]): QuizQuestion[] {
   return shuffled;
 }
 
-// Check if an answer is correct (handles multiple acceptable answers with fuzzy matching)
-export function checkAnswer(question: QuizQuestion, userAnswer: string): boolean {
-  // For multiple choice, use exact matching
-  if (question.type === 'multiple_choice') {
-    const normalizedUser = userAnswer.trim().toLowerCase();
-    const normalizedCorrect = question.correctAnswer.toLowerCase();
-    
-    if (normalizedUser === normalizedCorrect) return true;
-    
-    if (question.acceptableAnswers) {
-      return question.acceptableAnswers.some(
-        ans => ans.toLowerCase() === normalizedUser
-      );
-    }
-    
-    return false;
-  }
-  
-  // For type_answer and fill_blank, use fuzzy matching
-  const result = checkFuzzyAnswer(
-    userAnswer,
-    question.correctAnswer,
-    question.acceptableAnswers || [],
-    0.75 // 75% similarity threshold - tolerant of minor typos
-  );
-  
-  return result.isCorrect;
-}
-
 /** The word with its marks: only case, spacing and the kind of apostrophe are evened out. */
 function writtenForm(text: string): string {
   return text.normalize('NFC').trim().toLowerCase().replace(/[‘’ʼ`´]/g, "'").replace(/\s+/g, ' ');
@@ -1490,25 +1462,32 @@ function writtenForm(text: string): string {
 
 export type AnswerVerdict = 'correct' | 'close' | 'incorrect';
 
+const GUIDED_ANSWERS: Partial<Record<string, { right: string[]; close: string[] }>> = guidedAnswers;
+
 /**
  * Judge an answer to any quiz question.
  *
- * In a dictionary question only a word the dictionaries give for that whole meaning is right. A near
- * spelling, or a word that shares part of the meaning, is "close": the page says so, shows the answer
- * and leaves the question out of the score.
+ * Only a word with that whole meaning is right. A near spelling, or a word that shares part of the
+ * meaning, is "close": the page says so, shows the answer and leaves the question out of the score.
  *
  * The word is read as typed first: håga' is blood, so it is close for "daughter" (håga). Missing or
- * wrong marks are forgiven only when what was typed is no other word. The API lists those words.
+ * wrong marks are forgiven only when what was typed is no other word. The API lists those words for
+ * its dictionary questions. For the questions in this file they come from guidedAnswers.json, which
+ * api/scripts/build_guided_answers.py works out with the same rules, beside the answers written here.
  */
 export function judgeAnswer(question: QuizQuestion, userAnswer: string): AnswerVerdict {
-  const fromDictionary = question.wordId !== undefined || question.closeAnswers !== undefined;
-  if (question.type === 'multiple_choice' || !fromDictionary) {
-    return checkAnswer(question, userAnswer) ? 'correct' : 'incorrect';
+  const written = [question.correctAnswer, ...(question.acceptableAnswers ?? [])];
+  if (question.type === 'multiple_choice') {
+    const chosen = userAnswer.trim().toLowerCase();
+    return written.some(answer => answer.toLowerCase() === chosen) ? 'correct' : 'incorrect';
   }
-  const right = [question.correctAnswer, ...(question.acceptableAnswers ?? [])];
-  const close = question.closeAnswers ?? [];
+  const fromDictionary = question.wordId !== undefined || question.closeAnswers !== undefined;
+  const guided = fromDictionary ? undefined : GUIDED_ANSWERS[question.id];
+  const right = [...written, ...(guided?.right ?? [])];
+  const close = question.closeAnswers ?? guided?.close ?? [];
   const asWritten = (answer: string) => writtenForm(answer) === writtenForm(userAnswer);
   const withoutMarks = (answer: string) => normalizeChamorro(answer) === normalizeChamorro(userAnswer);
+  if (!userAnswer.trim()) return 'incorrect';
   if (right.some(asWritten)) return 'correct';
   if (close.some(asWritten)) return 'close';
   if (right.some(withoutMarks)) return 'correct';
