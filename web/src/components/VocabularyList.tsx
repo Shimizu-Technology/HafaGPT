@@ -151,7 +151,7 @@ function NothingFound({ query }: { query: string }) {
     <div className="max-w-xl space-y-3 text-lg">
       <p className="font-semibold">{sentence ? "We don't have that phrase yet." : `No words found matching "${query}"`}</p>
       <p className={offered ? undefined : 'text-base text-muted'}>
-        {offered ? <>Try <Link to={`/vocabulary?q=${encodeURIComponent(word)}`} className="inline-flex min-h-11 items-center font-semibold text-coral-700 underline underline-offset-4">{word}</Link></>
+        {offered ? <>Try <Link to={`/vocabulary?q=${encodeURIComponent(word)}`} className="text-link text-link--word">{word}</Link></>
           : sentence ? 'Try the most important word on its own.' : 'Check the spelling, or try the English word. You can leave out marks like å and \'.'}
       </p>
       {sentence && (

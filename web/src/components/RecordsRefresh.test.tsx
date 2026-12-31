@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -11,7 +11,8 @@ vi.mock('@clerk/clerk-react', () => ({
 }));
 vi.mock('../hooks/useSubscription', () => ({ usePromoStatus: () => ({}), useSubscription: () => ({}) }));
 vi.mock('./LearnerPage', () => ({ WIDE: '', LearnerPageShell: ({ children }: {children: React.ReactNode}) => <div>{children}</div>, LearnerPageHeader: ({ title, below }: {title: string; below?: React.ReactNode}) => <><h1>{title}</h1>{below}</> }));
-vi.mock('./StreakWidget', () => ({ StreakWidget: () => null }));
+vi.mock('../hooks/useStreak', () => ({ useStreak: () => ({ streak: { current_streak: 0, longest_streak: 0, is_today_active: false, today_activities: { chat: 0, games: 0, quizzes: 0 }, last_activity_date: null } }) }));
+vi.mock('../hooks/useStudyProgress', () => ({ useDeckRecord: () => ({ data: {} }) }));
 afterEach(() => vi.unstubAllGlobals());
 function renderPage(child: React.ReactNode, path = '/') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -43,12 +44,22 @@ it('keeps real cached dashboard data and healthy panels when one refetch fails',
       : url.endsWith('/games/stats') ? { total_games: 3, average_stars: 2, recent_results: [] } : { conversations: [] },
   })));
   const client = renderPage(<Dashboard />);
-  await screen.findByText('7');
-  await screen.findByText('3');
+  await screen.findByText(/^7 quizzes so far/);
+  await screen.findByText(/^3 games so far/);
   unavailable = true;
   await act(async () => { await client.invalidateQueries({ queryKey: ['quizStats'] }); });
   await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/last loaded/i));
-  expect(screen.getByText('7')).toBeInTheDocument();
-  expect(screen.getByText('3')).toBeInTheDocument();
-  expect(screen.queryByText('Start your learning record')).not.toBeInTheDocument();
+  expect(screen.getByText(/^7 quizzes so far/)).toBeInTheDocument();
+  expect(screen.getByText(/^3 games so far/)).toBeInTheDocument();
+  expect(screen.queryByText('Nothing here yet')).not.toBeInTheDocument();
+});
+it('opened offline, says the quizzes, games and chats could not be read, and never that there are none', async () => {
+  onlineManager.setOnline(false);
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
+  try {
+    renderPage(<Dashboard />);
+    for (const title of ['Quiz progress is unavailable', 'Game progress is unavailable', 'Chat history is unavailable']) expect(await screen.findByText(title)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(3);
+    expect(screen.queryByText(/Nothing here yet|No quizzes|No games|not asked the tutor/)).not.toBeInTheDocument();
+  } finally { onlineManager.setOnline(true); }
 });

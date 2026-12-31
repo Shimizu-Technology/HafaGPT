@@ -5,9 +5,9 @@ export function MoreMeaningsNote({ url, hasMeaning = true, className = '' }: { u
   return (
     <p className={`text-base text-ink ${className}`}>
       {hasMeaning ? 'This word has other meanings.' : 'We don’t have this word’s meaning.'}{' '}
-      <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1 font-semibold text-coral-700 underline underline-offset-2">
+      <a href={url} target="_blank" rel="noopener noreferrer" className="text-link">
         See {hasMeaning ? 'them' : 'it'} in the Revised Dictionary
-        <ExternalLink className="h-4 w-4" aria-hidden="true" />
+        <ExternalLink className="ml-1 inline h-4 w-4" aria-hidden="true" />
       </a>
     </p>
   );

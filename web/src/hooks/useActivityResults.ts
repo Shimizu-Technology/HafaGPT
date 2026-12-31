@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@clerk/clerk-react';
+import { failsWhenOffline, NotFoundError, retryUnlessMissing } from '../lib/readState';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
@@ -42,6 +43,7 @@ async function authenticatedJson<T>(
   const response = await fetch(url, {
     headers: { Authorization: `Bearer ${token}` },
   });
+  if (response.status === 404) throw new NotFoundError('Activity result not found');
   if (!response.ok) throw new Error('Failed to load activity result');
   return response.json();
 }
@@ -56,6 +58,8 @@ export function useGameResultRecord(resultId?: string) {
       getToken,
     ),
     enabled: isSignedIn && !!userId && !!resultId,
+    ...failsWhenOffline,
+    retry: retryUnlessMissing,
     staleTime: 1000 * 60 * 5,
   });
 }

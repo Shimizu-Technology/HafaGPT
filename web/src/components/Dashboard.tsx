@@ -1,403 +1,155 @@
+import type { ReactNode } from 'react';
+import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import {
-  MessageSquare,
-  Brain,
-  BookOpen,
-  Trophy,
-  TrendingUp,
-  Flame,
-  ChevronRight,
-  Gamepad2,
-  Star,
-  Flower2,
-  TreePine,
-  Sparkles,
-  History,
-} from 'lucide-react';
-import { useInitUserData } from '../hooks/useConversationsQuery';
-import { useQuizStats } from '../hooks/useQuizQuery';
-import { useGameStats } from '../hooks/useGamesQuery';
 import { useUser } from '@clerk/clerk-react';
-import { usePromoStatus } from '../hooks/useSubscription';
+import { GUIDED_DECKS } from '../data/guidedDecks';
 import { QUIZ_CATEGORIES } from '../data/quizData';
-import { StreakWidget } from './StreakWidget';
-import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
-import { RecordsError } from './RecordsError';
+import { useInitUserData } from '../hooks/useConversationsQuery';
+import { useGameStats } from '../hooks/useGamesQuery';
+import { useQuizStats } from '../hooks/useQuizQuery';
+import { useDueCards } from '../hooks/useSpacedRepetition';
+import { useStreak, type StreakData } from '../hooks/useStreak';
+import { useDeckRecord } from '../hooks/useStudyProgress';
+import { dayWhen } from '../lib/quizWhen';
 import { appRoutes } from '../lib/routes';
+import { chatCount, gameCount, listInWords, quizCount, weekInWords } from '../lib/weekInWords';
+import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
+import { PageLoading } from './PageState';
+import { GameRow } from './progress/GameRow';
+import { RecordsError } from './RecordsError';
+import { GuidedDeckTile } from './study/DeckTile';
+import { QuizRow } from './study/QuizRow';
 
+/** The days in a row, as the server counts them. */
+function headline({ current_streak: days, is_today_active: today }: StreakData) {
+  if (days > 1) return `${days} days in a row`;
+  if (days === 1) return today ? 'You practiced today' : 'You practiced yesterday';
+  return 'Welcome back';
+}
+
+function Section({ id, title, line, to, more, children }: { id: string; title: string; line?: ReactNode; to: string; more: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <h2 id={id} className="text-2xl font-extrabold tracking-tight">{title}</h2>
+        <Link to={to} className="inline-flex min-h-11 items-center text-base font-semibold text-coral-700 underline underline-offset-4">{more}</Link>
+      </div>
+      {line && <p className="min-h-6 text-base text-muted">{line}</p>}
+      {children}
+    </section>
+  );
+}
+
+/** What a learner did this week, what they remember, and how the last quizzes and games went. */
 export function Dashboard() {
   const { user, isLoaded } = useUser();
-  const chatsQuery = useInitUserData(null, isLoaded && !!user?.id);
-  const quizQuery = useQuizStats();
-  const gamesQuery = useGameStats();
-  const { data: initData, isLoading: conversationsLoading } = chatsQuery;
-  const { data: quizStatsData, isLoading: quizLoading } = quizQuery;
-  const { data: gameStatsData, isLoading: gamesLoading } = gamesQuery;
-  const allSectionsSucceeded = chatsQuery.isSuccess && quizQuery.isSuccess && gamesQuery.isSuccess;
-  const { data: promo } = usePromoStatus();
-  const isChristmasTheme = promo?.theme === 'christmas';
-  const isNewYearTheme = promo?.theme === 'newyear';
+  const chats = useInitUserData(null, isLoaded && !!user?.id);
+  const quizzes = useQuizStats();
+  const games = useGameStats();
+  const { streak, error: streakError, refetch: readStreak, isLoading: streakLoading, isFetching: readingStreak } = useStreak();
+  const { data: due } = useDueCards(undefined, 20);
+  const deckRecord = useDeckRecord();
+  const decks = deckRecord.data;
 
-  const conversations = initData?.conversations || [];
-  const totalConversations = conversations.length;
+  const talks = chats.data?.conversations.length;
+  const quizStats = quizzes.data, gameStats = games.data;
+  const ratedDecks = Object.values(decks ?? {}).filter(deck => deck.rated > 0);
+  // Said only when all five were read, and all five are empty.
+  const nothingYet = chats.isSuccess && talks === 0 && quizzes.isSuccess && quizStats?.total_quizzes === 0 && games.isSuccess && gameStats?.total_games === 0
+    && !streakError && streak?.current_streak === 0 && streak.longest_streak === 0 && !!decks && ratedDecks.length === 0;
 
-  // Values are shown only when their section has loaded data.
-  const totalQuizzes = quizStatsData?.total_quizzes || 0;
-  const averageScore = Math.round(quizStatsData?.average_score || 0);
+  const today = streak && listInWords([
+    streak.today_activities.quizzes > 0 && quizCount(streak.today_activities.quizzes), streak.today_activities.games > 0 && gameCount(streak.today_activities.games),
+    streak.today_activities.chat > 0 && `${streak.today_activities.chat} ${streak.today_activities.chat === 1 ? 'question' : 'questions'} to the tutor`,
+  ]);
+  const week = weekInWords(quizStats && { total: quizStats.total_quizzes, recent: quizStats.recent_results }, gameStats && { total: gameStats.total_games, recent: gameStats.recent_results });
 
-  // Best category from API
-  const bestCategory = quizStatsData?.best_category
-    ? {
-        id: quizStatsData.best_category,
-        percentage: Math.round(quizStatsData.best_category_percentage || 0),
-        count: 1, // API doesn't return count, but we don't display it
-      }
-    : null;
+  const remembered = ratedDecks.reduce((sum, deck) => sum + deck.remembered, 0);
+  const knownDecks = ratedDecks.filter(deck => deck.remembered > 0).length;
+  const known = (topic: string) => decks?.[`curated:${topic}`]?.remembered ?? 0;
+  // The ones with the most remembered cards, then the next ones to start.
+  const shown = [...GUIDED_DECKS].sort((a, b) => known(b.topic) - known(a.topic)).slice(0, 4);
+  const next = decks && GUIDED_DECKS.find(deck => !decks[`curated:${deck.topic}`]?.rated);
 
-  const bestCategoryInfo = bestCategory ? QUIZ_CATEGORIES.find((c) => c.id === bestCategory.id) : null;
+  const dueCount = due?.total_due ?? 0;
+  const step = dueCount > 0 ? { to: '/flashcards/review', label: `Review ${dueCount} due ${dueCount === 1 ? 'card' : 'cards'}` }
+    : nothingYet ? { to: '/flashcards/greetings?type=curated', label: 'Start with Greetings' }
+      : next ? { to: `/flashcards/${next.topic}?type=curated`, label: `Start ${next.title}` }
+        : { to: '/quiz', label: 'Take a quiz' };
 
-  // Use API game stats
-  const totalGames = gameStatsData?.total_games || 0;
-  const averageStars = gameStatsData?.average_stars || 0;
-
-  // Calculate streak (days with activity)
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  // Member since date
-  const memberSince = user?.createdAt
-    ? new Date(user.createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
-    : 'Recently';
-
-  const SeasonalIcon = isChristmasTheme ? TreePine : isNewYearTheme ? Sparkles : Flower2;
-
-  const stats = [
-    {
-      label: 'Chats',
-      value: initData ? totalConversations : conversationsLoading ? '…' : 'Unavailable',
-      icon: MessageSquare,
-      tone: 'text-brown-600 dark:text-brown-100',
-    },
-    {
-      label: 'Quizzes',
-      value: quizStatsData ? totalQuizzes : quizLoading ? '…' : 'Unavailable',
-      icon: Brain,
-      tone: 'text-brown-600 dark:text-brown-100',
-    },
-    {
-      label: 'Average quiz',
-      value: !quizStatsData ? (quizLoading ? '…' : 'Unavailable') : totalQuizzes > 0 ? `${averageScore}%` : '—',
-      icon: Trophy,
-      tone: 'text-brown-600 dark:text-brown-100',
-    },
-    {
-      label: 'Games',
-      value: gameStatsData ? totalGames : gamesLoading ? '…' : 'Unavailable',
-      icon: Gamepad2,
-      tone: 'text-brown-600 dark:text-brown-100',
-    },
-    {
-      label: 'Average stars',
-      value: !gameStatsData ? (gamesLoading ? '…' : 'Unavailable') : totalGames > 0 ? averageStars.toFixed(1) : '—',
-      icon: Star,
-      tone: 'text-brown-600 dark:text-brown-100',
-    },
-  ];
-
-  const learningActions = [
-    {
-      to: '/chat',
-      title: 'Ask HåfaGPT',
-      description: 'Get help with a word or phrase',
-      icon: MessageSquare,
-      tone: 'text-brown-600 dark:text-brown-100',
-    },
-    {
-      to: '/quiz',
-      title: 'Take a quiz',
-      description: 'Check what you remember',
-      icon: Brain,
-      tone: 'text-brown-600 dark:text-brown-100',
-    },
-    {
-      to: '/flashcards',
-      title: 'Study flashcards',
-      description: 'Review useful vocabulary',
-      icon: BookOpen,
-      tone: 'text-brown-600 dark:text-brown-100',
-    },
-    {
-      to: '/games',
-      title: 'Play a game',
-      description: 'Practice through play',
-      icon: Gamepad2,
-      tone: 'text-brown-600 dark:text-brown-100',
-    },
-  ];
+  // A dictionary quiz isn't among ours, so the server's title comes first.
+  const best = quizStats?.best_category_title || QUIZ_CATEGORIES.find(category => category.id === quizStats?.best_category)?.title;
+  const since = user?.createdAt && new Date(user.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
   return (
     <LearnerPageShell>
-      <LearnerPageHeader
-        title="Your progress"
-        subtitle="See what you have practiced and choose what to do next."
-        icon={TrendingUp}
-        backTo="/"
-        backLabel="Back to My day"
-        maxWidthClassName="max-w-5xl"
-      />
+      <LearnerPageHeader title="Your progress" subtitle={nothingYet ? 'It fills up as you practice' : 'What you remember so far'} spot="calendar" backTo="/" backLabel="Back to My day" maxWidthClassName={WIDE} />
 
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-5 sm:py-8">
-        <section
-          className={`rounded-3xl border p-5 sm:p-6 ${isChristmasTheme ? 'border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/30' : 'border-coral-200 bg-white dark:bg-brown-900'}`}
-        >
-          <div className="flex items-center gap-4">
-            <span className="flex h-12 w-12 flex-none items-center justify-center rounded-2xl bg-coral-100 text-coral-700">
-              <SeasonalIcon className="h-6 w-6" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <h2 className="text-lg font-bold leading-snug text-brown-950 dark:text-cream-100 sm:text-xl">
-                Håfa Adai, {user?.firstName || 'Learner'}!
-              </h2>
-              <p className="mt-1 text-sm text-brown-500 dark:text-brown-300">Member since {memberSince}</p>
+      <main className={`mx-auto space-y-10 px-4 py-6 sm:py-8 lg:space-y-14 ${WIDE}`}>
+        <section aria-labelledby="week" className="lg:flex lg:items-center lg:justify-between lg:gap-12">
+          <div className="min-w-0">
+            {/* The lines keep their height, so the page stays still while they load. */}
+            <h2 id="week" className="min-h-10 text-balance break-words text-3xl font-extrabold leading-tight tracking-tight sm:min-h-12 sm:text-4xl">
+              {nothingYet ? 'Nothing here yet' : streak ? headline(streak) : streakLoading ? <span className="text-muted">Loading…</span> : 'Your week'}
+            </h2>
+            <div className="mt-1 min-h-[3.75rem] space-y-0.5 text-lg leading-snug">
+              {nothingYet ? <p>Finish a quiz or a game, or rate a few cards, and it shows here.</p> : <>
+                {streak && (today || !streak.is_today_active || streak.current_streak > 1) && <p>{today ? `Today: ${today}.` : streak.is_today_active ? 'You practiced today.' : streak.current_streak > 0 ? 'A chat, a game or a quiz today keeps it going.' : 'A chat, a game or a quiz starts a new run of days.'}</p>}
+                {week && <p>{week}</p>}
+                {streak && streak.longest_streak > streak.current_streak && streak.longest_streak > 1 && <p className="text-base text-muted">Your longest run is {streak.longest_streak} days.</p>}
+              </>}
             </div>
           </div>
+          <Link to={step.to} className="action-button action-primary mt-4 min-h-[3.25rem] w-full px-6 text-[1.0625rem] sm:w-auto lg:mt-0 lg:flex-none">{step.label} <ArrowRight className="h-5 w-5 flex-none" aria-hidden="true" /></Link>
         </section>
 
-        <StreakWidget />
+        {([
+          ['Your days in a row are unavailable', { isError: !!streakError, data: streak, isFetching: readingStreak, refetch: readStreak }],
+          // The tutor shares this request, and there it waits for the connection. Here that is said.
+          ['Chat history is unavailable', { ...chats, isError: chats.isError || (chats.isPaused && !chats.data) }],
+        ] as const).map(([title, query]) => query.isError && (
+          <RecordsError key={title} title={title} hasData={Boolean(query.data)} retrying={query.isFetching} onRetry={() => void query.refetch()} />
+        ))}
 
-        <section aria-labelledby="progress-summary-title">
-          <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
-            <div>
-              <h2 id="progress-summary-title" className="text-xl font-bold text-brown-950 dark:text-cream-100">
-                Your activity
-              </h2>
-            </div>
-            <div className="flex flex-wrap gap-1 sm:justify-end">
-              <Link
-                to="/dashboard/quiz-history"
-                className="pressable inline-flex min-h-11 items-center gap-1 rounded-xl px-3 text-sm font-semibold text-coral-700 hover:bg-coral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500"
-              >
-                <History className="h-4 w-4" aria-hidden="true" /> Quiz history
-              </Link>
-              <Link
-                to={appRoutes.gameHistory}
-                className="pressable inline-flex min-h-11 items-center gap-1 rounded-xl px-3 text-sm font-semibold text-coral-700 hover:bg-coral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500"
-              >
-                <History className="h-4 w-4" aria-hidden="true" /> Game history
-              </Link>
-            </div>
-          </div>
-          {([
-            ['Chat history is unavailable', chatsQuery],
-            ['Quiz progress is unavailable', quizQuery],
-            ['Game progress is unavailable', gamesQuery],
-          ] as const).map(([title, query]) => query.isError && (
-            <RecordsError key={title} title={title} hasData={Boolean(query.data)} retrying={query.isFetching} onRetry={() => void query.refetch()} />
-          ))}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            {stats.map(({ label, value }) => (
-              <div
-                key={label}
-                className="border-t border-cream-200 py-4 dark:border-brown-700"
-              >
-                <p className={`${value === 'Unavailable' ? 'text-base break-words' : 'text-2xl'} font-bold text-brown-950 dark:text-cream-100`}>{value}</p>
-                <p className="mt-1 text-sm text-brown-500 dark:text-brown-300">{label}</p>
-              </div>
-            ))}
-          </div>
-        </section>
+        <Section id="cards" title={nothingYet ? 'Decks to start with' : 'Cards you remember'} to="/flashcards" more="All decks"
+          line={!decks ? '' : remembered ? `You knew ${remembered} ${remembered === 1 ? 'card' : 'cards'} in ${knownDecks} ${knownDecks === 1 ? 'deck' : 'decks'} the last time you saw them.` : 'Rate a card after you turn it, and it counts here.'}>
+          {deckRecord.isError && <div className="mt-3"><RecordsError title="Your remembered cards are unavailable" retrying={deckRecord.isFetching} onRetry={() => void deckRecord.refetch()} /></div>}
+          <ul className="mt-3 grid grid-cols-2 gap-3 bigtext:grid-cols-1 sm:gap-5 lg:grid-cols-4">
+            {shown.map(deck => <GuidedDeckTile key={deck.topic} deck={deck} remembered={decks?.[`curated:${deck.topic}`]?.remembered} />)}
+          </ul>
+        </Section>
 
-        {bestCategory && bestCategoryInfo && (
-          <section
-            className="flex items-center justify-between gap-4 rounded-2xl border border-cream-200 bg-white p-4 dark:border-brown-700 dark:bg-brown-900"
-            aria-label="Best quiz category"
-          >
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="flex-none text-muted">
-                <Trophy className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-amber-700 dark:text-amber-300">
-                  Strongest quiz topic
-                </p>
-                <p className="truncate font-bold text-brown-950 dark:text-cream-100">{bestCategoryInfo.title}</p>
-              </div>
-            </div>
-            <p className="text-2xl font-bold text-ink">{bestCategory.percentage}%</p>
-          </section>
-        )}
+        <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
+          <Section id="quizzes" title="Last quizzes" to={quizStats?.total_quizzes === 0 ? '/quiz' : '/dashboard/quiz-history'} more={quizStats?.total_quizzes === 0 ? 'Take a quiz' : 'Quiz history'}
+            line={quizStats && (quizStats.total_quizzes === 0 ? 'No quizzes yet.' : <>
+              {quizCount(quizStats.total_quizzes)} so far, {Math.round(quizStats.average_score)}% right on average.
+              {best && quizStats.total_quizzes > 1 && ` Best topic: ${best}, ${Math.round(quizStats.best_category_percentage ?? 0)}%.`}
+            </>)}>
+            {quizzes.isError && <div className="mt-3"><RecordsError title="Quiz progress is unavailable" hasData={Boolean(quizStats)} retrying={quizzes.isFetching} onRetry={() => void quizzes.refetch()} /></div>}
+            {quizzes.isLoading && <PageLoading label="Loading your quizzes…" className="min-h-80" />}
+            <ul className="mt-1">
+              {quizStats?.recent_results.slice(0, 4).map(result => (
+                <QuizRow key={result.id} quiz={result.category_id} to={appRoutes.quizReview(result.id, { returnTo: '/dashboard' })} title={result.category_title || 'Quiz'}
+                  end={<span className="block text-right text-base"><span className="block text-lg font-bold">{result.score} of {result.total}</span><span className="block text-muted">{Math.round(result.percentage)}%</span></span>}>
+                  {result.category_id.startsWith('dict-') && 'Dictionary quiz · '}<time dateTime={result.created_at}>{dayWhen(result.created_at)}</time>
+                </QuizRow>
+              ))}
+            </ul>
+          </Section>
 
-        <section aria-labelledby="continue-learning-title">
-          <h2 id="continue-learning-title" className="mb-3 text-xl font-bold text-brown-950 dark:text-cream-100">
-            Choose your next activity
-          </h2>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {learningActions.map(({ to, title, description, icon: Icon, tone }) => (
-              <Link
-                key={to}
-                to={to}
-                className="group flex min-h-20 items-center gap-3 rounded-2xl border border-cream-200 bg-white p-4 hover:border-coral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 dark:border-brown-700 dark:bg-brown-900"
-              >
-                <span className={`flex h-11 w-11 flex-none items-center justify-center rounded-xl ${tone}`}>
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-bold text-brown-950 dark:text-cream-100">{title}</span>
-                  <span className="block text-sm text-brown-500 dark:text-brown-300">{description}</span>
-                </span>
-                <ChevronRight
-                  className="h-5 w-5 flex-none text-brown-500 group-hover:text-coral-600 dark:text-brown-300"
-                  aria-hidden="true"
-                />
-              </Link>
-            ))}
-          </div>
-        </section>
+          <Section id="games" title="Last games" to={gameStats?.total_games === 0 ? appRoutes.games : appRoutes.gameHistory} more={gameStats?.total_games === 0 ? 'Play a game' : 'Game history'}
+            line={gameStats && (gameStats.total_games === 0 ? 'No games yet.' : `${gameCount(gameStats.total_games)} so far, ${gameStats.average_stars.toFixed(1)} of 3 stars on average.`)}>
+            {games.isError && <div className="mt-3"><RecordsError title="Game progress is unavailable" hasData={Boolean(gameStats)} retrying={games.isFetching} onRetry={() => void games.refetch()} /></div>}
+            {games.isLoading && <PageLoading label="Loading your games…" className="min-h-80" />}
+            <ul className="mt-1">{gameStats?.recent_results.slice(0, 4).map(result => <GameRow key={result.id} game={result} when={dayWhen(result.created_at)} returnTo="/dashboard" />)}</ul>
+          </Section>
+        </div>
 
-        {quizStatsData && quizStatsData.recent_results.length > 0 && (
-          <section aria-labelledby="recent-quizzes-title">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 id="recent-quizzes-title" className="text-xl font-bold text-brown-950 dark:text-cream-100">
-                Recent quizzes
-              </h2>
-              <Link
-                to="/dashboard/quiz-history"
-                className="pressable inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-coral-700 hover:bg-coral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500"
-              >
-                View all
-              </Link>
-            </div>
-            <div className="divide-y divide-cream-100 overflow-hidden rounded-2xl border border-cream-200 bg-white dark:divide-brown-700 dark:border-brown-700 dark:bg-brown-900">
-              {quizStatsData.recent_results.slice(0, 5).map((result, idx) => {
-                const percentage = Math.round(result.percentage);
-                const date = new Date(result.created_at);
-                const isDictionary = result.category_id.startsWith('dict-');
-
-                return (
-                  <Link
-                    key={idx}
-                    to={`/quiz/review/${result.id}`}
-                    className="group flex min-h-20 items-center justify-between gap-3 p-4 hover:bg-cream-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-coral-500 dark:hover:bg-brown-700/50"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-teal-100 text-teal-700 dark:bg-teal-950/50 dark:text-teal-300">
-                        <Brain className="h-5 w-5" aria-hidden="true" />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <p className="truncate text-sm font-bold text-brown-950 dark:text-cream-100">
-                            {result.category_title || 'Quiz'}
-                          </p>
-                          {isDictionary && (
-                            <span className="rounded-full bg-teal-100 px-2 py-0.5 text-xs font-semibold text-teal-700 dark:bg-teal-950/50 dark:text-teal-300">
-                              Dictionary
-                            </span>
-                          )}
-                        </div>
-                        <time className="text-xs text-brown-500 dark:text-brown-300" dateTime={result.created_at}>
-                          {date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                        </time>
-                      </div>
-                    </div>
-                    <div className="flex flex-none items-center gap-2">
-                      <span
-                        className={`rounded-full px-3 py-1 text-sm font-bold ${
-                          percentage >= 80
-                            ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400'
-                            : percentage >= 60
-                              ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400'
-                              : 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400'
-                        }`}
-                      >
-                        {percentage}%
-                      </span>
-                      <ChevronRight
-                        className="h-4 w-4 text-brown-500 group-hover:text-coral-600 dark:text-brown-300"
-                        aria-hidden="true"
-                      />
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
-        {gameStatsData && gameStatsData.recent_results.length > 0 && (
-          <section aria-labelledby="recent-games-title">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 id="recent-games-title" className="text-xl font-bold text-brown-950 dark:text-cream-100">Recent games</h2>
-              <Link to={appRoutes.gameHistory} className="pressable inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-coral-700 hover:bg-coral-50">View all</Link>
-            </div>
-            <div className="divide-y divide-cream-100 overflow-hidden rounded-2xl border border-cream-200 bg-white dark:divide-brown-700 dark:border-brown-700 dark:bg-brown-900">
-              {gameStatsData.recent_results.slice(0, 5).map((result, idx) => {
-                const date = new Date(result.created_at);
-
-                return (
-                  <Link key={result.id || idx} to={appRoutes.gameResult(result.id, { returnTo: '/dashboard' })} className="group flex min-h-20 items-center justify-between gap-3 p-4 hover:bg-cream-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-coral-500 dark:hover:bg-brown-700/50">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
-                        <Gamepad2 className="h-5 w-5" aria-hidden="true" />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <p className="truncate text-sm font-bold text-brown-950 dark:text-cream-100">
-                            {result.category_title || result.category_id}
-                          </p>
-                          <span className="rounded-full bg-cream-100 px-2 py-0.5 text-xs font-semibold capitalize text-brown-600 dark:bg-brown-700 dark:text-brown-100">
-                            {result.difficulty}
-                          </span>
-                        </div>
-                        <time className="text-xs text-brown-500 dark:text-brown-300" dateTime={result.created_at}>
-                          {date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} • {result.moves} moves
-                        </time>
-                      </div>
-                    </div>
-                    <div className="flex flex-none items-center gap-2">
-                      <div className="flex items-center gap-0.5" aria-label={`${result.stars || 0} out of 3 stars`}>
-                        {[1, 2, 3].map((star) => (
-                          <Star
-                            key={star}
-                            className={`h-4 w-4 ${star <= (result.stars || 0) ? 'fill-amber-400 text-amber-400' : 'text-cream-300 dark:text-brown-600'}`}
-                            aria-hidden="true"
-                          />
-                        ))}
-                      </div>
-                      <span className="text-sm font-bold text-brown-700 dark:text-cream-200">{result.score}</span>
-                    </div>
-                    <ChevronRight className="h-4 w-4 flex-none text-brown-500 group-hover:text-coral-600 dark:text-brown-300" aria-hidden="true" />
-                  </Link>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
-        {allSectionsSucceeded && totalConversations === 0 && totalQuizzes === 0 && totalGames === 0 && (
-          <section className="rounded-3xl border border-coral-200 bg-white p-6 text-center dark:bg-brown-900">
-            <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-coral-100 text-coral-700">
-              <Flame className="h-7 w-7" aria-hidden="true" />
-            </span>
-            <h2 className="text-xl font-bold text-brown-950 dark:text-cream-100">Start your learning record</h2>
-            <p className="mx-auto mt-2 max-w-md text-brown-600 dark:text-brown-300">
-              Complete any activity and your progress will appear here.
-            </p>
-            <div className="mt-5 flex flex-col justify-center gap-3 sm:flex-row">
-              <Link
-                to="/chat"
-                className="pressable inline-flex min-h-12 items-center justify-center rounded-xl bg-action px-6 font-semibold text-white hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 focus-visible:ring-offset-2"
-              >
-                Ask a question
-              </Link>
-              <Link
-                to="/quiz"
-                className="inline-flex min-h-12 items-center justify-center rounded-xl border border-cream-300 bg-white px-6 font-semibold text-brown-800 hover:bg-cream-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 dark:border-brown-600 dark:bg-brown-700 dark:text-cream-100 dark:hover:bg-brown-600"
-              >
-                Take a quiz
-              </Link>
-            </div>
-          </section>
-        )}
+        <p className="text-base text-muted">
+          {since && `You joined in ${since}. `}
+          {talks !== undefined && (talks ? `You had ${chatCount(talks)} with the tutor. ` : 'You have not asked the tutor anything yet. ')}
+          <Link to="/chat" className="text-link">Ask the tutor</Link>
+        </p>
       </main>
     </LearnerPageShell>
   );

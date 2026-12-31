@@ -4,6 +4,7 @@ import { captureLearningActivity, buildLearningActivityProperties } from '../lib
 import { readLearningGameContext } from '../lib/lessonPractice';
 import { useTodaySessionProgress } from './useTodaySession';
 import { useLearnerAuth } from './useLearnerAuth';
+import { failsWhenOffline } from '../lib/readState';
 import { useRef } from 'react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
@@ -144,6 +145,7 @@ export function useGameStats(enabled: boolean = true) {
       return response.json();
     },
     enabled: enabled && isSignedIn,
+    ...failsWhenOffline,
     staleTime: 1000 * 60 * 5, // 5 minutes
   });
 }
@@ -180,6 +182,7 @@ export function useGameHistory(
       return response.json();
     },
     enabled: enabled && isSignedIn,
+    ...failsWhenOffline,
     staleTime: 1000 * 60 * 2, // 2 minutes
   });
 }

@@ -110,6 +110,7 @@ export function useQuizStats() {
       return response.json();
     },
     enabled: !!isSignedIn,
+    ...failsWhenOffline,
     staleTime: 1000 * 60 * 5, // 5 minutes
   });
 }
@@ -205,6 +206,7 @@ export function useQuizHistory(page: number = 1, perPage: number = 20) {
       return response.json();
     },
     enabled: !!isSignedIn,
+    ...failsWhenOffline,
     staleTime: 1000 * 60 * 5, // 5 minutes
   });
 }

@@ -11,6 +11,9 @@ const mocks = vi.hoisted(() => ({
   refetchReview: vi.fn(),
   quizHistory: vi.fn(),
   quizReview: vi.fn(),
+  streak: vi.fn(),
+  due: vi.fn(),
+  decks: vi.fn(),
 }));
 
 vi.mock('@clerk/clerk-react', () => ({
@@ -74,13 +77,9 @@ vi.mock('../hooks/useGamesQuery', () => ({
   }),
 }));
 
-vi.mock('../hooks/useSubscription', () => ({
-  usePromoStatus: () => ({ data: { theme: null } }),
-}));
-
-vi.mock('./StreakWidget', () => ({
-  StreakWidget: () => <section aria-label="Learning streak">Four-day streak</section>,
-}));
+vi.mock('../hooks/useStreak', () => ({ useStreak: () => mocks.streak() }));
+vi.mock('../hooks/useSpacedRepetition', () => ({ useDueCards: () => ({ data: mocks.due() }) }));
+vi.mock('../hooks/useStudyProgress', () => ({ useDeckRecord: () => mocks.decks() }));
 
 function ReturnLocation() {
   const location = useLocation();
@@ -92,6 +91,9 @@ describe('progress pages', () => {
     vi.restoreAllMocks();
     mocks.refetchHistory.mockReset();
     mocks.refetchReview.mockReset();
+    mocks.streak.mockReturnValue({ streak: { current_streak: 4, longest_streak: 6, is_today_active: true, today_activities: { chat: 1, games: 2, quizzes: 0 }, last_activity_date: null } });
+    mocks.due.mockReturnValue({ total_due: 0 });
+    mocks.decks.mockReturnValue({ data: { 'curated:greetings': { rated: 5, remembered: 3 }, 'curated:colors': { rated: 11, remembered: 9 }, 'saved:1': { rated: 4, remembered: 0 } } });
     mocks.quizHistory.mockReturnValue({
       data: {
         results: [
@@ -155,24 +157,61 @@ describe('progress pages', () => {
     });
   });
 
-  it('makes the dashboard scannable and keeps every existing learning entry point', () => {
-    render(
-      <MemoryRouter>
-        <Dashboard />
-      </MemoryRouter>
-    );
+  const open = () => render(<MemoryRouter><Dashboard /></MemoryRouter>);
 
+  it('says the week in words and leads to every part', () => {
+    open();
     expect(screen.getByRole('heading', { name: 'Your progress' })).toBeInTheDocument();
-    expect(screen.getByText('Håfa Adai, Stassie!')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Quiz history/ })).toHaveAttribute('href', '/dashboard/quiz-history');
-    expect(screen.getByRole('link', { name: /Game history/ })).toHaveAttribute('href', '/dashboard/game-history');
-    expect(screen.getByRole('link', { name: /Greetings & Basics easy Aug 18/ })).toHaveAttribute(
-      'href',
-      '/games/results/018f6a6e-9c3d-7b2a-a1c4-8e9f87654321?return_to=%2Fdashboard',
-    );
-    expect(screen.getByRole('link', { name: /Ask HåfaGPT/ })).toHaveAttribute('href', '/chat');
-    expect(screen.getByRole('link', { name: /Study flashcards/ })).toHaveAttribute('href', '/flashcards');
-    expect(screen.queryByText('Coming Soon')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '4 days in a row' })).toBeInTheDocument();
+    expect(screen.getByText('Today: 2 games and 1 question to the tutor.')).toBeInTheDocument();
+    expect(screen.getByText('Your longest run is 6 days.')).toBeInTheDocument();
+    for (const [name, to] of [['Quiz history', '/dashboard/quiz-history'], ['Game history', '/dashboard/game-history'], ['All decks', '/flashcards'], ['Ask the tutor', '/chat'], ['Start Family Members', '/flashcards/family?type=curated']]) {
+      expect(screen.getByRole('link', { name })).toHaveAttribute('href', to);
+    }
+    expect(screen.getByText(/You had 2 chats with the tutor/)).toBeInTheDocument();
+  });
+
+  it('shows the remembered cards, the fullest deck first', () => {
+    open();
+    expect(screen.getByText('You knew 12 cards in 2 decks the last time you saw them.')).toBeInTheDocument();
+    const tiles = screen.getAllByRole('link').filter(link => link.getAttribute('href')?.includes('type=curated') && link.textContent?.includes('remembered'));
+    expect(tiles.map(tile => tile.getAttribute('href'))).toEqual(['/flashcards/colors?type=curated', '/flashcards/greetings?type=curated']);
+    expect(tiles[0]).toHaveTextContent('9 of 11 remembered');
+  });
+
+  it('gives each quiz and game its name, its score in words and the way back here', () => {
+    open();
+    expect(screen.getByRole('link', { name: /Greetings & Basics.*9 of 10.*90%/ })).toHaveAttribute('href', '/quiz/review/quiz-1?return_to=%2Fdashboard');
+    expect(screen.getByRole('link', { name: /Memory Match.*Greetings & Basics.*Aug 18.*3 of 3\s*stars.*375 points/ })).toHaveAttribute('href', '/games/results/018f6a6e-9c3d-7b2a-a1c4-8e9f87654321?return_to=%2Fdashboard');
+    expect(screen.getByText(/3 quizzes so far, 82% right on average.*Best topic: Greetings & Basics, 90%/)).toBeInTheDocument();
+    expect(screen.getByText('4 games so far, 2.5 of 3 stars on average.')).toBeInTheDocument();
+  });
+
+  it('puts due cards first', () => {
+    mocks.due.mockReturnValue({ total_due: 1 });
+    open();
+    expect(screen.getByRole('link', { name: 'Review 1 due card' })).toHaveAttribute('href', '/flashcards/review');
+  });
+
+  it.each([
+    [{ current_streak: 3, is_today_active: true }, '3 days in a row', 'You practiced today.'],
+    [{ current_streak: 1, is_today_active: true }, 'You practiced today', 'You practiced today'],
+    [{ current_streak: 1, is_today_active: false }, 'You practiced yesterday', 'A chat, a game or a quiz today keeps it going.'],
+    [{ current_streak: 0, is_today_active: false }, 'Welcome back', 'A chat, a game or a quiz starts a new run of days.'],
+  ])('%o reads as "%s"', (streak, title, line) => {
+    mocks.streak.mockReturnValue({ streak: { longest_streak: 0, today_activities: { chat: 0, games: 0, quizzes: 0 }, last_activity_date: null, ...streak } });
+    open();
+    expect(screen.getByRole('heading', { name: title })).toBeInTheDocument();
+    expect(screen.getByText(line)).toBeInTheDocument();
+  });
+
+  it('says so when the days in a row or the decks are unknown', () => {
+    mocks.streak.mockReturnValue({ streak: undefined, error: new Error('offline'), refetch: vi.fn() });
+    mocks.decks.mockReturnValue({ data: undefined, isError: true, refetch: vi.fn() });
+    open();
+    expect(screen.getAllByRole('alert').map(alert => alert.querySelector('p')?.textContent)).toEqual(['Your days in a row are unavailable', 'Your remembered cards are unavailable']);
+    expect(screen.queryByText(/\d remembered|in a row$/)).toBeNull();
+    expect(screen.getAllByRole('link').filter(link => link.getAttribute('href')?.includes('type=curated'))).toHaveLength(4);
   });
 
   it('shows quiz history as an accessible review list', () => {
