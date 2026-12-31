@@ -58,3 +58,16 @@ it('does not take a late error of the word before for its own', async () => {
   expect(Player.played).toEqual(['babui.mp3']);
   expect(view.result.current.speechError).toBeNull();
 });
+
+it('lets go of the word before while the next one is still being asked for', async () => {
+  const { view, player } = await cutOff();
+  const pause = vi.spyOn(player, 'pause');
+  const lateForKatu = player.onloadeddata;
+  await act(async () => { void view.result.current.speak('gapotulu'); }); // Not recorded, so nothing loads yet
+  expect(lateForKatu).not.toBeNull();
+  expect(player.onloadeddata).toBeNull();
+  await act(async () => { void view.result.current.speak('katu'); });
+  pause.mockClear();
+  await act(async () => lateForKatu?.());
+  expect(pause).not.toHaveBeenCalled();
+});

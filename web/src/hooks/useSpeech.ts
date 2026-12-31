@@ -17,6 +17,12 @@ const silence = () => {
   return URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
 };
 
+/** The opened player is used again and again, so nothing that waited for its last sound may still hear from it. */
+const forgetLastSound = (player: HTMLAudioElement) => {
+  player.onloadeddata = player.oncanplaythrough = player.onended = player.onerror = null;
+  player.onstalled = player.onabort = player.onemptied = null;
+};
+
 /** For a visitor, the device voice reads English with an English voice, and Chamorro with the nearest it has. */
 const looksEnglish = (text: string) => /\b(?:what|does|the|is|means?|how|you|say|type|goodbye|hello|thanks?|good|are|your|where|from|word|yes|please|used|to)\b/i.test(text);
 
@@ -136,8 +142,7 @@ export function useSpeech() {
   const playerFor = useCallback((url: string) => {
     const player = openedRef.current;
     if (!player) return new Audio(url);
-    player.onended = null;
-    player.onerror = null;
+    forgetLastSound(player);
     player.src = url;
     return player;
   }, []);
@@ -145,6 +150,7 @@ export function useSpeech() {
   const stopCurrentAudio = useCallback(() => {
     if (!audioRef.current) return;
 
+    forgetLastSound(audioRef.current);
     audioRef.current.pause();
     audioRef.current.removeAttribute('src');
     audioRef.current.load();
@@ -341,7 +347,7 @@ export function useSpeech() {
       
       await waitForAudioReady(audio, 'Generated audio');
       if (!isCurrent()) {
-        audio.pause();
+        if (audio !== openedRef.current) audio.pause(); // The opened player may be on the next word by now
         return false;
       }
       console.log(`⏱️ Audio ready: ${audio.duration.toFixed(2)}s`);
@@ -473,11 +479,13 @@ export function useSpeech() {
     
     if (!canUseLiveSpeech()) return Promise.resolve(false);
 
-    // Start new preload
-    setIsPreloading(true);
-    
     const preloadPromise = (async () => {
       try {
+        // A generated clip costs money, so first find out whether the word is recorded.
+        if (!staticAudioManifest) await loadStaticAudioManifest();
+        if (getStaticAudioUrl(text)) return true;
+        if (!staticAudioManifest) return false;
+        setIsPreloading(true);
         const token = await liveSpeechToken();
         if (!token) return false;
         console.log(`📦 Preloading TTS for: "${text}"...`);
@@ -596,7 +604,7 @@ export function useSpeech() {
       
       await waitForAudioReady(audio, 'Static audio');
       if (!isCurrent()) {
-        audio.pause();
+        if (audio !== openedRef.current) audio.pause(); // The opened player may be on the next word by now
         return false;
       }
       
