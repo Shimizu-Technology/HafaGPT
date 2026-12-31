@@ -54,9 +54,9 @@ const EXTRA: Record<string, ReactNode> = {
 /** A number as people write it, next to that many dots, so nobody has to count them. */
 const numeral = (count: number) => (
   <>
-    <text x="24" y="70" textAnchor="middle" fontSize="66" fontWeight="800" fill={INK} stroke="none">{count}</text>
-    <rect x="50" y="2" width="42" height="92" rx="10" fill={PAPER} />
-    {Array.from({ length: 10 }, (_, at) => <circle key={at} cx={at % 2 ? 80 : 62} cy={14 + Math.floor(at / 2) * 17} r="6" fill={at < count ? CORAL : 'none'} stroke={at < count ? INK : '#CDB9A6'} strokeWidth={at < count ? 3 : 2} />)}
+    <text x="23" y={count > 9 ? 61 : 70} textAnchor="middle" fontSize={count > 9 ? 36 : 62} fontWeight="800" fill={INK} stroke="none">{count}</text>
+    <rect x="52" y="2" width="42" height="92" rx="10" fill={PAPER} />
+    {Array.from({ length: 10 }, (_, at) => <circle key={at} cx={at % 2 ? 82 : 64} cy={14 + Math.floor(at / 2) * 17} r="6" fill={at < count ? CORAL : 'none'} stroke={at < count ? INK : '#CDB9A6'} strokeWidth={at < count ? 3 : 2} />)}
   </>
 );
 
