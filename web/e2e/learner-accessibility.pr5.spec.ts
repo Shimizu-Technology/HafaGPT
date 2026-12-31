@@ -42,13 +42,25 @@ test('story quiz exposes selected answers and deliberate listening without autop
   // Next page and the questions button share a position; clear the previous pointer hover.
   await page.mouse.move(0, 0);
   await expect.poll(() => takeQuiz.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(184, 55, 48)');
+  await page.waitForTimeout(500); // A tap right after the page turns is taken for the second half of a double tap
   await takeQuiz.click();
   const question = page.locator('#story-question');
   const group = page.getByRole('group', { name: await question.innerText(), exact: true });
   const answer = group.getByRole('button', { pressed: false }).first();
   await answer.focus(); await page.keyboard.press('Enter');
   await expect(group.getByRole('button', { pressed: true })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Check answer' }).click();
   await expect(page.getByRole('status').filter({ hasText: /Correct\.|Incorrect\./ })).toHaveCount(1);
   await expect(page.getByRole('button', { name: /^Hear it:/ }).first()).toBeVisible();
   expect(speechRequests).toBe(0);
+});
+
+test('short words of a story keep their own width on a touch screen', async ({ page }) => {
+  await page.goto('/stories/i-familia-hu');
+  // Buttons are at least 44px wide there. In a sentence that would leave holes around "I" and "si".
+  const word = page.getByRole('button', { name: 'Meaning of si', exact: true });
+  await expect(word).toBeVisible();
+  const { width, height } = (await word.boundingBox())!;
+  expect(width).toBeLessThan(40);
+  expect(height).toBeGreaterThan(38);
 });

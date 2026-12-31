@@ -9,8 +9,8 @@ import { AnswerList, type Answered } from './AnswerList';
 const picture = 'mx-auto !h-32 !w-32 bigtext:!h-24 bigtext:!w-24 short:!h-20 short:!w-20 lg:!h-40 lg:!w-40';
 
 /** A finished quiz, just now or from the history: the score and what to do next, then every answer. */
-export function QuizScore({ title, subtitle, backTo, backLabel, onBack, right, total, detail, children, answers, noAnswers, focus = false }: {
-  title: string; subtitle: string; backTo: string; backLabel: string; onBack?: () => void;
+export function QuizScore({ title, chamorroTitle, subtitle, backTo, backLabel, onBack, right, total, detail, children, answers, noAnswers, focus = false }: {
+  title: string; chamorroTitle?: boolean; subtitle: string; backTo: string; backLabel: string; onBack?: () => void;
   right: number;
   /** How many answers count. With none there is no score. */
   total: number;
@@ -32,7 +32,7 @@ export function QuizScore({ title, subtitle, backTo, backLabel, onBack, right, t
   }, [focus]);
   return (
     <LearnerPageShell>
-      <LearnerPageHeader title={title} subtitle={subtitle} backTo={backTo} backLabel={backLabel} onBack={onBack} maxWidthClassName={WIDE} />
+      <LearnerPageHeader title={title} chamorroTitle={chamorroTitle} subtitle={subtitle} backTo={backTo} backLabel={backLabel} onBack={onBack} maxWidthClassName={WIDE} />
       <main className={`mx-auto grid gap-10 px-4 py-6 short:!py-3 lg:grid-cols-[1fr_1.3fr] lg:gap-16 lg:py-10 ${WIDE}`}>
         <div className="min-w-0 text-center lg:sticky lg:top-24 lg:self-start">
           <div aria-hidden="true">{total ? <Bloom petals={petalsFor(right, total)} className={picture} /> : <Spot name="quiz" className={picture} />}</div>

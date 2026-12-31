@@ -26,7 +26,8 @@ describe('reading a story', () => {
       if (index < story.paragraphs.length - 1) fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     });
     fireEvent.click(screen.getByRole('button', { name: 'Answer 3 questions' }));
-    expect(screen.getByRole('heading', { name: story.questions[0].question })).toBeInTheDocument();
+    const unquoted = (words: string | null) => words!.replace(/"/g, '');
+    expect(unquoted(screen.getByRole('heading', { level: 2 }).textContent)).toBe(unquoted(story.questions[0].question));
     expect(speak).not.toHaveBeenCalled();
   });
 

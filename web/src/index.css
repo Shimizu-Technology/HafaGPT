@@ -245,6 +245,14 @@
     }
     .story-page > .lesson-dock { grid-area: dock; }
   }
+  .story-page--plain { grid-template: 'text dock' auto 'notices dock' 1fr / minmax(0, 1.6fr) minmax(0, 1fr) !important; }
+  .story-view { transform: var(--view); }
+  @media (max-width: 639px) and (max-height: 700px) { .story-view { transform: var(--strip); } }
+  /* A word in a story you can tap. It reaches halfway into the space on each side and from line to line,
+     so a short word is easier to hit and the spaces between words stay as they are. */
+  .story-word { @apply relative min-h-0 min-w-0 rounded-md underline decoration-coral-300 decoration-dotted decoration-2 underline-offset-[7px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role; padding: 0 .1em; margin: 0 -.1em; }
+  .story-word[aria-pressed='true'] { @apply bg-amber-200 decoration-transparent dark:bg-amber-800; }
+  @media (hover: hover) and (pointer: fine) { .story-word:not([aria-pressed='true']):hover { @apply bg-cream-200 dark:bg-brown-700; } }
   .dark .story-art { filter: brightness(.86) saturate(.94); }
   /* Scoped body floor: metadata may stay 12px; lesson/story/practice prose is 16px. */
   .learner-reading .text-sm, .learner-reading p.text-xs { font-size: 1rem; }

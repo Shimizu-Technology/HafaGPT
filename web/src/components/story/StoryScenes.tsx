@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { CORAL, CORAL_DEEP, CREAM, INK, LEAF, LEAF_DEEP, SAND, SKIN, SKIN_LIGHT, TEAL, TEAL_DEEP, TEAL_MID, WOOD, YELLOW } from '../art/colors';
 import { Head, Hibiscus, PalmTree, Steam, type Hair } from '../art/parts';
 
@@ -47,6 +47,11 @@ function Person({ x, y, size = 1, skin = SKIN, hair, hairColor, top, bottom = '#
   );
 }
 
+/** People who can leave the picture on a page that isn't about them, so the edge never cuts through one. */
+const Who = ({ name, out = '', children }: { name: string; out?: string; children: ReactNode }) => (
+  <g className="transition-opacity duration-300 motion-reduce:transition-none" style={{ opacity: out.split(' ').includes(name) ? 0 : 1 }}>{children}</g>
+);
+
 const Bush = ({ x, y, w = 60, fill = LEAF_DEEP }: { x: number; y: number; w?: number; fill?: string }) => (
   <path transform={`translate(${x} ${y}) scale(${w / 60})`} d="M0 0 C-3 -14 7 -20 14 -16 C16 -28 34 -29 38 -18 C48 -23 62 -13 60 0 Z" fill={fill} />
 );
@@ -78,7 +83,7 @@ function Greeting() {
   );
 }
 
-function Family() {
+function Family({ out }: { out?: string }) {
   return (
     <>
       <rect width="400" height="200" fill="#FFD9AE" />
@@ -87,15 +92,20 @@ function Family() {
       <path d="M0 126 Q110 116 220 124 T400 120 V200 H0 Z" fill="#F0DDBE" />
       <PalmTree x={40} y={48} base={[22, 150]} scale={.95} nuts /><PalmTree x={372} y={62} base={[388, 150]} scale={.8} />
       <Bush x={-22} y={156} w={62} /><Bush x={372} y={156} w={60} fill={LEAF} /><Hibiscus x={10} y={142} scale={.55} /><Hibiscus x={390} y={142} scale={.5} fill="#F5A598" />
-      <ellipse cx="206" cy="187" rx="176" ry="8" fill="#D9BFA0" opacity=".7" />
       {/* Juan on the left, then his father and mother, his sister and his brother. */}
-      <Person x={66} y={188} size={.96} hair="kid" skin={SKIN_LIGHT} top={CREAM} bottom={CORAL_DEEP} right="wave" />
-      <path d="M51.500 137 h29" stroke={CORAL} strokeWidth="5" />
-      <Person x={164} y={180} size={1.3} hair="short" skin={SKIN_DEEP} top={TEAL_MID} left="hip" />
-      <Person x={234} y={180} size={1.26} hair="long" top={CORAL} dress />
-      <Hibiscus x={253} y={44} scale={.5} fill={YELLOW} />
-      <Person x={300} y={188} size={.9} hair="pigtails" skin={SKIN_LIGHT} top={YELLOW} dress />
-      <Person x={352} y={188} size={.96} hair="short" top="#7DB36F" bottom={TEAL_DEEP} right="wave" />
+      <Who name="juan" out={out}>
+        <Person x={66} y={188} size={.96} hair="kid" skin={SKIN_LIGHT} top={CREAM} bottom={CORAL_DEEP} right="wave" />
+        <path d="M51.500 137 h29" stroke={CORAL} strokeWidth="5" />
+      </Who>
+      <Who name="parents" out={out}>
+        <Person x={164} y={180} size={1.3} hair="short" skin={SKIN_DEEP} top={TEAL_MID} left="hip" />
+        <Person x={234} y={180} size={1.26} hair="long" top={CORAL} dress />
+        <Hibiscus x={253} y={44} scale={.5} fill={YELLOW} />
+      </Who>
+      <Who name="siblings" out={out}>
+        <Person x={300} y={188} size={.9} hair="pigtails" skin={SKIN_LIGHT} top={YELLOW} dress />
+        <Person x={352} y={188} size={.96} hair="short" top="#7DB36F" bottom={TEAL_DEEP} right="wave" />
+      </Who>
     </>
   );
 }
@@ -163,7 +173,7 @@ function Banyan() {
   );
 }
 
-function Fiesta() {
+function Fiesta({ out }: { out?: string }) {
   const flags = [CORAL, YELLOW, TEAL, CREAM];
   return (
     <>
@@ -180,16 +190,20 @@ function Fiesta() {
       {[[140, 44], [160, 53], [181, 60], [203, 63], [225, 63], [246, 61]].map(([x, y], index) => <path key={x} d={`M${x - 6} ${y - 1} h12 l-6 12 Z`} fill={flags[index % 4]} />)}
       {/* The canopy and the table */}
       <path d="M212 76 h6 v92 h-6 Z M380 76 h6 v92 h-6 Z" fill="#6F4A30" /><path d="M200 80 L226 52 H372 L398 80 Z" fill={TEAL} /><path d="M200 80 h198 v3 q-8.250 9 -16.500 0 t-16.500 0 t-16.500 0 t-16.500 0 t-16.500 0 t-16.500 0 t-16.500 0 t-16.500 0 t-16.500 0 t-16.500 0 t-16.500 0 t-16.500 0 Z" fill={TEAL_MID} />
-      <Head x={244} y={112} r={15} hair="long" /><path d="M224 174 V152 C224 134 232 128 244 128 C256 128 264 134 264 152 V174 Z" fill={CORAL} /><path d="M238 124 h12 v6 q-6 5 -12 0 Z" fill={SKIN} /><Hibiscus x={258} y={101} scale={.48} fill={YELLOW} />
-      <path d="M280 174 V152 C280 134 288 127 302 127 C316 127 324 134 324 152 V174 Z" fill={CREAM} /><Head x={302} y={111} r={15.500} hair="short" skin={SKIN_DEEP} />
-      <path d="M340 174 V154 C340 138 348 131 358 131 C368 131 376 138 376 154 V174 Z" fill={TEAL_MID} /><Head x={358} y={115} r={14} hair="bun" hairColor="#CFC6BE" skin={SKIN_LIGHT} />
+      <Who name="cooks" out={out}>
+        <Head x={244} y={112} r={15} hair="long" /><path d="M224 174 V152 C224 134 232 128 244 128 C256 128 264 134 264 152 V174 Z" fill={CORAL} /><path d="M238 124 h12 v6 q-6 5 -12 0 Z" fill={SKIN} /><Hibiscus x={258} y={101} scale={.48} fill={YELLOW} />
+        <path d="M280 174 V152 C280 134 288 127 302 127 C316 127 324 134 324 152 V174 Z" fill={CREAM} /><Head x={302} y={111} r={15.500} hair="short" skin={SKIN_DEEP} />
+        <path d="M340 174 V154 C340 138 348 131 358 131 C368 131 376 138 376 154 V174 Z" fill={TEAL_MID} /><Head x={358} y={115} r={14} hair="bun" hairColor="#CFC6BE" skin={SKIN_LIGHT} />
+      </Who>
       <path d="M210 160 H390 L396 172 H204 Z" fill="#E77565" /><path d="M204 172 H396 V190 H204 Z" fill={CORAL} />{[222, 254, 286, 318, 350, 382].map(x => <Hibiscus key={x} x={x - 4} y={183} scale={.36} fill="#F5A598" />)}
       {/* Kelaguen, red rice and soup */}
       <ellipse cx="238" cy="164" rx="23" ry="5" fill={TEAL_DEEP} /><path d="M219 162 C221 152 230 151 238 150 C247 150 255 153 257 162 Z" fill="#F3E3C2" /><path d="M226 157 l3 -3 M236 154 l4 1 M246 158 l3 -3 M232 160 l3 1" stroke={LEAF_DEEP} strokeWidth="2" strokeLinecap="round" /><path d="M242 156 l3 1 M229 159 l2 -1 M250 160 l2 0" stroke={CORAL} strokeWidth="2.200" strokeLinecap="round" />
       <path d="M280 160 C281 146 291 143 301 143 C312 143 321 147 322 160 Z" fill="#D9622B" /><path d="M290 153 l3 -1 M299 149 l3 1 M309 153 l3 -1 M296 157 l3 0 M305 158 l3 -1" stroke="#F2A071" strokeWidth="1.800" strokeLinecap="round" /><path d="M276 159 h50 q-2 10 -13 11 h-24 q-11 -1 -13 -11 Z" fill={CREAM} />
       <path d="M344 157 h38 v7 q0 7 -8 7 h-22 q-8 0 -8 -7 Z" fill="#4A3A33" /><ellipse cx="363" cy="157" rx="19" ry="5" fill="#6B564B" /><ellipse cx="363" cy="157" rx="16" ry="3.600" fill="#E0913E" /><circle cx="357" cy="157" r="2" fill={LEAF} /><circle cx="368" cy="158" r="2" fill={LEAF_DEEP} />
       <g transform="translate(359 152) scale(.6)"><Steam x={0} y={0} /></g>
-      <Person x={150} y={190} size={.66} hair="pigtails" skin={SKIN_LIGHT} top={YELLOW} dress left="wave" /><Person x={184} y={194} size={.62} hair="kid" top={TEAL_MID} bottom={INK} right="wave" />
+      <Who name="kids" out={out}>
+        <Person x={150} y={190} size={.66} hair="pigtails" skin={SKIN_LIGHT} top={YELLOW} dress left="wave" /><Person x={184} y={194} size={.62} hair="kid" top={TEAL_MID} bottom={INK} right="wave" />
+      </Who>
     </>
   );
 }
@@ -204,7 +218,7 @@ const Latte = ({ x, y, size = 1 }: { x: number; y: number; size?: number }) => (
   </g>
 );
 
-function LatteStones() {
+function LatteStones({ out }: { out?: string }) {
   return (
     <>
       <rect width="400" height="200" fill="#F9C3A4" /><path d="M0 0 H400 V48 Q200 70 0 48 Z" fill="#F5A598" opacity=".45" />
@@ -216,47 +230,61 @@ function LatteStones() {
       <PalmTree x={30} y={34} base={[14, 150]} scale={.95} nuts /><PalmTree x={374} y={58} base={[388, 152]} scale={.78} />
       <Latte x={92} y={148} size={.52} /><Latte x={136} y={150} size={.52} /><Latte x={184} y={152} size={.52} />
       <Latte x={242} y={184} size={1.32} />
-      <Person x={316} y={188} size={.82} hair="bun" hairColor="#CFC6BE" top={CORAL} dress left="out" />
-      <Person x={352} y={190} size={.56} hair="kid" skin={SKIN_LIGHT} top={CREAM} bottom={TEAL_DEEP} left="down" />
+      <Who name="people" out={out}>
+        <Person x={316} y={188} size={.82} hair="bun" hairColor="#CFC6BE" top={CORAL} dress left="out" />
+        <Person x={352} y={190} size={.56} hair="kid" skin={SKIN_LIGHT} top={CREAM} bottom={TEAL_DEEP} left="down" />
+      </Who>
       <Bush x={-10} y={190} w={70} fill={LEAF} /><Hibiscus x={20} y={176} scale={.6} /><Hibiscus x={44} y={182} scale={.5} fill={SAND} />
     </>
   );
 }
 
-/** Left edge, top edge and width of what is in view. The height is half the width. */
-type View = [x: number, y: number, width: number];
-const ALL: View = [0, 0, 400];
+/** Where the drawing is seen from. */
+interface View {
+  /** Left edge, top edge and width of what is in view. The height is half the width. */
+  at: [x: number, y: number, width: number];
+  /** The top edge on a short phone, where the picture is lower and shows a strip three times as wide as it is high. */
+  low?: number;
+  /** Who isn't on this page. */
+  out?: string;
+}
 
 interface Scene {
-  art: ReactNode; text: string;
-  /** The side to keep where the picture is cropped to a narrower shape. */
+  art: (out?: string) => ReactNode;
+  text: string;
+  /** The side to keep where a list crops the drawing to a narrower shape. */
   keep: 'xMin' | 'xMid' | 'xMax';
   pages: View[];
 }
 
+const all = (low: number, out?: string): View => ({ at: [0, 0, 400], low, out });
+
 const SCENES: Record<string, Scene> = {
   'hafa-adai-maria': {
-    art: <Greeting />, keep: 'xMid', pages: [[30, 36, 188], [172, 36, 188], ALL],
+    art: () => <Greeting />, keep: 'xMid', pages: [{ at: [16, 36, 190] }, { at: [190, 36, 190] }, all(54)],
     text: 'Two friends wave to each other on a village road, with houses, a palm and hibiscus around them.',
   },
   'i-familia-hu': {
-    art: <Family />, keep: 'xMin', pages: [[0, 70, 144], [112, 18, 176], [256, 70, 144], ALL],
+    art: out => <Family out={out} />, keep: 'xMin',
+    pages: [{ at: [0, 62, 150], out: 'parents siblings' }, { at: [112, 18, 176], out: 'juan siblings' }, { at: [250, 66, 150], out: 'juan parents' }, all(28)],
     text: 'A father and mother with their two sons and a daughter by the sea.',
   },
   'i-gima-hu': {
-    art: <House />, keep: 'xMid', pages: [ALL, [50, 10, 300], [244, 26, 138]],
+    art: () => <House />, keep: 'xMid', pages: [all(20), { at: [50, 10, 300], low: 32 }, { at: [244, 26, 138] }],
     text: 'A big house with its front open: three bedrooms upstairs, one of them small and purple, and a kitchen and a living room below.',
   },
   'i-taotaomona': {
-    art: <Banyan />, keep: 'xMid', pages: [ALL, [170, 80, 220], [184, 106, 176], ALL],
+    art: () => <Banyan />, keep: 'xMid', pages: [all(64), { at: [166, 80, 220], low: 110 }, { at: [184, 106, 176] }, all(64)],
     text: 'A grandmother and a child stop at the edge of the jungle, in front of a very old banyan tree.',
   },
   'i-fiesta': {
-    art: <Fiesta />, keep: 'xMax', pages: [ALL, [0, 0, 260], [200, 84, 200], [136, 62, 264]],
+    art: out => <Fiesta out={out} />, keep: 'xMax',
+    pages: [all(56), { at: [0, 0, 300], low: 0, out: 'cooks kids' }, { at: [200, 84, 200], out: 'kids' }, { at: [112, 50, 288], low: 96 }],
     text: 'A village fiesta: a church with flags, and people behind a table of food.',
   },
   'i-latte-stones': {
-    art: <LatteStones />, keep: 'xMax', pages: [ALL, [104, 42, 290], [0, 50, 284], [178, 38, 222]],
+    art: out => <LatteStones out={out} />, keep: 'xMax',
+    pages: [all(40), { at: [104, 40, 290], low: 40, out: 'people' }, { at: [0, 46, 300], low: 40, out: 'people' }, { at: [100, 42, 296], low: 40 }],
     text: 'Latte stones between the jungle and the sea. A grandmother shows a child the one in front.',
   },
 };
@@ -264,20 +292,28 @@ const SCENES: Record<string, Scene> = {
 /** The whole drawing, for a list. It fills whatever shape it is given. */
 export function StoryPicture({ id, className = '' }: { id: string; className?: string }) {
   const scene = SCENES[id];
-  return scene ? <svg viewBox="0 0 400 200" preserveAspectRatio={`${scene.keep}YMid slice`} aria-hidden="true" focusable="false" className={`story-art ${className}`}>{scene.art}</svg> : null;
+  return scene ? <svg viewBox="0 0 400 200" preserveAspectRatio={`${scene.keep}YMid slice`} aria-hidden="true" focusable="false" className={`story-art ${className}`}>{scene.art()}</svg> : null;
+}
+
+const move = (x: number, y: number, width: number) => `scale(${400 / width}) translate(${-x / 4}%, ${-y / 2}%)`;
+
+/** The same view in a strip three times as wide as it is high: as high as before, with more to the sides. */
+function strip({ at: [x, y, width], low }: View) {
+  const wide = Math.min(400, width * 1.5), high = wide / 3;
+  return move(Math.min(400 - wide, Math.max(0, x + (width - wide) / 2)), Math.min(200 - high, low ?? y + (width / 2 - high) / 2), wide);
 }
 
 /** The drawing on a page of the story, showing the part that page tells about. */
 export function StoryScene({ id, page, className = '' }: { id: string; page: number; className?: string }) {
   const scene = SCENES[id];
   if (!scene) return null;
-  const [x, y, width] = scene.pages[page] ?? ALL;
+  const view = scene.pages[page] ?? all(40);
   return (
-    <div className={`overflow-hidden ${className}`}>
+    <div className={`aspect-[2/1] overflow-hidden small:aspect-[3/1] ${className}`}>
       <svg viewBox="0 0 400 200" role="img" aria-label={scene.text} focusable="false"
-        className="story-art block w-full origin-top-left transition-transform duration-500 ease-in-out motion-reduce:transition-none"
-        style={{ transform: `scale(${400 / width}) translate(${-x / 4}%, ${-y / 2}%)` }}>
-        {scene.art}
+        className="story-art story-view block w-full origin-top-left transition-transform duration-500 ease-in-out motion-reduce:transition-none"
+        style={{ '--view': move(...view.at), '--strip': strip(view) } as CSSProperties}>
+        {scene.art(view.out)}
       </svg>
     </div>
   );
