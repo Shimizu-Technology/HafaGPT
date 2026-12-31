@@ -25,7 +25,9 @@ from fastapi.testclient import TestClient
 from starlette.concurrency import run_in_threadpool
 
 from api import chat_requests, paid_plans
+from api.counted_sends import CountedSend
 from api.models import UsageIncrementResponse
+from api.provider_errors import report_if_provider_error
 from api.sse import queue_sse_events
 
 # On the old revision the route tests still load the old endpoint implementations,
@@ -189,13 +191,13 @@ def endpoint(db, monkeypatch):
         UploadFile=UploadFile, HTTPException=HTTPException, JSONResponse=JSONResponse,
         StreamingResponse=StreamingResponse, UsageIncrementResponse=UsageIncrementResponse,
         verify_user=verify, run_in_threadpool=run_in_threadpool,
-        tutor_reservations=reservations, paid_plans=paid_plans, clerk=clerk, conversations=SimpleNamespace(
+        tutor_reservations=reservations, CountedSend=CountedSend, paid_plans=paid_plans, clerk=clerk, conversations=SimpleNamespace(
             conversation_belongs_to_user=lambda conversation, owner: conversation == 'conv-a',
             get_db_connection_with_retry=db),
         chat_requests=SimpleNamespace(valid_pending_id=chat_requests.valid_pending_id,
             RequestTracker=Mock(return_value=tracker), terminal_status=chat_requests.terminal_status,
             get_request_status=Mock(return_value=None)),
-        get_chatbot_response_stream=generator, cancel_pending_message=Mock(), cleanup_cancelled_message=Mock(),
+        report_if_provider_error=report_if_provider_error, get_chatbot_response_stream=generator, cancel_pending_message=Mock(), cleanup_cancelled_message=Mock(),
         get_guam_date=lambda: TODAY, get_site_setting=lambda key: False,
         is_promo_active=lambda: False, is_promo_active_from_db=lambda: False,
         FREE_TIER_LIMITS={'chat': 10, 'game': 10, 'quiz': 10},
@@ -206,9 +208,10 @@ def endpoint(db, monkeypatch):
         queue=queue, threading=threading, queue_sse_events=queue_sse_events,
         MAX_UPLOAD_FILES=10, MAX_UPLOAD_TOTAL_SIZE_MB=50, MAX_UPLOAD_TOTAL_BYTES=50*1024*1024,
         logger=logging.getLogger(__name__))
+    app.state.names = namespace
     tree = ast.parse(MAIN.read_text())
-    for name in ('increment_usage', 'chat_stream', 'reconcile_chat_send'):
-        node = next((node for node in tree.body if isinstance(node, ast.AsyncFunctionDef) and node.name == name), None)
+    for name in ('reserve_member_use', 'increment_usage', 'chat_stream', 'reconcile_chat_send'):
+        node = next((node for node in tree.body if getattr(node, 'name', None) == name), None)
         if node is not None:  # Old revision has no reconciliation route: 404 is regression proof.
             exec(compile(ast.Module(body=[node], type_ignores=[]), str(MAIN), 'exec'), namespace)
     with TestClient(app) as client:

@@ -1559,6 +1559,7 @@ def get_chatbot_response(
     skill_level: str = None,  # User's skill level for personalized responses
     intent: str | None = None,
     learning_topic_id: str | None = None,
+    on_provider_start: "Callable[[], None] | None" = None,
 ) -> dict:
     """
     Get chatbot response (core logic for both CLI and API).
@@ -1576,6 +1577,7 @@ def get_chatbot_response(
         pending_id: Optional unique ID for tracking cancellation
         original_message: Original user message for logging/display (if None, uses message)
         skill_level: User's skill level ("beginner", "intermediate", "advanced") for personalized responses
+        on_provider_start: Called before each chat or vision request, as in the streaming version
     
     Returns:
         dict: {
@@ -1653,6 +1655,7 @@ def get_chatbot_response(
     image_context = detect_image_context(
         normalized_image_inputs, cancelled=lambda: is_message_cancelled(pending_id),
         on_provider_error=note_vision_failure,
+        **({'on_provider_start': on_provider_start} if on_provider_start is not None else {}),
     )
     if is_message_cancelled(pending_id):
         return early_cancelled_response()
@@ -1883,6 +1886,8 @@ def get_chatbot_response(
         max_attempts = _get_max_llm_retries()
         for attempt in range(max_attempts):
             try:
+                if on_provider_start is not None:
+                    on_provider_start()
                 response = request_client.chat.completions.create(
                     model=request_model,
                     messages=history,

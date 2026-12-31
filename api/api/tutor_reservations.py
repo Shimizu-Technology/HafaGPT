@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from contextlib import closing, contextmanager
 from datetime import date
+import hashlib
 import re
 import secrets
 from typing import Any, Callable
@@ -22,10 +23,26 @@ from .database_connections import get_db_connection_with_retry
 
 _ID = re.compile(r"^[A-Za-z0-9_.:-]{8,200}$")
 _TYPES = frozenset(('chat', 'game', 'quiz'))
+_PREPAID = 'prepaid:'
 
 
 def valid_logical_id(value: object) -> bool:
     return isinstance(value, str) and bool(_ID.fullmatch(value))
+
+
+def from_page(value: object) -> bool:
+    """An ID that a page may name. Prepaid ones are the server's own."""
+    return valid_logical_id(value) and not value.startswith(_PREPAID)
+
+
+def prepaid_id() -> str:
+    """For a page that counts first and then sends without saying which count is whose."""
+    return _PREPAID + secrets.token_urlsafe(24)
+
+
+def counted_id(pending_id: str | None) -> str:
+    """The same request keeps its ID, so sending it twice counts once."""
+    return 'counted:' + hashlib.sha256((pending_id or secrets.token_urlsafe(24)).encode()).hexdigest()
 
 
 def _connect() -> Any:
@@ -70,8 +87,23 @@ def _counter(cursor, user_id, usage_type, today):
     return cursor.fetchone()[0]
 
 
+def _take_prepaid(cursor, user_id, usage_type, today):
+    """Use up one count a page already paid; its date, or None. Ten minutes covers midnight."""
+    cursor.execute('''DELETE FROM tutor_usage_reservations
+        WHERE user_id=%s AND usage_type=%s AND logical_id=(
+            SELECT logical_id FROM tutor_usage_reservations
+            WHERE user_id=%s AND usage_type=%s AND state='reserved'
+              AND starts_with(logical_id, %s)
+              AND (usage_date=%s OR created_at > now() - interval '10 minutes')
+            ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+        RETURNING usage_date''', (user_id, usage_type, user_id, usage_type, _PREPAID, today))
+    row = cursor.fetchone()
+    return row[0] if row else None
+
+
 def reserve_usage(user_id: str, usage_type: str, logical_id: str, *, today: date,
-                  limit: int, is_premium: bool, connect: Callable = _connect) -> dict:
+                  limit: int, is_premium: bool, use_prepaid: bool = False,
+                  connect: Callable = _connect) -> dict:
     """Atomically reserve at most once per account/type/logical ID, including games.
 
     ``today`` must be Guam's date. Releases use the *original* reservation date.
@@ -84,24 +116,26 @@ def reserve_usage(user_id: str, usage_type: str, logical_id: str, *, today: date
         allowed = existing and row[0] != 'abandoned'
         token = row[1] if row else None
         state = row[0] if row else 'retryable'
-        if not existing and (is_premium or count < limit):
+        prepaid = _take_prepaid(cursor, user_id, usage_type, today) if use_prepaid and not existing else None
+        if not existing and (prepaid or is_premium or count < limit):
             token = secrets.token_urlsafe(24)
             if usage_type == 'chat' and row is not None:
                 # An early Stop may predate registration. Its old flag belongs
                 # to the fenced dispatch, never to the explicit retry.
                 cursor.execute('''DELETE FROM chat_requests WHERE pending_id=%s
                     AND user_id=%s AND registered=false''', (logical_id, user_id))
-            cursor.execute(f'''UPDATE user_daily_usage SET {usage_type}_count={usage_type}_count+1,
-                              updated_at=now() WHERE user_id=%s AND usage_date=%s
-                              RETURNING {usage_type}_count''', (user_id, today))
-            count = cursor.fetchone()[0]
+            if not prepaid:
+                cursor.execute(f'''UPDATE user_daily_usage SET {usage_type}_count={usage_type}_count+1,
+                                  updated_at=now() WHERE user_id=%s AND usage_date=%s
+                                  RETURNING {usage_type}_count''', (user_id, today))
+                count = cursor.fetchone()[0]
             cursor.execute('''INSERT INTO tutor_usage_reservations
                 (user_id,usage_type,logical_id,usage_date,charged,state,dispatch_token)
                 VALUES (%s,%s,%s,%s,true,'reserved',%s)
                 ON CONFLICT (user_id,usage_type,logical_id) DO UPDATE SET
                     usage_date=EXCLUDED.usage_date, charged=true, state='reserved',
                     dispatch_token=EXCLUDED.dispatch_token, updated_at=now()''',
-                (user_id, usage_type, logical_id, today, token))
+                (user_id, usage_type, logical_id, prepaid or today, token))
             allowed, state = True, 'reserved'
         return dict(success=allowed, new_count=count,
             limit=-1 if is_premium else limit,

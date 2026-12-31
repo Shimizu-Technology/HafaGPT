@@ -102,6 +102,8 @@ from .provider_errors import TurnFailed, report_if_provider_error
 from .feature_generation import feature_json, strip_card_citations, strip_reply_citations
 from . import chat_requests
 from . import tutor_reservations
+from .counted_sends import CountedSend, LIMIT_REACHED
+from .earlier_cards import read_earlier_cards
 from . import conversations
 from .learning_concepts import RETIRED_CONCEPT_IDS
 from .spaced_repetition import (
@@ -1067,6 +1069,7 @@ async def chat(
     - file: [file upload - PDF, Word, image, or text]
     - session_id: "session_1234567890_abc"
     """
+    counted, status = None, "failed"
     try:
         # Check if this is a JSON request (no file) or FormData request (with/without file)
         content_type = request.headers.get('content-type', '')
@@ -1114,6 +1117,11 @@ async def chat(
         user_id = await verify_user(authorization)
         if conversation_id and not conversations.conversation_belongs_to_user(conversation_id, user_id):
             raise HTTPException(status_code=404, detail="Conversation not found")
+
+        counted = CountedSend(reserve_member_use, user_id, conversation_id, pending_id)
+        refusal = await run_in_threadpool(counted.begin)
+        if refusal:
+            raise HTTPException(status_code=429 if refusal["code"] == LIMIT_REACHED else 409, detail=refusal["content"])
         
         # Process file if present (images, PDFs, Word docs, text files)
         image_base64 = None
@@ -1211,8 +1219,10 @@ async def chat(
             pending_id=pending_id,  # Pass pending_id for cancel tracking
             original_message=message,  # Original user message for logging/display
             intent=intent,
-            learning_topic_id=learning_topic_id
+            learning_topic_id=learning_topic_id,
+            on_provider_start=counted.model_asked,
         )
+        status = "cancelled" if result.get("cancelled") else "complete"
         
         # Check if the request was cancelled - if so, return a cancelled response
         if result.get("cancelled"):
@@ -1258,6 +1268,9 @@ async def chat(
             raise HTTPException(status_code=503, detail=provider_failure.message)
         logger.error("Error in chat endpoint: %s", type(e).__name__, exc_info=True)
         raise HTTPException(status_code=500, detail="Internal server error")
+    finally:
+        if counted is not None:
+            await run_in_threadpool(counted.finish, status)
 
 
 # --- Cancel Message Endpoint ---
@@ -1529,10 +1542,11 @@ async def chat_stream(
         # The scheduled upload belongs to this HTTP dispatch, not merely its
         # logical ID. A rejected retry must never append files to the winning
         # dispatch's transcript or create orphaned storage objects.
-        upload_dispatch = {'claimed': False}
+        counted = CountedSend(reserve_member_use, user_id, conversation_id, pending_id,
+            logical_id=logical_send_id, token=dispatch_token if logical_send_id is not None else None)
 
         def upload_claimed_files(**kwargs):
-            if logical_send_id is None or upload_dispatch['claimed']:
+            if counted.started:
                 upload_file_to_s3_background(**kwargs)
 
         if files_to_upload:
@@ -1569,39 +1583,24 @@ async def chat_stream(
             event_queue: queue.Queue = queue.Queue()
             stream_done = threading.Event()
 
-            def run_sync_generator(logical_send_id=None, dispatch_token=None):
+            def run_sync_generator():
                 """Only one dispatch token may invoke the chatbot for this ID."""
                 tracker = None
                 event_types: list[str] = []
-                started = False
-                provider_started = False
-
-                def on_provider_start():
-                    nonlocal provider_started
-                    provider_started = True
 
                 try:
-                    if logical_send_id is not None:
-                        claim = tutor_reservations.claim_send(
-                            user_id, logical_send_id, dispatch_token, conversation_id)
-                        if not claim['claimed']:
-                            event_queue.put({'type': 'error', 'code': 'send_already_started',
-                                'status': claim['status'], 'conversation_id': claim['conversation_id'],
-                                'content': 'Checking your earlier send. Please wait a moment.'})
-                            return
-                        started = True
-                        upload_dispatch['claimed'] = True
+                    refusal = counted.begin()
+                    if refusal:
+                        event_queue.put(refusal)
+                        return
                     if chat_requests.valid_pending_id(pending_id):
                         tracker = chat_requests.RequestTracker(
                             pending_id, user_id, conversation_id,
                             on_cancel=lambda: cancel_pending_message(pending_id),
                         )
-                        if logical_send_id is not None:
-                            # Finish registration before a refundable attempt can
-                            # end, so a late starter cannot overwrite its retry.
-                            tracker.start()
-                        else:
-                            tracker.start_in_background()
+                        # Finish registration before a refundable attempt can
+                        # end, so a late starter cannot overwrite its retry.
+                        tracker.start()
                     for event in get_chatbot_response_stream(
                         message=final_message,
                         mode=mode,
@@ -1617,7 +1616,7 @@ async def chat_stream(
                         skill_level=skill_level,
                         intent=intent,
                         learning_topic_id=learning_topic_id,
-                        **({'on_provider_start': on_provider_start} if logical_send_id is not None else {}),
+                        on_provider_start=counted.model_asked,
                     ):
                         if event.get("type") in ("done", "cancelled", "error"):
                             # A generated reply is not a saved reply until committed.
@@ -1638,19 +1637,11 @@ async def chat_stream(
                                 tracker.finish(chat_requests.terminal_status(event_types))
                             finally:
                                 cleanup_cancelled_message(pending_id)
-                        if started:
-                            try:
-                                tutor_reservations.finish_send(user_id, logical_send_id,
-                                    chat_requests.terminal_status(event_types),
-                                    provider_started=provider_started, expected_token=dispatch_token)
-                            except Exception as error:
-                                # An unknown terminal write never authorizes a retry.
-                                logger.warning("TUTOR_SEND finish_failed=%s", type(error).__name__)
+                        counted.finish(chat_requests.terminal_status(event_types))
                     finally:
                         stream_done.set()
 
-            thread = threading.Thread(target=run_sync_generator,
-                kwargs={'logical_send_id': logical_send_id, 'dispatch_token': dispatch_token}, daemon=True)
+            thread = threading.Thread(target=run_sync_generator, daemon=True)
             thread.start()
             async for frame in queue_sse_events(event_queue, stream_done):
                 yield frame
@@ -2172,19 +2163,34 @@ async def regenerate_conversation_message(
         finished = threading.Event()
 
         def produce() -> None:
+            counted = CountedSend(reserve_member_use, user_id, conversation_id, pending_id)
+            event_types: list[str] = []
             try:
+                refusal = counted.begin()
+                if refusal:
+                    events.put(refusal)
+                    return
+
                 def generate() -> Iterator[dict[str, Any]]:
                     return get_chatbot_response_stream(
                         message=full_message, original_message=message, mode=mode, session_id=session_id,
                         user_id=user_id, conversation_id=conversation_id, image_inputs=images,
                         pending_id=pending_id, skill_level=skill_level, intent=intent,
                         learning_topic_id=learning_topic_id, history_override=history, persist=False,
+                        on_provider_start=counted.model_asked,
                     )
                 for event in atomic_regeneration_events(generate, upload_files, replace, cancelled):
+                    event_types.append(event["type"])
                     events.put(event)
+            except Exception as error:
+                logger.error("Edited reply failed: %s", type(error).__name__, exc_info=True)
+                events.put({"type": "error", "content": "Could not update this message. Your saved conversation is unchanged. Please try again."})
             finally:
-                cleanup_cancelled_message(pending_id)
-                finished.set()
+                try:
+                    cleanup_cancelled_message(pending_id)
+                    counted.finish(chat_requests.terminal_status(event_types))
+                finally:
+                    finished.set()
 
         threading.Thread(target=produce, daemon=True).start()
         try:
@@ -2772,18 +2778,11 @@ async def generate_flashcards(
     """
     import time
     start_time = time.time()
-    logger.info(f"🎴 [FLASHCARDS] Request received - topic: {topic}, count: {count}, variety: {variety}")
+    logger.info("🎴 [FLASHCARDS] Request received - count: %s", count)
     
     try:
         await verify_user(authorization)
-        # Parse previous cards if provided
-        previous_cards_list = []
-        try:
-            previous_cards_list = json.loads(previous_cards)
-            if previous_cards_list:
-                logger.info(f"🎴 [FLASHCARDS] Received {len(previous_cards_list)} previous cards to avoid duplicates")
-        except json.JSONDecodeError:
-            logger.warning(f"🎴 [FLASHCARDS] Failed to parse previous_cards, ignoring")
+        previous_cards_list = read_earlier_cards(previous_cards)
         
         # Validate topic
         valid_topics = ["greetings", "family", "food", "numbers", "verbs", "common-phrases"]
@@ -2852,7 +2851,8 @@ async def generate_flashcards(
 - Include idiomatic or cultural expressions"""
         }
         
-        variety_instruction = variety_instructions.get(variety, variety_instructions["basic"])
+        variety = variety if variety in variety_instructions else "basic"
+        variety_instruction = variety_instructions[variety]
         
         # Build previous cards section if any exist
         previous_cards_section = ""
@@ -4344,6 +4344,17 @@ async def get_today_usage(
         )
 
 
+def reserve_member_use(user_id: str, usage_type: str, logical_id: str, **options) -> dict:
+    """Count one use for a member, against the free limit unless a plan or the promotion lifts it."""
+    options.update(today=get_guam_date(), limit=FREE_TIER_LIMITS[usage_type])
+    promo = is_promo_active_from_db() if get_site_setting("promo_enabled") else is_promo_active()
+    result = tutor_reservations.reserve_usage(user_id, usage_type, logical_id, is_premium=promo, **options)
+    # 'retryable' here means only the free limit said no.
+    if not result["success"] and result["status"] == "retryable" and paid_plans.has_paid_plan(user_id, clerk):
+        result = tutor_reservations.reserve_usage(user_id, usage_type, logical_id, is_premium=True, **options)
+    return result
+
+
 @app.post("/api/usage/increment/{usage_type}", response_model=UsageIncrementResponse, tags=["Usage"])
 async def increment_usage(
     usage_type: str,
@@ -4374,25 +4385,22 @@ async def increment_usage(
         # Verify user
         user_id = await verify_user(authorization)
         
-        # The promotion counts for everyone. A paid plan is checked below, once the free limit says no.
-        is_premium = is_promo_active_from_db() if get_site_setting("promo_enabled") else is_promo_active()
-
         if logical_send_id is not None:
-            if not tutor_reservations.valid_logical_id(logical_send_id):
+            if not tutor_reservations.from_page(logical_send_id):
                 raise HTTPException(status_code=400, detail="Invalid logical send ID")
-            result = await run_in_threadpool(tutor_reservations.reserve_usage,
-                user_id, usage_type, logical_send_id, today=get_guam_date(),
-                limit=FREE_TIER_LIMITS[usage_type], is_premium=is_premium)
-            # 'retryable' here means only the free limit said no.
-            if (not result["success"] and result["status"] == "retryable"
-                    and await run_in_threadpool(paid_plans.has_paid_plan, user_id, clerk)):
-                result = await run_in_threadpool(tutor_reservations.reserve_usage,
-                    user_id, usage_type, logical_send_id, today=get_guam_date(),
-                    limit=FREE_TIER_LIMITS[usage_type], is_premium=True)
+            result = await run_in_threadpool(reserve_member_use, user_id, usage_type, logical_send_id)
             # Explicit response preserves additive fields; legacy response_model
             # intentionally describes the unchanged unkeyed contract.
             return JSONResponse(result)
+
+        if usage_type == "chat":
+            # The page sends its message next; that send uses up this count instead of adding one.
+            result = await run_in_threadpool(reserve_member_use, user_id, usage_type, tutor_reservations.prepaid_id())
+            return UsageIncrementResponse(**{name: result[name] for name in UsageIncrementResponse.model_fields})
         
+        # The promotion counts for everyone. A paid plan is checked below, once the free limit says no.
+        is_premium = is_promo_active_from_db() if get_site_setting("promo_enabled") else is_promo_active()
+
         # Get database connection
         conn = conversations.get_db_connection_with_retry()
         cursor = conn.cursor()

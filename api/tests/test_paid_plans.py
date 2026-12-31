@@ -163,11 +163,11 @@ def send(clerk):
     names = dict(app=Mock(**{'post.return_value': lambda function: function, 'get.return_value': lambda function: function}), Optional=Optional, Query=Query,
         Header=Header, HTTPException=HTTPException, JSONResponse=JSONResponse, UsageIncrementResponse=Mock,
         run_in_threadpool=run_in_threadpool, verify_user=verify, paid_plans=paid_plans, clerk=clerk,
-        tutor_reservations=SimpleNamespace(valid_logical_id=lambda value: True, reserve_usage=reserve_usage),
+        tutor_reservations=SimpleNamespace(from_page=lambda value: True, reserve_usage=reserve_usage),
         get_guam_date=lambda: site.today, UsageResponse=UsageResponse, conversations=SimpleNamespace(get_db_connection_with_retry=Connection), datetime=datetime, is_promo_active=lambda: False,
         get_site_setting=lambda key, default=None: site.settings.get(key, default), logger=logging.getLogger(__name__))
     for node in ast.parse(MAIN.read_text()).body:
-        if (getattr(node, 'name', None) in ('increment_usage', 'get_today_usage', 'is_promo_active_from_db')
+        if (getattr(node, 'name', None) in ('increment_usage', 'reserve_member_use', 'get_today_usage', 'is_promo_active_from_db')
                 or isinstance(node, ast.Assign) and getattr(node.targets[0], 'id', None) == 'FREE_TIER_LIMITS'):
             exec(compile(ast.Module(body=[node], type_ignores=[]), str(MAIN), 'exec'), names)
 
@@ -179,7 +179,7 @@ def send(clerk):
         return asyncio.run(names['get_today_usage']('token'))
 
     def plain():
-        return asyncio.run(names['increment_usage']('chat', None, 'token'))
+        return asyncio.run(names['increment_usage']('quiz', None, 'token'))
     return SimpleNamespace(message=message, usage=usage, plain=plain, site=site, clerk=clerk)
 
 
@@ -245,7 +245,7 @@ def test_the_page_hears_unlimited_during_the_gift_without_asking_clerk(send):
 
 @pytest.mark.parametrize('fails', ['SELECT', 'INSERT'])
 def test_a_database_fault_leaves_no_connection_open(send, fails):
-    send.site.row, send.site.fails = (8, 0, 0), fails
+    send.site.row, send.site.fails = (0, 0, 5), fails
     send.clerk.member(FLAG, item())
     with pytest.raises(HTTPException):
         send.plain()
@@ -253,7 +253,7 @@ def test_a_database_fault_leaves_no_connection_open(send, fails):
 
 
 def test_a_stopped_plan_check_leaves_no_connection_open(send, monkeypatch):
-    send.site.row = (8, 0, 0)
+    send.site.row = (0, 0, 5)
     monkeypatch.setattr(paid_plans, 'has_paid_plan', Mock(side_effect=asyncio.CancelledError))
     with pytest.raises(asyncio.CancelledError):
         send.plain()

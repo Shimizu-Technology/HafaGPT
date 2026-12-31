@@ -14,6 +14,7 @@ import pytest
 from fastapi import HTTPException
 
 from api import provider_errors
+from api.earlier_cards import read_earlier_cards
 from api.feature_generation import feature_json, strip_card_citations, strip_reply_citations
 
 ROOT = Path(__file__).parents[1]
@@ -134,6 +135,7 @@ def flashcard_endpoint(monkeypatch, c):
               feature_json=feature_json, strip_card_citations=strip_card_citations,
               FlashcardResponse=FlashcardResponse, GenerateFlashcardsResponse=GenerateFlashcardsResponse,
               report_if_provider_error=provider_errors.report_if_provider_error)
+    ns['read_earlier_cards'] = read_earlier_cards
     return endpoint('generate_flashcards', ns)
 
 

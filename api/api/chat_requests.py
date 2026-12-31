@@ -68,17 +68,11 @@ class RequestTracker:
         self._heartbeat_seconds = heartbeat_seconds
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
-        self._starter: threading.Thread | None = None
         self._tracking = False
         self._lock = threading.Lock()
         self._final_status: str | None = None
         with _local_owners_lock:
             _local_owners[pending_id] = user_id
-
-    def start_in_background(self) -> None:
-        """Register without delaying the reply; finish() waits for registration."""
-        self._starter = threading.Thread(target=self.start, name="chat-request-start", daemon=True)
-        self._starter.start()
 
     def start(self) -> bool:
         try:

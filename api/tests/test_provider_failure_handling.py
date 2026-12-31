@@ -17,6 +17,7 @@ from unittest.mock import Mock
 
 import pytest
 from fastapi import HTTPException
+from starlette.concurrency import run_in_threadpool
 
 import sentry_sdk
 
@@ -295,7 +296,8 @@ def chat_endpoint(service):
         'UploadFile': object, 'HTTPException': HTTPException, 'verify_user': verify_user,
         'conversations': SimpleNamespace(conversation_belongs_to_user=lambda *_: True),
         'asyncio': asyncio, 'logger': logging.getLogger(__name__), 'normalize_tutor_intent_unused': None,
-        'get_chatbot_response': service, 'TurnFailed': TurnFailed,
+        'CountedSend': Mock(return_value=Mock(**{'begin.return_value': None})), 'reserve_member_use': Mock(),
+        'run_in_threadpool': run_in_threadpool, 'get_chatbot_response': service, 'TurnFailed': TurnFailed,
         'report_if_provider_error': report_if_provider_error,
     }
     return load('chat', namespace, 'main.py', ast.AsyncFunctionDef)
@@ -354,6 +356,7 @@ def test_stream_worker_reports_an_escaping_402_as_the_friendly_message(alerts):
                                          terminal_status=lambda types: 'failed'),
         'cancel_pending_message': Mock(), 'get_chatbot_response_stream': generator,
         'event_queue': event_queue, 'stream_done': threading.Event(), 'cleanup_cancelled_message': Mock(),
+        'counted': Mock(**{'begin.return_value': None}),
         'logger': logging.getLogger(__name__), 'report_if_provider_error': report_if_provider_error,
     })
     exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), 'exec'), namespace)
