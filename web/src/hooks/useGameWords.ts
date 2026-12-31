@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { getCuratedConceptId } from '../data/conceptEvidence';
 import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
@@ -29,17 +29,26 @@ export function useGameWords({ first, count, least, fits }: { first: string; cou
   const [asked] = useState(askedTopic(useLocation().search));
   const [source, setSource] = useState<WordSource>(asked?.dictionary ? 'challenge' : 'beginner');
   const [chosen, setTopicId] = useState(() => asked && (asked.dictionary || deckWords(asked.id).filter(fits).length >= least) ? asked.id : first);
+  const [picked, setPicked] = useState(false);
   const { data: list, isLoading: naming } = useVocabularyCategories();
-  // An address can ask for a topic the dictionary doesn't have.
-  const gone = source === 'challenge' && list && !list.categories.some(one => one.id === chosen);
-  const topicId = gone ? list.categories[0]?.id ?? chosen : chosen;
-  const dictionary = useDictionaryFlashcards(topicId, count, true, source === 'challenge');
+  // Dictionary topics that turned out to have too few words this game can use.
+  const [short, setShort] = useState<string[]>([]);
 
   const topics = useMemo(() => source === 'beginner'
     ? Object.keys(DEFAULT_FLASHCARD_DECKS).filter(id => deckWords(id).filter(fits).length >= least).map(id => ({ id, name: TOPIC_NAMES[id] ?? DEFAULT_FLASHCARD_DECKS[id].displayName }))
-    : (list?.categories ?? []).filter(one => one.word_count >= least).map(one => ({ id: one.id, name: one.title })), [source, list, fits, least]);
+    : (list?.categories ?? []).filter(one => (one.flashcard_count ?? one.word_count) >= least).map(one => ({ id: one.id, name: one.title })), [source, list, fits, least]);
+
+  // Nobody picked this topic from the list: it came with the address or with the change to the dictionary.
+  // So when the game can't use it, or the dictionary doesn't have it, the first topic that works takes its place.
+  const given = source === 'challenge' && !picked;
+  const works = (id: string) => !short.includes(id) && topics.some(one => one.id === id);
+  const topicId = given && list && !works(chosen) ? topics.find(one => works(one.id))?.id ?? chosen : chosen;
+  const dictionary = useDictionaryFlashcards(topicId, count, true, source === 'challenge');
   const words = useMemo(() => (source === 'beginner' ? deckWords(topicId)
     : (dictionary.data?.cards ?? []).map(card => ({ chamorro: card.front, english: card.back, also_means: card.also_means }))).filter(fits), [source, topicId, dictionary.data, fits]);
+
+  const tooFew = given && Boolean(dictionary.data) && words.length < least;
+  useEffect(() => { if (tooFew) setShort(all => all.includes(topicId) ? all : [...all, topicId]); }, [tooFew, topicId]);
 
   return {
     source, topics, words,
@@ -49,10 +58,11 @@ export function useGameWords({ first, count, least, fits }: { first: string; cou
     /** Why a game can't start yet. */
     waiting: words.length >= least && !(source === 'challenge' && naming) ? '' : source === 'challenge' && (dictionary.isLoading || naming) ? 'Getting the words…'
       : source === 'challenge' && dictionary.isError ? 'The dictionary didn’t load. Please try again later.' : 'This topic has too few words for this game.',
-    setTopicId,
+    setTopicId: (id: string) => { setPicked(true); setTopicId(id); },
     setSource: (next: WordSource) => {
       if (next === source) return;
       setSource(next);
+      setPicked(false);
       setTopicId(next === 'beginner' ? first : list?.categories[0]?.id ?? 'greetings');
     },
   };

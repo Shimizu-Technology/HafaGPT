@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { GameTestRouter } from '../test/GameTestRouter';
 import { CulturalTrivia } from './CulturalTrivia';
@@ -13,7 +13,7 @@ import { WordScramble } from './WordScramble';
 const mocks = vi.hoisted(() => ({ reserve: vi.fn(async () => ({ success: true })), list: { data: undefined as unknown, isLoading: false } }));
 vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ isSignedIn: true, user: { id: 'learner' } }), useAuth: () => ({ isSignedIn: true, userId: 'learner', getToken: async () => null }) }));
 vi.mock('../hooks/useVocabularyQuery', () => ({ useVocabularyCategories: () => mocks.list }));
-vi.mock('../hooks/useFlashcardsQuery', () => ({ useDictionaryFlashcards: () => ({ data: { cards: Array.from({ length: 12 }, (_, at) => ({ front: `Word${'abcdefghijkl'[at]}`, back: `Meaning ${at}` })) }, isLoading: false }) }));
+vi.mock('../hooks/useFlashcardsQuery', () => ({ useDictionaryFlashcards: (id: string) => ({ data: { cards: Array.from({ length: 12 }, (_, at) => ({ front: id === 'long' && at ? `A word that is far too long ${at}` : `Word${'abcdefghijkl'[at]}`, back: `Meaning ${at}` })) }, isLoading: false }) }));
 vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: vi.fn(), stop: vi.fn(), isSpeaking: false }) }));
 vi.mock('../hooks/useGamesQuery', () => ({ useSaveGameResult: () => ({ mutate: vi.fn(), reset: vi.fn() }) }));
 vi.mock('../hooks/useSubscription', () => ({ useSubscription: () => ({ canUse: () => true, usage: {}, tryUse: mocks.reserve, reserveUse: mocks.reserve, getCount: () => 0, getLimit: () => 10 }) }));
@@ -54,4 +54,33 @@ it('waits for the topic’s name, which is saved with the result', () => {
   open(FallingWords, '?play=sea&words=dictionary');
   expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
   expect(screen.queryByText(/sea/)).not.toBeInTheDocument();
+});
+
+/** The first topic has only a few cards of its many words. The words of the second don't fit in the letter games. */
+const lean = () => { mocks.list = { data: { categories: [{ id: 'few', title: 'Few cards', word_count: 90, flashcard_count: 2 }, { id: 'long', title: 'Long words', word_count: 50 }, { id: 'sea', title: 'The sea', word_count: 50 }] }, isLoading: false }; };
+
+it.each(WORDS)('%s goes on to the first topic with enough words, from an address and with the change to the dictionary', (name, Game) => {
+  lean();
+  const works = name === 'Word Scramble' || name === 'Word Guess' ? /The sea, .*dictionary/ : /Long words, .*dictionary/;
+  for (const id of ['few', 'nonsense']) {
+    const here = open(Game, `?play=${id}&words=dictionary`);
+    expect(chosen()).toHaveTextContent(works);
+    expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled();
+    here.unmount();
+  }
+  open(Game, '');
+  fireEvent.click(chosen());
+  fireEvent.click(screen.getByRole('button', { name: 'Dictionary words' }));
+  expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled();
+  expect(screen.queryByText('This topic has too few words for this game.')).not.toBeInTheDocument();
+});
+
+it('keeps a topic that someone picks from the list, and says what is wrong with it', () => {
+  lean();
+  open(WordScramble, '?words=dictionary&play=sea');
+  fireEvent.click(chosen());
+  expect(screen.queryByRole('button', { name: 'Few cards' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Long words' }));
+  expect(screen.getByText('This topic has too few words for this game.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
 });
