@@ -1,6 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLearnerAuth } from './useLearnerAuth';
-import type { NextDays } from './useStudyProgress';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
@@ -21,8 +20,8 @@ export interface DueCard {
   pronunciation: string | null;
   example: string | null;
   source_kind: 'curated' | 'dictionary' | 'saved' | 'custom';
-  /** Older servers leave it out. */
-  next_days?: NextDays;
+  /** Older servers leave it out. Read it with `readNextDays`. */
+  next_days?: unknown;
 }
 
 export interface ReviewCardContent {

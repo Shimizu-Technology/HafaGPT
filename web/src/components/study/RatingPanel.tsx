@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import type { QualityRating } from '../../hooks/useSpacedRepetition';
-import type { NextDays } from '../../hooks/useStudyProgress';
+import type { NextDays } from '../../lib/studyAnswers';
 import { waitText } from '../../lib/deckRatings';
 import { Bloom } from '../day/DayScenes';
 import '../day/day.css';

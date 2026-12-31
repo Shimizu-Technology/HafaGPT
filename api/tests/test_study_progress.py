@@ -7,6 +7,7 @@ The routes are the real ones. RATING_TEST_DATABASE_URL names a disposable local 
 import ast
 import logging
 import os
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import List, Optional
@@ -179,3 +180,11 @@ def test_each_page_costs_one_query_that_only_reads(db):
         read(counting)
         assert len(counting.asked) == 1
         assert counting.asked[0].split()[0] == 'SELECT'
+
+
+def test_a_slow_database_is_left_alone_after_three_seconds(db, monkeypatch):
+    monkeypatch.setattr(study_progress, 'deck_progress', lambda cursor, user_id: cursor.execute('SELECT pg_sleep(20)'))
+    started = time.monotonic()
+    answer = client(db.member).get('/api/flashcards/stats/decks', headers=SIGNED_IN)
+    assert (answer.status_code, answer.json()) == (503, {'detail': 'Progress could not be read'})
+    assert 2 < time.monotonic() - started < 6

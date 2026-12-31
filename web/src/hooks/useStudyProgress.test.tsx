@@ -14,14 +14,14 @@ beforeEach(() => {
   auth.getToken.mockReset().mockImplementation(async () => `token-${auth.userId}`);
 });
 describe('what the server keeps about a learner', () => {
-  const wait = { ok: true, json: async () => ({ cards: { 'v1:curated:a': { 2: 1, 4: 6 } } }) };
+  const wait = { ok: true, json: async () => ({ cards: { 'v1:curated:a': { 2: 1, 3: 5, 4: 6, 5: 7 } } }) };
 
   it('asks once for the whole deck, and again only when told', async () => {
     const fetchMock = vi.fn().mockResolvedValue(wait);
     vi.stubGlobal('fetch', fetchMock);
     const { result, rerender } = renderHook(() => useNextDays(['v1:curated:a', 'b', 'c']), { wrapper: makeWrapper() });
     expect(result.current.nextDays).toBeUndefined();
-    await waitFor(() => expect(result.current.nextDays).toEqual({ 'v1:curated:a': { 2: 1, 4: 6 } }));
+    await waitFor(() => expect(result.current.nextDays).toEqual({ 'v1:curated:a': { 2: 1, 3: 5, 4: 6, 5: 7 } }));
     rerender();
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock.mock.calls[0][0]).toMatch(/\/api\/flashcards\/next-days\?card_id=v1%3Acurated%3Aa&card_id=b&card_id=c$/);
@@ -29,7 +29,8 @@ describe('what the server keeps about a learner', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   });
 
-  it.each([['refused', { ok: false }], ['from an older server', { ok: true, json: async () => ({}) }]])('knows no times when the answer is %s', async (_name, answer) => {
+  const said = (body: unknown) => ({ ok: true, json: async () => body });
+  it.each([['refused', { ok: false }], ['from an older server', said({})], ['empty', said(null)], ['a list', said({ cards: [] })], ['half there', said({ cards: { a: { 2: 1, 4: 6 } } })], ['nonsense', said({ cards: { a: { 2: null, 3: 'bad', 4: 0, 5: -1 } } })]])('knows no times when the answer is %s', async (_name, answer) => {
     const fetchMock = vi.fn().mockResolvedValue(answer);
     vi.stubGlobal('fetch', fetchMock);
     const { result } = renderHook(() => useNextDays(['a']), { wrapper: makeWrapper() });
@@ -40,13 +41,24 @@ describe('what the server keeps about a learner', () => {
   });
 
   it.each([['decks', useDeckProgress], ['quizzes', useLastQuizScores]] as const)('reads the %s of this learner only', async (field, useIt) => {
-    const mine = { greetings: { rated: 3, remembered: 2, score: 5, total: 8 } };
+    const mine = { greetings: field === 'decks' ? { rated: 3, remembered: 2 } : { score: 5, total: 8 } };
     const fetchMock = vi.fn().mockResolvedValueOnce({ ok: true, json: async () => ({ [field]: mine }) }).mockResolvedValue({ ok: false });
     vi.stubGlobal('fetch', fetchMock);
     const { result, rerender } = renderHook(() => useIt(), { wrapper: makeWrapper() });
     await waitFor(() => expect(result.current).toEqual(mine));
     auth.userId = 'b'; rerender();
     expect(result.current).toBeUndefined();
+  });
+
+  it('leaves out the deck or the quiz whose numbers make no sense, and keeps the others', async () => {
+    const good = { rated: 3, remembered: 2, score: 5, total: 8 };
+    const bad = { a: { ...good, remembered: null, score: undefined }, b: { ...good, remembered: 'bad', total: 0 }, c: { ...good, remembered: 4, score: 9 }, d: null, e: {}, f: { ...good, remembered: 1.5, score: -1 } };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ decks: { ...bad, good }, quizzes: { ...bad, good } }) }));
+    const wrapper = makeWrapper();
+    const decks = renderHook(() => useDeckProgress(), { wrapper });
+    const quizzes = renderHook(() => useLastQuizScores(), { wrapper });
+    await waitFor(() => expect(decks.result.current).toEqual({ good: { rated: 3, remembered: 2 } }));
+    await waitFor(() => expect(quizzes.result.current).toEqual({ good: { score: 5, total: 8 } }));
   });
 
   it('does not ask signed out, or for a deck without cards', () => {

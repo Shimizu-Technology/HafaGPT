@@ -7,6 +7,7 @@ import { useTodaySessionProgress } from '../hooks/useTodaySession';
 import { CARD_ART } from '../lib/cardArt';
 import { readTodayStep } from '../lib/todaySession';
 import { Button } from './Button';
+import { readNextDays } from '../lib/studyAnswers';
 import { cardArt } from './CardArt';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
 import { PageLoading, PageNotice } from './PageState';
@@ -161,7 +162,7 @@ function ReviewQueueSession() {
           cardRef={cardButton}
         />
       )}
-      ratings={<RatingPanel turned={isFlipped} days={currentCard.next_days} saving={saving} saved={reviewed > 0} error={error} onRate={quality => void handleRate(quality)} />}
+      ratings={<RatingPanel turned={isFlipped} days={readNextDays(currentCard.next_days)} saving={saving} saved={reviewed > 0} error={error} onRate={quality => void handleRate(quality)} />}
     />
   );
 }

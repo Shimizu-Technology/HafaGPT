@@ -5132,7 +5132,8 @@ async def _read_study_progress(authorization: Optional[str], read) -> dict:
 
     def ask():
         import psycopg2
-        conn = psycopg2.connect(os.getenv("DATABASE_URL"))
+        # The page shows this beside its cards and is fine without it, so a slow database is left alone soon.
+        conn = psycopg2.connect(os.getenv("DATABASE_URL"), connect_timeout=3, options="-c statement_timeout=3000")
         try:
             with conn.cursor() as cursor:
                 return read(cursor, user_id)

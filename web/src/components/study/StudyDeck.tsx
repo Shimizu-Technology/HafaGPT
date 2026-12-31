@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TouchEvent } from 'react';
 import type { QualityRating } from '../../hooks/useSpacedRepetition';
-import type { NextDays } from '../../hooks/useStudyProgress';
+import type { NextDays } from '../../lib/studyAnswers';
 import { clearDeckPlace, deckCardsId, loadDeckPlace, saveDeckPlace } from '../../lib/deckPlace';
 import type { Rated } from '../../lib/deckRatings';
 import { DeckFinished } from './DeckFinished';
