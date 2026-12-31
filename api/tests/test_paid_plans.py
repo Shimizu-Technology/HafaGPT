@@ -18,7 +18,7 @@ from fastapi import Header, HTTPException, Query
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from api import paid_plans
+from api import own_threads, paid_plans
 from api.models import UsageResponse
 
 MAIN = Path(__file__).resolve().parents[1] / 'api' / 'main.py'
@@ -162,7 +162,7 @@ def send(clerk):
         return 'member'
     names = dict(app=Mock(**{'post.return_value': lambda function: function, 'get.return_value': lambda function: function}), Optional=Optional, Query=Query,
         Header=Header, HTTPException=HTTPException, JSONResponse=JSONResponse, UsageIncrementResponse=Mock,
-        run_in_threadpool=run_in_threadpool, verify_user=verify, paid_plans=paid_plans, clerk=clerk,
+        run_in_threadpool=run_in_threadpool, own_threads=own_threads, verify_user=verify, paid_plans=paid_plans, clerk=clerk,
         tutor_reservations=SimpleNamespace(from_page=lambda value: True, reserve_usage=reserve_usage),
         get_guam_date=lambda: site.today, UsageResponse=UsageResponse, conversations=SimpleNamespace(get_db_connection_with_retry=Connection), datetime=datetime, is_promo_active=lambda: False,
         get_site_setting=lambda key, default=None: site.settings.get(key, default), logger=logging.getLogger(__name__))

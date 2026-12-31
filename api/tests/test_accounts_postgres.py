@@ -198,6 +198,8 @@ def test_a_check_is_one_read_that_leaves_nothing_open(connect, monkeypatch):
     put(connect, a=['banned'])
     assert accounts.read(A).banned and accounts.read(ME) == Member()
     assert [(conn.closed, conn.autocommit) for conn in opened] == [(True, True)] * 2
+    with real(options='-c statement_timeout=5000') as plain, accounts._connect() as ours:
+        assert ours.execute('SHOW statement_timeout').fetchone() == plain.execute('SHOW statement_timeout').fetchone() == ('5s',)
     monkeypatch.setattr(accounts, 'get_db_connection_with_retry', Mock(side_effect=OSError('gone')))
     assert refused(lambda: accounts.allowed(A)) == 503
 
@@ -210,14 +212,14 @@ def person(name, **record):
 
 PEOPLE = [
     person('plain'), SimpleNamespace(id='user_none', public_metadata=None),
-    person('owner', role='admin', is_premium=True, updated_by='user_x'),
+    person('owner', role='admin', is_premium=True, premium_source='admin'),
     person('admin', role='admin'), person('student', role='user'),
     person('friend', is_premium=True, is_whitelisted=True, whitelisted=True, subscription_status='active'),
     person('oldfriend', is_premium=True, whitelisted=True), person('newfriend', is_whitelisted=True),
     person('notfriend', is_whitelisted=False, whitelisted=False),
-    person('given', is_premium=True, updated_by='user_x', subscription_status='active'),
+    person('given', is_premium=True, premium_source='admin', updated_by='user_x'),
     person('gifted', is_premium=True, premium_source='admin', subscription_status='active'),
-    person('paying', is_premium=True, subscription_status='active', plan_name='Premium'),
+    person('unbanned', updated_by='user_x', is_banned=False),
     person('billed', is_premium=True, subscription_status='active', premium_source='billing', updated_by='user_x'),
     person('banned', is_banned=True, banned_at='2026-10-01T02:03:04'),
 ]
@@ -266,6 +268,7 @@ def test_the_default_is_a_dry_run_that_prints_counts_only(move, connect, capsys)
     assert counts['Accounts read from Clerk'] == str(len(PEOPLE))
     assert (counts['Admins'], counts['Friends & Family'], counts['Given Premium'], counts['Banned (will be stopped)'],
         counts['Unclear']) == ('2', '3', '3', '1', '0')
+    assert (counts['of these, also a plan on record'], counts['Premium, giver unclear']) == ('1', '0')
     assert counts['Owner IDs set'] == '1, real accounts: 1'
     assert connect.watching.info.dbname in counts['Database']
     assert not any(person.id in said for person in PEOPLE)
@@ -315,6 +318,36 @@ def test_an_unclear_record_or_an_admins_own_edit_stops_the_copy(move, connect, c
     assert move.write() == 1 and 'Admins have made changes' in capsys.readouterr().out and saved(connect) == before
 
 
+@pytest.mark.parametrize('record', [
+    dict(updated_by='user_x', subscription_status='active'),  # Paying, and unbanned by an admin once
+    dict(updated_by='user_x'), dict(subscription_status='active', plan_name='Premium'), dict(), dict(premium_source='someone'),
+])
+def test_premium_with_no_clear_giver_is_counted_apart_and_stops_the_copy(move, connect, capsys, record):
+    move.held.people.append(person('unclear', is_premium=True, **record))
+    assert move() == 0
+    said = capsys.readouterr().out
+    assert 'Premium, giver unclear:        1' in said and 'Given Premium:                 3' in said
+    assert 'Unclear:                       0' in said
+    assert move.write() == 1 and "don't say who gave Premium" in capsys.readouterr().out and saved(connect) == {}
+
+
+@pytest.mark.parametrize('meanwhile,reason', [
+    (lambda people: people.remove(next(entry for entry in people if entry.id == OWNER)), 'at least one owner'),
+    (lambda people: people.append(person('odd', role='superadmin')), 'records are unclear'),
+    (lambda people: people.append(person('odd', is_premium=True, updated_by='user_x')), "don't say who gave Premium"),
+])
+def test_what_stops_a_copy_also_stops_it_after_the_second_reading(move, connect, capsys, meanwhile, reason):
+    move.held.people = [entry for entry in PEOPLE if entry.id != OWNER] + [person('owner')]  # Nothing set, so nothing to compare
+    pages = len(PEOPLE) // 5 + 1
+
+    def change():
+        if move.held.lists == pages + 1:
+            meanwhile(move.held.people)
+    move.held.before_page = change
+    assert move.write() == 1
+    assert reason in capsys.readouterr().out and saved(connect) == {} and history(connect) == []
+
+
 def test_a_difference_after_the_copy_undoes_all_of_it(move, connect, capsys):
     def change():
         if move.held.lists == 4:  # The second reading, after the rows are written
@@ -357,6 +390,7 @@ def test_the_admin_pages_show_what_decides_now(connect, main, monkeypatch, sourc
     monkeypatch.setenv('OWNER_ADMIN_IDS', OWNER)
     monkeypatch.setattr(paid_plans, '_plans', {})
     monkeypatch.setattr(main, '_decode_clerk_token', lambda token: {'sub': token})
+    monkeypatch.setattr(main, 'check_rate_limit', lambda _: True)
     put(connect, a=['is_admin'])
     accounts.edit(A, ME, {'friends_family': True, 'banned': True}, YES, connect)
     records = {A: {'role': 'admin'}, B: {'is_premium': True, 'updated_by': 'x'}, ME: {'is_premium': True, 'subscription_status': 'active'},
@@ -392,3 +426,6 @@ def test_the_admin_pages_show_what_decides_now(connect, main, monkeypatch, sourc
     one = get(f'/api/admin/users/{B}')
     assert (one['is_premium'], one['plan_name']) == ((True, None) if source == 'clerk' else (True, 'Premium'))
     assert [line['field'] for line in get('/api/admin/member-changes')] == ['banned', 'friends_family']
+    assert get('/api/admin/stats')['total_users'] == 604
+    people[-1].created_at = time.time() * 1000  # The newest account is past the first 500
+    assert get('/api/admin/analytics/growth?period=7d')['data'][-1]['new_users'] == 1

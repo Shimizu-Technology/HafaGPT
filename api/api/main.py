@@ -123,7 +123,9 @@ from .learning_attempts import (
 from .live_speech import create_live_speech_router
 from .account_deletion import delete_account_data
 from . import accounts
+from . import own_threads
 from . import paid_plans
+from .clerk_users import everyone
 from .learning_workspace import create_learning_workspace_router
 from .conversation_records import create_conversation_records_router
 from .activity_results import create_activity_results_router
@@ -190,7 +192,8 @@ else:
         logger.warning("⚠️  CLERK_SECRET_KEY not set. Running without authentication.")
 
 CLERK_JWKS_TTL_SECONDS = 60 * 60
-_clerk_jwks_cache = {"keys": [], "expires_at": 0.0}
+_clerk_jwks_cache = {"keys": [], "expires_at": 0.0, "read_at": 0.0, "failed_at": 0.0}
+CLERK_JWKS_PAUSE_SECONDS = 5  # Between two reads that a sign-in asks for, whether the last one failed or not
 _clerk_jwks_lock = threading.Lock()
 CLERK_AUTHORIZED_PARTIES = configured_authorized_parties()
 CLERK_ISSUER = configured_clerk_issuer()
@@ -234,13 +237,21 @@ def _get_clerk_jwks(force_refresh: bool = False):
         logger.error("⚠️  Clerk not initialized but authentication required")
         raise HTTPException(status_code=503, detail=accounts.CANNOT_CHECK)
 
-    now = time.time()
+    def still_good() -> bool:
+        return not force_refresh and bool(_clerk_jwks_cache["keys"]) and _clerk_jwks_cache["expires_at"] > time.time()
+
+    # Before the lock too: a slow read for one sign-in must not hold up everyone else's.
+    if still_good():
+        return _clerk_jwks_cache["keys"]
     with _clerk_jwks_lock:
-        if (
-            not force_refresh
-            and _clerk_jwks_cache["keys"]
-            and _clerk_jwks_cache["expires_at"] > now
-        ):
+        now = time.time()
+        if still_good():
+            return _clerk_jwks_cache["keys"]
+
+        # Everyone who waited here for a read shares its outcome, instead of each trying again in turn.
+        if now - _clerk_jwks_cache["failed_at"] < CLERK_JWKS_PAUSE_SECONDS:
+            raise HTTPException(status_code=503, detail=accounts.CANNOT_CHECK)
+        if _clerk_jwks_cache["keys"] and now - _clerk_jwks_cache["read_at"] < CLERK_JWKS_PAUSE_SECONDS:
             return _clerk_jwks_cache["keys"]
 
         try:
@@ -248,10 +259,12 @@ def _get_clerk_jwks(force_refresh: bool = False):
         except Exception as e:
             # Not the member's doing, so not "sign in again".
             logger.error("Sign-in keys unread: %s", type(e).__name__)
+            _clerk_jwks_cache["failed_at"] = time.time()
             raise HTTPException(status_code=503, detail=accounts.CANNOT_CHECK)
         keys = jwks_response.keys if hasattr(jwks_response, "keys") else []
         _clerk_jwks_cache["keys"] = keys
         _clerk_jwks_cache["expires_at"] = now + CLERK_JWKS_TTL_SECONDS
+        _clerk_jwks_cache["read_at"] = time.time()
         return keys
 
 
@@ -324,7 +337,7 @@ def _checked_member(authorization: Optional[str]) -> tuple[str, accounts.Member]
 
 async def verify_user(authorization: Optional[str] = Header(None)) -> str:
     """The signed-in member's ID. 401 signed out, 403 banned, 503 when it can't be checked."""
-    user_id, member = await run_in_threadpool(_checked_member, authorization)
+    user_id, member = await own_threads.check_member(_checked_member, authorization)
     accounts.remember(user_id, member)
     return user_id
 
@@ -4076,14 +4089,15 @@ def _me(authorization: Optional[str]) -> MeResponse:
         return MeResponse(**known, premium=True, premium_from="gift", gift_ends_at=ends)
     if not given.premium and record is None:
         given = paid_plans.standing(user_id, clerk, member)
-    return MeResponse(**known, premium=given.premium, premium_from=given.why, plan_name=given.plan_name, gift_ends_at=ends)
+    return MeResponse(**known, premium=given.premium, premium_from=given.why,
+        plan_name=given.plan_name if given.premium else None, gift_ends_at=ends)
 
 
 @app.get("/api/me", response_model=MeResponse, tags=["Accounts"])
 async def get_me(response: Response, authorization: Optional[str] = Header(None)):
     """Who the signed-in person is here. The one address that also answers a banned member."""
     response.headers["Cache-Control"] = "no-store"
-    return await run_in_threadpool(_me, authorization)
+    return await own_threads.ask_clerk(_me, authorization)
 
 
 @app.get("/api/usage/today", response_model=UsageResponse, tags=["Usage"])
@@ -4120,7 +4134,7 @@ async def get_today_usage(
         # So the page doesn't stop a member the server would let through
         if not is_premium and (chat_count >= FREE_TIER_LIMITS["chat"] or game_count >= FREE_TIER_LIMITS["game"]
                 or quiz_count >= FREE_TIER_LIMITS["quiz"]):
-            is_premium = await run_in_threadpool(paid_plans.has_paid_plan, user_id, clerk)
+            is_premium = await own_threads.ask_clerk(paid_plans.has_paid_plan, user_id, clerk)
 
         # Premium users have unlimited (-1 means no limit)
         if is_premium:
@@ -4236,7 +4250,7 @@ async def increment_usage(
         
         if not is_premium and current_count >= limit:
             conn.commit()  # Nothing is held open while Clerk answers
-            is_premium = await run_in_threadpool(paid_plans.has_paid_plan, user_id, clerk)
+            is_premium = await own_threads.ask_clerk(paid_plans.has_paid_plan, user_id, clerk)
 
         # Check if under limit (premium users always pass)
         if not is_premium and current_count >= limit:
@@ -6066,12 +6080,14 @@ def _checked_admin(authorization: Optional[str]) -> str:
 
 async def verify_admin(authorization: Optional[str] = Header(None)) -> str:
     """The signed-in admin's ID. The same check as every member, then whether they are an admin."""
-    return await run_in_threadpool(_checked_admin, authorization)
+    return await own_threads.ask_clerk(_checked_admin, authorization)
 
 
 def member_facts(users: list) -> dict[str, dict[str, Any]]:
     """What an admin has set for each of these Clerk users, from whichever source decides now."""
     rows, owners, facts = accounts.read_many([user.id for user in users]), accounts.owners(), {}
+    # Only our table stops anyone. Until it has been filled, show the ban that Clerk's record asks for.
+    our_bans = accounts.ours() or bool(rows) or accounts.any_rows()
     for user in users:
         row, record = rows.get(user.id, accounts.Member()), getattr(user, 'public_metadata', {}) or {}
         if accounts.ours():
@@ -6085,7 +6101,8 @@ def member_facts(users: list) -> dict[str, dict[str, Any]]:
                 is_premium=bool(record.get('is_premium')),
                 is_whitelisted=bool(record.get('whitelisted') or record.get('is_whitelisted')),
                 given_premium=paid_plans.recorded_standing(record).why == 'given', role=record.get('role'),
-                is_banned=bool(record.get('is_banned')) or row.banned, is_owner=user.id in owners,
+                is_banned=(row.banned and user.id not in owners) if our_bans else bool(record.get('is_banned')),
+                is_owner=user.id in owners,
                 plan_name=record.get('plan_name'), subscription_status=record.get('subscription_status'))
     return facts
 
@@ -6097,15 +6114,15 @@ async def get_admin_stats(authorization: Optional[str] = Header(None)):
     Requires admin role.
     """
     await verify_admin(authorization)
-    
+    return await run_in_threadpool(_admin_stats)
+
+
+def _admin_stats() -> AdminStatsResponse:
     try:
         if not clerk:
             raise HTTPException(status_code=500, detail="Clerk not initialized")
         
-        # Get all users from Clerk (limit=500 is max, default is only 10!)
-        # Clerk SDK v4 uses request parameter with dict
-        users_response = clerk.users.list(request={"limit": 500})
-        users = users_response if isinstance(users_response, list) else (users_response.data if hasattr(users_response, 'data') else [])
+        users = everyone(clerk)
         
         total_users = len(users)
         premium_users = 0
@@ -6532,11 +6549,13 @@ async def get_admin_activity(
     
     # Verify admin using standard helper
     await verify_admin(authorization)
-    
+    return await run_in_threadpool(_admin_activity, limit)
+
+
+def _admin_activity(limit: int) -> dict[str, Any]:
     try:
         # Get all Clerk users for name lookup
-        users_response = clerk.users.list(request={"limit": 500})
-        users = users_response.data if hasattr(users_response, 'data') else users_response
+        users = everyone(clerk)
         
         user_lookup = {}
         for u in users:
@@ -6697,7 +6716,10 @@ async def get_admin_users(
     Requires admin role.
     """
     await verify_admin(authorization)
-    
+    return await run_in_threadpool(_admin_users, page, per_page, search)
+
+
+def _admin_users(page: int, per_page: int, search: Optional[str]) -> AdminUsersResponse:
     try:
         if not clerk:
             raise HTTPException(status_code=500, detail="Clerk not initialized")
@@ -6706,9 +6728,9 @@ async def get_admin_users(
         
         # Clerk does the search and the paging, so the list doesn't stop at its 500 at a time.
         wanted = {"query": search} if search else {}
-        users_response = clerk.users.list(request={**wanted, "limit": per_page, "offset": offset})
+        users_response = clerk.users.list(request={**wanted, "limit": per_page, "offset": offset}, **paid_plans.REQUEST)
         paginated_users = users_response if isinstance(users_response, list) else (users_response.data if hasattr(users_response, 'data') else [])
-        total = clerk.users.count(request=wanted).total_count
+        total = clerk.users.count(request=wanted, **paid_plans.REQUEST).total_count
         facts = member_facts(paginated_users)
         
         # Get database stats for each user
@@ -6815,18 +6837,22 @@ async def get_admin_user(
 
 async def admin_user_info(user_id: str) -> AdminUserInfo:
     """One person for the admin page, once the request has been checked."""
+    return await own_threads.ask_clerk(_admin_user_info, user_id)
+
+
+def _admin_user_info(user_id: str) -> AdminUserInfo:
     try:
         if not clerk:
             raise HTTPException(status_code=500, detail="Clerk not initialized")
         
         # Get user from Clerk
-        user = clerk.users.get(user_id=user_id)
+        user = clerk.users.get(user_id=user_id, **paid_plans.REQUEST)
         facts = member_facts([user])[user_id]
         if accounts.ours():
             # One person's paid plan is asked for here, and never in the list.
-            paid = await run_in_threadpool(paid_plans.running_plan, user_id, clerk)
-            facts.update(is_premium=facts['is_premium'] or bool(paid.premium), plan_name=paid.plan_name,
-                subscription_status='active' if paid.premium else None)
+            paid = paid_plans.running_plan(user_id, clerk)
+            facts.update(is_premium=facts['is_premium'] or paid.premium, plan_name=paid.plan_name,
+                subscription_status='unknown' if paid.premium is None else paid.status, paid_until=paid.ends_at)
         unsafe_metadata = getattr(user, 'unsafe_metadata', {}) or {}
         
         # Get user's email
@@ -6971,12 +6997,18 @@ async def edit_member(member_id: str, request: MemberEditRequest, authorization:
         changed = await run_in_threadpool(accounts.edit, admin_user_id, member_id, changes, exists)
     except HTTPException:
         raise
+    except accounts.EditUnconfirmed as e:
+        logger.error("❌ [ADMIN] Member change unconfirmed: %s", type(e.__cause__).__name__)
+        raise HTTPException(status_code=503, detail="We couldn't confirm whether this was saved. Reload this person to check.")
     except Exception as e:
         logger.error("❌ [ADMIN] Member not changed: %s", type(e).__name__)
         raise HTTPException(status_code=503, detail="Nothing was changed. Please try again.")
     logger.info("✅ [ADMIN] Member changed: %s", ', '.join(changed) or 'nothing')
-    return AdminUserUpdateResponse(success=True, user=await admin_user_info(member_id),
-        message="Saved" if changed else "Nothing to change")
+    try:
+        user = await admin_user_info(member_id)
+    except HTTPException:
+        raise HTTPException(status_code=503, detail="Saved. Reload this person to see it.")
+    return AdminUserUpdateResponse(success=True, user=user, message="Saved" if changed else "Nothing to change")
 
 
 @app.get("/api/admin/member-changes", response_model=list[MemberChange], tags=["Admin"])
@@ -7034,8 +7066,10 @@ async def update_clerk_record(user_id: str, request: AdminUserUpdateRequest, adm
             # Takes back what an admin gave. A plan the member pays for stays.
             new_metadata.update(await run_in_threadpool(paid_plans.without_grant, user_id, clerk))
         else:
-            # Any other edit leaves whoever gave Premium as it was
-            new_metadata['premium_source'] = paid_plans.source(current_metadata)
+            # Any other edit leaves whoever gave Premium as it was. A guess is never written down.
+            known = paid_plans.known_source(current_metadata)
+            if known:
+                new_metadata['premium_source'] = known
         
         if request.is_whitelisted is not None:
             new_metadata['is_whitelisted'] = request.is_whitelisted
@@ -7246,17 +7280,17 @@ async def get_user_growth(
     Requires admin role.
     """
     await verify_admin(authorization)
-    
+    return await run_in_threadpool(_user_growth, period)
+
+
+def _user_growth(period: str) -> dict[str, Any]:
     try:
         days = {"7d": 7, "30d": 30, "90d": 90}.get(period, 30)
         
         if not clerk:
             raise HTTPException(status_code=500, detail="Clerk not initialized")
         
-        # Get all users from Clerk (limit=500 is max, default is only 10!)
-        # Clerk SDK v4 uses request parameter with dict
-        users_response = clerk.users.list(request={"limit": 500})
-        users = users_response if isinstance(users_response, list) else (users_response.data if hasattr(users_response, 'data') else [])
+        users = everyone(clerk)
         
         # Day boundaries follow Guam time, like the usage endpoint and the app.
         from api.admin_analytics import build_user_growth_series
