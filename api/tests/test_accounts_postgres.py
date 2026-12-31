@@ -252,7 +252,8 @@ def move(connect, monkeypatch):
 
     def run(*arguments):
         return copy_members.main(list(arguments))
-    run.held, run.write = held, lambda: run('--write', '--database', name)
+    # One of these people has both Premium from an admin and a plan on record.
+    run.held, run.write = held, lambda confirmed='1': run('--write', '--database', name, '--given-with-plan', confirmed)
     return run
 
 
@@ -321,6 +322,7 @@ def test_an_unclear_record_or_an_admins_own_edit_stops_the_copy(move, connect, c
 @pytest.mark.parametrize('record', [
     dict(updated_by='user_x', subscription_status='active'),  # Paying, and unbanned by an admin once
     dict(updated_by='user_x'), dict(subscription_status='active', plan_name='Premium'), dict(), dict(premium_source='someone'),
+    dict(premium_source='billing'),  # Set by hand in Clerk after a plan ended
 ])
 def test_premium_with_no_clear_giver_is_counted_apart_and_stops_the_copy(move, connect, capsys, record):
     move.held.people.append(person('unclear', is_premium=True, **record))
@@ -331,7 +333,31 @@ def test_premium_with_no_clear_giver_is_counted_apart_and_stops_the_copy(move, c
     assert move.write() == 1 and "don't say who gave Premium" in capsys.readouterr().out and saved(connect) == {}
 
 
+def test_given_premium_with_a_plan_on_record_needs_the_exact_number_confirmed(move, connect, capsys):
+    name = connect.watching.info.dbname
+    assert move('--write', '--database', name) == 1
+    assert '1 people have both' in capsys.readouterr().out and saved(connect) == {}
+    move.held.people.append(person('second', is_premium=True, premium_source='admin', subscription_status='canceled'))
+    for confirmed in ('0', '1', '3'):
+        assert move.write(confirmed) == 1 and '2 people have both' in capsys.readouterr().out and saved(connect) == {}
+    assert move.write('2') == 0 and saved(connect)['user_second'].given_premium
+
+
+def test_the_people_someone_has_to_look_at_can_be_listed(move, connect, capsys):
+    move.held.people += [person('odd', role='superadmin'), person('hand', is_premium=True, premium_source='billing')]
+    assert move('--list-to-check') == 0
+    assert capsys.readouterr().out.splitlines()[1:] == [
+        'user_gifted Premium from an admin, and a plan on record', 'user_odd unclear', 'user_hand Premium, giver unclear']
+    assert saved(connect) == {}
+
+
+def test_an_owner_is_not_counted_among_those_a_ban_stops(move, connect, capsys):
+    move.held.people = [entry for entry in PEOPLE if entry.id != OWNER] + [person('owner', role='admin', is_banned=True)]
+    assert move() == 0 and 'Banned (will be stopped):      1' in capsys.readouterr().out
+
+
 @pytest.mark.parametrize('meanwhile,reason', [
+    (lambda people: people.append(person('second', is_premium=True, premium_source='admin', subscription_status='active')), 'have both'),
     (lambda people: people.remove(next(entry for entry in people if entry.id == OWNER)), 'at least one owner'),
     (lambda people: people.append(person('odd', role='superadmin')), 'records are unclear'),
     (lambda people: people.append(person('odd', is_premium=True, updated_by='user_x')), "don't say who gave Premium"),

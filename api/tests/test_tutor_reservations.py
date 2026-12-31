@@ -216,7 +216,7 @@ def endpoint(db, monkeypatch):
         logger=logging.getLogger(__name__))
     app.state.names = namespace
     tree = ast.parse(MAIN.read_text())
-    for name in ('reserve_member_use', 'increment_usage', 'chat_stream', 'reconcile_chat_send'):
+    for name in ('reserve_use', 'only_free_limit_said_no', 'reserve_member_use', 'reserve_member_use_for_page', 'increment_usage', 'chat_stream', 'reconcile_chat_send'):
         node = next((node for node in tree.body if getattr(node, 'name', None) == name), None)
         if node is not None:  # Old revision has no reconciliation route: 404 is regression proof.
             exec(compile(ast.Module(body=[node], type_ignores=[]), str(MAIN), 'exec'), namespace)

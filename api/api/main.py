@@ -192,7 +192,7 @@ else:
         logger.warning("⚠️  CLERK_SECRET_KEY not set. Running without authentication.")
 
 CLERK_JWKS_TTL_SECONDS = 60 * 60
-_clerk_jwks_cache = {"keys": [], "expires_at": 0.0, "read_at": 0.0, "failed_at": 0.0}
+_clerk_jwks_cache = {"keys": [], "expires_at": 0.0, "asked_at": 0.0, "read_at": 0.0, "failed_at": 0.0}
 CLERK_JWKS_PAUSE_SECONDS = 5  # Between two reads that a sign-in asks for, whether the last one failed or not
 _clerk_jwks_lock = threading.Lock()
 CLERK_AUTHORIZED_PARTIES = configured_authorized_parties()
@@ -264,35 +264,34 @@ def _get_clerk_jwks(force_refresh: bool = False):
         keys = jwks_response.keys if hasattr(jwks_response, "keys") else []
         _clerk_jwks_cache["keys"] = keys
         _clerk_jwks_cache["expires_at"] = now + CLERK_JWKS_TTL_SECONDS
+        _clerk_jwks_cache["asked_at"] = now
         _clerk_jwks_cache["read_at"] = time.time()
         return keys
 
 
-def _decode_clerk_token(token: str, force_jwks_refresh: bool = False) -> dict:
+def _signing_key(kid: str | None):
+    """Clerk's key of this name. Clerk is asked again for a name we don't know."""
+    started = time.time()
+    for force_refresh in (False, True):
+        for key in _get_clerk_jwks(force_refresh=force_refresh):
+            if (key.get("kid") if isinstance(key, dict) else getattr(key, "kid", None)) == kid:
+                return key
+    if _clerk_jwks_cache["asked_at"] < started:
+        # Clerk wasn't asked for this sign-in, because of the pause between two reads.
+        # Its keys may have changed since, so not "sign in again".
+        raise HTTPException(status_code=503, detail=accounts.CANNOT_CHECK)
+    logger.warning(f"⚠️  No matching key found for kid: {kid}")
+    raise HTTPException(status_code=401, detail="Invalid authentication token. Please sign in again.")
+
+
+def _decode_clerk_token(token: str) -> dict:
     from jose import jwt
     from jose.exceptions import JWTError
 
     unverified_header = jwt.get_unverified_header(token)
     if unverified_header.get("alg") != "RS256":
         raise JWTError("Only RS256 Clerk tokens are accepted")
-    kid = unverified_header.get("kid")
-
-    signing_key = None
-    for key in _get_clerk_jwks(force_refresh=force_jwks_refresh):
-        key_kid = key.get("kid") if isinstance(key, dict) else getattr(key, "kid", None)
-        if key_kid == kid:
-            signing_key = key
-            break
-
-    if not signing_key:
-        if not force_jwks_refresh:
-            return _decode_clerk_token(token, force_jwks_refresh=True)
-
-        logger.warning(f"⚠️  No matching key found for kid: {kid}")
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid authentication token. Please sign in again."
-        )
+    signing_key = _signing_key(unverified_header.get("kid"))
 
     decode_kwargs = {
         "algorithms": ["RS256"],
@@ -4168,14 +4167,33 @@ async def get_today_usage(
         )
 
 
+def reserve_use(user_id: str, usage_type: str, logical_id: str, paid: bool = False, **options) -> dict:
+    """Count one use, against the free limit unless a plan or the promotion lifts it. Never asks Clerk."""
+    premium = paid or (is_promo_active_from_db() if get_site_setting("promo_enabled") else is_promo_active())
+    return tutor_reservations.reserve_usage(user_id, usage_type, logical_id, is_premium=premium,
+        today=get_guam_date(), limit=FREE_TIER_LIMITS[usage_type], **options)
+
+
+def only_free_limit_said_no(result: dict) -> bool:
+    return not result["success"] and result["status"] == "retryable"
+
+
 def reserve_member_use(user_id: str, usage_type: str, logical_id: str, **options) -> dict:
-    """Count one use for a member, against the free limit unless a plan or the promotion lifts it."""
-    options.update(today=get_guam_date(), limit=FREE_TIER_LIMITS[usage_type])
-    promo = is_promo_active_from_db() if get_site_setting("promo_enabled") else is_promo_active()
-    result = tutor_reservations.reserve_usage(user_id, usage_type, logical_id, is_premium=promo, **options)
-    # 'retryable' here means only the free limit said no.
-    if not result["success"] and result["status"] == "retryable" and paid_plans.has_paid_plan(user_id, clerk):
-        result = tutor_reservations.reserve_usage(user_id, usage_type, logical_id, is_premium=True, **options)
+    """Count one use for a member, whose plan is checked once the free limit says no.
+
+    Waits for Clerk where it runs, so only for a send, which has a thread of its own.
+    """
+    result = reserve_use(user_id, usage_type, logical_id, **options)
+    if only_free_limit_said_no(result) and paid_plans.has_paid_plan(user_id, clerk):
+        result = reserve_use(user_id, usage_type, logical_id, paid=True, **options)
+    return result
+
+
+async def reserve_member_use_for_page(user_id: str, usage_type: str, logical_id: str) -> dict:
+    """The same for a request: the count in the shared threads, the question to Clerk in its own."""
+    result = await run_in_threadpool(reserve_use, user_id, usage_type, logical_id)
+    if only_free_limit_said_no(result) and await own_threads.ask_clerk(paid_plans.has_paid_plan, user_id, clerk):
+        result = await run_in_threadpool(reserve_use, user_id, usage_type, logical_id, paid=True)
     return result
 
 
@@ -4212,14 +4230,14 @@ async def increment_usage(
         if logical_send_id is not None:
             if not tutor_reservations.from_page(logical_send_id):
                 raise HTTPException(status_code=400, detail="Invalid logical send ID")
-            result = await run_in_threadpool(reserve_member_use, user_id, usage_type, logical_send_id)
+            result = await reserve_member_use_for_page(user_id, usage_type, logical_send_id)
             # Explicit response preserves additive fields; legacy response_model
             # intentionally describes the unchanged unkeyed contract.
             return JSONResponse(result)
 
         if usage_type == "chat":
             # The page sends its message next; that send uses up this count instead of adding one.
-            result = await run_in_threadpool(reserve_member_use, user_id, usage_type, tutor_reservations.prepaid_id())
+            result = await reserve_member_use_for_page(user_id, usage_type, tutor_reservations.prepaid_id())
             return UsageIncrementResponse(**{name: result[name] for name in UsageIncrementResponse.model_fields})
         
         # The promotion counts for everyone. A paid plan is checked below, once the free limit says no.
@@ -6101,9 +6119,10 @@ def member_facts(users: list) -> dict[str, dict[str, Any]]:
                 is_premium=bool(record.get('is_premium')),
                 is_whitelisted=bool(record.get('whitelisted') or record.get('is_whitelisted')),
                 given_premium=paid_plans.recorded_standing(record).why == 'given', role=record.get('role'),
-                is_banned=(row.banned and user.id not in owners) if our_bans else bool(record.get('is_banned')),
+                is_banned=user.id not in owners and (row.banned if our_bans else bool(record.get('is_banned'))),
                 is_owner=user.id in owners,
                 plan_name=record.get('plan_name'), subscription_status=record.get('subscription_status'))
+        facts[user.id]['can_change_ban'] = accounts.ours() and user.id not in owners
     return facts
 
 
@@ -7040,8 +7059,8 @@ async def get_member_changes(authorization: Optional[str] = Header(None)):
 
 async def update_clerk_record(user_id: str, request: AdminUserUpdateRequest, admin_user_id: str) -> AdminUserUpdateResponse:
     """The same change in the member's record in Clerk, while that is what decides."""
-    if request.is_banned is not None and await run_in_threadpool(accounts.any_rows):
-        # Once our table has been filled, it alone holds the bans.
+    if request.is_banned is not None:
+        # Only our table stops anyone, so a ban written in Clerk would say something that isn't so.
         raise HTTPException(status_code=409, detail="Bans can't be changed right now.")
     try:
         if not clerk:
@@ -7083,13 +7102,6 @@ async def update_clerk_record(user_id: str, request: AdminUserUpdateRequest, adm
             else:
                 new_metadata['role'] = request.role
         
-        if request.is_banned is not None:
-            new_metadata['is_banned'] = request.is_banned
-            if request.is_banned:
-                new_metadata['banned_at'] = datetime.utcnow().isoformat()
-                new_metadata['banned_by'] = admin_user_id
-                new_metadata['banned_by_name'] = admin_name
-        
         if request.plan_name is not None:
             new_metadata['plan_name'] = request.plan_name
         elif request.is_whitelisted:
@@ -7110,8 +7122,10 @@ async def update_clerk_record(user_id: str, request: AdminUserUpdateRequest, adm
         
         logger.info("✅ [ADMIN] User updated")
         
-        # Get updated user info
-        updated_user = await admin_user_info(user_id)
+        try:
+            updated_user = await admin_user_info(user_id)
+        except HTTPException:
+            raise HTTPException(status_code=503, detail="Saved. Reload this person to see it.")
         
         return AdminUserUpdateResponse(
             success=True,

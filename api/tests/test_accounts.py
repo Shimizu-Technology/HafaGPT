@@ -340,7 +340,7 @@ def test_edits_go_to_clerk_until_the_switch_from_either_page(web, table, monkeyp
 
 
 @pytest.mark.parametrize('body,sent', [
-    ({'is_admin': True}, {'role': 'admin'}), ({'is_admin': False}, {'role': None}), ({'banned': True}, {'is_banned': True}),
+    ({'is_admin': True}, {'role': 'admin'}), ({'is_admin': False}, {'role': None}),
     ({'given_premium': True}, {'is_premium': True, 'premium_source': 'admin'}),
 ])
 def test_each_new_field_has_its_old_one(web, body, sent):
@@ -393,13 +393,29 @@ def test_an_edit_says_exactly_what_changes(web, table, monkeypatch):
     assert web(ME, 'PATCH', NEW, is_admin=True) == (403, 'Admin access required')
 
 
-def test_going_back_keeps_bans_and_closes_ban_edits(web, table):
+@pytest.mark.parametrize('rows', [{}, {ME: Member(banned=True)}])
+@pytest.mark.parametrize('banned', [True, False])
+def test_until_our_table_decides_a_ban_is_refused_and_nothing_is_written(web, table, rows, banned):
+    table.rows = rows
+    clerk = web.clerk(record={'role': 'admin'})
+    for path, body in ((NEW, {'banned': banned}), (NEW, {'banned': banned, 'given_premium': True}), (OLD, {'is_banned': banned})):
+        assert web(ADMIN, 'PATCH', path, **body) == (409, "Bans can't be changed right now.")
+    clerk.users.update_metadata.assert_not_called()
+
+
+def test_a_person_says_whether_their_ban_can_be_changed(main, web, table, monkeypatch):  # noqa: F811
+    monkeypatch.setenv('OWNER_ADMIN_IDS', OWNER)
+    asked = [SimpleNamespace(id=name, public_metadata={}) for name in (ME, OWNER)]
+    assert [facts['can_change_ban'] for facts in main.member_facts(asked).values()] == [False, False]
+    monkeypatch.setenv('ACCOUNTS_SOURCE', 'ours')
+    assert [facts['can_change_ban'] for facts in main.member_facts(asked).values()] == [True, False]
+
+
+def test_going_back_keeps_bans(web, table):
     """ACCOUNTS_SOURCE=clerk again, after the table was filled and used."""
     table.rows = {ME: Member(banned=True), 'user_2': Member(is_admin=True)}
     web.clerk(record={'role': 'admin'})
     assert web(ME, 'GET', '/api/admin/member-changes') == (403, accounts.BANNED)
-    for path, body in ((NEW, {'banned': False}), (OLD, {'is_banned': False})):
-        assert web(ADMIN, 'PATCH', path, **body) == (409, "Bans can't be changed right now.")
     web.clerk(record={'role': 'user'})
     assert web('user_2', 'GET', '/api/admin/member-changes')[0] == 403  # Clerk decides who is an admin again
 
@@ -468,8 +484,9 @@ def test_after_the_table_was_filled_its_ban_is_the_one_shown(person, row, record
 
 def test_before_the_table_is_filled_clerks_ban_is_shown_and_an_owners_never(main, web, table, monkeypatch):  # noqa: F811
     asked = [SimpleNamespace(id=ME, public_metadata={'is_banned': True}), SimpleNamespace(id=OWNER, public_metadata={})]
-    assert main.member_facts(asked)[ME]['is_banned'] is True
+    asked[1].public_metadata['is_banned'] = True
     monkeypatch.setenv('OWNER_ADMIN_IDS', OWNER)
+    assert [facts['is_banned'] for facts in main.member_facts(asked).values()] == [True, False]
     table.rows = {OWNER: Member(banned=True)}
     assert [facts['is_banned'] for facts in main.member_facts(asked).values()] == [False, False]
 
@@ -521,33 +538,69 @@ def test_an_edit_that_is_saved_but_cannot_be_shown_says_saved(web, main, table, 
     assert web(ADMIN, 'PATCH', NEW, banned=True) == (503, 'Saved. Reload this person to see it.')
 
 
+@pytest.mark.parametrize('path,body', [(NEW, {'given_premium': True}), (OLD, {'is_premium': True})])
+def test_an_edit_saved_in_clerk_that_cannot_be_shown_says_saved(web, main, monkeypatch, path, body):  # noqa: F811
+    clerk = web.clerk(record={'role': 'admin'})
+    monkeypatch.setattr(main, 'admin_user_info', AsyncMock(side_effect=HTTPException(status_code=500, detail='private')))
+    assert web(ADMIN, 'PATCH', path, **body) == (503, 'Saved. Reload this person to see it.')
+    clerk.users.update_metadata.assert_called_once()
+    clerk.users.update_metadata.side_effect = OSError('down')
+    assert web(ADMIN, 'PATCH', path, **body)[0] == 500  # Not saved, so it doesn't say so
+
+
 # One slow thing doesn't hold up the rest
 
-def at_once(main, slow, asks, quick='/api/vocabulary/stats'):  # noqa: F811
-    """Seconds a public page takes while `asks` requests to `slow` are waiting in the same server."""
+class Slow:
+    """Takes 0.6 seconds, and knows how many are at it."""
+    def __init__(self, answer=None):
+        self.answer, self.running, self.lock = answer, 0, threading.Lock()
+
+    def __call__(self, *_, **__):
+        with self.lock:
+            self.running += 1
+        time.sleep(0.6)
+        with self.lock:
+            self.running -= 1
+        return self.answer
+
+
+def at_once(main, slow, method, path, asks=45, quick='/api/vocabulary/stats'):  # noqa: F811
+    """A public page answers while all of these requests are still waiting for `slow`."""
     async def run():
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url='http://test') as client:
             assert (await client.get(quick)).status_code == 200  # Loaded before the clock starts
-            waiting = [asyncio.create_task(client.get(slow, headers={'Authorization': f'Bearer {ME}'})) for _ in range(asks)]
+            started = time.monotonic()  # Before the pause: a blocked event loop would sit in it unseen
+            waiting = [asyncio.create_task(client.request(method, path, headers={'Authorization': f'Bearer {ME}'}))
+                for _ in range(asks)]
             await asyncio.sleep(0.15)
-            started = time.monotonic()
             assert (await client.get(quick)).status_code == 200
-            took = time.monotonic() - started
+            took, running, done = time.monotonic() - started, slow.running, sum(task.done() for task in waiting)
             await asyncio.gather(*waiting)
-            return took
-    return asyncio.run(run())
+            assert running and not done and took < 0.5, (took, running, done)
+    asyncio.run(run())
 
 
 def test_slow_member_checks_leave_public_pages_alone(web, main, table, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(accounts, 'read_many', lambda ids: time.sleep(0.6) or {})
-    assert at_once(main, '/api/admin/member-changes', 45) < 0.3
-    assert at_once(main, '/api/usage/today', 45) < 0.3
+    slow = Slow({})
+    monkeypatch.setattr(accounts, 'read_many', slow)
+    at_once(main, slow, 'GET', '/api/admin/member-changes')
+    at_once(main, slow, 'GET', '/api/usage/today')
 
 
 def test_a_slow_clerk_leaves_public_pages_and_the_member_check_alone(web, main, table, monkeypatch):  # noqa: F811
     clerk = web.clerk()
-    clerk.users.get.side_effect = lambda **_: time.sleep(0.6) or SimpleNamespace(public_metadata={})
-    assert at_once(main, '/api/me', 45) < 0.3
+    clerk.users.get.side_effect = slow = Slow(SimpleNamespace(public_metadata={}))
+    at_once(main, slow, 'GET', '/api/me')
+
+
+@pytest.mark.parametrize('path', ['/api/usage/increment/chat', '/api/usage/increment/chat?logical_send_id=send_number_1'])
+def test_a_slow_clerk_at_the_daily_limit_leaves_public_pages_alone(web, main, table, monkeypatch, path):  # noqa: F811
+    monkeypatch.setattr(main.tutor_reservations, 'reserve_usage', lambda *_, is_premium, **__: dict(
+        success=is_premium, status='reserved' if is_premium else 'retryable', new_count=8, remaining=0, limit=8, is_premium=is_premium))
+    slow = Slow(True)
+    monkeypatch.setattr(paid_plans, 'has_paid_plan', slow)
+    at_once(main, slow, 'POST', path)
+    assert web(ME, 'POST', path)[1]['success'] is True  # And the plan still lifts the limit
 
 
 def test_the_list_of_people_is_read_off_the_event_loop(web, main, person, monkeypatch):  # noqa: F811
@@ -575,7 +628,7 @@ def test_the_list_of_people_is_read_off_the_event_loop(web, main, person, monkey
 @pytest.fixture
 def keys(main, monkeypatch):  # noqa: F811
     """Clerk's sign-in keys: what reading them does, how often it was asked, and nothing remembered yet."""
-    monkeypatch.setattr(main, '_clerk_jwks_cache', {'keys': [], 'expires_at': 0.0, 'read_at': 0.0, 'failed_at': 0.0})
+    monkeypatch.setattr(main, '_clerk_jwks_cache', {'keys': [], 'expires_at': 0.0, 'asked_at': 0.0, 'read_at': 0.0, 'failed_at': 0.0})
     monkeypatch.setattr(main, 'clerk', Mock())
     return main.clerk.jwks.get_jwks
 
@@ -613,6 +666,54 @@ def test_a_sign_in_with_an_unknown_key_holds_up_nobody_else(main, keys):  # noqa
         assert main._get_clerk_jwks() == ['key'] and time.monotonic() - started < 0.5
         go_on.set()
         assert forced.result() == ['new']
+
+
+def signer(name):
+    """A key as Clerk lists it, and an Authorization header signed with it."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from jose import jwk, jwt
+    pem = rsa.generate_private_key(public_exponent=65537, key_size=2048).private_bytes(serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()
+    return jwk.construct(pem, 'RS256').public_key().to_dict() | {'kid': name, 'use': 'sig'}, 'Bearer ' + jwt.encode(
+        {'sub': ME, 'exp': int(time.time()) + 600}, pem, 'RS256', headers={'kid': name})
+
+
+@pytest.fixture
+def sign_in(main, keys, monkeypatch):  # noqa: F811
+    """The member's ID, or the status of the refusal."""
+    monkeypatch.setattr(main, 'CLERK_ISSUER', None)
+    monkeypatch.setattr(main, 'validate_clerk_session_claims', lambda *_: None)
+
+    def ask(header):
+        try:
+            return main.signed_in_user(header)
+        except HTTPException as refusal:
+            return refusal.status_code
+    return ask
+
+
+def test_a_sign_in_with_a_key_clerk_just_changed_to_is_told_to_try_again(main, keys, sign_in, monkeypatch):  # noqa: F811
+    (old, before), (new, after), (_, made_up) = signer('old'), signer('new'), signer('made-up')
+    keys.return_value = SimpleNamespace(keys=[old])
+    assert sign_in(made_up) == 401  # Clerk was asked for this one, and doesn't know it
+    assert sign_in(before) == ME
+    keys.return_value = SimpleNamespace(keys=[new, old])
+    assert sign_in(after) == 503 and keys.call_count == 1  # Not asked again so soon, so not "sign in again"
+    clock = time.time() + main.CLERK_JWKS_PAUSE_SECONDS + 1
+    monkeypatch.setattr(main.time, 'time', lambda: clock)
+    assert sign_in(after) == ME and sign_in(before) == ME and keys.call_count == 2
+
+
+def test_everyone_who_waits_for_the_new_keys_gets_in(main, keys, sign_in):  # noqa: F811
+    (old, before), (new, after) = signer('old'), signer('new')
+    keys.return_value = SimpleNamespace(keys=[old])
+    assert sign_in(before) == ME
+    main._clerk_jwks_cache.update(asked_at=time.time() - 60, read_at=time.time() - 60)
+    keys.side_effect = lambda **_: time.sleep(0.1) or SimpleNamespace(keys=[new])
+    with ThreadPoolExecutor(20) as pool:
+        assert set(pool.map(sign_in, [after] * 20)) == {ME}
+    assert keys.call_count == 2
 
 
 @pytest.mark.parametrize('people', [0, 3, 500, 501, 1000, 1204])
