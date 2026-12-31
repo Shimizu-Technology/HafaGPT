@@ -104,6 +104,7 @@ from . import chat_requests
 from . import tutor_reservations
 from .counted_sends import AnswerStream, CountedSend, give_back_unused
 from .earlier_cards import fits, read_earlier_cards
+from . import flashcard_day
 from . import conversations
 from .learning_concepts import RETIRED_CONCEPT_IDS
 from .spaced_repetition import (
@@ -2548,8 +2549,9 @@ async def generate_flashcards(
     start_time = time.time()
     logger.info("🎴 [FLASHCARDS] Request received - count: %s", count)
     
+    counted_on = None  # The day to give the use back to, until a model is asked
     try:
-        await verify_user(authorization)
+        user_id = await verify_user(authorization)
         previous_cards_list = read_earlier_cards(previous_cards)
         
         # Validate topic
@@ -2562,6 +2564,13 @@ async def generate_flashcards(
         
         # Limit count
         count = min(count, 30)
+
+        day_limit = flashcard_day.daily_requests()
+        today = get_guam_date()
+        if not await run_in_threadpool(flashcard_day.count_request, user_id, today=today, limit=day_limit):
+            raise HTTPException(status_code=429,
+                detail=f"You've asked for new flashcards {day_limit} times today. You can ask again after midnight, Guam time.")
+        counted_on = today
         
         logger.info(f"🎴 [FLASHCARDS] Starting RAG search...")
         rag_start = time.time()
@@ -2694,6 +2703,7 @@ Generate exactly {count} flashcards. Return only the JSON array, no other text."
 
         logger.info("🎴 [FLASHCARDS] Calling %s...", FLASHCARD_MODEL_ID)
         gpt_start = time.time()
+        counted_on = None
         flashcards_data = await feature_json(
             flashcard_llm, FLASHCARD_MODEL_ID,
             messages=[
@@ -2791,6 +2801,9 @@ Generate exactly {count} flashcards. Return only the JSON array, no other text."
             status_code=500,
             detail="Flashcard generation failed. Please try again."
         )
+    finally:
+        if counted_on is not None:
+            await run_in_threadpool(flashcard_day.give_back, user_id, counted_on=counted_on)
 
 
 # ===========================
