@@ -9,10 +9,11 @@ import hashlib
 import json
 import logging
 import re
+import threading
 import unicodedata
 from datetime import datetime, timezone
-from functools import lru_cache
-from typing import Optional
+from functools import cached_property, lru_cache
+from typing import NamedTuple, Optional
 from pathlib import Path
 
 from .answer_meanings import (
@@ -790,10 +791,39 @@ _CATEGORY_RULES: dict[str, tuple[re.Pattern, re.Pattern | None]] = {
 }
 
 
+class _SearchForms(NamedTuple):
+    """What search compares for one entry."""
+
+    entry: dict
+    headword: str
+    plain_headword: str
+    definition: str
+    later_meanings: str
+    glosses: dict[str, int]
+    later_glosses: frozenset[str]
+
+
+def _search_forms(entry: dict) -> _SearchForms:
+    later = [meaning["definition"] for meaning in entry.get("other_meanings", [])]
+    glosses: dict[str, int] = {}
+    for gloss, rank in definition_gloss_segments(entry["definition"]):
+        glosses[gloss] = min(rank, glosses.get(gloss, rank))
+    return _SearchForms(
+        entry,
+        entry["chamorro"].lower(),
+        normalize_chamorro(entry["chamorro"]),
+        entry["definition"].lower(),
+        " ; ".join(later).lower(),
+        glosses,
+        frozenset(gloss for meaning in later for gloss, _rank in definition_gloss_segments(meaning)),
+    )
+
+
 class DictionaryService:
     """Service for loading and querying Chamorro dictionary data."""
     
     _instance = None
+    _loading = threading.Lock()
     _dictionary: dict = {}
     _word_list: list = []
     _words_by_id: dict = {}
@@ -803,9 +833,12 @@ class DictionaryService:
     _categories_cache: dict = {}
     
     def __new__(cls):
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
-            cls._instance._load_dictionary()
+        # Startup loads the dictionary in a thread. A request that comes in meanwhile waits for all of it.
+        with cls._loading:
+            if cls._instance is None:
+                instance = super().__new__(cls)
+                instance._load_dictionary()
+                cls._instance = instance
         return cls._instance
     
     def _load_dictionary(self):
@@ -1026,6 +1059,17 @@ class DictionaryService:
             }
         }
     
+    @cached_property
+    def _search_index(self) -> list[_SearchForms]:
+        """Every entry with the forms search compares, worked out once."""
+
+        return [_search_forms(entry) for entry in [*self._word_list, *_search_reference_words()]]
+
+    def warm_search(self) -> None:
+        """Build the search index ahead of the first search. The API does this as it starts."""
+
+        self._search_index
+
     def search(self, query: str, limit: int = 50) -> list:
         """
         Search for words matching the query in Chamorro or English.
@@ -1052,18 +1096,11 @@ class DictionaryService:
         query_variants = get_spelling_variants(query_lower)  # e.g., ["hanom", "hanum"]
         results = []
         
+        starts_with_query = re.compile(rf"{re.escape(query_lower)}\b")
+        whole_word = re.compile(rf"\b{re.escape(query_lower)}\b")
+        
         # Search through all words
-        for entry in [*self._word_list, *_search_reference_words()]:
-            chamorro_lower = entry["chamorro"].lower()
-            chamorro_normalized = normalize_chamorro(entry["chamorro"])
-            definition_lower = entry["definition"].lower()
-            later_lower = " ; ".join(meaning["definition"] for meaning in entry.get("other_meanings", [])).lower()
-            other_glosses = {
-                gloss
-                for meaning in entry.get("other_meanings", [])
-                for gloss, _rank in definition_gloss_segments(meaning["definition"])
-            } if entry.get("other_meanings") else ()
-            
+        for entry, chamorro_lower, chamorro_normalized, definition_lower, later_lower, glosses, other_glosses in self._search_index:
             # Priority 0: Exact Chamorro match (with diacritics)
             if query_lower == chamorro_lower:
                 results.append((0, entry))
@@ -1082,13 +1119,11 @@ class DictionaryService:
             # Complete glosses outrank a longer definition that merely begins
             # with the query ("tree" versus "tree fern"). Use the same conservative
             # segments as deterministic tutor lookup, including semicolon senses.
-            glosses = definition_gloss_segments(entry["definition"])
-            exact_ranks = [rank for gloss, rank in glosses if gloss == query_normalized]
-            if exact_ranks:
-                results.append((1.5 + min(exact_ranks) / 10, entry))
+            if query_normalized in glosses:
+                results.append((1.5 + glosses[query_normalized] / 10, entry))
                 continue
 
-            if re.match(rf"^{re.escape(query_lower)}\b", definition_lower):
+            if starts_with_query.match(definition_lower):
                 results.append((2.5, entry))
                 continue
 
@@ -1114,10 +1149,10 @@ class DictionaryService:
             
             # Priority 5: English definition contains query as a complete word
             # Use word boundary check to avoid matching "water" in "underwater"
-            if re.search(rf'\b{re.escape(query_lower)}\b', definition_lower):
+            if query_lower in definition_lower and whole_word.search(definition_lower):
                 results.append((5, entry))
                 continue
-            if later_lower and re.search(rf'\b{re.escape(query_lower)}\b', later_lower):
+            if later_lower and query_lower in later_lower and whole_word.search(later_lower):
                 results.append((5.5, entry))
                 continue
             

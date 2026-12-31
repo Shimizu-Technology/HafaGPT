@@ -976,9 +976,14 @@ async def startup_event():
         logger.info(f"🎄 FREE PROMO PERIOD ACTIVE until {FREE_PROMO_END_DATE}")
     logger.info("="*80)
     # Per-word dictionary indexes take a few seconds to build; do it once in
-    # the background so the first tutor request does not pay for it.
+    # the background so the first tutor request or search does not pay for it.
     from .lexical_lookup import warm_lexical_indexes
-    threading.Thread(target=warm_lexical_indexes, name="lexical-index-warmup", daemon=True).start()
+
+    def warm_indexes() -> None:
+        get_dictionary_service().warm_search()
+        warm_lexical_indexes()
+
+    threading.Thread(target=warm_indexes, name="lexical-index-warmup", daemon=True).start()
 
 
 @app.get("/", tags=["Root"])
@@ -6104,7 +6109,7 @@ async def get_category_words(
 
 
 @app.get("/api/vocabulary/search", tags=["Vocabulary"])
-async def search_vocabulary(
+def search_vocabulary(
     q: str,
     limit: int = 50
 ):
