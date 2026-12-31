@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { useSpeech } from "./useSpeech";
 
-it("plays cached audio during refresh, preserves immutable URLs, and adopts reviewed replacements", async () => {
+it("plays cached audio during refresh, preserves immutable URLs, and adopts replacements without calling them speaker-checked", async () => {
   let clock = 1000000;
   vi.spyOn(Date, "now").mockImplementation(() => clock);
   let finishRefresh!: (value: Response) => void;
@@ -64,6 +64,8 @@ it("plays cached audio during refresh, preserves immutable URLs, and adopts revi
             reviewed_at: "2026-10-08",
             reviewer_name: "QA reviewer",
             dialect: "QA fixture",
+            native_review_confirmed: true,
+            audio_origin: "synthetic_ai",
           },
         },
       })
@@ -73,7 +75,7 @@ it("plays cached audio during refresh, preserves immutable URLs, and adopts revi
     await view.result.current.speak("test");
   });
   expect(sources[sources.length - 1]).toBe("https://example.com/new.mp3");
-  expect(view.result.current.playbackSource).toBe("reviewed");
+  expect(view.result.current.playbackSource).toBe("generated");
   view.unmount();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
