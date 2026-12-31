@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ isSignedIn: true, user: { id: 'games-test' } }) }));
 vi.mock('../hooks/useSubscription', () => ({ useSubscription: () => ({ canUse: () => true, tryUse: mocks.reserve, reserveUse: async (type: string, id: string) => ({ success: await mocks.reserve(type, id) }), getCount: () => 0, getLimit: () => 10 }) }));
-vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: mocks.speak, stop: vi.fn(), preload: vi.fn(), openPlayer: vi.fn(), isSpeaking: false, speechError: mocks.speechError }) }));
+vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: mocks.speak, speakRecorded: mocks.speak, stop: vi.fn(), preload: vi.fn(), openPlayer: vi.fn(), isSpeaking: false, speechError: mocks.speechError }) }));
 vi.mock('../hooks/useVocabularyQuery', () => ({ useVocabularyCategories: () => ({ data: { categories: [] }, isLoading: false }) }));
 vi.mock('../hooks/useFlashcardsQuery', () => ({ useDictionaryFlashcards: () => ({ data: null, isLoading: false }) }));
 vi.mock('../hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }) }));

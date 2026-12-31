@@ -26,7 +26,7 @@ vi.mock('../hooks/useFlashcardsQuery', () => ({
 vi.mock('../hooks/useGamesQuery', () => ({
   useSaveGameResult: () => useMutation({ mutationFn: mocks.saveGameResult }),
 }));
-vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: vi.fn().mockResolvedValue(undefined), openPlayer: vi.fn(), stop: vi.fn(), preload: vi.fn(), isSpeaking: false, speechError: null }) }));
+vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: vi.fn().mockResolvedValue(undefined), speakRecorded: vi.fn().mockResolvedValue(undefined), openPlayer: vi.fn(), stop: vi.fn(), preload: vi.fn(), isSpeaking: false, speechError: null }) }));
 
 vi.mock('../hooks/useSubscription', () => ({
   useSubscription: () => ({

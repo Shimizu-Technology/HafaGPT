@@ -41,7 +41,7 @@ export function MemoryMatch() {
   const [level, setLevel] = useState<Level>('easy');
   const { pairs, across } = LEVELS[level];
   const sound = useWordPrompt();
-  const { say, stop, openPlayer } = sound;
+  const { say, sayRecorded, stop, openPlayer } = sound;
   const [stage, setStage] = useState<'setup' | 'playing' | 'complete'>('setup');
   const run = useGameRun({ playing: stage === 'playing', complete: stage === 'complete' });
   const [tiles, setTiles] = useState<Tile[]>([]);
@@ -88,8 +88,8 @@ export function MemoryMatch() {
     const tile = tiles[at];
     openPlayer(); // Here and not at the start: from a lesson the game starts without a tap, and an iPhone would refuse the player
     setShown(tile);
-    // Our own words say themselves. A dictionary word waits for a tap on it.
-    if (tile.side === 'chamorro' && source === 'beginner') void say(tile.word.chamorro);
+    // Our own words say themselves when they are recorded. The others, and dictionary words, wait for a tap on the word.
+    if (tile.side === 'chamorro' && source === 'beginner') void sayRecorded(tile.word.chamorro);
     else stop();
     turn({ at, cards });
   };

@@ -20,7 +20,7 @@ vi.mock('../hooks/useVocabularyQuery', () => ({
 }));
 vi.mock('../hooks/useFlashcardsQuery', () => ({ useDictionaryFlashcards: () => ({ data: { cards }, isLoading: false }) }));
 
-const sound = vi.hoisted(() => ({ speak: vi.fn(), openPlayer: vi.fn() }));
+const sound = vi.hoisted(() => ({ speak: vi.fn(), speakRecorded: vi.fn(), openPlayer: vi.fn() }));
 vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ ...sound, stop: vi.fn(), preload: vi.fn(), isSpeaking: false, speechError: null }) }));
 
 beforeEach(() => vi.clearAllMocks());
@@ -49,6 +49,11 @@ it('opens the player in the tap on a card, because a lesson starts the game with
   const tiles = await screen.findAllByRole('button', { name: /face down/ });
   expect(sound.openPlayer).not.toHaveBeenCalled();
   tiles.slice(0, 5).forEach(tile => fireEvent.click(tile)); // Of five cards, at least one is in Chamorro
-  expect(sound.speak).toHaveBeenCalled();
-  expect(sound.openPlayer.mock.invocationCallOrder[0]).toBeLessThan(sound.speak.mock.invocationCallOrder[0]);
+  expect(sound.speakRecorded).toHaveBeenCalled();
+  expect(sound.openPlayer.mock.invocationCallOrder[0]).toBeLessThan(sound.speakRecorded.mock.invocationCallOrder[0]);
+  // A card asks for its recording only. Any other voice can cost money, so it takes a tap on the word.
+  expect(sound.speak).not.toHaveBeenCalled();
+  while (!screen.queryByRole('button', { name: /^Hear / })) fireEvent.click(screen.getAllByRole('button', { name: /face down/ })[0]);
+  fireEvent.click(screen.getByRole('button', { name: /^Hear / }));
+  expect(sound.speak).toHaveBeenCalledOnce();
 });
