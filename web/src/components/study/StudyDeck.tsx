@@ -28,7 +28,7 @@ export function StudyDeck({ title, source, cards, startAt = 0, backTo, backLabel
   const [flipped, setFlipped] = useState(false);
   const [rated, setRated] = useState<Record<number, Rated>>({});
   const [status, setStatus] = useState('');
-  const page = useRef({ index: startAt, saving: new Set<number>(), live: true });
+  const page = useRef({ index: startAt, saving: new Set<number>(), live: true, run: 0 });
   const cardButton = useRef<HTMLButtonElement>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const last = cards.length - 1;
@@ -62,12 +62,15 @@ export function StudyDeck({ title, source, cards, startAt = 0, backTo, backLabel
 
   const rate = async (quality: QualityRating) => {
     const at = index;
-    if (page.current.saving.has(at)) return;
-    page.current.saving.add(at);
+    const { run, saving } = page.current;
+    if (saving.has(at)) return;
+    saving.add(at);
+    const isCurrent = () => page.current.live && page.current.run === run; // Not after a restart
+    setStatus('Saving…');
     setRated(all => ({ ...all, [at]: { quality, state: 'saving' } }));
     try {
       const { days } = await onRate(at, quality);
-      if (!page.current.live) return;
+      if (!isCurrent()) return;
       setRated(all => ({ ...all, [at]: { quality, state: 'saved', days } }));
       if (page.current.index !== at) return;
       const fromRatings = document.activeElement?.closest('[role="group"]');
@@ -75,9 +78,11 @@ export function StudyDeck({ title, source, cards, startAt = 0, backTo, backLabel
       // The ratings switch off for the next card, so a keyboard moves on to that card.
       if (fromRatings) cardButton.current?.focus({ preventScroll: true });
     } catch {
-      if (page.current.live) setRated(all => ({ ...all, [at]: { quality, state: 'failed' } }));
+      if (!isCurrent()) return;
+      setStatus('');
+      setRated(all => ({ ...all, [at]: { quality, state: 'failed' } }));
     } finally {
-      page.current.saving.delete(at);
+      saving.delete(at);
     }
   };
 
@@ -91,8 +96,16 @@ export function StudyDeck({ title, source, cards, startAt = 0, backTo, backLabel
     move(x < 0 ? 1 : -1);
   };
 
+  const restart = () => {
+    page.current.run += 1;
+    page.current.saving = new Set();
+    setRated({});
+    goTo(0);
+  };
+  const notSaved = cards.findIndex((_, at) => rated[at]?.state === 'failed');
+
   const header = { title, backTo, backLabel, trailing };
-  if (done) return <DeckFinished {...header} source={source} total={cards.length} rated={Object.values(rated)}>{finish(() => { setRated({}); goTo(0); })}</DeckFinished>;
+  if (done) return <DeckFinished {...header} source={source} total={cards.length} rated={Object.values(rated)} onFix={() => goTo(notSaved)}>{finish(restart)}</DeckFinished>;
 
   const card = cards[index];
   const previous = index > 0 ? rated[index - 1] : undefined;

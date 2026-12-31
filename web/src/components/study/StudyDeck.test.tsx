@@ -38,7 +38,8 @@ describe('StudyDeck', () => {
     show();
     turn('uno-front'); rate(/^Easy/); rate(/^Again/);
     expect(onRate).toHaveBeenCalledExactlyOnceWith(0, 5);
-    expect(screen.getByText('Saving…')).toBeInTheDocument();
+    expect(screen.getAllByText('Saving…')).toHaveLength(2); // On the page, and in the status a screen reader hears
+    expect(screen.getByRole('status')).toHaveTextContent('Saving…');
     expect(screen.queryByText(/Saved/)).not.toBeInTheDocument();
     await act(async () => save({ days: 6 }));
     expect(screen.getByText('Saved. Now turn this card')).toBeInTheDocument();
@@ -67,6 +68,29 @@ describe('StudyDeck', () => {
     await act(async () => save({ days: 6 }));
     expect(screen.getByRole('status')).toHaveTextContent('Your ratings are saved.');
     expect(screen.getByText('You rated 2 of 3 cards and knew 1. 1 comes back for review tomorrow.')).toBeInTheDocument();
+  });
+
+  it('leads back from the end to the card that was refused', async () => {
+    onRate.mockRejectedValueOnce(new Error('offline'));
+    show();
+    turn('uno-front'); rate(/^Good/);
+    await screen.findByRole('alert');
+    for (let i = 0; i < 3; i += 1) fireEvent.keyDown(window, { key: 'ArrowRight' });
+    fireEvent.click(screen.getByRole('button', { name: 'Go back to the card that was not saved' }));
+    expect(front('uno-front')).toBeInTheDocument();
+  });
+
+  it('starts again without the ratings still on their way from the time before', async () => {
+    let save!: (answer: object) => void;
+    onRate.mockReturnValueOnce(new Promise(resolve => { save = resolve; }));
+    show();
+    turn('uno-front'); rate(/^Good/);
+    for (let i = 0; i < 3; i += 1) fireEvent.keyDown(window, { key: 'ArrowRight' });
+    fireEvent.click(screen.getByRole('button', { name: 'Again from the start' }));
+    await act(async () => save({ days: 1 }));
+    expect(front('uno-front')).toBeInTheDocument();
+    turn('uno-front'); rate(/^Good/);
+    expect(onRate).toHaveBeenCalledTimes(2);
   });
 
   it('moves with the arrow keys and a swipe, but leaves Alt and an arrow to the browser', () => {
@@ -115,6 +139,7 @@ describe('what the end of a deck says', () => {
     [[saved(2, 1), saved(3, 6)], 'You rated 2 cards.', '1 comes back for review tomorrow.', 'Your ratings are saved.'],
     [[saved(4)], 'You rated 1 of 2 cards and knew 1.', '', 'Your rating is saved.'], // No day from the server, so no promise
     [[saved(4, 6), { quality: 4, state: 'failed' } as Rated], 'You rated 1 of 2 cards and knew 1.', '', '1 rating was not saved. Go back to that card to try again.'],
+    [[saved(4, 6), { quality: 4, state: 'failed' } as Rated, { quality: 4, state: 'saving' } as Rated], 'You rated 1 of 2 cards and knew 1.', '', 'Saving your last rating… 1 rating was not saved. Go back to that card to try again.'],
     [[], 'You looked through 2 cards.', '', 'Rate a card after you turn it, and it comes back for review.'],
   ])('describes %j', (rated, score, back, saves) => {
     expect(describeRatings(2, rated)).toMatchObject({ score, back, saves });

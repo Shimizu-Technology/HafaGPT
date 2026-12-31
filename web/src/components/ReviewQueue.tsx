@@ -128,7 +128,7 @@ function ReviewQueueSession() {
       progress={((reviewed + 1) / Math.max(total, reviewed + cards.length)) * 100}
       backTo={today ? '/' : '/flashcards'}
       backLabel={today ? 'Back to My day' : 'Back to flashcards'}
-      status={reviewed ? `Saved. ${place}` : ''}
+      status={saving !== null ? 'Saving…' : reviewed ? `Saved. ${place}` : ''}
       card={(
         <StudyCard
           front={currentCard.front}

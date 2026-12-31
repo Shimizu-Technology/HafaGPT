@@ -93,7 +93,11 @@ function FlashcardSession({ topic }: { topic: string }) {
   useEffect(() => { if (topic) browserStorage.remove(`flashcards_temp_${topic}`); }, [topic]);
 
   const deck = own(DEFAULT_FLASHCARD_DECKS, topic);
-  const readyMade = cardType === 'curated' || (!set && Boolean(error)); // The dictionary can't be reached: use the deck that comes with the site
+  // The dictionary can't be reached: use the deck that comes with the site, and stay with it if the dictionary comes back.
+  const [standIn, setStandIn] = useState(false);
+  const unreached = !set && Boolean(error);
+  if (unreached && deck && cardType === 'dictionary' && !standIn) setStandIn(true);
+  const readyMade = cardType === 'curated' || standIn || unreached;
   const cards = useMemo((): FlashcardData[] => {
     if (readyMade) return (deck?.cards ?? []).map((card, index) => ({ ...card, contentSource: 'curated', sourceId: getCuratedCardSourceId(topic, index) }));
     return (set?.cards ?? []).map(card => ({

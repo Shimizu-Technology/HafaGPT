@@ -25,8 +25,10 @@ export function describeRatings(total: number, rated: Rated[]) {
         : `You rated ${saved.length} of ${cardCount(total)} and knew ${known}.`;
   const back = !tomorrow ? '' : tomorrow === saved.length && tomorrow > 1 ? `All ${tomorrow} come back for review tomorrow.`
     : `${tomorrow} ${tomorrow === 1 ? 'comes' : 'come'} back for review tomorrow.`;
-  const saves = saving ? `Saving ${saving === 1 ? 'your last rating' : `${saving} ratings`}…`
-    : failed ? `${failed} ${failed === 1 ? 'rating was' : 'ratings were'} not saved. Go back to that card to try again.`
+  const saves = saving || failed ? [
+    saving && `Saving ${saving === 1 ? 'your last rating' : `${saving} ratings`}…`,
+    failed && `${failed} ${failed === 1 ? 'rating was' : 'ratings were'} not saved. Go back to that card to try again.`,
+  ].filter(Boolean).join(' ')
       : saved.length ? (saved.length === 1 ? 'Your rating is saved.' : 'Your ratings are saved.')
         : 'Rate a card after you turn it, and it comes back for review.';
   return { known, score, back, saves, failed: failed > 0 };

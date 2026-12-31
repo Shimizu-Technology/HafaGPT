@@ -13,8 +13,11 @@ export const thirdAction = 'action-button min-h-12 w-full text-coral-700';
 const picture = 'mx-auto !h-36 !w-36 bigtext:!h-24 bigtext:!w-24 short:!h-20 short:!w-20';
 
 /** The end of a deck. The hibiscus opens one petal for each fifth of the deck you knew; with nothing rated there is no score to draw. */
-export function DeckFinished({ title, source, total, rated, backTo, backLabel, trailing, children }: {
-  title: string; source?: string; total: number; rated: Rated[]; backTo: string; backLabel: string; trailing?: ReactNode; children: ReactNode;
+export function DeckFinished({ title, source, total, rated, backTo, backLabel, trailing, onFix, children }: {
+  title: string; source?: string; total: number; rated: Rated[]; backTo: string; backLabel: string; trailing?: ReactNode;
+  /** Go to the first card whose rating was refused. */
+  onFix: () => void;
+  children: ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { document.getElementById('root')?.scrollTo({ top: 0, behavior: 'instant' }); heading.current?.focus({ preventScroll: true }); }, []);
@@ -27,7 +30,7 @@ export function DeckFinished({ title, source, total, rated, backTo, backLabel, t
         <h2 ref={heading} tabIndex={-1} className="mt-2 text-3xl font-extrabold tracking-tight focus:outline-none bigtext:text-[min(1.875rem,10.7vw)]">Deck finished</h2>
         <p className="mt-1 min-h-7 text-lg">{score} {back}</p>
         <p role="status" className={`min-h-12 text-base ${failed ? 'text-red-700 dark:text-red-300' : 'text-muted'}`}>{saves}</p>
-        <div className="mt-4 space-y-3">{children}</div>
+        <div className="mt-4 space-y-3">{failed && <button type="button" onClick={onFix} className={secondAction}>Go back to the card that was not saved</button>}{children}</div>
       </main>
     </LearnerPageShell>
   );

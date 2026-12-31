@@ -33,7 +33,7 @@ export function FlashcardDeckList() {
   const [source, setSource] = useRestorableViewParam('source', FLASHCARD_SOURCES, 'curated');
   const { user } = useUser();
   const { data: due, isError: dueUnknown } = useDueCards(undefined, 20);
-  const { data: saved } = useUserDecks(user?.id);
+  const { data: saved, isError: savedUnknown } = useUserDecks(user?.id);
   const { data: vocabulary, isError, refetch } = useVocabularyCategories();
   const categories = vocabulary?.categories ?? [];
   const words = categories.reduce((total, category) => total + cardWords(category), 0);
@@ -48,7 +48,8 @@ export function FlashcardDeckList() {
             {dueCount > 0 || dueUnknown
               ? <Link to="/flashcards/review" className="action-button action-primary min-h-[3.25rem] px-6 text-[1.0625rem]">{dueUnknown ? 'Review due cards' : `Review ${dueCount} due ${dueCount === 1 ? 'card' : 'cards'}`} <ArrowRight className="h-5 w-5 flex-none" aria-hidden="true" /></Link>
               : due && <p className="text-base">No cards are due for review now.</p>}
-            {Boolean(saved?.decks.length) && <Link to="/flashcards/my-decks" className="inline-flex min-h-11 items-center text-base font-semibold underline underline-offset-4">Saved decks</Link>}
+            {/* If the answer didn't come, the page behind it says so and tries again. */}
+            {(savedUnknown || Boolean(saved?.decks.length)) && <Link to="/flashcards/my-decks" className="inline-flex min-h-11 items-center text-base font-semibold underline underline-offset-4">Saved decks</Link>}
           </div>
         )} />
 
