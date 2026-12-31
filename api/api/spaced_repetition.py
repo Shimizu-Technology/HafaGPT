@@ -47,6 +47,10 @@ def quality_from_confidence(confidence: int) -> int:
         raise ValueError("confidence must be between 1 and 3") from exc
 
 
+# Nobody turns a card and rates it again this soon: it is one tap that arrived twice.
+SAME_RATING = timedelta(seconds=2)
+
+
 def upsert_spaced_repetition_review(
     cursor,
     *,
@@ -81,7 +85,8 @@ def upsert_spaced_repetition_review(
 
     cursor.execute(
         """
-        SELECT easiness_factor, interval, repetition
+        SELECT easiness_factor, interval, repetition,
+               last_review, next_review, total_reviews, correct_count, incorrect_count
         FROM spaced_repetition
         WHERE user_id = %s AND card_id = %s
         """,
@@ -91,6 +96,22 @@ def upsert_spaced_repetition_review(
     current_ef, current_interval, current_repetition = (
         (float(row[0]), row[1], row[2]) if row else (2.5, 1, 0)
     )
+
+    # Either copy can take the lock first, so the times can be in either order.
+    if row and row[3] and abs(reviewed_at - row[3]) < SAME_RATING:
+        return {
+            "card_id": card_id,
+            "deck_id": deck_id,
+            "quality": quality,
+            "is_correct": quality >= 3,
+            "easiness_factor": round(current_ef, 2),
+            "interval_days": current_interval,
+            "repetition": current_repetition,
+            "next_review": row[4].astimezone(timezone.utc),
+            "total_reviews": row[5],
+            "correct_count": row[6],
+            "incorrect_count": row[7],
+        }
 
     new_ef, new_interval, new_repetition = calculate_sm2(
         quality,

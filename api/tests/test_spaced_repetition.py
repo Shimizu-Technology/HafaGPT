@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -77,3 +77,17 @@ def test_upsert_preserves_snapshot_and_returns_schedule():
     assert "Håfa Adai" in insert_params
     assert "Hello" in insert_params
     assert "COALESCE(EXCLUDED.front, spaced_repetition.front)" in cursor.calls[2][0]
+
+
+@pytest.mark.parametrize("seconds, writes", [(-1, 0), (0, 0), (1, 0), (3, 1)])
+def test_a_rating_that_arrives_twice_in_a_moment_is_saved_once(seconds, writes):
+    saved_at = datetime(2026, 8, 18, 10, 0, tzinfo=timezone.utc)
+    cursor = FakeCursor(current=(2.5, 1, 1, saved_at, saved_at + timedelta(days=1), 1, 1, 0), totals=(2, 2, 0))
+
+    result = upsert_spaced_repetition_review(
+        cursor, user_id="user_123", card_id="card", deck_id="deck", quality=4,
+        reviewed_at=saved_at + timedelta(seconds=seconds),
+    )
+
+    assert sum("INSERT" in query for query, _ in cursor.calls) == writes
+    assert (result["interval_days"], result["total_reviews"]) == ((6, 2) if writes else (1, 1))

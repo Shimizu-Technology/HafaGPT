@@ -7,6 +7,7 @@ and drops a random schema; importing the full AI application is unnecessary.
 import ast
 import logging
 import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Optional
 from uuid import uuid4
@@ -155,6 +156,25 @@ def test_active_grade_still_updates_schedule_and_counts(database):
     assert response.json()['total_reviews'] == 1
     assert client.get('/api/flashcards/due', headers={'Authorization': 'Bearer fixture'}).json() == {
         'due_cards': [], 'total_due': 0, 'has_due_cards': False}
+
+
+def test_the_same_card_rated_twice_in_a_moment_counts_once(database):
+    client, _ = route_client()
+    rate = lambda: client.post('/api/flashcards/review', headers={'Authorization': 'Bearer fixture'},
+                               json=dict(card_id=ACTIVE, deck_id='curated:verbs', quality=4))
+    with ThreadPoolExecutor(2) as two_taps:
+        first, second = [answer.result() for answer in (two_taps.submit(rate), two_taps.submit(rate))]
+    assert (first.status_code, second.status_code) == (200, 200)
+    assert first.json() == second.json()  # Both say the same day, and the same totals
+    assert first.json()['interval_days'] == 1
+    assert first.json()['total_reviews'] == 1
+
+    conn = database()
+    with conn, conn.cursor() as cursor:
+        cursor.execute("UPDATE spaced_repetition SET last_review = last_review - interval '3 seconds' WHERE card_id = %s", (ACTIVE,))
+    conn.close()
+    later = rate().json()  # The next real rating counts
+    assert (later['interval_days'], later['total_reviews']) == (6, 2)
 
 
 def test_retired_grade_requires_auth_and_shared_writer_never_touches_a_cursor():
