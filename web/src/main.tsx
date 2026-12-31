@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { ClerkProvider } from '@clerk/clerk-react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from './App.tsx';
+import { LiveSpeechAccount } from './components/LiveSpeechAccount';
 import { ChristmasThemeWrapper } from './components/ChristmasThemeWrapper';
 import { StartupErrorBoundary } from './components/StartupErrorBoundary';
 import { maskReplayNetworkRequest, sanitizeAnalyticsEvent } from './lib/analyticsPrivacy';
@@ -144,6 +145,7 @@ function ClerkWrapper() {
         },
       }}
     >
+      <LiveSpeechAccount />
       <ChristmasThemeWrapper>
         <App />
       </ChristmasThemeWrapper>
