@@ -16,7 +16,7 @@ it.each([
   ['quiz stats', () => useQuizStats()], ['quiz history', () => useQuizHistory(1, 20)], ['game stats', () => useGameStats()], ['game history', () => useGameHistory(1, 20)],
   ['a game result', () => useGameResultRecord('result-1')], ['the days in a row', () => useStreak()],
 ] as const)('says that %s could not be read when it is opened offline', async (_name, useIt) => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
   const { result } = renderHook<{ error: unknown }, unknown>(useIt, { wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
   await waitFor(() => expect(result.current.error).toBeTruthy());
 });

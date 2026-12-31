@@ -8,33 +8,36 @@ import { useGameResultRecord } from '../hooks/useActivityResults';
 import { withGameConceptReview } from '../lib/conceptReview';
 import { roundInWords, roundLevel, savedGame } from '../lib/gameRecords';
 import { quizMinutes, quizWhen } from '../lib/quizWhen';
+import { NotFoundError } from '../lib/readState';
 import { appRoutes, safeInternalReturnPath } from '../lib/routes';
 import { Button } from './Button';
 import { ContentTrustNote } from './ContentTrustNote';
 import { GameSpot } from './games/GameSpot';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
 import { PageLoading, PageNotice } from './PageState';
+import { RecordsError } from './RecordsError';
 import { mainAction, secondAction, thirdAction } from './study/DeckFinished';
 
 /** One finished game from the history: how it went, and the words that were in it when they were saved. */
 export function GameResultDetail() {
   const { resultId } = useParams<{ resultId: string }>();
   const [searchParams] = useSearchParams();
-  const { data: result, isLoading, error, refetch } = useGameResultRecord(resultId);
+  const { data: result, isLoading, isFetching, error, refetch } = useGameResultRecord(resultId);
   const backTo = safeInternalReturnPath(searchParams.get('return_to'), appRoutes.gameHistory);
   const from = backTo.split(/[?#]/)[0];
   const backLabel = backTo.startsWith(appRoutes.topic('')) ? 'Back to topic' : from === appRoutes.gameHistory ? 'Back to game history' : from === '/dashboard' ? 'Back to progress' : 'Back to where you were';
 
-  if (isLoading || error || !result) {
+  const missing = error instanceof NotFoundError;
+  if (missing || !result) {
     return (
       <LearnerPageShell>
         <LearnerPageHeader title="Game result" backTo={backTo} backLabel={backLabel} maxWidthClassName={WIDE} />
         <main>
           {isLoading ? <PageLoading label="Loading your game result…" className="min-h-64" /> : (
-            <PageNotice alert title="This game did not load" action={<>
-              <Button size="large" onClick={() => void refetch()}>Try again</Button>
+            <PageNotice alert title={missing ? 'This game was not found' : 'This game did not load'} action={<>
+              {!missing && <Button size="large" onClick={() => void refetch()}>Try again</Button>}
               <Link replace to={backTo} className="action-button action-secondary min-h-12">{backLabel}</Link>
-            </>}>It may belong to another account. Your saved progress has not changed.</PageNotice>
+            </>}>{missing ? 'It may belong to another account. Your saved progress has not changed.' : 'Your result is still saved. Check your connection, then try again.'}</PageNotice>
           )}
         </main>
       </LearnerPageShell>
@@ -52,37 +55,40 @@ export function GameResultDetail() {
   return (
     <LearnerPageShell>
       <LearnerPageHeader title={game.title} subtitle={result.category_title && result.category_title !== game.title ? result.category_title : 'Game result'} backTo={backTo} backLabel={backLabel} maxWidthClassName={WIDE} />
-      <main className={`mx-auto grid gap-8 px-4 py-6 short:!py-3 lg:py-10 ${words.length ? `lg:grid-cols-[1fr_1.3fr] lg:grid-rows-[auto_1fr] lg:gap-x-16 ${WIDE}` : 'max-w-xl'}`}>
-        <div className="min-w-0 text-center">
-          <GameSpot to={game.to} className="mx-auto !h-32 !w-32 bigtext:!h-24 bigtext:!w-24 short:!h-20 short:!w-20 lg:!h-40 lg:!w-40" />
-          <h2 className="mt-2 text-balance text-3xl font-extrabold tracking-tight bigtext:text-[min(1.875rem,10.7vw)]">{result.score} points</h2>
-          {result.stars != null && <p className="mt-1 flex items-center justify-center gap-1.5 text-lg font-bold">{result.stars} of 3 <Star className="h-5 w-5 flex-none fill-amber-400 text-amber-700" aria-hidden="true" /><span className="sr-only">stars</span></p>}
-          {round && <p className="mt-1 text-lg">{round}</p>}
-          <p className="text-base text-muted"><time dateTime={result.created_at}>{quizWhen(result.created_at)}</time>{result.time_seconds ? ` · ${quizMinutes(result.time_seconds)}` : ''}</p>
-          <div className="mx-auto mt-5 max-w-xl space-y-3">
-            <Link to={game.to} className={mainAction}>{game.to === appRoutes.games ? 'Play a game' : 'Play again'} <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>
-            {topic && <Link to={appRoutes.topic(topic.id)} className={secondAction}>Go to {topic.title}</Link>}
-            {game.to !== appRoutes.games && <Link to={appRoutes.games} className={topic ? thirdAction : secondAction}>Choose another game</Link>}
+      <main className={`mx-auto px-4 py-6 short:!py-3 lg:py-10 ${words.length ? WIDE : 'max-w-xl'}`}>
+        {error && <RecordsError title="This result could not be refreshed" hasData retrying={isFetching} onRetry={() => void refetch()} />}
+        <div className={`grid gap-8 ${words.length ? 'lg:grid-cols-[1fr_1.3fr] lg:grid-rows-[auto_1fr] lg:gap-x-16' : ''}`}>
+          <div className="min-w-0 text-center">
+            <GameSpot to={game.to} className="mx-auto !h-32 !w-32 bigtext:!h-24 bigtext:!w-24 short:!h-20 short:!w-20 lg:!h-40 lg:!w-40" />
+            <h2 className="mt-2 text-balance text-3xl font-extrabold tracking-tight bigtext:text-[min(1.875rem,10.7vw)]">{result.score} points</h2>
+            {result.stars != null && <p className="mt-1 flex items-center justify-center gap-1.5 text-lg font-bold">{result.stars} of 3 <Star className="h-5 w-5 flex-none fill-amber-400 text-amber-700" aria-hidden="true" /><span className="sr-only">stars</span></p>}
+            {round && <p className="mt-1 text-lg">{round}</p>}
+            <p className="text-base text-muted"><time dateTime={result.created_at}>{quizWhen(result.created_at)}</time>{result.time_seconds ? ` · ${quizMinutes(result.time_seconds)}` : ''}</p>
+            <div className="mx-auto mt-5 max-w-xl space-y-3">
+              <Link to={game.to} className={mainAction}>{game.to === appRoutes.games ? 'Play a game' : 'Play again'} <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>
+              {topic && <Link to={appRoutes.topic(topic.id)} className={secondAction}>Go to {topic.title}</Link>}
+              {game.to !== appRoutes.games && <Link to={appRoutes.games} className={topic ? thirdAction : secondAction}>Choose another game</Link>}
+            </div>
           </div>
-        </div>
-        {words.length > 0 && (
-          <section aria-labelledby="round-words" className="min-w-0 lg:row-span-2">
-            <h2 id="round-words" className="text-xl font-bold">Words in this round</h2>
-            <ul className="mt-2 divide-y divide-cream-300 dark:divide-brown-700">
-              {words.map(({ id, card, to }) => (
-                <li key={id}>
-                  <Link to={to} className="group flex min-h-16 items-center gap-4 rounded-xl py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role">
-                    <span className="min-w-0 flex-1 break-words"><span lang="ch" className="block font-chamorro text-xl font-semibold leading-tight">{card.front}</span> <span className="block text-base text-muted">{card.back}</span></span>
-                    <span className="flex-none text-base font-semibold text-coral-700 underline underline-offset-4">See the card</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        <div className="min-w-0 text-base text-muted">
-          <p className="max-w-prose">The points are for this one round. They don't say how much Chamorro you know.{!words.length && ' The words of this round were not saved.'}</p>
-          <ContentTrustNote trust={GAME_CONTENT_TRUST} className="mt-2" />
+          {words.length > 0 && (
+            <section aria-labelledby="round-words" className="min-w-0 lg:row-span-2">
+              <h2 id="round-words" className="text-xl font-bold">Words in this round</h2>
+              <ul className="mt-2 divide-y divide-cream-300 dark:divide-brown-700">
+                {words.map(({ id, card, to }) => (
+                  <li key={id}>
+                    <Link to={to} className="group flex min-h-16 items-center gap-4 rounded-xl py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role">
+                      <span className="min-w-0 flex-1 break-words"><span lang="ch" className="block font-chamorro text-xl font-semibold leading-tight">{card.front}</span> <span className="block text-base text-muted">{card.back}</span></span>
+                      <span className="flex-none text-base font-semibold text-coral-700 underline underline-offset-4">See the card</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <div className="min-w-0 text-base text-muted">
+            <p className="max-w-prose">The points are for this one round. They don't say how much Chamorro you know.{!words.length && ' The words of this round were not saved.'}</p>
+            <ContentTrustNote trust={GAME_CONTENT_TRUST} className="mt-2" />
+          </div>
         </div>
       </main>
     </LearnerPageShell>
