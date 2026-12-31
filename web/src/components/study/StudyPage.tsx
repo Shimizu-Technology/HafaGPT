@@ -24,7 +24,7 @@ export function StudyPage({ title, subtitle, step, progress, backTo, backLabel, 
     if (shown.current === step) return;
     shown.current = step;
     const bar = document.querySelector('.page-bar')?.getBoundingClientRect().bottom ?? 0;
-    if (study.current && study.current.getBoundingClientRect().top < Math.max(0, bar)) window.scrollTo(0, 0);
+    if (study.current && study.current.getBoundingClientRect().top < Math.max(0, bar)) document.getElementById('root')?.scrollTo({ top: 0, behavior: 'instant' });
   }, [step]);
   return (
     <LearnerPageShell className="flex min-h-[100svh] flex-col !pb-0">

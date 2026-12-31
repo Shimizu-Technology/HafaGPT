@@ -17,7 +17,7 @@ export function DeckFinished({ title, source, total, rated, backTo, backLabel, t
   title: string; source?: string; total: number; rated: Rated[]; backTo: string; backLabel: string; trailing?: ReactNode; children: ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { window.scrollTo(0, 0); heading.current?.focus({ preventScroll: true }); }, []);
+  useEffect(() => { document.getElementById('root')?.scrollTo({ top: 0, behavior: 'instant' }); heading.current?.focus({ preventScroll: true }); }, []);
   const { known, score, back, saves, failed } = describeRatings(total, rated);
   return (
     <LearnerPageShell>
