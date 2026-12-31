@@ -252,6 +252,13 @@ def test_a_database_fault_leaves_no_connection_open(send, fails):
     assert send.site.open == 0
 
 
+def test_a_fault_while_reading_todays_count_leaves_no_connection_open(send):
+    send.site.fails = 'SELECT'
+    with pytest.raises(HTTPException):
+        send.usage(0, 0, 0)
+    assert send.site.open == 0
+
+
 def test_a_stopped_plan_check_leaves_no_connection_open(send, monkeypatch):
     send.site.row = (8, 0, 0)
     monkeypatch.setattr(paid_plans, 'has_paid_plan', Mock(side_effect=asyncio.CancelledError))

@@ -4284,28 +4284,19 @@ async def get_today_usage(
         # The promotion counts for everyone. A paid plan is checked below, once a free limit is reached.
         is_premium = is_promo_active_from_db() if get_site_setting("promo_enabled") else is_promo_active()
         
-        # Get database connection
-        conn = conversations.get_db_connection_with_retry()
-        cursor = conn.cursor()
-        
         today = get_guam_date()  # Use Guam timezone for daily reset
         
-        # Get or create usage record for today
-        cursor.execute("""
-            SELECT chat_count, game_count, quiz_count
-            FROM user_daily_usage
-            WHERE user_id = %s AND usage_date = %s
-        """, (user_id, today))
-        
-        row = cursor.fetchone()
-        
-        if row:
-            chat_count, game_count, quiz_count = row
-        else:
-            chat_count, game_count, quiz_count = 0, 0, 0
-        
-        cursor.close()
-        conn.close()
+        conn = conversations.get_db_connection_with_retry()
+        try:
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT chat_count, game_count, quiz_count
+                FROM user_daily_usage
+                WHERE user_id = %s AND usage_date = %s
+            """, (user_id, today))
+            chat_count, game_count, quiz_count = cursor.fetchone() or (0, 0, 0)
+        finally:
+            conn.close()
         
         # So the page doesn't stop a member the server would let through
         if not is_premium and (chat_count >= FREE_TIER_LIMITS["chat"] or game_count >= FREE_TIER_LIMITS["game"]
@@ -4337,7 +4328,7 @@ async def get_today_usage(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [USAGE] Failed to get usage: {e}")
+        logger.error("❌ [USAGE] Failed to get usage: %s", type(e).__name__)
         raise HTTPException(
             status_code=500,
             detail=f"Failed to get usage: {str(e)}"
@@ -5994,7 +5985,7 @@ async def clerk_webhook(request: Request):
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [WEBHOOK] Error processing webhook: {e}")
+        logger.error("❌ [WEBHOOK] Error processing webhook: %s", type(e).__name__)
         raise HTTPException(status_code=500, detail=f"Webhook processing failed: {str(e)}")
 
 
@@ -7345,23 +7336,23 @@ async def update_admin_user(
         admin_user = clerk.users.get(user_id=admin_user_id)
         admin_name = f"{admin_user.first_name or ''} {admin_user.last_name or ''}".strip()
         if not admin_name:
-            admin_name = getattr(admin_user, 'email_addresses', [{}])[0].get('email_address', admin_user_id) if hasattr(admin_user, 'email_addresses') and admin_user.email_addresses else admin_user_id
+            emails = getattr(admin_user, 'email_addresses', None) or []
+            admin_name = emails[0].email_address if emails else 'An admin'
         
         # Only what changes: Clerk merges it into the record, and None removes a key
         new_metadata = {}
-        gives_or_removes = request.is_premium is not None or request.is_whitelisted
-        # Any other edit leaves whoever gave Premium as it was
-        new_metadata['premium_source'] = paid_plans.ADMIN if gives_or_removes else paid_plans.source(current_metadata)
-        
-        if request.is_premium is not None:
-            new_metadata['is_premium'] = request.is_premium
+        if request.is_premium or request.is_whitelisted:
+            new_metadata.update(is_premium=True, premium_source=paid_plans.ADMIN)
+        elif request.is_premium is False or request.is_whitelisted is False:
+            # Takes back what an admin gave. A plan the member pays for stays.
+            new_metadata.update(await run_in_threadpool(paid_plans.without_grant, user_id, clerk))
+        else:
+            # Any other edit leaves whoever gave Premium as it was
+            new_metadata['premium_source'] = paid_plans.source(current_metadata)
         
         if request.is_whitelisted is not None:
             new_metadata['is_whitelisted'] = request.is_whitelisted
             new_metadata['whitelisted'] = request.is_whitelisted  # Also set alias
-            if request.is_whitelisted:
-                # Whitelisting automatically grants premium
-                new_metadata['is_premium'] = True
         
         # Handle role updates - use empty string to clear role
         if request.role is not None:
@@ -7394,8 +7385,9 @@ async def update_admin_user(
             **paid_plans.REQUEST
         )
         
-        logger.info(f"✅ [ADMIN] User {user_id} updated by admin {admin_name} ({admin_user_id})")
-        logger.info(f"   New metadata: {new_metadata}")
+        paid_plans.forget(user_id)
+        
+        logger.info("✅ [ADMIN] User updated")
         
         # Get updated user info
         updated_user = await get_admin_user(user_id, authorization)
@@ -7409,7 +7401,7 @@ async def update_admin_user(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [ADMIN] Update user error: {e}")
+        logger.error("❌ [ADMIN] Update user error: %s", type(e).__name__)
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -7438,7 +7430,7 @@ async def reset_user_onboarding(
             **paid_plans.REQUEST
         )
         
-        logger.info(f"✅ [ADMIN] Reset onboarding for user {user_id} by admin {admin_user_id}")
+        logger.info("✅ [ADMIN] Onboarding reset")
         
         return {
             "success": True,
@@ -7446,7 +7438,7 @@ async def reset_user_onboarding(
         }
         
     except Exception as e:
-        logger.error(f"❌ [ADMIN] Reset onboarding error: {e}")
+        logger.error("❌ [ADMIN] Reset onboarding error: %s", type(e).__name__)
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -7484,8 +7476,7 @@ async def update_user_preferences(
             **paid_plans.REQUEST
         )
         
-        logger.info(f"✅ [ADMIN] Updated preferences for user {user_id} by admin {admin_user_id}")
-        logger.info(f"   New preferences: {current_metadata}")
+        logger.info("✅ [ADMIN] Preferences updated")
         
         return {
             "success": True,
@@ -7494,7 +7485,7 @@ async def update_user_preferences(
         }
         
     except Exception as e:
-        logger.error(f"❌ [ADMIN] Update preferences error: {e}")
+        logger.error("❌ [ADMIN] Update preferences error: %s", type(e).__name__)
         raise HTTPException(status_code=500, detail=str(e))
 
 

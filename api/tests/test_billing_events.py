@@ -52,8 +52,9 @@ def site(monkeypatch):
     # Specs keep a call that the package would refuse from passing here.
     users = create_autospec(Users, instance=True)
     site = SimpleNamespace(record={}, choices={}, items=[FREE], users=users)
+    site.admin = dict(first_name='Demo', last_name='Admin', email_addresses=[])
     users.get.side_effect = lambda **_: SimpleNamespace(public_metadata=dict(site.record),
-        unsafe_metadata=dict(site.choices), first_name='Demo', last_name='Admin')
+        unsafe_metadata=dict(site.choices), **site.admin)
     users.get_billing_subscription.side_effect = lambda **_: SimpleNamespace(subscription_items=list(site.items))
 
     def update_metadata(*, user_id, public_metadata=None, unsafe_metadata=None, **_):
@@ -162,6 +163,62 @@ def test_an_admin_who_removes_premium_does_not_block_a_later_payment(site):
     assert site.event()['plan'] == 'premium'
 
 
+@pytest.mark.parametrize('removal', [
+    pytest.param({'is_whitelisted': False, 'is_premium': False}, id='as the page sends it'),
+    pytest.param({'is_whitelisted': False}, id='friends and family alone'),
+])
+@pytest.mark.parametrize('items,paid', [([item()], True), ([FREE], False)])
+def test_taking_back_a_grant_leaves_what_the_member_pays_for(site, removal, items, paid):
+    clerk = SimpleNamespace(users=site.users)
+    site.edit(is_whitelisted=True)
+    assert site.record['plan_name'] == 'Friends & Family' and paid_plans.has_paid_plan('member', clerk)
+    site.items = items
+    site.edit(**removal)
+    assert site.record['is_premium'] is paid and site.record['is_whitelisted'] is False
+    assert site.record.get('plan_name') == ('Premium' if paid else None)
+    # The answer remembered from before the edit no longer counts.
+    assert paid_plans.has_paid_plan('member', clerk) is paid
+
+
+def test_a_grant_counts_at_once(site):
+    clerk = SimpleNamespace(users=site.users)
+    assert not paid_plans.has_paid_plan('member', clerk)
+    site.edit(is_premium=True)
+    assert paid_plans.has_paid_plan('member', clerk)
+
+
+def test_a_grant_is_not_taken_back_while_the_plan_cannot_be_read(site):
+    site.edit(is_whitelisted=True)
+    before = dict(site.record)
+    site.users.get_billing_subscription.side_effect = refusal(503)
+    with pytest.raises(HTTPException):
+        site.edit(is_whitelisted=False, is_premium=False)
+    assert site.record == before
+
+
+@pytest.mark.parametrize('emails,name', [([SimpleNamespace(email_address='demo@example.test')], 'demo@example.test'), ([], 'An admin')])
+def test_an_admin_without_a_name_can_save(site, emails, name):
+    site.admin = dict(first_name=None, last_name=None, email_addresses=emails)
+    site.edit(role='teacher')
+    assert site.record['role'] == 'teacher' and site.record['updated_by_name'] == name
+
+
+def test_logs_name_nobody(site, caplog):
+    site.admin = dict(first_name='Private', last_name='Person', email_addresses=[])
+    with caplog.at_level(logging.INFO):
+        site.edit(is_whitelisted=True, role='teacher')
+        site.prefer(skill_level='advanced')
+        site.reset()
+        site.event()
+        site.users.update_metadata.side_effect = RuntimeError('private detail')
+        for save in (lambda: site.edit(role='x'), lambda: site.prefer(skill_level='x'), site.reset):
+            with pytest.raises(HTTPException):
+                save()
+    assert caplog.records
+    for private in ('Private', 'Person', 'admin_2', 'member', 'teacher', 'advanced', 'private detail'):
+        assert private not in caplog.text
+
+
 def test_a_repeated_event_writes_once(site):
     site.items = [item()]
     site.event()
@@ -200,11 +257,12 @@ def test_an_event_that_cannot_be_handled_is_asked_for_again(site, caplog, call, 
     assert 'member' not in caplog.text
 
 
-@pytest.mark.parametrize('call', ['get', 'get_billing_subscription'])
+@pytest.mark.parametrize('call', ['get', 'get_billing_subscription', 'update_metadata'])
 def test_an_event_for_a_deleted_member_is_not_asked_for_again(site, call):
+    site.items = [item()]
     getattr(site.users, call).side_effect = refusal(404)
     assert site.event()['plan'] == 'not_found'
-    site.users.update_metadata.assert_not_called()
+    assert site.record == {}
 
 
 def test_a_plan_that_is_not_named_changes_nothing(site):

@@ -77,6 +77,29 @@ def _ask(user_id: str, clerk: Any) -> bool:
     return paid is not None if clear else bool(record.get('is_premium'))
 
 
+def _flag(paid: Any) -> dict:
+    """What the record says about a member who has this paid plan and no grant."""
+    return {'is_premium': paid is not None, 'premium_source': BILLING,
+        'plan_name': paid.plan.name if paid else None,
+        'subscription_status': getattr(paid.status, 'value', paid.status) if paid else None}
+
+
+def without_grant(user_id: str, clerk: Any) -> dict:
+    """The record's plan once an admin takes back what they gave: only what is paid for."""
+    try:
+        return _flag(_paid_item(user_id, clerk)[0])
+    except Exception as error:
+        if _unreachable(error):
+            raise
+        logger.warning('PLAN_CHECK subscription_unread=%s', type(error).__name__)
+        return _flag(None)
+
+
+def forget(user_id: str) -> None:
+    """Ask again next time. Other server processes keep their answer until it runs out."""
+    _answers.pop(user_id, None)
+
+
 def update_flag(user_id: str, clerk: Any) -> str:
     """Bring the website's flag in line with the subscription as it is now.
 
@@ -84,28 +107,27 @@ def update_flag(user_id: str, clerk: Any) -> str:
     After writing, it looks again: whichever event writes last has then seen the latest
     subscription. Other errors propagate, so that Clerk sends the event again.
     """
-    for _ in range(3):
-        try:
+    try:
+        for _ in range(3):
             paid, clear = _paid_item(user_id, clerk)
             record = _record(user_id, clerk)
-        except ClerkBaseError as error:
-            if error.status_code != 404:
-                raise
-            return 'not_found'  # A deleted member, say. Sending it again won't help.
-        if _given_by_hand(record):
-            return 'given_by_admin'
-        if not clear:
-            logger.warning('PLAN_CHECK event_unclear')
-            return 'unclear'
-        flag = {'is_premium': paid is not None, 'premium_source': BILLING,
-            'plan_name': paid.plan.name if paid else None,
-            'subscription_status': getattr(paid.status, 'value', paid.status) if paid else None}
-        if all(record.get(key) == value for key, value in flag.items()):
-            break
-        # Merges: everything else in the record stays, and None removes a key.
-        clerk.users.update_metadata(user_id=user_id, public_metadata={
-            **flag, 'updated_at': datetime.now(timezone.utc).replace(tzinfo=None).isoformat()}, **REQUEST)
-    _answers.pop(user_id, None)
+            if _given_by_hand(record):
+                return 'given_by_admin'
+            if not clear:
+                logger.warning('PLAN_CHECK event_unclear')
+                return 'unclear'
+            flag = _flag(paid)
+            if all(record.get(key) == value for key, value in flag.items()):
+                break
+            # Merges: everything else in the record stays, and None removes a key.
+            clerk.users.update_metadata(user_id=user_id, public_metadata={
+                **flag, 'updated_at': datetime.now(timezone.utc).replace(tzinfo=None).isoformat()}, **REQUEST)
+    except ClerkBaseError as error:
+        if error.status_code != 404:
+            raise
+        return 'not_found'  # A deleted member, say. Sending it again won't help.
+    finally:
+        forget(user_id)
     return 'premium' if paid else 'free'
 
 
