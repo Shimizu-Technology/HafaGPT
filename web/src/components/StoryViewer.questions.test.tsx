@@ -17,14 +17,21 @@ const choose = (option: string) => {
   fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: option }));
   fireEvent.click(screen.getByRole('button', { name: 'Check answer' }));
 };
+const unquoted = (words: string | null) => words!.replace(/"/g, '');
 const next = () => fireEvent.click(screen.getByRole('button', { name: /^(Next question|See results)$/ }));
 
 describe('the questions after a story', () => {
   beforeEach(() => { speak.mockClear(); Element.prototype.scrollTo = vi.fn(); Element.prototype.scrollBy = vi.fn() as never; });
 
-  it.each(getAllStories().map(one => [one.id, one] as const))('%s: takes the right answers, and shows them all at the end', (id, one) => {
+  it.each(getAllStories().map(one => [one.id, one] as const))('%s: takes the right answers, and asks them word for word', (id, one) => {
     ask(id, one.paragraphs.length);
-    for (const { options, correctAnswer } of one.questions) { choose(options[correctAnswer]); expect(screen.getByText('Right')).toBeInTheDocument(); next(); }
+    for (const { question, options, correctAnswer } of one.questions) {
+      expect(unquoted(screen.getByRole('heading', { level: 2 }).textContent)).toBe(unquoted(question));
+      for (const option of options) expect(within(screen.getByRole('group')).getByRole('button', { name: option })).toBeInTheDocument();
+      choose(options[correctAnswer]);
+      expect(screen.getByText('Right')).toBeInTheDocument();
+      next();
+    }
     expect(screen.getByRole('heading', { name: '3 out of 3 correct' })).toHaveFocus();
     expect(screen.queryByRole('button', { name: /missed/ })).toBeNull();
     for (const { explanation } of one.questions) expect(screen.getByText(explanation)).toBeInTheDocument();
