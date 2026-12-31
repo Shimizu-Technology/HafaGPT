@@ -18,7 +18,8 @@ vi.mock('../hooks/useFlashcardsQuery', () => ({ useUserDecks: () => mocks.decks 
 vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ isLoaded: true, user: { id: 'learner' } }) }));
 vi.mock('../hooks/useSubscription', () => ({ usePromoStatus: () => ({}), useSubscription: () => ({}) }));
 vi.mock('./LearnerPage', () => ({ WIDE: '', LearnerPageShell: ({ children }: {children: React.ReactNode}) => <div>{children}</div>, LearnerPageHeader: ({ title, below }: {title: string; below?: React.ReactNode}) => <><h1>{title}</h1>{below}</> }));
-vi.mock('./StreakWidget', () => ({ StreakWidget: () => null }));
+vi.mock('../hooks/useStreak', () => ({ useStreak: () => ({}) }));
+vi.mock('../hooks/useStudyProgress', () => ({ useDeckProgress: () => undefined }));
 function view(element: React.ReactNode, path = '/') {
   return render(<MemoryRouter initialEntries={[path]}>{element}</MemoryRouter>);
 }
@@ -78,16 +79,16 @@ describe('dashboard independent panel truth', () => {
   it('does not call an outage a new learning record', () => {
     mocks.quizzes = { ...mocks.quizzes, data: undefined, isError: true, isSuccess: false };
     view(<Dashboard />);
-    expect(screen.queryByText('Start your learning record')).not.toBeInTheDocument();
+    expect(screen.queryByText('Nothing here yet')).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(/quiz progress is unavailable/i);
-    expect(screen.getAllByText('Unavailable')).toHaveLength(2);
+    expect(screen.queryByText(/No quizzes yet|0 quizzes|No quizzes or games/)).not.toBeInTheDocument();
   });
   it('keeps stale counts and healthy panels independently usable', () => {
     mocks.quizzes = { ...mocks.quizzes, isError: true, isSuccess: false, data: { total_quizzes: 7, average_score: 80, recent_results: [] } };
     mocks.games = { ...mocks.games, data: { total_games: 3, average_stars: 2, recent_results: [] } };
     view(<Dashboard />);
-    expect(screen.getByText('7')).toBeInTheDocument();
-    expect(screen.getByText('3')).toBeInTheDocument();
+    expect(screen.getByText(/^7 quizzes so far/)).toBeInTheDocument();
+    expect(screen.getByText(/^3 games so far/)).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(/last loaded/i);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(mocks.retry).toHaveBeenCalledOnce();
@@ -95,11 +96,11 @@ describe('dashboard independent panel truth', () => {
   it('does not display an empty record while a section is loading', () => {
     mocks.chats = { ...mocks.chats, data: undefined, isLoading: true, isSuccess: false };
     view(<Dashboard />);
-    expect(screen.queryByText('Start your learning record')).not.toBeInTheDocument();
+    expect(screen.queryByText('Nothing here yet')).not.toBeInTheDocument();
   });
   it('shows a genuine empty record after all sections succeed', () => {
     view(<Dashboard />);
-    expect(screen.getByText('Start your learning record')).toBeInTheDocument();
+    expect(screen.getByText('Nothing here yet')).toBeInTheDocument();
   });
 });
 describe('saved deck capability copy', () => {

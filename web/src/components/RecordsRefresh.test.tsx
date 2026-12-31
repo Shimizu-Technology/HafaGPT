@@ -11,7 +11,8 @@ vi.mock('@clerk/clerk-react', () => ({
 }));
 vi.mock('../hooks/useSubscription', () => ({ usePromoStatus: () => ({}), useSubscription: () => ({}) }));
 vi.mock('./LearnerPage', () => ({ WIDE: '', LearnerPageShell: ({ children }: {children: React.ReactNode}) => <div>{children}</div>, LearnerPageHeader: ({ title, below }: {title: string; below?: React.ReactNode}) => <><h1>{title}</h1>{below}</> }));
-vi.mock('./StreakWidget', () => ({ StreakWidget: () => null }));
+vi.mock('../hooks/useStreak', () => ({ useStreak: () => ({}) }));
+vi.mock('../hooks/useStudyProgress', () => ({ useDeckProgress: () => undefined }));
 afterEach(() => vi.unstubAllGlobals());
 function renderPage(child: React.ReactNode, path = '/') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -43,12 +44,12 @@ it('keeps real cached dashboard data and healthy panels when one refetch fails',
       : url.endsWith('/games/stats') ? { total_games: 3, average_stars: 2, recent_results: [] } : { conversations: [] },
   })));
   const client = renderPage(<Dashboard />);
-  await screen.findByText('7');
-  await screen.findByText('3');
+  await screen.findByText(/^7 quizzes so far/);
+  await screen.findByText(/^3 games so far/);
   unavailable = true;
   await act(async () => { await client.invalidateQueries({ queryKey: ['quizStats'] }); });
   await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/last loaded/i));
-  expect(screen.getByText('7')).toBeInTheDocument();
-  expect(screen.getByText('3')).toBeInTheDocument();
-  expect(screen.queryByText('Start your learning record')).not.toBeInTheDocument();
+  expect(screen.getByText(/^7 quizzes so far/)).toBeInTheDocument();
+  expect(screen.getByText(/^3 games so far/)).toBeInTheDocument();
+  expect(screen.queryByText('Nothing here yet')).not.toBeInTheDocument();
 });
