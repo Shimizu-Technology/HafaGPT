@@ -28,10 +28,10 @@ export function gateChoiceFor(pathname: string): GateChoice | null {
     return {
       title: topic.title,
       description: topic.description,
-      meta: `${topic.estimatedMinutes} min`,
+      meta: `About ${topic.estimatedMinutes} minutes. Free account.`,
       backTo: '/learning',
-      backLabel: 'Back to all topics',
-      listLabel: 'See all topics',
+      backLabel: 'Back to all lessons',
+      listLabel: 'See all lessons',
     };
   }
   const game = games.find(candidate => candidate.to === pathname.replace(/\/$/, ''));

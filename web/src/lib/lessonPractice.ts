@@ -136,7 +136,7 @@ export const readLearningContext = readLearningGameContext;
 
 export function getLearningGameReturn(context: LearningGameContext | null): LearningGameReturn {
   if (context?.source === 'today') {
-    return { to: context.returnTo, label: 'Back to Today' };
+    return { to: context.returnTo, label: 'Back to My day' };
   }
   if (context?.source === 'lesson') {
     return { to: context.returnTo, label: 'Back to learning' };

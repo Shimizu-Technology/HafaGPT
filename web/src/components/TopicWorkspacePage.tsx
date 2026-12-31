@@ -1,19 +1,9 @@
-import {
-  BookOpen,
-  Brain,
-  CheckCircle2,
-  Clock3,
-  Gamepad2,
-  Layers3,
-  Loader2,
-  MessageCircle,
-  RefreshCw,
-  Sparkles,
-  Trophy,
-} from 'lucide-react';
+import { PageLoading } from './PageState';
+import { ArrowRight, RefreshCw } from 'lucide-react';
+import { useUser } from '@clerk/clerk-react';
 import { Link, useParams } from 'react-router-dom';
 import { getScenarioById } from '../data/conversationScenarios';
-import { getTopic } from '../data/learningPath';
+import { getTopic, type LearningTopic } from '../data/learningPath';
 import { getStoryById } from '../data/storyData';
 import { TOPIC_SCENARIO_IDS, TOPIC_STORY_IDS } from '../data/topicRelationships';
 import { useTopicWorkspace } from '../hooks/useLearningPath';
@@ -22,7 +12,13 @@ import { useTopicActivityResults } from '../hooks/useActivityResults';
 import { withLearningContext } from '../lib/lessonPractice';
 import { appRoutes } from '../lib/routes';
 import { withTopicReturn } from '../lib/topicReturn';
-import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
+import { RecordedSpeechOnly } from '../hooks/recordedSpeech';
+import { isOpenLesson } from '../lib/openLesson';
+import { KeyPhrases } from './KeyPhrases';
+import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
+import { Spot, topicSpot, type SpotName } from './SpotArt';
+import { accessNote } from './ToolLinks';
+import { TTSDisclaimer } from './TTSDisclaimer';
 
 const GAME_DETAILS: Record<string, { title: string; description: string; path: string }> = {
   memory: {
@@ -67,6 +63,8 @@ function formatDate(value: string | null): string | null {
 export function TopicWorkspacePage() {
   const { topicId } = useParams<{ topicId: string }>();
   const localTopic = getTopic(topicId || '');
+  const { user } = useUser();
+  const guest = !user;
   const { data, isLoading, isError, refetch } = useTopicWorkspace(localTopic?.id);
   const { data: recentConversations = [] } = useTopicConversations(localTopic?.id, 3);
   const {
@@ -77,23 +75,18 @@ export function TopicWorkspacePage() {
 
   if (!localTopic) {
     return (
-      <LearnerPageShell className="flex items-center justify-center p-4">
-        <div className="rounded-2xl border border-cream-200 bg-white p-6 text-center dark:border-brown-700 dark:bg-brown-900">
-          <h1 className="text-xl font-bold text-brown-950 dark:text-cream-100">Topic not found</h1>
-          <Link replace className="mt-4 inline-flex min-h-11 items-center text-coral-700" to={appRoutes.learning}>Back to learning path</Link>
-        </div>
+      <LearnerPageShell>
+        <LearnerPageHeader title="Topic not found" backTo={appRoutes.learning} backLabel="Back to lessons" maxWidthClassName={WIDE} />
+        <main className={`mx-auto px-4 py-6 ${WIDE}`}><p className="text-lg">The link may be old. Every topic is in the <Link replace className="font-semibold text-coral-700 underline underline-offset-4" to={appRoutes.learning}>lessons</Link>.</p></main>
       </LearnerPageShell>
     );
   }
 
+  if (guest && isOpenLesson(localTopic.id)) return <OpenTopic topic={localTopic} />;
+
   if (isLoading) {
     return (
-      <LearnerPageShell className="flex items-center justify-center">
-        <div className="text-center text-brown-600 dark:text-brown-100">
-          <Loader2 className="mx-auto mb-3 h-8 w-8 animate-spin text-coral-700" aria-hidden="true" />
-          Loading topic workspace…
-        </div>
-      </LearnerPageShell>
+      <LearnerPageShell><PageLoading label="Loading the topic…" className="min-h-[80vh]" /></LearnerPageShell>
     );
   }
 
@@ -108,15 +101,15 @@ export function TopicWorkspacePage() {
 
   if (isError || !data || !workspaceMatchesTopic) {
     return (
-      <LearnerPageShell className="flex items-center justify-center p-4">
-        <div className="max-w-md rounded-2xl border border-cream-200 bg-white p-6 text-center dark:border-brown-700 dark:bg-brown-900">
-          <h1 className="text-xl font-bold text-brown-950 dark:text-cream-100">Topic workspace unavailable</h1>
-          <p className="mt-2 text-sm text-brown-600 dark:text-brown-100">Your lesson and learning path are still available.</p>
-          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-center">
-            <button type="button" onClick={() => void refetch()} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-action px-4 font-semibold text-white hover:bg-action-hover"><RefreshCw className="h-4 w-4" aria-hidden="true" />Try again</button>
-            <Link to={withLearningContext(appRoutes.lesson(localTopic.id), localTopic, { source: 'topic' })} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-cream-100 px-4 font-semibold text-brown-800 hover:bg-cream-200 dark:bg-brown-700 dark:text-cream-100 dark:hover:bg-brown-600">Open lesson</Link>
+      <LearnerPageShell>
+        <LearnerPageHeader title="Topic workspace unavailable" subtitle={localTopic.title} backTo={appRoutes.learning} backLabel="Back to lessons" spot={topicSpot(localTopic.id)} maxWidthClassName={WIDE} />
+        <main className={`mx-auto px-4 py-6 ${WIDE}`}>
+          <p className="text-lg">Your lesson and learning path are still available.</p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Link to={withLearningContext(appRoutes.lesson(localTopic.id), localTopic, { source: 'topic' })} className="action-button action-primary min-h-12">Open lesson</Link>
+            <button type="button" onClick={() => void refetch()} className="action-button action-secondary min-h-12"><RefreshCw className="h-5 w-5" aria-hidden="true" />Try again</button>
           </div>
-        </div>
+        </main>
       </LearnerPageShell>
     );
   }
@@ -140,135 +133,174 @@ export function TopicWorkspacePage() {
 
   return (
     <LearnerPageShell>
-      <LearnerPageHeader
-        title={data.topic.title}
-        subtitle={`${data.topic.level.charAt(0).toUpperCase()}${data.topic.level.slice(1)} topic`}
-        icon={Sparkles}
-        backTo={appRoutes.learning}
-        backLabel="Back to learning path"
-      />
+      <TopicHeader topic={localTopic} action={lessonAction} to={lessonHref} done={Boolean(data.progress.completed_at)} />
 
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:py-8">
-        <section className="overflow-hidden rounded-3xl bg-action p-6 text-white sm:p-8">
-          <div className="flex items-start gap-4">
-            <span className="flex h-14 w-14 flex-none items-center justify-center rounded-2xl bg-white/15 text-3xl" aria-hidden="true">{localTopic.icon}</span>
-            <div className="min-w-0 flex-1">
-              <h1 className="text-2xl font-bold sm:text-3xl">{data.topic.title}</h1>
-              <p className="mt-2 max-w-2xl text-sm text-white/90 sm:text-base">{data.topic.description}</p>
-              <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold text-white/90">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-black/15 px-3 py-2"><Clock3 className="h-3.5 w-3.5" aria-hidden="true" />About {data.topic.estimated_minutes} minutes</span>
-                {data.progress.completed_at && <span className="inline-flex items-center gap-1.5 rounded-full bg-black/15 px-3 py-2"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />Completed</span>}
-              </div>
+      <main className={`mx-auto grid gap-10 px-4 py-6 sm:py-8 lg:grid-cols-2 lg:gap-16 ${WIDE}`}>
+        <div className="space-y-10">
+          <PhrasePreview topic={localTopic} />
+
+          <section aria-labelledby="progress-heading">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+              <h2 id="progress-heading" className={heading}>Your progress</h2>
+              {lastActivity && <p className="text-base text-muted">Last activity {lastActivity}</p>}
             </div>
-          </div>
-          <Link to={lessonHref} className="pressable mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-white px-5 font-bold text-coral-700 hover:bg-cream-50 sm:w-auto"><BookOpen className="h-5 w-5" aria-hidden="true" />{lessonAction}</Link>
-        </section>
-
-        <section aria-labelledby="progress-heading">
-          <div className="mb-3 flex items-end justify-between gap-4">
-            <div>
-              <h2 id="progress-heading" className="text-xl font-bold text-brown-950 dark:text-cream-100">Topic progress</h2>
-            </div>
-            {lastActivity && <p className="text-xs text-brown-500 dark:text-brown-300">Last activity {lastActivity}</p>}
-          </div>
-          <dl className="grid gap-3 sm:grid-cols-3">
-            <div className="border-t border-cream-200 py-4 dark:border-brown-700"><dt className="text-sm font-semibold text-brown-500 dark:text-brown-300">Lesson</dt><dd className="mt-1 font-semibold text-brown-950 dark:text-cream-100">{data.progress.completed_at ? 'Completed' : data.progress.started_at ? 'In progress' : 'Not started'}</dd></div>
-            <div className="border-t border-cream-200 py-4 dark:border-brown-700"><dt className="text-sm font-semibold text-brown-500 dark:text-brown-300">Cards viewed</dt><dd className="mt-1 text-2xl font-semibold text-brown-950 dark:text-cream-100">{data.progress.flashcards_viewed}</dd></div>
-            <div className="border-t border-cream-200 py-4 dark:border-brown-700"><dt className="text-sm font-semibold text-brown-500 dark:text-brown-300">Best lesson quiz</dt><dd className="mt-1 text-2xl font-semibold text-brown-950 dark:text-cream-100">{data.progress.best_quiz_score === null ? '—' : `${data.progress.best_quiz_score}%`}</dd></div>
-          </dl>
-        </section>
-
-        <section aria-labelledby="practice-heading">
-          <h2 id="practice-heading" className="text-xl font-bold text-brown-950 dark:text-cream-100">Practice in another way</h2>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <WorkspaceLink icon={Layers3} title="Flashcards" description="Study the guided topic deck." to={withTopicReturn(appRoutes.flashcards(data.flashcard_category), localTopic.id)} />
-            <WorkspaceLink icon={Brain} title="Topic quiz" description="Check recall with the matching quiz." to={withTopicReturn(appRoutes.quiz(data.quiz_category), localTopic.id)} />
-            <WorkspaceLink icon={MessageCircle} title="Ask the tutor" description="Start a saved chat connected to this topic." to={appRoutes.chat({ topicId: localTopic.id, returnTo: topicHome })} />
-            {games.map((game) => (
-              <WorkspaceLink key={game.id} icon={Gamepad2} title={game.title} description={game.description} to={withLearningContext(game.path, localTopic, { source: 'topic', returnTo: topicHome })} />
-            ))}
-          </div>
-        </section>
-
-        {recentConversations.length > 0 && (
-          <section aria-labelledby="topic-conversations-heading">
-            <h2 id="topic-conversations-heading" className="text-xl font-bold text-brown-950 dark:text-cream-100">Recent topic chats</h2>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {recentConversations.map((conversation) => (
-                <WorkspaceLink
-                  key={conversation.id}
-                  icon={MessageCircle}
-                  title={conversation.title}
-                  description={`Updated ${formatDate(conversation.updated_at) || 'recently'}`}
-                  to={appRoutes.conversation(conversation.id, {
-                    topicId: localTopic.id,
-                    returnTo: topicHome,
-                  })}
-                />
+            <dl className="mt-3 grid grid-cols-3 gap-2">
+              {[
+                ['Lesson', data.progress.completed_at ? 'Completed' : data.progress.started_at ? 'In progress' : 'Not started'],
+                ['Cards viewed', data.progress.flashcards_viewed],
+                ['Best quiz', data.progress.best_quiz_score === null ? '—' : `${data.progress.best_quiz_score}%`],
+              ].map(([label, value]) => (
+                <div key={label} className="flex flex-col-reverse justify-end rounded-2xl bg-surface-subtle px-3 py-3 sm:px-4">
+                  <dt className="text-base leading-tight text-muted">{label}</dt>
+                  <dd className="break-words text-lg font-bold leading-snug">{value}</dd>
+                </div>
               ))}
-            </div>
+            </dl>
           </section>
-        )}
 
-        {areRecentResultsUnavailable ? (
-          <section className="rounded-2xl border border-cream-200 bg-white p-4 dark:border-brown-700 dark:bg-brown-900" aria-labelledby="topic-results-unavailable-heading">
-            <h2 id="topic-results-unavailable-heading" className="font-bold text-brown-950 dark:text-cream-100">Recent topic results are unavailable</h2>
-            <p className="mt-1 text-sm text-brown-600 dark:text-brown-100">The rest of this topic is still ready to use.</p>
-            <button type="button" onClick={() => void refetchRecentResults()} className="mt-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-cream-300 px-4 text-sm font-semibold text-brown-800 hover:bg-cream-50 dark:border-brown-600 dark:text-cream-100 dark:hover:bg-brown-700"><RefreshCw className="h-4 w-4" aria-hidden="true" />Retry recent results</button>
-          </section>
-        ) : recentResults.length > 0 && (
-          <section aria-labelledby="topic-results-heading">
-            <h2 id="topic-results-heading" className="text-xl font-bold text-brown-950 dark:text-cream-100">Recent topic results</h2>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {recentResults.map((result) => (
-                <WorkspaceLink
-                  key={`${result.result_type}-${result.id}`}
-                  icon={Trophy}
-                  title={result.title}
-                  description={result.result_type === 'quiz'
-                    ? `${result.percentage === null
-                      ? `${result.score}${result.total === null ? ' points' : ` of ${result.total}`}`
-                      : `${Math.round(result.percentage)}%`} · ${formatDate(result.created_at) || 'recently'}`
-                    : `${result.score} points · ${formatDate(result.created_at) || 'recently'}`}
-                  to={result.result_type === 'quiz'
-                    ? appRoutes.quizReview(result.id, { returnTo: topicHome })
-                    : appRoutes.gameResult(result.id, { returnTo: topicHome })}
-                />
-              ))}
-            </div>
-          </section>
-        )}
+          {recentConversations.length > 0 && (
+            <section aria-labelledby="topic-conversations-heading">
+              <h2 id="topic-conversations-heading" className={heading}>Recent topic chats</h2>
+              <ul className="mt-1">
+                {recentConversations.map((conversation) => (
+                  <TopicLink
+                    key={conversation.id}
+                    title={conversation.title}
+                    description={`Updated ${formatDate(conversation.updated_at) || 'recently'}`}
+                    to={appRoutes.conversation(conversation.id, { topicId: localTopic.id, returnTo: topicHome })}
+                  />
+                ))}
+              </ul>
+            </section>
+          )}
 
-        {(scenarios.length > 0 || stories.length > 0) && (
-          <section aria-labelledby="related-heading">
-            <h2 id="related-heading" className="text-xl font-bold text-brown-950 dark:text-cream-100">Use the topic in context</h2>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              {scenarios.map((scenario) => scenario && (
-                <WorkspaceLink key={scenario.id} icon={MessageCircle} title={scenario.title} description={scenario.description} to={withTopicReturn(appRoutes.scenario(scenario.id), localTopic.id)} />
+          {areRecentResultsUnavailable ? (
+            <section className="rounded-3xl bg-surface-subtle p-5" aria-labelledby="topic-results-unavailable-heading">
+              <h2 id="topic-results-unavailable-heading" className="text-lg font-bold">Recent topic results are unavailable</h2>
+              <p className="mt-1 text-base text-muted">The rest of this topic is still ready to use.</p>
+              <button type="button" onClick={() => void refetchRecentResults()} className="action-button action-secondary mt-3 min-h-11"><RefreshCw className="h-5 w-5" aria-hidden="true" />Retry recent results</button>
+            </section>
+          ) : recentResults.length > 0 && (
+            <section aria-labelledby="topic-results-heading">
+              <h2 id="topic-results-heading" className={heading}>Recent topic results</h2>
+              <ul className="mt-1">
+                {recentResults.map((result) => (
+                  <TopicLink
+                    key={`${result.result_type}-${result.id}`}
+                    title={result.title}
+                    description={result.result_type === 'quiz'
+                      ? `${result.percentage === null
+                        ? `${result.score}${result.total === null ? ' points' : ` of ${result.total}`}`
+                        : `${Math.round(result.percentage)}%`} · ${formatDate(result.created_at) || 'recently'}`
+                      : `${result.score} points · ${formatDate(result.created_at) || 'recently'}`}
+                    to={result.result_type === 'quiz'
+                      ? appRoutes.quizReview(result.id, { returnTo: topicHome })
+                      : appRoutes.gameResult(result.id, { returnTo: topicHome })}
+                  />
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+
+        <div className="space-y-10">
+          <section aria-labelledby="practice-heading">
+            <h2 id="practice-heading" className={heading}>Practice another way</h2>
+            <ul className="mt-1">
+              <TopicLink spot="cards" title="Flashcards" description="Go through this topic’s cards." to={withTopicReturn(appRoutes.flashcards(data.flashcard_category), localTopic.id)} />
+              <TopicLink spot="quiz" title="Topic quiz" description="Check what you remember." to={withTopicReturn(appRoutes.quiz(data.quiz_category), localTopic.id)} />
+              {games.map((game) => (
+                <TopicLink key={game.id} spot="games" title={game.title} description={game.description} to={withLearningContext(game.path, localTopic, { source: 'topic', returnTo: topicHome })} />
               ))}
-              {stories.map((story) => story && (
-                <WorkspaceLink key={story.id} icon={BookOpen} title={story.titleEnglish} description={story.description} to={withTopicReturn(appRoutes.story(story.id), localTopic.id)} />
-              ))}
-            </div>
+              <TopicLink spot="speech" title="Ask the tutor" description="Start a chat about this topic." to={appRoutes.chat({ topicId: localTopic.id, returnTo: topicHome })} />
+            </ul>
           </section>
-        )}
+
+          {(scenarios.length > 0 || stories.length > 0) && (
+            <section aria-labelledby="related-heading">
+              <h2 id="related-heading" className={heading}>Use it in a conversation or story</h2>
+              <ul className="mt-1">
+                {scenarios.map((scenario) => scenario && (
+                  <TopicLink key={scenario.id} spot="speech" title={scenario.title} description={scenario.description} to={withTopicReturn(appRoutes.scenario(scenario.id), localTopic.id)} />
+                ))}
+                {stories.map((story) => story && (
+                  <TopicLink key={story.id} spot="stories" title={story.titleEnglish} description={story.description} to={withTopicReturn(appRoutes.story(story.id), localTopic.id)} />
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
       </main>
     </LearnerPageShell>
   );
 }
 
-interface WorkspaceLinkProps {
-  icon: typeof BookOpen;
-  title: string;
-  description: string;
-  to: string;
+const heading = 'text-2xl font-bold tracking-tight';
+
+function TopicHeader({ topic, action, to, done = false, guest = false }: { topic: LearningTopic; action: string; to: string; done?: boolean; guest?: boolean }) {
+  return (
+    <LearnerPageHeader
+      title={topic.title}
+      subtitle={topic.description}
+      backTo={appRoutes.learning}
+      backLabel="Back to lessons"
+      spot={topicSpot(topic.id)}
+      maxWidthClassName={WIDE}
+      below={(
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <Link to={to} className="action-button action-primary min-h-[3.25rem] px-6 text-[1.0625rem]">{action} <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>
+          <p className="text-base">{done ? 'Completed. ' : ''}About {topic.estimatedMinutes} minutes.{guest ? ` ${accessNote(true)}.` : ''}</p>
+        </div>
+      )}
+    />
+  );
 }
 
-function WorkspaceLink({ icon: Icon, title, description, to }: WorkspaceLinkProps) {
+function PhrasePreview({ topic }: { topic: LearningTopic }) {
   return (
-    <Link to={to} className="group flex min-h-28 items-start gap-3 rounded-2xl border border-cream-200 bg-white p-4 transition hover:-translate-y-0.5 hover:border-coral-300 dark:border-brown-700 dark:bg-brown-900">
-      <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-coral-100 text-coral-700"><Icon className="h-5 w-5" aria-hidden="true" /></span>
-      <span><span className="block font-bold text-brown-950 group-hover:text-coral-700 dark:text-cream-100">{title}</span><span className="mt-1 block text-sm text-brown-600 dark:text-brown-100">{description}</span></span>
-    </Link>
+    <section aria-labelledby="phrases-heading">
+      <h2 id="phrases-heading" className={heading}>You’ll learn to say</h2>
+      <KeyPhrases topic={topic} />
+      <TTSDisclaimer variant="inline" className="mt-3" />
+    </section>
+  );
+}
+
+/** The first topic for a visitor: the lesson is open, the rest says what it needs. */
+function OpenTopic({ topic }: { topic: LearningTopic }) {
+  const stories = (TOPIC_STORY_IDS[topic.id] ?? []).map(getStoryById);
+  return (
+    <RecordedSpeechOnly.Provider value>
+      <LearnerPageShell>
+        <TopicHeader topic={topic} action="Start lesson" to={appRoutes.lesson(topic.id)} guest />
+        <main className={`mx-auto grid gap-10 px-4 py-6 sm:py-8 lg:grid-cols-2 lg:gap-16 ${WIDE}`}>
+          <PhrasePreview topic={topic} />
+          <section aria-labelledby="practice-heading">
+            <h2 id="practice-heading" className={heading}>Practice another way</h2>
+            <ul className="mt-1">
+              {stories.map(story => story && <TopicLink key={story.id} spot="stories" title={story.titleEnglish} description={accessNote(true)} to={withTopicReturn(appRoutes.story(story.id), topic.id)} />)}
+              <TopicLink spot="cards" title="Flashcards" description={accessNote()} to={withTopicReturn(appRoutes.flashcards(topic.flashcardCategory), topic.id)} />
+              <TopicLink spot="quiz" title="Topic quiz" description={accessNote()} to={withTopicReturn(appRoutes.quiz(topic.quizCategory), topic.id)} />
+              <TopicLink spot="speech" title="Ask the tutor" description={accessNote()} to={appRoutes.chat({ topicId: topic.id, returnTo: appRoutes.topic(topic.id) })} />
+            </ul>
+          </section>
+        </main>
+      </LearnerPageShell>
+    </RecordedSpeechOnly.Provider>
+  );
+}
+
+function TopicLink({ spot, title, description, to }: { spot?: SpotName; title: string; description: string; to: string }) {
+  return (
+    <li className="border-b border-cream-300 dark:border-brown-700">
+      <Link to={to} className="group flex min-h-[4.5rem] items-center gap-4 py-2.5">
+        {spot && <Spot name={spot} className="!h-12 !w-12" />}
+        <span className="min-w-0 flex-1">
+          <span className="block break-words text-lg font-semibold leading-snug">{title}</span>
+          <span className="block text-base leading-snug text-muted">{description}</span>
+        </span>
+        <ArrowRight className="h-5 w-5 flex-none text-coral-700 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+      </Link>
+    </li>
   );
 }

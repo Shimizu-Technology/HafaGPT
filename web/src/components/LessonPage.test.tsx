@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LessonPage } from './LessonPage';
 const mocks = vi.hoisted(() => ({ mutate: vi.fn(), update: vi.fn(), exposure: vi.fn(), xp: vi.fn(), completeStep: vi.fn(), owner: 'lesson-learner' }));
-vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ user: { id: mocks.owner } }) }));
+vi.mock('@clerk/clerk-react', () => ({ useClerk: () => ({ openSignUp: vi.fn() }), useUser: () => ({ user: mocks.owner ? { id: mocks.owner } : null }) }));
 vi.mock('../hooks/useLearningPath', () => ({ useUpdateProgress: () => ({ mutate: mocks.mutate, mutateAsync: mocks.update }), useAllProgress: () => ({ data: { topics: [] } }) }));
 vi.mock('../hooks/useConceptEvidence', () => ({ useRecordLessonExposure: () => ({ mutateAsync: mocks.exposure, isPending: false }) }));
 vi.mock('../hooks/useXP', () => ({ useAwardXP: () => ({ mutateAsync: mocks.xp }) }));
@@ -60,7 +60,7 @@ describe('lesson continuity and save recovery', () => {
     mocks.update.mockResolvedValue({}); await user.click(screen.getByRole('button', { name: 'Retry saving lesson' }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Lesson complete' })).toBeInTheDocument());
     expect(mocks.completeStep).toHaveBeenCalledWith('learn');
-    expect(screen.getByRole('link', { name: 'Continue Today' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'Continue my day' })).toHaveAttribute('href', '/');
   });
   it('does not start another progress write when exposure resolves after an account switch', async () => {
     const user = userEvent.setup();
@@ -95,4 +95,15 @@ describe('lesson continuity and save recovery', () => {
     expect(mocks.xp.mock.calls.filter(([payload]) => payload.activity_type === 'topic_complete')).toHaveLength(1);
   });
 
+  it('lets a visitor finish the lesson and writes nothing, in the browser or on the server', async () => {
+    mocks.owner = '';
+    const user = userEvent.setup(); view();
+    await user.click(screen.getByRole('button', { name: 'Start cards' }));
+    await user.click(screen.getByRole('button', { name: 'Finish cards' }));
+    await user.click(screen.getByRole('button', { name: 'Finish quiz' }));
+    expect(await screen.findByText(/This lesson was not saved/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create a free account' })).toBeInTheDocument();
+    for (const write of [mocks.mutate, mocks.update, mocks.exposure, mocks.xp]) expect(write).not.toHaveBeenCalled();
+    expect(Object.keys(localStorage).filter(key => key.startsWith('hafagpt'))).toEqual([]);
+  });
 });

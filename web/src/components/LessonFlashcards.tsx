@@ -1,8 +1,10 @@
 import { useState, useCallback, useEffect } from 'react';
-import { ArrowRight, SkipForward, RotateCcw, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { LearningTopic } from '../data/learningPath';
 import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
 import { PronunciationButton } from './PronunciationButton';
+import { Button } from './Button';
+import { LessonDock } from './LessonDock';
 import { LearnerProgress } from './LearnerProgress';
 import { TTSDisclaimer } from './TTSDisclaimer';
 import { getCuratedDeckConceptIds } from '../data/conceptEvidence';
@@ -56,199 +58,64 @@ export function LessonFlashcards({ topic, onComplete, onSkip, initialIndex = 0, 
 
   if (!deck || cards.length === 0) {
     return (
-      <div className="text-center py-12">
-        <p className="text-brown-600 dark:text-brown-300">
-          No flashcards available for this topic.
-        </p>
-        <button
-          onClick={onSkip}
-          className="mt-4 text-coral-700 hover:underline"
-        >
-          Skip to quiz →
-        </button>
-      </div>
+      <>
+        <p className="py-8 text-lg">This topic has no cards yet. You can go on to the quiz.</p>
+        <LessonDock><Button size="large" onClick={onSkip} className="w-full">Go to the quiz <ArrowRight className="h-5 w-5" aria-hidden="true" /></Button></LessonDock>
+      </>
     );
   }
 
+  const face = 'col-start-1 row-start-1 flex min-w-0 flex-col items-center justify-center rounded-3xl px-5 pb-24 pt-10 text-center transition-opacity duration-150 motion-reduce:transition-none';
   return (
-    <div className="space-y-6">
-      <TTSDisclaimer variant="inline" className="!text-amber-800 dark:!text-amber-200" />
-      {/* Progress indicator */}
-      <div className="flex items-center justify-between text-sm text-brown-600 dark:text-brown-300">
-        <span>{viewedCards.size} of {cards.length} cards viewed</span>
-        <span>{currentIndex + 1} / {cards.length}</span>
+    <>
+      <div className="flex min-h-11 items-center justify-between gap-3 text-base text-muted">
+        <span>Card {currentIndex + 1} of {cards.length}</span>
+        {!allViewed && <button type="button" onClick={onSkip} className="min-h-11 font-semibold text-coral-700 underline underline-offset-4">Skip to Quiz</button>}
       </div>
-
-      {/* Progress bar */}
       <LearnerProgress value={progress} label="Cards viewed" />
 
-      {/* Flashcard */}
-      <div className="relative">
+      <div className="relative mt-5">
         <button
           type="button"
           aria-pressed={isFlipped}
           aria-label={isFlipped ? `Show the Chamorro side for ${currentCard.back}` : `Show the meaning of ${currentCard.front}`}
           onClick={handleFlip}
-          className="selectable group w-full cursor-pointer perspective-1000 rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 focus-visible:ring-offset-4"
+          className="selectable group block w-full cursor-pointer rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role focus-visible:ring-offset-4 focus-visible:ring-offset-surface"
         >
-          <div
-            className={`grid w-full min-h-64 transition-transform duration-200 motion-reduce:transition-none group-focus-visible:transition-none transform-style-3d ${
-              isFlipped ? 'rotate-y-180' : ''
-            }`}
-            style={{
-              transformStyle: 'preserve-3d',
-              transform: isFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)',
-            }}
-          >
-            {/* Front */}
-            <div
-              className="col-start-1 row-start-1 bg-white dark:bg-brown-900 rounded-3xl border border-cream-200/50 dark:border-brown-700/50 flex flex-col items-center justify-center p-6 backface-hidden"
-              aria-hidden={isFlipped}
-              style={{ backfaceVisibility: 'hidden' }}
-            >
-
-
-              <p className="font-chamorro text-3xl sm:text-4xl font-semibold text-brown-800 dark:text-cream-100 text-center">
-                {currentCard.front}
-              </p>
-
-              {currentCard.pronunciation && (
-                <p className="mt-3 text-lg text-brown-500 dark:text-brown-300 italic">
-                  ({currentCard.pronunciation})
-                </p>
-              )}
-
-              <p className="mt-6 text-sm text-brown-600 dark:text-brown-100">
-                Tap to flip
-              </p>
+          <div className="grid min-h-[min(24rem,50svh)] w-full">
+            <div className={`${face} bg-coral-100 text-ink ${isFlipped ? 'invisible opacity-0' : ''}`} aria-hidden={isFlipped}>
+              <p lang="ch" className="max-w-full break-words font-chamorro text-4xl font-semibold leading-tight [overflow-wrap:anywhere] sm:text-5xl">{currentCard.front}</p>
+              {currentCard.pronunciation && <p className="mt-3 text-lg italic text-muted">({currentCard.pronunciation})</p>}
+              <p className="mt-5 text-base text-muted">Tap to see what it means</p>
             </div>
-
-            {/* Back */}
-            <div
-              className="col-start-1 row-start-1 bg-action rounded-3xl flex flex-col items-center justify-center p-6 backface-hidden"
-              aria-hidden={!isFlipped}
-              style={{
-                backfaceVisibility: 'hidden',
-                transform: 'rotateY(180deg)',
-              }}
-            >
-              <p className="text-2xl sm:text-3xl font-bold text-white text-center">
-                {currentCard.back}
-              </p>
-
-              {currentCard.pronunciation && (
-                <p className="mt-3 text-lg text-white italic">
-                  ({currentCard.pronunciation})
-                </p>
-              )}
-
-              <p className="mt-6 text-sm text-white">
-                Tap to flip back
-              </p>
+            <div className={`${face} bg-teal-800 text-cream-50 ${isFlipped ? '' : 'invisible opacity-0'}`} aria-hidden={!isFlipped}>
+              <p className="max-w-full break-words text-3xl font-bold leading-tight sm:text-4xl">{currentCard.back}</p>
+              {currentCard.pronunciation && <p className="mt-3 text-lg italic">({currentCard.pronunciation})</p>}
+              <p className="mt-5 text-base">Tap to turn it back</p>
             </div>
           </div>
         </button>
-        <div className="mt-3 flex justify-end">
-          <PronunciationButton key={currentCard.front} text={currentCard.front} label="Hear it" showLabel />
+        {/* Over the card, not inside its button, so it can be reached and pressed on its own. */}
+        <div className="big-sound pointer-events-none absolute inset-x-0 bottom-5 flex justify-center">
+          <div className="pointer-events-auto"><PronunciationButton key={currentCard.front} text={currentCard.front} label="Hear it" /></div>
         </div>
       </div>
+      <TTSDisclaimer variant="inline" className="mt-4" />
 
-      {/* Navigation */}
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        <button
-          aria-label="Previous card"
-          onClick={handlePrev}
-          disabled={currentIndex === 0}
-          className="w-12 h-12 flex items-center justify-center rounded-full bg-cream-100 dark:bg-brown-700 text-brown-600 dark:text-brown-100
-                   hover:bg-cream-200 dark:hover:bg-brown-600 transition-colors
-                   disabled:opacity-30 disabled:cursor-not-allowed"
-        >
-          <ChevronLeft className="w-6 h-6" />
-        </button>
-
-        {/* Mobile: Show card counter */}
-        <div className="sm:hidden flex items-center gap-2">
-          <span className="text-lg font-semibold text-brown-800 dark:text-cream-100">
-            {currentIndex + 1} / {cards.length}
-          </span>
-        </div>
-
-        {/* Desktop: Card dots */}
-        <div className="hidden">
-          {cards.map((_, idx) => (
-            <button
-              key={idx}
-              aria-label={`View card ${idx + 1}`}
-              onClick={() => {
-                setCurrentIndex(idx);
-                setIsFlipped(false);
-                setViewedCards(prev => new Set([...prev, idx]));
-              }}
-              className={`w-2.5 h-2.5 rounded-full flex-shrink-0 transition-colors ${
-                idx === currentIndex
-                  ? 'bg-coral-500 w-6'
-                  : viewedCards.has(idx)
-                  ? 'bg-coral-300'
-                  : 'bg-cream-300 dark:bg-brown-600'
-              }`}
-            />
-          ))}
-        </div>
-
-        <button
-          aria-label="Next card"
-          onClick={handleNext}
-          disabled={currentIndex === cards.length - 1}
-          className="w-12 h-12 flex items-center justify-center rounded-full bg-cream-100 dark:bg-brown-700 text-brown-600 dark:text-brown-100
-                   hover:bg-cream-200 dark:hover:bg-brown-600 transition-colors
-                   disabled:opacity-30 disabled:cursor-not-allowed"
-        >
-          <ChevronRight className="w-6 h-6" />
-        </button>
-      </div>
-
-      {/* Action buttons */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <button
-          onClick={onSkip}
-          className="flex-1 py-3 px-4 bg-cream-100 dark:bg-brown-700 text-brown-700 dark:text-brown-100
-                   font-medium rounded-xl hover:bg-cream-200 dark:hover:bg-brown-600
-                   transition-colors flex items-center justify-center gap-2"
-        >
-          <SkipForward className="w-4 h-4" />
-          Skip to Quiz
-        </button>
-
-        <button
-          onClick={() => onComplete(
-            cards.length,
-            getCuratedDeckConceptIds(topic.flashcardCategory),
-          )}
-          disabled={!allViewed}
-          className={`flex-1 py-3 px-4 font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 ${
-            allViewed
-              ? 'bg-action text-white hover:bg-action-hover'
-              : 'bg-gray-200 dark:bg-brown-700 text-gray-400 dark:text-brown-300 cursor-not-allowed'
-          }`}
-        >
-          {allViewed ? (
-            <>
-              Continue to Quiz
-              <ArrowRight className="w-4 h-4" />
-            </>
+      <LessonDock>
+        <div className="flex gap-3">
+          <Button size="large" variant="secondary" aria-label="Previous card" onClick={handlePrev} disabled={currentIndex === 0} className="min-h-[3.25rem] w-16 flex-none">
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+          </Button>
+          {currentIndex < cards.length - 1 ? (
+            <Button size="large" onClick={handleNext} className="min-h-[3.25rem] flex-1 text-[1.0625rem]">Next card <ArrowRight className="h-5 w-5" aria-hidden="true" /></Button>
           ) : (
-            <>
-              <RotateCcw className="w-4 h-4" />
-              View all cards first
-            </>
+            <Button size="large" onClick={() => onComplete(cards.length, getCuratedDeckConceptIds(topic.flashcardCategory))} disabled={!allViewed} className="min-h-[3.25rem] flex-1 text-[1.0625rem]">
+              {allViewed ? <>Continue to Quiz <ArrowRight className="h-5 w-5" aria-hidden="true" /></> : 'View all cards first'}
+            </Button>
           )}
-        </button>
-      </div>
-
-      {/* Hint */}
-      <p className="text-center text-sm text-brown-600 dark:text-brown-100">
-        Use the arrow buttons to navigate. Tap the card or press Enter to reveal its meaning.
-      </p>
-    </div>
+        </div>
+      </LessonDock>
+    </>
   );
 }

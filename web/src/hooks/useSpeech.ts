@@ -1,4 +1,5 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useContext, useEffect, useRef } from 'react';
+import { looksEnglish, RecordedSpeechOnly } from './recordedSpeech';
 import { speechPlaybackCoordinator } from '../lib/speechPlaybackCoordinator';
 
 // Global audio cache - persists across component instances
@@ -67,11 +68,15 @@ function applyManifest(manifest: { words?: Record<string, { file: string; url?: 
  */
 let manifestLoadTime = Date.now();
 
+/** Exact text first, then lowercase, then the same words recorded with an exclamation mark. */
+function findRecording(text: string) {
+  return staticAudioManifest?.[text] || staticAudioManifest?.[text.toLowerCase()] || staticAudioManifest?.[`${text.toLowerCase()}!`];
+}
+
 function getStaticAudioUrl(text: string): string | null {
   if (!staticAudioManifest) return null;
   
-  // Try exact match first, then lowercase
-  const entry = staticAudioManifest[text] || staticAudioManifest[text.toLowerCase()];
+  const entry = findRecording(text);
   const filename = entry?.file;
   if (filename) {
     // Add cache-buster to ensure we get the latest audio after regeneration
@@ -94,6 +99,7 @@ function getStaticAudioUrl(text: string): string | null {
  * Uses Spanish (es-ES) for browser TTS as closest approximation for Chamorro
  */
 export function useSpeech() {
+  const recordedOnly = useContext(RecordedSpeechOnly);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isSupported, setIsSupported] = useState(true);
   const [isPreloading, setIsPreloading] = useState(false);
@@ -371,7 +377,7 @@ export function useSpeech() {
     const utterance = new SpeechSynthesisUtterance(cleanText);
     
     // Configure voice settings
-    utterance.lang = 'es-ES';  // Spanish approximation for Chamorro
+    utterance.lang = recordedOnly && looksEnglish(cleanText) ? 'en-US' : 'es-ES';  // Spanish approximation for Chamorro
     utterance.rate = 0.85;     // Slightly slower for clarity
     utterance.pitch = 1.0;
     utterance.volume = 1.0;
@@ -398,7 +404,7 @@ export function useSpeech() {
 
     // Speak!
     window.speechSynthesis.speak(utterance);
-  }, [isSupported]);
+  }, [isSupported, recordedOnly]);
 
   /**
    * Preload audio for text (fetches in background, stores in cache)
@@ -406,8 +412,8 @@ export function useSpeech() {
    * Returns a promise that resolves when preload is complete
    */
   const preload = useCallback((text: string, voice: string = 'shimmer'): Promise<boolean> => {
-    // Has static audio - no need to preload
-    if (getStaticAudioUrl(text)) {
+    // Has static audio, or may only use static audio - no need to preload
+    if (recordedOnly || getStaticAudioUrl(text)) {
       return Promise.resolve(true);
     }
     
@@ -464,7 +470,7 @@ export function useSpeech() {
     
     preloadingPromises.set(text, preloadPromise);
     return preloadPromise;
-  }, [fetchWithTimeout]);
+  }, [fetchWithTimeout, recordedOnly]);
 
   /**
    * Play from cache if available (instant!)
@@ -527,7 +533,7 @@ export function useSpeech() {
     try {
       console.log(`🎯 Playing pre-generated audio: "${text}"`);
       setIsSpeaking(true);
-      const entry = staticAudioManifest?.[text] || staticAudioManifest?.[text.toLowerCase()];
+      const entry = findRecording(text);
       setPlaybackSource(entry?.reviewed ? 'reviewed' : 'generated');
       
       // Stop any currently playing audio
@@ -578,6 +584,7 @@ export function useSpeech() {
     const staticSuccess = await playFromStatic(text, isCurrent);
     if (!isCurrent()) return;
     if (staticSuccess) return;
+    if (recordedOnly) { speakBrowser(text, isCurrent); return; }
     
     // 2. If preload is in progress, wait for it instead of making duplicate request
     const pendingPreload = preloadingPromises.get(text);
@@ -601,7 +608,7 @@ export function useSpeech() {
       console.log('⚠️ Generated TTS unavailable, using browser TTS fallback');
       speakBrowser(text, isCurrent);
     }
-  }, [claimPlayback, playFromStatic, playFromCache, speakGenerated, speakBrowser]);
+  }, [claimPlayback, playFromStatic, playFromCache, speakGenerated, speakBrowser, recordedOnly]);
 
   /**
    * Stop any ongoing speech
@@ -639,13 +646,13 @@ export function useSpeech() {
     const isCurrent = claimPlayback();
     setSpeechError(null);
     clearCache(text);
-    const success = await speakGenerated(text, 'shimmer', isCurrent);
+    const success = !recordedOnly && await speakGenerated(text, 'shimmer', isCurrent);
     if (!isCurrent()) return;
     if (!success) {
       console.log('⚠️ Fresh TTS failed, using browser fallback');
       speakBrowser(text, isCurrent);
     }
-  }, [claimPlayback, clearCache, speakGenerated, speakBrowser]);
+  }, [claimPlayback, clearCache, speakGenerated, speakBrowser, recordedOnly]);
 
   /**
    * Extract Chamorro text from mixed content

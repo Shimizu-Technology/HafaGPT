@@ -76,7 +76,7 @@ describe('lesson concept evidence', () => {
     );
 
     for (let cardNumber = 2; cardNumber <= 14; cardNumber += 1) {
-      fireEvent.click(screen.getByRole('button', { name: `View card ${cardNumber}` }));
+      fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
     }
     fireEvent.click(screen.getByRole('button', { name: 'Continue to Quiz' }));
 
@@ -97,9 +97,9 @@ describe('lesson concept evidence', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'View card 2' }));
-    fireEvent.click(screen.getByRole('button', { name: 'View card 3' }));
-    expect(screen.getByRole('button', { name: 'View all cards first' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
+    expect(screen.queryByRole('button', { name: 'Continue to Quiz' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Skip to Quiz' }));
     expect(onSkip).toHaveBeenCalledOnce();

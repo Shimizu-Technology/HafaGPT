@@ -1,81 +1,152 @@
-import { Clock3, Library, Lightbulb, Map as MapIcon, BookOpen } from 'lucide-react';
-import { LearningPathMap } from './LearningPathMap';
-import { LearningProgressStats } from './LearningProgressStats';
-import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
+import { ArrowRight, Check, Star } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { SignUpButton, useUser } from '@clerk/clerk-react';
+import { ADVANCED_PATH, ALL_TOPICS, BEGINNER_PATH, getTopic, INTERMEDIATE_PATH, type LearningTopic } from '../data/learningPath';
+import { useAllProgress, type TopicProgress } from '../hooks/useLearningPath';
+import { useStreak } from '../hooks/useStreak';
+import { isOpenLesson, OPEN_LESSON_ID } from '../lib/openLesson';
+import { appRoutes } from '../lib/routes';
+import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
+import { RecordsError } from './RecordsError';
+import { Spot, topicSpot } from './SpotArt';
+import { accessNote, ToolLinks } from './ToolLinks';
 
+const LEVELS = [
+  { id: 'beginner', title: 'Beginner', note: 'Start here.', topics: BEGINNER_PATH },
+  { id: 'intermediate', title: 'Intermediate', note: 'Questions, days and simple sentences.', topics: INTERMEDIATE_PATH },
+  { id: 'advanced', title: 'Advanced', note: 'Getting around, home, work and celebrations.', topics: ADVANCED_PATH },
+] as const;
+
+const heading = 'text-2xl font-bold tracking-tight';
+
+function starsFor(score: number | null | undefined): number {
+  if (score === null || score === undefined) return 0;
+  return score >= 90 ? 3 : score >= 70 ? 2 : 1;
+}
+
+function Stars({ progress }: { progress: TopicProgress }) {
+  const count = starsFor(progress.best_quiz_score);
+  return (
+    <span className="inline-flex items-center gap-0.5">
+      {[1, 2, 3].map(star => <Star key={star} className={`h-4 w-4 ${star <= count ? 'fill-amber-400 text-amber-600' : 'text-brown-400'}`} aria-hidden="true" />)}
+      <span className="sr-only">{count} of 3 stars</span>
+    </span>
+  );
+}
+
+function TopicRow({ topic, progress, guest }: { topic: LearningTopic; progress?: TopicProgress; guest: boolean }) {
+  const done = Boolean(progress?.completed_at);
+  return (
+    <li className="border-b border-cream-300 dark:border-brown-700">
+      <Link to={appRoutes.topic(topic.id)} className="group flex min-h-20 items-center gap-4 py-2.5">
+        <span className="relative flex-none">
+          <Spot name={topicSpot(topic.id)} className="!h-14 !w-14" />
+          {done && <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-teal-700 text-white"><Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" /></span>}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-lg font-semibold leading-snug">{topic.title}</span>
+          <span className="flex flex-wrap items-center gap-x-2 text-base leading-snug text-muted">
+            {guest ? `${topic.estimatedMinutes} min · ${accessNote(isOpenLesson(topic.id))}`
+              : done && progress ? <><span>Done</span><Stars progress={progress} />{progress.best_quiz_score != null && <span>{progress.best_quiz_score}%</span>}</>
+              : progress?.started_at ? <span className="font-semibold text-coral-700">Started</span>
+              : `${topic.estimatedMinutes} min`}
+          </span>
+        </span>
+        <ArrowRight className="h-5 w-5 flex-none text-coral-700 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+      </Link>
+    </li>
+  );
+}
+
+/** Every lesson in one open list. A visitor sees which one needs no account; a member sees where they are. */
 export function LearningPathPage() {
+  const { user } = useUser();
+  const guest = !user;
+  const { data: progress, isError, isFetching, refetch } = useAllProgress();
+  const { streak } = useStreak();
+  const byTopic = new Map(progress?.topics.map(item => [item.topic.id, item.progress]) ?? []);
+  const next = guest ? getTopic(OPEN_LESSON_ID) : progress && nextTopic(byTopic);
+  const started = next && !guest && byTopic.get(next.id)?.started_at && !byTopic.get(next.id)?.completed_at;
+
   return (
     <LearnerPageShell>
       <LearnerPageHeader
-        title="Learning path"
-        subtitle="Build skills one short topic at a time"
-        icon={MapIcon}
+        title="Lessons"
+        subtitle={guest ? `${ALL_TOPICS.length} short lessons. The first one is free, no account.` : progress ? `${progress.completed_topics} of ${progress.total_topics} done` : `${ALL_TOPICS.length} short lessons`}
+        spot={next ? topicSpot(next.id) : 'pencil'}
+        maxWidthClassName={WIDE}
+        below={(
+          <div className="flex min-h-[3.25rem] flex-wrap items-center gap-x-4 gap-y-2">
+            {next && <Link to={appRoutes.lesson(next.id)} className="action-button action-primary min-h-[3.25rem] px-6 text-[1.0625rem]">{started ? 'Continue' : 'Start'} {next.title} <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>}
+          </div>
+        )}
       />
 
-      <main className="mx-auto max-w-5xl px-4 py-5 sm:py-8">
-        <section className="mb-5 rounded-2xl border border-cream-200 bg-white p-5 dark:border-brown-700 dark:bg-brown-900 sm:mb-7 sm:p-6" aria-labelledby="beginner-path-heading">
-          <div className="flex items-start gap-4">
-            <span className="flex h-12 w-12 flex-none items-center justify-center rounded-2xl bg-coral-100 text-coral-700">
-              <BookOpen className="h-6 w-6" aria-hidden="true" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <h2 id="beginner-path-heading" className="mt-0.5 text-xl font-bold text-brown-950 dark:text-cream-100 sm:text-2xl">Learn one useful topic at a time</h2>
-              <p className="mt-1 max-w-2xl text-sm text-brown-600 dark:text-brown-100">Start with Beginner for a guided introduction, or choose any topic if you already know some Chamorro.</p>
-              <div className="mt-4 flex flex-wrap gap-2 text-xs font-medium text-brown-600 dark:text-brown-100">
-                <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-cream-100 px-3 dark:bg-brown-700">
-                  <Clock3 className="h-3.5 w-3.5" aria-hidden="true" /> Short lessons
-                </span>
-                <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-cream-100 px-3 dark:bg-brown-700">
-                  <Library className="h-3.5 w-3.5" aria-hidden="true" /> 21 topics
-                </span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Mobile: Stats first, then path map */}
-        <div className="md:hidden space-y-4 mb-4">
-          <LearningProgressStats />
+      <main className={`mx-auto grid gap-10 px-4 py-6 sm:py-8 lg:grid-cols-[1.8fr_1fr] lg:gap-16 ${WIDE}`}>
+        <div className="space-y-10">
+          {isError && <RecordsError title="Your lesson progress is unavailable" hasData={Boolean(progress)} retrying={isFetching} onRetry={() => void refetch()} />}
+          {LEVELS.map(({ id, title, note, topics }) => {
+            const done = topics.filter(topic => byTopic.get(topic.id)?.completed_at).length;
+            return (
+              <section key={id} aria-labelledby={`level-${id}`}>
+                <h2 id={`level-${id}`} className={heading}>{title}</h2>
+                <p className="text-base text-muted">{!guest && progress ? `${done} of ${topics.length} done` : note}</p>
+                <ol className="mt-2 grid gap-x-10 sm:grid-cols-2">
+                  {topics.map(topic => <TopicRow key={topic.id} topic={topic} progress={byTopic.get(topic.id)} guest={guest} />)}
+                </ol>
+              </section>
+            );
+          })}
+          {!guest && <p className="text-base text-muted">One star for a finished quiz, two for 70% or more, three for 90% or more.</p>}
         </div>
 
-        {/* Desktop: Two-column layout */}
-        <div className="grid md:grid-cols-3 gap-4 sm:gap-6">
-          {/* Learning Path Map - takes 2/3 on desktop, full width on mobile */}
-          <div className="md:col-span-2">
-            <LearningPathMap />
-          </div>
-
-          {/* Desktop only: Progress Stats sidebar */}
-          <div className="hidden md:block md:col-span-1">
-            <LearningProgressStats />
-            
-            {/* Tips Section - Desktop only */}
-            <div className="mt-6 rounded-2xl border border-cream-200 bg-white p-5 dark:border-brown-700 dark:bg-brown-900">
-              <h3 className="mb-3 flex items-center gap-2 font-semibold text-brown-900 dark:text-cream-100">
-                <Lightbulb className="h-5 w-5 text-amber-700 dark:text-amber-300" aria-hidden="true" /> Learning tips
-              </h3>
-              <ul className="space-y-2 text-sm text-brown-600 dark:text-brown-100">
-                <li className="flex items-start gap-2">
-                  <span className="text-coral-700 mt-0.5">•</span>
-                  <span>Complete flashcards before taking the quiz</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="text-coral-700 mt-0.5">•</span>
-                  <span>Score 90%+ on quizzes to earn 3 stars</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="text-coral-700 mt-0.5">•</span>
-                  <span>Review completed topics to improve your score</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="text-coral-700 mt-0.5">•</span>
-                  <span>Practice regularly to build a steady habit</span>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </div>
+        <aside className="space-y-10">
+          {!guest && progress && (
+            <section aria-labelledby="stats-heading">
+              <h2 id="stats-heading" className={heading}>Your progress</h2>
+              <dl className="mt-3 grid grid-cols-2 gap-2">
+                {[
+                  ['Stars', `${progress.topics.reduce((sum, item) => sum + (item.progress.completed_at ? starsFor(item.progress.best_quiz_score) : 0), 0)}/${progress.topics.length * 3}`],
+                  ['Average score', averageScore(progress.topics.map(item => item.progress))],
+                  ['Cards viewed', progress.topics.reduce((sum, item) => sum + (item.progress.flashcards_viewed || 0), 0)],
+                  ['Day streak', streak?.current_streak ?? 0],
+                ].map(([label, value]) => (
+                  <div key={label} className="flex flex-col-reverse justify-end rounded-2xl bg-surface-subtle px-4 py-3">
+                    <dt className="text-base text-muted">{label}</dt>
+                    <dd className="text-2xl font-bold tabular-nums">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+          <section aria-labelledby="tools-heading">
+            <h2 id="tools-heading" className={heading}>Practice another way</h2>
+            <ToolLinks guest={guest} className="mt-1" />
+            <Link to="/library" className="mt-2 inline-flex min-h-11 items-center text-base font-semibold text-coral-700 underline underline-offset-4">{guest ? 'All the tools' : 'All the tools, saved decks and history'}</Link>
+          </section>
+          {guest && (
+            <section aria-labelledby="account-heading" className="rounded-3xl bg-surface-subtle p-5 sm:p-6">
+              <h2 id="account-heading" className={heading}>Keep your place</h2>
+              <p className="mt-1 text-base text-muted">A free account opens every lesson and remembers where you were.</p>
+              <SignUpButton mode="modal" forceRedirectUrl="/learning" signInForceRedirectUrl="/learning">
+                <button type="button" className="action-button action-secondary mt-4 min-h-12">Create a free account</button>
+              </SignUpButton>
+            </section>
+          )}
+        </aside>
       </main>
     </LearnerPageShell>
   );
+}
+
+/** The lesson they were last in, or the first one not done yet. */
+function nextTopic(byTopic: Map<string, TopicProgress>): LearningTopic | undefined {
+  const open = ALL_TOPICS.filter(topic => !byTopic.get(topic.id)?.completed_at);
+  const lastSeen = (topic: LearningTopic) => byTopic.get(topic.id)?.started_at ? byTopic.get(topic.id)?.last_activity_at ?? '0' : '';
+  return open.reduce<LearningTopic | undefined>((best, topic) => !best || lastSeen(topic) > lastSeen(best) ? topic : best, undefined);
+}
+
+function averageScore(all: TopicProgress[]): string {
+  const scores = all.filter(item => item.completed_at && item.best_quiz_score !== null).map(item => item.best_quiz_score as number);
+  return scores.length ? `${Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length)}%` : '—';
 }

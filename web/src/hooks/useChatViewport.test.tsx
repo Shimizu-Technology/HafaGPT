@@ -121,11 +121,11 @@ describe('Tutor keyboard navigation', () => {
     resize(400);
     expect(bar).toHaveAttribute('hidden');
     expect(bar).toHaveAttribute('inert');
-    expect(screen.queryByRole('link', { name: 'Today' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'My day' })).not.toBeInTheDocument();
     resize(844);
     expect(bar).not.toHaveAttribute('hidden');
     expect(bar).not.toHaveAttribute('inert');
-    expect(screen.getByRole('link', { name: 'Today' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'My day' })).toBeInTheDocument();
   });
   it('hides wide navigation too when a touch keyboard opens', () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 844 });
@@ -135,6 +135,6 @@ describe('Tutor keyboard navigation', () => {
     const input = document.createElement('textarea'); document.body.appendChild(input); input.focus();
     resize(400);
     expect(bar).toHaveAttribute('hidden');
-    expect(screen.queryByRole('link', { name: 'Today' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'My day' })).not.toBeInTheDocument();
   });
 });

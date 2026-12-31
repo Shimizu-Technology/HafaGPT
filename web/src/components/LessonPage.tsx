@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useUser } from '@clerk/clerk-react';
+import { useClerk, useUser } from '@clerk/clerk-react';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
-import { AlertCircle, BookOpen, Layers, Brain, CheckCircle, RefreshCw } from 'lucide-react';
+import { AlertCircle, RefreshCw } from 'lucide-react';
 import { useUpdateProgress, useAllProgress } from '../hooks/useLearningPath';
 import { useAwardXP } from '../hooks/useXP';
 import { getTopic, getNextTopic, getPath } from '../data/learningPath';
@@ -12,8 +12,8 @@ import { useRecordLessonExposure } from '../hooks/useConceptEvidence';
 import { LessonComplete } from './LessonComplete';
 import { XPToast } from './XPDisplay';
 import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
-import { PronunciationButton } from './PronunciationButton';
-import { TTSDisclaimer } from './TTSDisclaimer';
+import { LearnerProgress } from './LearnerProgress';
+import { RecordedSpeechOnly } from '../hooks/recordedSpeech';
 import { ContentTrustNote } from './ContentTrustNote';
 import { getLessonTrust } from '../data/contentTrust';
 import { getLearningGameReturn, readLearningGameContext } from '../lib/lessonPractice';
@@ -25,12 +25,7 @@ import { useTodaySessionProgress } from '../hooks/useTodaySession';
 
 const STEPS: LessonStep[] = ['intro', 'flashcards', 'quiz', 'complete'];
 
-const STEP_INFO = {
-  intro: { icon: BookOpen, label: 'Intro' },
-  flashcards: { icon: Layers, label: 'Cards' },
-  quiz: { icon: Brain, label: 'Quiz' },
-  complete: { icon: CheckCircle, label: 'Done' },
-};
+const STEP_LABEL: Record<LessonStep, string> = { intro: 'Intro', flashcards: 'Cards', quiz: 'Quiz', complete: 'Done' };
 
 interface PendingLessonExposure {
   topicId: string;
@@ -73,13 +68,18 @@ function loadQueuedLessonExposure(
 export function LessonPage() {
   const { topicId } = useParams<{ topicId: string }>();
   const { user } = useUser();
-  return <LessonPageSession key={`${user?.id ?? 'guest'}:${topicId}`} />;
+  return (
+    <RecordedSpeechOnly.Provider value={!user}>
+      <LessonPageSession key={`${user?.id ?? 'guest'}:${topicId}`} />
+    </RecordedSpeechOnly.Provider>
+  );
 }
 
 function LessonPageSession() {
   const { topicId } = useParams<{ topicId: string }>();
   const navigate = useNavigate();
   const location = useLocation();
+  const clerk = useClerk();
   const { user } = useUser();
   const updateProgress = useUpdateProgress();
   const startProgress = updateProgress.mutate;
@@ -157,18 +157,9 @@ function LessonPageSession() {
 
   if (!topic) {
     return (
-      <LearnerPageShell className="flex items-center justify-center p-4">
-        <div className="rounded-2xl border border-cream-200 bg-white p-6 text-center dark:border-brown-700 dark:bg-brown-900">
-          <h1 className="text-2xl font-bold text-brown-800 dark:text-cream-100 mb-4">
-            Topic not found
-          </h1>
-          <Link
-            to="/"
-            className="pressable inline-flex min-h-11 items-center rounded-xl bg-action px-5 py-2.5 font-semibold text-white hover:bg-action-hover"
-          >
-            Return to home
-          </Link>
-        </div>
+      <LearnerPageShell>
+        <LearnerPageHeader title="Topic not found" backTo="/learning" backLabel="Back to lessons" />
+        <main className="mx-auto max-w-5xl px-4 py-6"><Link to="/learning" className="action-button action-primary min-h-12">See every lesson</Link></main>
       </LearnerPageShell>
     );
   }
@@ -255,88 +246,36 @@ function LessonPageSession() {
   };
 
   return (
-    <LearnerPageShell>
-      {!resumeStorageAvailable && <p role="status" className="mx-auto max-w-3xl px-4 py-3 text-sm text-amber-900 dark:text-amber-200">Browser storage is unavailable. Keep this page open until your lesson saves; reload cannot restore this attempt.</p>}
+    <LearnerPageShell className="!pb-0">
+      {!resumeStorageAvailable && <p role="status" className="mx-auto max-w-3xl px-4 py-3 text-base">Browser storage is unavailable. Keep this page open until your lesson saves; reload cannot restore this attempt.</p>}
       <LearnerPageHeader
         title={topic.title}
-        subtitle={`Step ${currentStepIndex + 1} of ${STEPS.length} · ${STEP_INFO[currentStep].label}`}
-        icon={BookOpen}
+        subtitle={`Step ${currentStepIndex + 1} of ${STEPS.length} · ${STEP_LABEL[currentStep]}`}
         backTo={launchContext ? lessonReturn.to : '/learning'}
-        backLabel={launchContext ? lessonReturn.label : 'Back to learning path'}
+        backLabel={launchContext ? lessonReturn.label : 'Back to lessons'}
         maxWidthClassName="max-w-3xl"
-        below={(
-          <div>
-            <div
-              className="h-1.5 overflow-hidden rounded-full bg-cream-200 dark:bg-brown-700"
-              role="progressbar"
-              aria-label="Lesson progress"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={progress}
-            >
-              <div className="h-full origin-left rounded-full bg-action" style={{ transform: `scaleX(${progress / 100})` }} />
-            </div>
-            <ol className="mt-2 grid grid-cols-4 gap-2">
-              {STEPS.map((step, index) => {
-                const StepIcon = STEP_INFO[step].icon;
-                const isCompleted = index < currentStepIndex;
-                const isCurrent = index === currentStepIndex;
-                return (
-                  <li
-                    key={step}
-                    aria-current={isCurrent ? 'step' : undefined}
-                    className={`flex min-w-0 items-center justify-center gap-1.5 text-xs font-semibold ${
-                      isCompleted
-                        ? 'text-emerald-700 dark:text-emerald-300'
-                        : isCurrent
-                          ? 'text-coral-700'
-                          : 'text-brown-600 dark:text-brown-100'
-                    }`}
-                  >
-                    <span className={`flex h-7 w-7 flex-none items-center justify-center rounded-lg ${
-                      isCompleted
-                        ? 'bg-emerald-100 dark:bg-emerald-950'
-                        : isCurrent
-                          ? 'bg-coral-100'
-                          : 'bg-cream-100 dark:bg-brown-900'
-                    }`}>
-                      {isCompleted ? <CheckCircle className="h-4 w-4" aria-hidden="true" /> : <StepIcon className="h-4 w-4" aria-hidden="true" />}
-                    </span>
-                    <span className="hidden truncate sm:inline">{STEP_INFO[step].label}</span>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-        )}
+        below={<LearnerProgress value={progress} label="Lesson progress" />}
       />
 
-      {/* Content */}
-      <main className="learner-reading max-w-3xl mx-auto px-4 py-6 pb-24">
-        <h2 ref={stepHeadingRef} tabIndex={-1} className="mb-4 text-xl font-bold">{currentStep === 'intro' ? 'About this lesson' : currentStep === 'flashcards' ? 'Practice cards' : currentStep === 'quiz' ? 'Lesson quiz' : 'Lesson results'}</h2>
-        {currentStep === 'intro' && <div className="mb-5 space-y-3">
-          <TTSDisclaimer variant="inline" className="!text-amber-800 dark:!text-amber-200" />
-          <p className="text-muted">Ask a grown-up to read this with you if audio is unavailable.</p>
-          <PronunciationButton text={`${topic.title}. ${topic.description}. ${topic.intro.culturalContext}. ${topic.intro.keyPhrases.join('. ')}`} label="Hear it" showLabel />
-        </div>}
-        <ContentTrustNote trust={contentTrust} className="mb-6" compact />
+      <main className="learner-reading mx-auto flex min-h-[calc(100svh-6.5rem)] max-w-3xl flex-col px-4 pt-5 sm:min-h-0">
+        <h2 ref={stepHeadingRef} tabIndex={-1} className={currentStep === 'intro' ? 'text-3xl font-extrabold tracking-tight focus:outline-none' : 'sr-only'}>{currentStep === 'intro' ? 'You’ll learn to say' : currentStep === 'flashcards' ? 'Practice cards' : currentStep === 'quiz' ? 'Lesson quiz' : 'Lesson results'}</h2>
         {lessonExposureSaveFailed && pendingLessonExposure && (
           <div
             role="alert"
-            className="mb-6 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100 sm:flex-row sm:items-center sm:justify-between"
+            className="mb-5 flex flex-col gap-3 rounded-2xl bg-surface-subtle p-4 sm:flex-row sm:items-center sm:justify-between"
           >
             <div className="flex items-start gap-3">
               <AlertCircle className="mt-0.5 h-5 w-5 flex-none" aria-hidden="true" />
               <div>
                 <p className="font-semibold">Card activity has not saved yet</p>
-                <p className="mt-0.5 text-sm">You can keep taking the quiz and retry this save here.</p>
+                <p className="mt-0.5 text-base">You can keep taking the quiz and retry this save here.</p>
               </div>
             </div>
             <button
               type="button"
               onClick={() => saveLessonExposure(pendingLessonExposure)}
               disabled={recordLessonExposure.isPending}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-amber-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-amber-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-amber-500 dark:text-amber-950 dark:hover:bg-amber-400"
+              className="action-button action-secondary min-h-11"
             >
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
               {recordLessonExposure.isPending
@@ -364,8 +303,8 @@ function LessonPageSession() {
           <LessonQuiz topic={topic} onComplete={handleQuizComplete} />
         )}
         
-        {progressError && <div role="alert" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
-          <p>{progressError}</p><button type="button" disabled={isSavingCompletion} onClick={() => quizScore !== null && void saveCompletion(quizScore)} className="mt-2 min-h-11 rounded-lg bg-amber-800 px-4 font-semibold text-white disabled:opacity-50">Retry saving lesson</button>
+        {progressError && <div role="alert" className="mb-5 rounded-2xl bg-surface-subtle p-4 text-base">
+          <p>{progressError}</p><button type="button" disabled={isSavingCompletion} onClick={() => quizScore !== null && void saveCompletion(quizScore)} className="action-button action-primary mt-2 min-h-11">Retry saving lesson</button>
         </div>}
         {currentStep === 'complete' && (
           <LessonComplete
@@ -378,8 +317,10 @@ function LessonPageSession() {
             totalTopics={getPath(topic.level).length}
             quizScore={quizScore || 0}
             onNextTopic={handleNextTopic}
+            onSignUp={ownerId ? undefined : () => clerk.openSignUp({ forceRedirectUrl: '/learning' })}
           />
         )}
+        <ContentTrustNote trust={contentTrust} className="py-4" compact />
       </main>
 
       {/* XP Toast Notification */}

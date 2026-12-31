@@ -3,8 +3,15 @@ import { Link, useLocation } from 'react-router-dom';
 import { usePromoStatus } from '../hooks/useSubscription';
 import { gateChoiceFor } from '../lib/gateChoice';
 import { BrandMark } from './BrandMark';
-import { GamesPreview, LearningPathPreview } from './GatePreview';
+import { getTopic } from '../data/learningPath';
+import { RecordedSpeechOnly } from '../hooks/recordedSpeech';
+import { OPEN_LESSON_ID } from '../lib/openLesson';
+import { appRoutes } from '../lib/routes';
+import { GamesPreview } from './GatePreview';
+import { KeyPhrases } from './KeyPhrases';
 import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
+import { topicSpot } from './SpotArt';
+import { TTSDisclaimer } from './TTSDisclaimer';
 
 interface FeatureInfo {
   title: string;
@@ -19,7 +26,7 @@ function getFeatureInfo(pathname: string): FeatureInfo {
   }
   if (pathname.startsWith('/learning') || pathname.startsWith('/learn/')) {
     return {
-      title: 'Learning path',
+      title: 'Lessons',
       description: 'Follow guided Chamorro lessons and save your progress',
       subtitle: 'Build skills one short topic at a time',
     };
@@ -52,12 +59,13 @@ function getFeatureInfo(pathname: string): FeatureInfo {
   return { title: 'Your account', description: 'Sign in to save your progress and preferences' };
 }
 
-const primaryAction = 'inline-flex min-h-11 items-center justify-center rounded-xl bg-action px-5 py-2.5 text-base font-semibold text-white transition-colors hover:bg-action-hover';
-const quietAction = 'inline-flex min-h-11 items-center justify-center rounded-xl px-4 py-2.5 text-base font-semibold text-brown-700 transition-colors hover:bg-cream-200 dark:text-cream-200 dark:hover:bg-brown-700';
+const primaryAction = 'action-button action-primary min-h-12';
+const quietAction = 'action-button min-h-12 text-coral-700';
 
 /**
- * What a signed-out visitor sees on a route that needs an account. Learn and
- * Games show their real catalogue read-only; a chosen topic or game is named;
+ * What a signed-out visitor sees on a route that needs an account. Games shows
+ * its real catalogue read-only; a chosen topic or game is named, a topic with
+ * its first phrases;
  * everything else gets a plain explanation. Signing up or in returns to the
  * same address, so the visitor lands on what they chose.
  */
@@ -68,7 +76,8 @@ export function SignInGate() {
   const info = getFeatureInfo(pathname);
   const choice = gateChoiceFor(pathname);
   const path = pathname.replace(/\/$/, '');
-  const catalogue = choice ? null : path === '/learning' ? 'learning' : path === '/games' ? 'games' : null;
+  const catalogue = !choice && path === '/games';
+  const topic = getTopic(/^\/learn(?:ing)?\/([^/]+)$/.exec(path)?.[1] ?? '');
   const returnTo = `${pathname}${search}${hash}`;
 
   return (
@@ -77,19 +86,21 @@ export function SignInGate() {
         title={choice?.title ?? info.title}
         subtitle={choice?.meta ?? info.subtitle}
         backTo={choice?.backTo ?? '/'}
-        backLabel={choice?.backLabel ?? 'Back to Today'}
+        backLabel={choice?.backLabel ?? 'Back to My day'}
+        spot={topic && topicSpot(topic.id)}
+        maxWidthClassName="max-w-3xl"
       />
 
       <main className="mx-auto max-w-3xl px-4 py-6 sm:py-8">
         <section
           aria-label="Create a free account"
-          className={`rounded-2xl border border-cream-200 bg-white p-5 dark:border-brown-700 dark:bg-brown-900 sm:p-6 ${catalogue ? 'mb-8' : ''}`}
+          className={`rounded-3xl bg-surface-subtle p-5 sm:p-6 ${catalogue ? 'mb-8' : ''}`}
         >
           <div className="flex items-start gap-4">
-            <BrandMark className="h-10 w-10" seasonal={seasonal} />
+            <BrandMark className="h-10 w-10 flex-none" seasonal={seasonal} />
             <div className="min-w-0 flex-1">
-              <p className="text-base leading-snug text-brown-950 dark:text-cream-100">{choice?.description ?? info.description}</p>
-              <p className="mt-1 text-sm text-brown-600 dark:text-brown-100">Free, no card needed. You&rsquo;ll come straight back to this page.</p>
+              <p className="text-lg font-semibold leading-snug">{choice?.description ?? info.description}</p>
+              <p className="mt-1 text-base text-muted">Free, no card needed. You&rsquo;ll come straight back to this page.</p>
               <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1">
                 <SignUpButton mode="modal" forceRedirectUrl={returnTo} signInForceRedirectUrl={returnTo}>
                   <button type="button" className={primaryAction}>Create a free account</button>
@@ -102,18 +113,32 @@ export function SignInGate() {
           </div>
         </section>
 
-        {catalogue === 'learning' && <LearningPathPreview />}
-        {catalogue === 'games' && <GamesPreview />}
+        {catalogue && <GamesPreview />}
+
+        {topic && (
+          <RecordedSpeechOnly.Provider value>
+            <section aria-labelledby="gate-phrases" className="mt-8">
+              <h2 id="gate-phrases" className="text-2xl font-bold tracking-tight">You’ll learn to say</h2>
+              <KeyPhrases topic={topic} />
+              <TTSDisclaimer variant="inline" className="mt-3" />
+            </section>
+          </RecordedSpeechOnly.Provider>
+        )}
+        {topic && (
+          <p className="mt-6 text-base text-muted">
+            Want to try one first? <Link to={appRoutes.lesson(OPEN_LESSON_ID)} className="font-semibold text-coral-700 underline underline-offset-4">Greetings &amp; Basics</Link> is free, no account.
+          </p>
+        )}
 
         {choice && (
           <p className="mt-6">
-            <Link to={choice.backTo} className="inline-flex min-h-11 items-center rounded-lg px-2 font-medium text-coral-700 hover:underline dark:text-hibiscus-400">{choice.listLabel}</Link>
+            <Link to={choice.backTo} className="inline-flex min-h-11 items-center font-semibold text-coral-700 underline underline-offset-4">{choice.listLabel}</Link>
           </p>
         )}
         {!choice && !catalogue && (
-          <p className="mt-6 text-sm text-brown-600 dark:text-brown-100">
+          <p className="mt-6 text-base text-muted">
             Just browsing?{' '}
-            <Link to="/vocabulary" className="inline-flex min-h-11 items-center rounded-lg px-2 font-medium text-coral-700 hover:underline dark:text-hibiscus-400">
+            <Link to="/vocabulary" className="inline-flex min-h-11 items-center font-semibold text-coral-700 underline underline-offset-4">
               Explore free content &rarr;
             </Link>
           </p>
