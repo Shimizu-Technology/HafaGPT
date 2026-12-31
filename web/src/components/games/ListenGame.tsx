@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, Check, Headphones } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import type { HeardTopic, HeardWord } from '../../data/listeningWords';
 import { useGameRun } from '../../hooks/useGameRun';
 import { useWordPrompt } from '../../hooks/useWordPrompt';
 import { tabStorage } from '../../lib/browserStorage';
 import { petalsFor } from '../../lib/deckRatings';
 import { askFor, dealRounds, type Round } from '../../lib/listenRounds';
+import { askedTopic } from '../../lib/playAgain';
 import { sentence } from '../../lib/sentence';
 import { Button } from '../Button';
 import { LearnerProgress } from '../LearnerProgress';
@@ -45,7 +47,8 @@ interface ListenGameProps {
  */
 export function ListenGame({ title, game, topics, thing = 'picture', picture = drawn, choices }: ListenGameProps) {
   const { ask, say, sayRecorded, stop, openPlayer, ready, ...sound } = useWordPrompt();
-  const [topic, setTopic] = useState(() => topics.find(one => one.id === tabStorage.get(topicKey(game))) ?? topics[0]);
+  const asked = askedTopic(useLocation().search)?.id;
+  const [topic, setTopic] = useState(() => topics.find(one => one.id === asked) ?? topics.find(one => one.id === tabStorage.get(topicKey(game))) ?? topics[0]);
   const [stage, setStage] = useState<'setup' | 'playing' | 'complete'>('setup');
   const [rounds, setRounds] = useState<Round<HeardWord>[]>([]);
   const [at, setAt] = useState(0);

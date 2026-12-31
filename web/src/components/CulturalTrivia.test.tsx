@@ -155,6 +155,14 @@ it('stands still while it asks about leaving, and goes on after', async () => {
   expect(screen.getByRole('dialog')).toHaveTextContent('Leave this round?');
   wait(5);
   expect(screen.getByLabelText('28 seconds left')).toBeInTheDocument();
+  // It rests already, so a hidden page adds no second cover that would take the focus from the question.
+  const focused = document.activeElement;
+  const page = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+  fireEvent(document, new Event('visibilitychange'));
+  page.mockRestore();
+  expect(screen.queryByText('Paused')).not.toBeInTheDocument();
+  expect(screen.getByRole('dialog')).toContainElement(focused as HTMLElement);
+  expect(focused).toHaveFocus();
   press('Keep playing');
   wait(1);
   expect(screen.getByLabelText('27 seconds left')).toBeInTheDocument();

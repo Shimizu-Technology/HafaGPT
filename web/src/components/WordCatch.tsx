@@ -46,7 +46,7 @@ export function WordCatch() {
   const [stage, setStage] = useState<'setup' | 'playing' | 'complete'>('setup');
   const run = useGameRun({ playing: stage === 'playing', complete: stage === 'complete' });
   const [game, play] = useReducer(catchWords, NO_CATCH);
-  const [paused, setPaused] = useGamePause(stage === 'playing' && flying);
+  const [paused, setPaused] = useGamePause(stage === 'playing' && flying && !run.guard.blocked);
   const [seconds, setSeconds] = useState(0);
   const lastId = useRef(0);
   const flown = useRef(new Map<number, number>()); // How much of its way each pair has gone, from 0 to 1

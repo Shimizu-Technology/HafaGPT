@@ -7,6 +7,7 @@ import { getTopic } from '../data/learningPath';
 import { useGameResultRecord } from '../hooks/useActivityResults';
 import { withGameConceptReview } from '../lib/conceptReview';
 import { roundInWords, roundLevel, savedGame } from '../lib/gameRecords';
+import { playAgainPath } from '../lib/playAgain';
 import { quizMinutes, quizWhen } from '../lib/quizWhen';
 import { NotFoundError } from '../lib/readState';
 import { appRoutes, safeInternalReturnPath } from '../lib/routes';
@@ -65,7 +66,7 @@ export function GameResultDetail() {
             {round && <p className="mt-1 text-lg">{round}</p>}
             <p className="text-base text-muted"><time dateTime={result.created_at}>{quizWhen(result.created_at)}</time>{result.time_seconds ? ` · ${quizMinutes(result.time_seconds)}` : ''}</p>
             <div className="mx-auto mt-5 max-w-xl space-y-3">
-              <Link to={game.to} className={mainAction}>{game.to === appRoutes.games ? 'Play a game' : 'Play again'} <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>
+              <Link to={playAgainPath(result)} className={mainAction}>{game.to === appRoutes.games ? 'Play a game' : 'Play again'} <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>
               {topic && <Link to={appRoutes.topic(topic.id)} className={secondAction}>Go to {topic.title}</Link>}
               {game.to !== appRoutes.games && <Link to={appRoutes.games} className={topic ? thirdAction : secondAction}>Choose another game</Link>}
             </div>

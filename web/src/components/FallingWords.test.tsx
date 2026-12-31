@@ -80,7 +80,8 @@ it('stops the word and the clock while paused, and gives the choices back', asyn
   fireEvent.click(screen.getByRole('button', { name: 'Pause game' }));
   expect(screen.getByRole('button', { name: 'Resume' })).toHaveFocus();
   wait(60_000);
-  pick(true);
+  expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument(); // Covered, so not read out either
+  choices().forEach(choice => fireEvent.click(choice));
   expect(screen.queryByRole('button', { name: 'Next word' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
   wait(20);

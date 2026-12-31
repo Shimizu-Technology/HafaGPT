@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { getCuratedConceptId } from '../data/conceptEvidence';
 import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
+import { askedTopic } from '../lib/playAgain';
 import { useDictionaryFlashcards } from './useFlashcardsQuery';
 import { useVocabularyCategories } from './useVocabularyQuery';
 
@@ -24,9 +26,13 @@ const deckWords = (id: string): PlayWord[] => (DEFAULT_FLASHCARD_DECKS[id]?.card
 
 /** The words of a word game: our own decks, or a topic of the dictionary. `fits` says which words the game can use. */
 export function useGameWords({ first, count, least, fits }: { first: string; count: number; least: number; fits: (word: PlayWord) => boolean }) {
-  const [source, setSource] = useState<WordSource>('beginner');
-  const [topicId, setTopicId] = useState(first);
-  const { data: list } = useVocabularyCategories();
+  const [asked] = useState(askedTopic(useLocation().search));
+  const [source, setSource] = useState<WordSource>(asked?.dictionary ? 'challenge' : 'beginner');
+  const [chosen, setTopicId] = useState(() => asked && (asked.dictionary || deckWords(asked.id).filter(fits).length >= least) ? asked.id : first);
+  const { data: list, isLoading: naming } = useVocabularyCategories();
+  // An address can ask for a topic the dictionary doesn't have.
+  const gone = source === 'challenge' && list && !list.categories.some(one => one.id === chosen);
+  const topicId = gone ? list.categories[0]?.id ?? chosen : chosen;
   const dictionary = useDictionaryFlashcards(topicId, count, true, source === 'challenge');
 
   const topics = useMemo(() => source === 'beginner'
@@ -39,9 +45,9 @@ export function useGameWords({ first, count, least, fits }: { first: string; cou
     source, topics, words,
     /** The topic's full name. */
     title: (source === 'beginner' ? DEFAULT_FLASHCARD_DECKS[topicId]?.displayName : list?.categories.find(one => one.id === topicId)?.title) ?? topicId,
-    topic: topics.find(one => one.id === topicId) ?? { id: topicId, name: TOPIC_NAMES[topicId] ?? topicId },
+    topic: topics.find(one => one.id === topicId) ?? { id: topicId, name: source === 'challenge' ? 'Dictionary topic' : TOPIC_NAMES[topicId] ?? topicId },
     /** Why a game can't start yet. */
-    waiting: words.length >= least ? '' : source === 'challenge' && dictionary.isLoading ? 'Getting the words…'
+    waiting: words.length >= least && !(source === 'challenge' && naming) ? '' : source === 'challenge' && (dictionary.isLoading || naming) ? 'Getting the words…'
       : source === 'challenge' && dictionary.isError ? 'The dictionary didn’t load. Please try again later.' : 'This topic has too few words for this game.',
     setTopicId,
     setSource: (next: WordSource) => {

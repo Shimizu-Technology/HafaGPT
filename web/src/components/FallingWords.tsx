@@ -34,7 +34,7 @@ export function FallingWords() {
   const [stage, setStage] = useState<'setup' | 'playing' | 'complete'>('setup');
   const run = useGameRun({ playing: stage === 'playing', complete: stage === 'complete' });
   const [game, play] = useReducer(fall, NO_FALL);
-  const [paused, setPaused] = useGamePause(stage === 'playing' && falling);
+  const [paused, setPaused] = useGamePause(stage === 'playing' && falling && !run.guard.blocked);
   const seconds = useRef(0);
   const sky = useRef<HTMLDivElement>(null);
   const tile = useRef<HTMLDivElement>(null);

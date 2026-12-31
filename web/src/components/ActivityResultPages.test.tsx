@@ -143,7 +143,7 @@ describe('activity result pages', () => {
     expect(screen.getByRole('heading', { name: 'Memory Match' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '375 points' })).toBeInTheDocument();
     expect(screen.getByText('6 pairs in 8 turns · Easy')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Play again' })).toHaveAttribute('href', '/games/memory');
+    expect(screen.getByRole('link', { name: 'Play again' })).toHaveAttribute('href', '/games/memory?play=greetings');
     expect(screen.getByRole('link', { name: 'Choose another game' })).toHaveAttribute('href', '/games');
     expect(screen.getByRole('link', { name: 'Go to Greetings & Basics' })).toHaveAttribute('href', '/learning/greetings');
     const second = DEFAULT_FLASHCARD_DECKS.greetings.cards[1];
