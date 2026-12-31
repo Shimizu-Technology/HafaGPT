@@ -13,7 +13,13 @@ export function watchLargeText() {
   const root = document.documentElement;
   const update = () => {
     const rem = parseFloat(getComputedStyle(root).fontSize);
-    root.toggleAttribute('data-large-text', window.innerWidth / rem < NARROW_IN_REMS);
+    const before = root.hasAttribute('data-large-text');
+    if (root.toggleAttribute('data-large-text', window.innerWidth / rem < NARROW_IN_REMS) !== before) {
+      // Safari keeps the old widths after a phone is turned, unless the page is measured at another width in between.
+      document.body.style.width = '99%';
+      void document.body.offsetWidth;
+      document.body.style.width = '';
+    }
     root.toggleAttribute('data-short-text', window.innerHeight / rem <= SHORT_IN_REMS);
   };
   update();

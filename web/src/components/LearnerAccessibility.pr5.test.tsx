@@ -19,7 +19,7 @@ vi.mock('../data/quizData', async (importOriginal) => ({ ...await importOriginal
 ] }] }));
 beforeEach(() => { localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks(); mocks.error = null; mocks.source = null; });
 const quiz = () => {
-  localStorage.setItem('hafagpt_quiz_anonymous_greetings', JSON.stringify({ topicId: 'greetings', questionIds: ['choice', 'typed'], currentIndex: 0, correctCount: 0, answeredQuestions: {}, timestamp: Date.now() }));
+  sessionStorage.setItem('hafagpt_quiz_anonymous_greetings', JSON.stringify({ topicId: 'greetings', questionIds: ['choice', 'typed'], currentIndex: 0, correctCount: 0, answeredQuestions: {}, timestamp: Date.now() }));
   return render(<LessonQuiz topic={BEGINNER_PATH[0]} onComplete={vi.fn()} />);
 };
 describe('PR5 lesson accessibility regressions', () => {

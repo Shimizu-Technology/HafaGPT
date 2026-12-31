@@ -9,8 +9,8 @@ function fits(field: HTMLInputElement, text: string) {
   return pen.measureText(text).width <= field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
 }
 
-/** A search field's placeholder, or just "Search" where the longer words would be cut off. Spread it on the input. */
-export function usePlaceholder(text: string) {
+/** A field's placeholder, or the shorter one where the longer words would be cut off. Spread it on the input. */
+export function usePlaceholder(text: string, shorter = 'Search') {
   const [short, setShort] = useState(false);
   const watching = useRef<ResizeObserver>();
   const ref = useCallback((field: HTMLInputElement | null) => {
@@ -19,5 +19,5 @@ export function usePlaceholder(text: string) {
     watching.current = new ResizeObserver(() => setShort(!fits(field, text)));
     watching.current.observe(field);
   }, [text]);
-  return { ref, placeholder: short ? 'Search' : text };
+  return { ref, placeholder: short ? shorter : text };
 }

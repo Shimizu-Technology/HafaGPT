@@ -8,6 +8,7 @@ import { getQuestionConceptId } from '../data/conceptEvidence';
 import { verdictOf } from '../lib/standaloneQuizResume';
 import { browserStorage, tabStorage } from '../lib/browserStorage';
 import { createClientAttemptId } from '../lib/clientAttemptId';
+import { usePlaceholder } from '../hooks/usePlaceholder';
 import { Button } from './Button';
 import { LessonDock } from './LessonDock';
 import { LearnerProgress } from './LearnerProgress';
@@ -183,6 +184,7 @@ function LessonQuizSession({
 }: LessonQuizSessionProps) {
   const saveQuizResult = useSaveQuizResult();
   const questionRef = useRef<HTMLHeadingElement>(null);
+  const answerField = usePlaceholder('Type your answer...', 'Type here');
   const nextRef = useRef<HTMLButtonElement>(null);
   const justChecked = useRef(false);
   const active = useRef(true);
@@ -517,7 +519,7 @@ function LessonQuizSession({
               if (!isAnswered && typedAnswer.trim()) checkAnswer();
             }}
             disabled={isAnswered}
-            placeholder="Type your answer..."
+            {...answerField}
             className={`field min-h-14 border-2 text-lg font-semibold ${verdict ? TYPED_ANSWER_CLASS[verdict] : ''}`}
           />
           {/* The same height before and after the answer, so nothing below it moves. */}
@@ -540,7 +542,7 @@ function LessonQuizSession({
               <Lightbulb className="h-5 w-5" aria-hidden="true" /> {showHint ? 'Hide hint' : 'Hint'}
             </button>
             {showHint && (
-              <div id="lesson-quiz-hint" className="flex items-center justify-between gap-2 text-base">
+              <div id="lesson-quiz-hint" className="flex items-center justify-between gap-2 bigtext:flex-wrap text-base">
                 <p>{currentQuestion.hint}</p>
                 <PronunciationButton text={currentQuestion.hint} label="Hear it" />
               </div>
@@ -548,7 +550,7 @@ function LessonQuizSession({
           </>
         )}
         {isAnswered && currentQuestion.explanation && (
-          <div className="flex items-center justify-between gap-2 rounded-2xl bg-surface-subtle py-3 pl-4 pr-1 text-base">
+          <div className="flex items-center justify-between gap-2 bigtext:flex-wrap rounded-2xl bg-surface-subtle py-3 pl-4 pr-1 text-base">
             <p>{currentQuestion.explanation}</p>
             <PronunciationButton text={currentQuestion.explanation} label="Hear it" />
           </div>
