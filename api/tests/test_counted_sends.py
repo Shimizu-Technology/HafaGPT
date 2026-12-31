@@ -51,6 +51,8 @@ def tutor(endpoint, db):
     names['conversations'].get_regeneration_snapshot = lambda *_: SimpleNamespace(revision='r1')
     names['conversations'].regeneration_prefix_rows = lambda _: []
     names['conversations'].replace_regenerated_exchange = lambda *_, **__: 99
+    names['conversations'].replaced_uploads = lambda _: set()
+    names['conversations'].remove_unused_uploads = lambda *_: None
     names.update(Any=Any, Iterator=Iterator, AsyncIterator=AsyncIterator, asyncio=asyncio, json=json,
         AnswerStream=AnswerStream, give_back_unused=give_back_unused,
         atomic_regeneration_events=atomic_regeneration_events, conversation_rows_to_history=lambda rows: rows,

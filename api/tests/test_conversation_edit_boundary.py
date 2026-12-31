@@ -1,4 +1,3 @@
-from starlette.concurrency import run_in_threadpool
 """Persisted edit boundaries must never depend on client time or another owner."""
 import ast
 import logging
@@ -11,6 +10,9 @@ from unittest.mock import Mock
 import pytest
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.testclient import TestClient
+from starlette.concurrency import run_in_threadpool
+
+from api.member_files import addresses
 
 API_ROOT = Path(__file__).resolve().parents[1] / "api"
 
@@ -52,6 +54,9 @@ class Cursor:
     def fetchone(self):
         return (self.boundary['timestamp'], self.boundary['id']) if self.boundary else None
 
+    def fetchall(self):
+        return [(None, None)] * self.rowcount
+
     def close(self):
         self.closed = True
 
@@ -76,7 +81,8 @@ class Connection:
 
 def fixture(rows, **kwargs):
     connection = Connection(rows, **kwargs)
-    namespace = {"Optional": Optional, "get_db_connection_with_retry": lambda: connection, "logger": logging.getLogger(__name__)}
+    namespace = {"Optional": Optional, "get_db_connection_with_retry": lambda: connection, "logger": logging.getLogger(__name__),
+        "addresses": addresses, "remove_unused_uploads": Mock()}
     return isolated_function('conversations.py', 'delete_messages_from', namespace), connection
 
 
