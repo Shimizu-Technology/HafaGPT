@@ -5,6 +5,7 @@ import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
 import { useUserDecks } from '../hooks/useFlashcardsQuery';
 import { useRestorableViewParam } from '../hooks/useRestorableViewParam';
 import { useDueCards, useSRSummary } from '../hooks/useSpacedRepetition';
+import { useDeckProgress } from '../hooks/useStudyProgress';
 import { useVocabularyCategories, type VocabularyCategory } from '../hooks/useVocabularyQuery';
 import { Button } from './Button';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
@@ -39,6 +40,8 @@ export function FlashcardDeckList() {
   const categories = vocabulary?.categories ?? [];
   const words = categories.reduce((total, category) => total + cardWords(category), 0);
   const dictionary = source === 'dictionary';
+  const progress = useDeckProgress();
+  const remembered = (deck: string) => progress?.[deck]?.remembered ?? 0;
   const dueCount = due?.total_due ?? 0;
   // Nothing due means two things: caught up, or never started.
   const { data: studied, isError: studiedUnknown } = useSRSummary(due?.total_due === 0);
@@ -73,11 +76,12 @@ export function FlashcardDeckList() {
           <ul className="mt-5 grid grid-cols-2 gap-3 bigtext:grid-cols-1 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
             {dictionary
               ? categories.map(category => (
-                <DeckTile key={category.id} to={`/flashcards/${category.id}?type=dictionary`} spot={DICTIONARY_SPOTS[category.id] ?? 'dictionary'} title={category.title} meta={[`${cardWords(category).toLocaleString()} words`]} />
+                <DeckTile key={category.id} to={`/flashcards/${category.id}?type=dictionary`} spot={DICTIONARY_SPOTS[category.id] ?? 'dictionary'} title={category.title} meta={[`${cardWords(category).toLocaleString()} words`, ...(remembered(`dictionary:${category.id}`) ? [`${remembered(`dictionary:${category.id}`)} remembered`] : [])]} />
               ))
               : GUIDED.map(({ topic, title, level }) => {
                 const { cards } = DEFAULT_FLASHCARD_DECKS[topic];
-                return <DeckTile key={topic} to={`/flashcards/${topic}?type=curated`} spot={topicSpot(topic)} title={title} word={cards.find(card => card.front.length < 13)?.front} meta={[`${cards.length} cards`, level]} />;
+                return <DeckTile key={topic} to={`/flashcards/${topic}?type=curated`} spot={topicSpot(topic)} title={title} word={cards.find(card => card.front.length < 13)?.front} meta={[`${cards.length} cards`, level]}
+                  done={progress?.[`curated:${topic}`] && { remembered: Math.min(remembered(`curated:${topic}`), cards.length), total: cards.length }} />;
               })}
           </ul>
         )}

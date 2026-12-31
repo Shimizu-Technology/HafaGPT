@@ -84,8 +84,8 @@ export function loadStandaloneQuiz(owner: string, category: string, count: numbe
 export function saveStandaloneQuiz(owner: string, category: string, count: number, saved: StandaloneQuizResume) {
   return browserStorage.set(key(owner, category, count), JSON.stringify({ ...saved, owner, updatedAt: Date.now() }));
 }
-/** The quizzes this learner left before the end on this browser, the latest first. `at` counts from 1. */
-export function unfinishedQuizzes(owner: string): { category: string; count: number; at: number; total: number; leftAt: number }[] {
+/** The quizzes this learner left before the end on this browser, the latest first. `at` counts from 1. One that was only opened has no answers yet. */
+export function unfinishedQuizzes(owner: string): { category: string; count: number; at: number; total: number; answered: number; leftAt: number }[] {
   let keys: string[] = [];
   try { keys = Object.keys(window.localStorage); } catch { /* No storage, so nothing was kept. */ }
   return keys.flatMap(name => {
@@ -93,7 +93,7 @@ export function unfinishedQuizzes(owner: string): { category: string; count: num
     if (!place) return [];
     const [, category, count] = place;
     const saved = loadStandaloneQuiz(owner, category, Number(count), askedNow(category));
-    return saved ? [{ category, count: Number(count), at: saved.currentIndex + 1, total: saved.questions.length, leftAt: saved.updatedAt }] : [];
+    return saved ? [{ category, count: Number(count), at: saved.currentIndex + 1, total: saved.questions.length, answered: saved.results.length, leftAt: saved.updatedAt }] : [];
   }).sort((one, other) => other.leftAt - one.leftAt);
 }
 /** Only this attempt: another tab may have saved a newer quiz in the same place. */

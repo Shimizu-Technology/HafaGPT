@@ -11,6 +11,8 @@ import { StoryList } from './StoryList';
 vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ user: null }) }));
 const plan = vi.hoisted(() => ({ used: undefined as number | undefined, limit: 5 as number | undefined }));
 vi.mock('../hooks/useSubscription', () => ({ useSubscription: () => ({ usage: plan.used === undefined ? undefined : {}, getCount: () => plan.used ?? 0, getLimit: () => plan.limit }) }));
+const study = vi.hoisted(() => ({ decks: undefined as object | undefined, quizzes: undefined as object | undefined }));
+vi.mock('../hooks/useStudyProgress', () => ({ useNextDays: () => ({ askAgain: vi.fn() }), useDeckProgress: () => study.decks, useLastQuizScores: () => study.quizzes }));
 vi.mock('../hooks/useSpacedRepetition', () => ({ useDueCards: () => ({}), useSRSummary: () => ({}) }));
 vi.mock('../hooks/useFlashcardsQuery', () => ({ useUserDecks: () => ({}) }));
 
@@ -121,10 +123,30 @@ describe('practice entry pages', () => {
 
   it('calls an unfinished dictionary quiz by its full name', () => {
     const { questions } = getQuizCategory('family')!;
-    saveStandaloneQuiz('guest', 'dict-greetings', 10, { version: 1, questions, currentIndex: 0, userAnswer: '', answerState: 'unanswered', attemptId: 'left-two', startedAt: 1, updatedAt: 1, results: [] });
+    const kept = { version: 1 as const, questions, userAnswer: '', answerState: 'unanswered' as const, startedAt: 1, updatedAt: 1 };
+    const [question] = questions;
+    saveStandaloneQuiz('guest', 'dict-greetings', 10, { ...kept, currentIndex: 1, attemptId: 'left-two', results: [{ question, userAnswer: '', isCorrect: false }] });
+    vi.spyOn(Date, 'now').mockReturnValueOnce(Date.now() + 5000);
+    saveStandaloneQuiz('guest', 'family', 10, { ...kept, currentIndex: 0, attemptId: 'only-opened', results: [] }); // Later, but only looked at
     renderPage(<QuizList />, '/quiz');
     expect(screen.getByRole('link', { name: 'Continue Greetings & Basics (dictionary)' })).toBeInTheDocument();
     window.localStorage.clear();
+  });
+
+  it('shows what was done in each deck and quiz, and the usual line where nothing was', () => {
+    study.decks = { 'curated:greetings': { rated: 9, remembered: 6 }, 'dictionary:greetings': { rated: 3, remembered: 2 } };
+    study.quizzes = { greetings: { score: 6, total: 8 } };
+    try {
+      const decks = renderPage(<FlashcardDeckList />, '/flashcards');
+      expect(screen.getByRole('link', { name: /Greetings & Basics 6 of \d+ remembered$/ })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /Family Members \d+ cards Beginner$/ })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Dictionary' }));
+      expect(screen.getByRole('link', { name: /15 words 2 remembered$/ })).toBeInTheDocument();
+      decks.unmount();
+      renderPage(<QuizList />, '/quiz');
+      expect(screen.getByRole('link', { name: /Last score 6 of 8$/ })).toHaveAttribute('href', '/quiz/greetings');
+      expect(screen.getByRole('link', { name: /^Family Members \d+ questions$/ })).toBeInTheDocument();
+    } finally { study.decks = undefined; study.quizzes = undefined; }
   });
 
   it('promises only the questions a dictionary topic can make', () => {
