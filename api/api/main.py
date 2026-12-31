@@ -110,6 +110,7 @@ from .spaced_repetition import (
     quality_from_confidence,
     upsert_spaced_repetition_review,
 )
+from . import study_progress
 from .site_theme import resolve_site_theme, validate_site_theme_configuration
 from .learning_attempts import (
     build_retry_safe_game_learning_attempts,
@@ -5106,6 +5107,7 @@ async def get_due_flashcards(
                 "pronunciation": row[12],
                 "example": row[13],
                 "source_kind": row[14] or "curated",
+                "next_days": study_progress.days_by_rating(float(row[2]), row[3], row[4]),
             })
         
         return {
@@ -5122,6 +5124,50 @@ async def get_due_flashcards(
             status_code=500,
             detail=f"Failed to get due cards: {str(e)}"
         )
+
+
+async def _read_study_progress(authorization: Optional[str], read) -> dict:
+    """Run one read-only query of `study_progress` for the signed-in member."""
+    user_id = await verify_user(authorization)
+
+    def ask():
+        import psycopg2
+        conn = psycopg2.connect(os.getenv("DATABASE_URL"))
+        try:
+            with conn.cursor() as cursor:
+                return read(cursor, user_id)
+        finally:
+            conn.close()
+
+    try:
+        return await run_in_threadpool(ask)
+    except Exception as e:
+        logger.error("❌ [PROGRESS] Not read: %s", type(e).__name__)
+        raise HTTPException(status_code=503, detail="Progress could not be read")
+
+
+@app.get("/api/flashcards/next-days", tags=["Spaced Repetition"])
+async def get_next_days(
+    card_id: List[str] = Query(..., min_length=1, max_length=study_progress.MOST_CARDS),
+    authorization: Optional[str] = Header(None)
+):
+    """In how many days each card would come back, for each rating (2 to 5)."""
+    return {"cards": await _read_study_progress(
+        authorization, lambda cursor, user_id: study_progress.next_days(cursor, user_id=user_id, card_ids=card_id))}
+
+
+@app.get("/api/flashcards/stats/decks", tags=["Spaced Repetition"])
+async def get_deck_progress(authorization: Optional[str] = Header(None)):
+    """How many cards of each deck the member has rated, and remembered the last time."""
+    return {"decks": await _read_study_progress(
+        authorization, lambda cursor, user_id: study_progress.deck_progress(cursor, user_id=user_id))}
+
+
+@app.get("/api/quiz/stats/last-scores", tags=["Quiz"])
+async def get_last_quiz_scores(authorization: Optional[str] = Header(None)):
+    """The member's latest score in each quiz."""
+    return {"quizzes": await _read_study_progress(
+        authorization, lambda cursor, user_id: study_progress.last_quiz_scores(cursor, user_id=user_id))}
 
 
 @app.post("/api/flashcards/review", tags=["Spaced Repetition"])
