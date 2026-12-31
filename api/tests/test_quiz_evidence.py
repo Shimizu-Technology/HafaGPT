@@ -237,7 +237,7 @@ def test_historical_verb_submission_keeps_exact_answers_and_retry_identity(quest
 def with_close(**overrides):
     """One right answer, and one close one beside it."""
     right = request_data().answers[0].model_dump(exclude_none=True)
-    close = {**right, "question_id": "greet-3", "user_answer": "Adio", "correct_answer": "Adios", "is_correct": False, "is_close": True, "concept_id": curated_concept_id("greetings", 5)}
+    close = {**right, "question_id": "greet-3", "question_type": "type_answer", "user_answer": "Adio", "correct_answer": "Adios", "is_correct": False, "is_close": True, "concept_id": curated_concept_id("greetings", 5)}
     return request_data(answers=[right, {**close, **overrides}])
 
 
@@ -250,6 +250,8 @@ def test_a_close_answer_is_kept_outside_the_score_and_the_total():
 @pytest.mark.parametrize(("changed", "message"), [
     ({"is_close": False}, "total must match"),
     ({"is_correct": True}, "both close and correct"),
+    ({"question_type": "multiple_choice"}, "Only a typed"),
+    ({"user_answer": " "}, "Only a typed"),
 ])
 def test_a_close_answer_cannot_bend_the_score(changed, message):
     with pytest.raises(ValueError, match=message):

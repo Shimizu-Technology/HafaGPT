@@ -96,7 +96,7 @@ interface ReviewCardResponse {
   message: string;
   /** The old fixed days. `interval_days` is when the card really comes back, and an older server doesn't send it. */
   days_until_next: number;
-  interval_days?: number;
+  interval_days?: number | null;
 }
 
 // ===========================

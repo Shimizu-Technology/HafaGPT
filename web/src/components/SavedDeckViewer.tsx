@@ -39,7 +39,7 @@ function SavedDeckSession({ deckId }: { deckId: string | undefined }) {
     if (!user) throw new Error('Signed out');
     const confidence: 1 | 2 | 3 = quality <= 3 ? 1 : quality === 4 ? 2 : 3;
     const { interval_days: days } = await reviewCard.mutateAsync({ user_id: user.id, flashcard_id: cards[index].id, confidence, quality, rating_id: ratingId });
-    return { days };
+    return { days: days ?? undefined }; // Null for a rating the server saved before it kept them
   };
 
   const page = (content: ReactNode) => (
