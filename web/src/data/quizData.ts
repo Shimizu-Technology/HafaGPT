@@ -1,4 +1,4 @@
-import { checkFuzzyAnswer } from '../utils/fuzzyMatch';
+import { checkFuzzyAnswer, normalizeChamorro, similarityScore } from '../utils/fuzzyMatch';
 import type { ContentTrust } from './contentTrust';
 
 // Quiz question types
@@ -12,6 +12,7 @@ export interface QuizQuestion {
   options?: string[];  // For multiple choice
   correctAnswer: string;
   acceptableAnswers?: string[];  // Alternative correct answers (for type_answer)
+  closeAnswers?: string[];  // Dictionary questions only: words that share part of the meaning
   hint?: string;
   explanation?: string;  // Shown after answering
   trust?: ContentTrust;  // Where this question's word comes from, when it isn't the quiz's own source
@@ -1480,4 +1481,26 @@ export function checkAnswer(question: QuizQuestion, userAnswer: string): boolean
   );
   
   return result.isCorrect;
+}
+
+export type AnswerVerdict = 'correct' | 'close' | 'incorrect';
+
+/**
+ * Judge an answer to any quiz question.
+ *
+ * In a dictionary question only a word the dictionaries give for that whole meaning is right. A near
+ * spelling, or a word that shares part of the meaning, is "close": the page says so, shows the answer
+ * and leaves the question out of the score.
+ */
+export function judgeAnswer(question: QuizQuestion, userAnswer: string): AnswerVerdict {
+  const fromDictionary = question.wordId !== undefined || question.closeAnswers !== undefined;
+  if (question.type === 'multiple_choice' || !fromDictionary) {
+    return checkAnswer(question, userAnswer) ? 'correct' : 'incorrect';
+  }
+  const typed = normalizeChamorro(userAnswer);
+  const matches = (answer: string) => normalizeChamorro(answer) === typed;
+  const right = [question.correctAnswer, ...(question.acceptableAnswers ?? [])];
+  if (right.some(matches)) return 'correct';
+  const nearSpelling = right.some(answer => similarityScore(answer, userAnswer) >= 0.75);
+  return nearSpelling || question.closeAnswers?.some(matches) ? 'close' : 'incorrect';
 }

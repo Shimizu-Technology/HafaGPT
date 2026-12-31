@@ -333,6 +333,7 @@ export interface DictionaryQuizQuestion {
   options?: string[];
   correct_answer: number | string;
   acceptable_answers?: string[];
+  close_answers?: string[];
   hint?: string;
   explanation: string;
   chamorro_word: string;

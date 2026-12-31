@@ -1,39 +1,70 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
-import { cardsClash, withoutClashes, wrongMeanings } from './cardMeanings';
+import meaningPairs from '../test/meaningPairs.json';
+import topicCards from '../test/topicCards.json';
+import { cardsClash, meaningsOverlap, numberValue, withoutClashes, wrongMeanings } from './cardMeanings';
 
-const eighty = [
-  { front: 'ochenta', back: 'eighty' },
-  { front: 'gualu na fulu', back: 'Eighty; also a score of years' },
-  { front: 'sinku', back: 'five' },
-  { front: 'dos', back: 'two' },
-];
+const topics = Object.entries(topicCards as unknown as Record<string, [string, string][]>)
+  .map(([topic, cards]) => [topic, cards.map(([front, back]) => ({ front, back }))] as const);
+const numbers = topics.find(([topic]) => topic === 'numbers')![1];
+const card = (front: string) => numbers.find(item => item.front === front)!;
 
-describe('cards that share a meaning', () => {
-  it.each([
-    ['eighty', 'Eighty; also a score of years', true],
-    ['mother / mom', 'mom', true],
-    ['go, leave', 'to go', true],
-    ['hello, hi (informal greeting)', 'hi', true],
-    ['cousin', 'first cousin', false],
-    ['eight', 'eighty', false],
-  ])('%s and %s', (first, second, clash) => {
-    expect(cardsClash({ front: 'a', back: first }, { front: 'b', back: second })).toBe(clash);
+/** A looser reading than the app's own, to check it from outside: every piece between commas. */
+const pieces = (back: string) => back.toLowerCase().replace(/\([^)]*\)/g, ' ').split(/[;,/]/)
+  .map(piece => piece.trim().replace(/^(?:also |to |an? |the )+/, '').replace(/[ .!?]+$/, '')).filter(Boolean);
+
+/** The same shuffle for the same seed, so a failure can be dealt again. */
+function dealt<T>(items: readonly T[], seed: number): T[] {
+  let state = seed + 1;
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    state = (state * 48271) % 2147483647;
+    const j = state % (i + 1);
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+describe('meanings kept apart', () => {
+  it.each(meaningPairs as [string, string, boolean][])('%s and %s', (first, second, apart) => {
+    expect(meaningsOverlap(first, second)).toBe(apart);
+    expect(meaningsOverlap(second, first)).toBe(apart);
   });
 
-  it('never deals two of them together', () => {
-    expect(withoutClashes(eighty).map(card => card.front)).toEqual(['ochenta', 'sinku', 'dos']);
+  it('compares numbers by value, whatever the card calls them', () => {
+    expect(cardsClash(card('hacha'), card('unu'))).toBe(true);
+    expect(cardsClash(card('hugua'), card('dos'))).toBe(true);
+    expect(cardsClash(card('uchenta'), card('ochenta'))).toBe(true);
+    expect(cardsClash(card('unu'), card('onsi'))).toBe(false);
+    expect(cardsClash({ front: 'uno', back: 'a number' }, card('hacha'))).toBe(true);
   });
+});
 
-  it('never offers one as the wrong answer for the other', () => {
-    for (let i = 0; i < 30; i++) {
-      expect(wrongMeanings(eighty[0], eighty, 3).sort()).toEqual(['five', 'two']);
+describe.each(topics)('every %s card', (_, cards) => {
+  it('is dealt with no second tile for the same meaning', () => {
+    for (let seed = 0; seed < 60; seed++) {
+      const board = withoutClashes(dealt(cards, seed)).slice(0, 8);
+      const shown = board.flatMap(item => [...new Set(pieces(item.back))]);
+      expect(new Set(shown).size, `seed ${seed}: ${shown.join(' | ')}`).toBe(shown.length);
+      const values = board.map(item => numberValue(item.back)).filter(value => value !== null);
+      expect(new Set(values).size, `seed ${seed}: ${values.join(', ')}`).toBe(values.length);
     }
   });
 
-  it('leaves every guided deck enough cards for the easiest matching game', () => {
-    for (const [topic, deck] of Object.entries(DEFAULT_FLASHCARD_DECKS)) {
-      expect(withoutClashes(deck.cards).length, topic).toBeGreaterThanOrEqual(4);
+  it('is never offered one of its own meanings as a wrong answer', () => {
+    for (const item of cards) {
+      const right = new Set(pieces(item.back));
+      const wrong = wrongMeanings(item, cards, 3);
+      expect(wrong.length, item.front).toBeGreaterThan(0);
+      for (const meaning of wrong) expect(pieces(meaning).filter(piece => right.has(piece)), `${item.front}: ${meaning}`).toEqual([]);
     }
   });
+});
+
+it('leaves every guided deck enough cards for the easiest matching game', () => {
+  for (const [topic, deck] of Object.entries(DEFAULT_FLASHCARD_DECKS)) {
+    for (let seed = 0; seed < 40; seed++) {
+      expect(withoutClashes(dealt(deck.cards, seed)).length, topic).toBeGreaterThanOrEqual(4);
+    }
+  }
 });

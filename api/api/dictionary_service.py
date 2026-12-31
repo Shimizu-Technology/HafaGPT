@@ -15,6 +15,16 @@ from functools import lru_cache
 from typing import Optional
 from pathlib import Path
 
+from .answer_meanings import (
+    ASK_IN_FULL,
+    CHAMORRO_NUMBERS,
+    is_broad,
+    is_native_number,
+    listed_meanings,
+    meaning_key,
+    number_value,
+    overlaps,
+)
 from .source_citations import HAFAGPT_LIST_NAME, REVISED_DICTIONARY_NAME
 from .time_utils import get_guam_date
 from .dictionary_glosses import definition_gloss_segments, format_definition
@@ -306,6 +316,14 @@ def _search_reference_words() -> tuple[dict, ...]:
 
 
 @lru_cache(maxsize=1)
+def _reference_records_by_spelling() -> dict[str, list[dict]]:
+    records: dict[str, list[dict]] = {}
+    for entry in _search_reference_words():
+        records.setdefault(_spelling_fold(entry["chamorro"]), []).append(entry)
+    return records
+
+
+@lru_cache(maxsize=1)
 def _search_reference_ids() -> dict[str, dict]:
     return {word["word_id"]: word for word in _search_reference_words()}
 
@@ -377,8 +395,6 @@ def _all_meanings(entry: dict) -> str:
 
 
 _BETWEEN_MEANINGS = re.compile(r"[;,](?![^(]*\))")
-_BETWEEN_SHORT_MEANINGS = re.compile(r"[;,/](?![^(]*\))|(?<=[\w)])\.(?=\s|$)")
-_BEFORE_MEANING = re.compile(r"^(?:also |(?:to|a|an|the) (?=\w))+")
 
 
 def _primary_gloss(entry: dict) -> str:
@@ -388,35 +404,100 @@ def _primary_gloss(entry: dict) -> str:
     return re.split(r"(?<=[a-z]{3})\.\s", first, maxsplit=1)[0].strip().rstrip(".")
 
 
-def _gloss_key(gloss: str) -> str:
-    """One spelling for the same English meaning: "To go." and "go" are one answer."""
+def _meanings(entry: dict) -> list[str]:
+    """Each whole meaning we hold for the word."""
 
-    plain = " ".join(re.sub(r"\([^)]*\)", " ", gloss.lower()).split())
-    return _BEFORE_MEANING.sub("", plain).strip(" .!?")
-
-
-def _short_meanings(text: str) -> set[str]:
-    """Each answer in a meaning: "mother / mom" and "mother, mom" both hold two."""
-
-    return {key for gloss in _BETWEEN_SHORT_MEANINGS.split(text) if (key := _gloss_key(gloss))}
+    later = (item["definition"] for item in entry.get("other_meanings", []))
+    return [meaning for meaning in (entry["definition"], *later) if meaning]
 
 
-def _gloss_keys(entry: dict) -> set[str]:
-    """Every short meaning shown for the word."""
+def _word_kind(part_of_speech: str) -> str:
+    """Noun, verb or adjective, or nothing when the source doesn't say."""
 
-    later = [item["definition"] for item in entry.get("other_meanings", [])]
-    return set().union(*map(_short_meanings, [entry["definition"], *later]))
+    label = part_of_speech.lower()
+    if label.startswith(("n.", "name")):
+        return "noun"
+    return "verb" if label.startswith("v") else "adjective" if label.startswith("adj") else ""
 
 
-@lru_cache(maxsize=1)
-def _reference_words_by_gloss() -> dict[str, tuple[str, ...]]:
-    """Chamoru.info words under each meaning, so a right answer from that dictionary counts."""
+class _Answers:
+    """Every headword in both dictionaries, by what it can answer in a quiz."""
 
-    words: dict[str, list[str]] = {}
-    for entry in _search_reference_words():
-        for key in _gloss_keys(entry):
-            words.setdefault(key, []).append(entry["chamorro"])
-    return {key: tuple(found) for key, found in words.items()}
+    def __init__(self, words: list[dict]):
+        kinds: dict[str, set[str]] = {}
+        for entry in words:
+            kinds.setdefault(_spelling_fold(entry["chamorro"]), set()).add(_word_kind(entry["part_of_speech"]))
+        self.by_meaning: dict[str, list[tuple[str, str]]] = {}
+        self.by_listed_meaning: dict[str, list[tuple[str, str, bool]]] = {}
+        self.by_number: dict[int, list[tuple[str, bool]]] = {}
+        for entry in [*words, *_search_reference_words()]:
+            headword = entry["chamorro"]
+            # Chamoru.info rarely names the part of speech, so use the Revised one for the same word.
+            known = {_word_kind(entry["part_of_speech"])} - {""} or kinds.get(_spelling_fold(headword), set())
+            kind = next(iter(known)) if len(known) == 1 else ""
+            for meaning in _meanings(entry):
+                value = number_value(meaning)
+                if value is not None:
+                    self.by_number.setdefault(value, []).append((headword, is_native_number(meaning)))
+                    continue
+                self.by_meaning.setdefault(meaning_key(meaning), []).append((headword, kind))
+                for place, listed in enumerate(listed_meanings(meaning)):
+                    self.by_listed_meaning.setdefault(listed, []).append((headword, kind, place == 0))
+        for headword, value in CHAMORRO_NUMBERS.items():
+            self.by_number.setdefault(value, []).append((headword, False))
+
+    def prompt(self, word: dict) -> str:
+        """The short meaning, or the whole one when the short one could ask for something else.
+
+        "Sand" alone asks for unai, so pepa' is asked as "sand, use sandpaper on".
+        """
+
+        short, kind = _primary_gloss(word), _word_kind(word["part_of_speech"])
+        if short in ASK_IN_FULL:
+            return word["definition"].strip().rstrip(".")
+        for listed in listed_meanings(short):
+            for _, other, first in self.by_listed_meaning.get(listed, ()):
+                if first and kind and other and other != kind:
+                    return word["definition"].strip().rstrip(".")
+        return short
+
+    def judge(self, word: dict, asked: str) -> tuple[list[str], list[str]]:
+        """The words that are right for the question, and the ones too close to call wrong."""
+
+        value = number_value(asked)
+        if value is not None:
+            native = is_native_number(asked)
+            right = [headword for headword, older in self.by_number[value] if older or not native]
+            near = [headword for headword, _ in self.by_number[value]]
+        else:
+            kind = _word_kind(word["part_of_speech"])
+
+            def fits(other: str) -> bool:
+                return not kind or not other or kind == other
+
+            keys = dict.fromkeys((meaning_key(asked), meaning_key(word["definition"])))
+            whole = [found for key in keys for found in self.by_meaning.get(key, ())]
+            right = [headword for headword, other in whole if fits(other)]
+            near = [headword for headword, _ in whole] + [
+                headword
+                for listed in listed_meanings(asked)
+                for headword, other, first in self.by_listed_meaning.get(listed, ())
+                if first or fits(other)
+            ]
+        right = [word["chamorro"], *right]
+        # The Guam and CNMI spellings (sogro, sogru) are one word, so either is right.
+        spellings = {_spelling_fold(headword) for headword in right}
+        right += [headword for headword in near if _spelling_fold(headword) in spellings]
+        accepted = _typed_forms(right)
+        # Marks are optional when typing, so a word that only differs by them is already accepted.
+        close = [headword for headword in near if normalize_chamorro(headword) not in accepted]
+        return accepted, _typed_forms(close)
+
+
+def _typed_forms(headwords: list[str]) -> list[str]:
+    """Each word as a learner may type it, with or without its marks."""
+
+    return list(dict.fromkeys(form for word in headwords for form in (word.lower(), normalize_chamorro(word))))
 
 
 def _is_flashcard_word(entry: dict) -> bool:
@@ -582,47 +663,15 @@ def _leading(terms: str, extra: str = "") -> re.Pattern:
     return re.compile(f"{kind}{_whole_words(terms)}" + (f"|{extra}" if extra else ""))
 
 
-_NUMBER_VALUES = {
-    word: value for value, word in enumerate(
-        "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
-        "sixteen seventeen eighteen nineteen twenty".split()
-    )
-} | {"thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90}
-_NUMBER_SCALES = {"hundred": 100, "thousand": 1_000, "million": 1_000_000, "billion": 1_000_000_000}
-_NATIVE_NUMBER = re.compile(r"the indigenous chamorro word for the number (.+)$")
-
-
-def _number_value(definition: str) -> int | None:
-    """The number a meaning spells out ("two hundred", "twenty-one"), or None."""
-
-    text = " ".join(definition.lower().split())
-    text = re.sub(r"\s*\([\d,]+\)$", "", _NATIVE_NUMBER.sub(r"\1", text))
-    text = text.split(",")[0].strip(" .")
-    total = current = 0
-    words = [word for word in re.split(r"[\s-]+", text) if word != "and"]
-    if not words:
-        return None
-    for word in words:
-        if word in _NUMBER_VALUES:
-            current += _NUMBER_VALUES[word]
-        elif word in _NUMBER_SCALES:
-            current = (current or 1) * _NUMBER_SCALES[word]
-            if word != "hundred":
-                total, current = total + current, 0
-        else:
-            return None
-    return total + current
-
-
 def _category_sort_key(category_id: str, word: dict) -> tuple:
     """Numbers run one, two, three; every other list is alphabetical."""
 
     headword = word["chamorro"].lower()
     if category_id != "numbers":
         return (0, 0, headword)
-    value = _number_value(word["definition"])
+    value = number_value(word["definition"])
     # The everyday (Spanish-derived) numbers come first, then the older Chamorro ones.
-    older = bool(_NATIVE_NUMBER.match(word["definition"].lower()))
+    older = is_native_number(word["definition"])
     # Counting starts at one; zero follows the numbers it is not counted with.
     return (1 if older else 0, value or 10**12, headword)
 
@@ -744,7 +793,7 @@ class DictionaryService:
     _word_list: list = []
     _words_by_id: dict = {}
     _words_by_headword: dict = {}
-    _words_by_gloss: dict = {}
+    _answers_index: _Answers | None = None
     _records_by_spelling: dict = {}
     _categories_cache: dict = {}
     
@@ -824,12 +873,10 @@ class DictionaryService:
             self._word_list = word_list
             self._words_by_id = words_by_id
             self._words_by_headword = words_by_headword
-            self._words_by_gloss = {}
+            self._answers_index = None
             self._records_by_spelling = {}
             for entry in word_list:
                 self._records_by_spelling.setdefault(_spelling_fold(entry["chamorro"]), []).append(entry)
-                for key in _gloss_keys(entry):
-                    self._words_by_gloss.setdefault(key, []).append(entry["chamorro"])
             self._categories_cache = {}
             
             # Pre-categorize words
@@ -842,7 +889,7 @@ class DictionaryService:
             self._word_list = []
             self._words_by_id = {}
             self._words_by_headword = {}
-            self._words_by_gloss = {}
+            self._answers_index = None
             self._records_by_spelling = {}
             self._categories_cache = {}
             logger.error(f"Failed to load dictionary: {e}")
@@ -921,7 +968,7 @@ class DictionaryService:
 
         definition = " ".join(definition.lower().split())
         if category_id == "numbers":
-            return _number_value(definition) is not None
+            return number_value(definition) is not None
         rule = _CATEGORY_RULES.get(category_id)
         if rule is None:
             return False
@@ -1465,17 +1512,26 @@ class DictionaryService:
             return {"questions": [], "total": 0, "category": category_title}
         
         random.shuffle(good_words)
+        topic_words = [word for topic in self._categories_cache.values() for word in topic if _is_quiz_word(word)]
 
         questions = []
-        asked_meanings: set[str] = set()
+        asked_meanings: set[str | int] = set()
         for word in good_words:
             if len(questions) >= count:
                 break
             q_type = question_types[len(questions) % len(question_types)]
             correct_gloss = _primary_gloss(word)
-            correct_key = _gloss_key(correct_gloss)
+            wrong_glosses: list[str] = []
+            if q_type == "multiple_choice":
+                # A small topic can lack three meanings that are plainly wrong. The other topics fill the gap.
+                pool = [*random.sample(good_words, len(good_words)), *random.sample(topic_words, len(topic_words))]
+                wrong_glosses = self._wrong_glosses(word, pool)
+            if q_type == "type_answer":
+                correct_gloss = self._answers.prompt(word)
+            value = number_value(correct_gloss)
+            asked = meaning_key(correct_gloss) if value is None else value
             # Two words can share a meaning. Ask for its Chamorro once per quiz.
-            if q_type == "type_answer" and correct_key in asked_meanings:
+            if q_type == "type_answer" and asked in asked_meanings:
                 continue
             
             question = {
@@ -1487,9 +1543,6 @@ class DictionaryService:
                 "trust": word.get("trust", DICTIONARY_TRUST),
             }
             if q_type == "multiple_choice":
-                wrong_glosses = self._wrong_glosses(word, random.sample(good_words, len(good_words)))
-                if len(wrong_glosses) < 3:
-                    continue
                 options = [*wrong_glosses, correct_gloss]
                 random.shuffle(options)
                 question.update({
@@ -1499,18 +1552,17 @@ class DictionaryService:
                     "explanation": f"'{word['chamorro']}' means '{_all_meanings(word)}'",
                 })
             else:
-                answers = [word["chamorro"], *self._words_meaning(correct_gloss)]
+                right, close = self._answers.judge(word, correct_gloss)
                 question.update({
                     "question": f"How do you say '{correct_gloss}' in Chamorro?",
                     "correct_answer": word["chamorro"].lower(),
-                    # Any word a dictionary gives for this meaning is right, with or without its marks.
-                    "acceptable_answers": list(dict.fromkeys(
-                        form for answer in answers for form in (answer.lower(), normalize_chamorro(answer))
-                    )),
+                    "acceptable_answers": right,
+                    # The web app says these are close and leaves the question out of the score.
+                    "close_answers": close,
                     "hint": f"Starts with '{word['chamorro'][0]}'",
                     "explanation": f"'{correct_gloss}' in Chamorro is '{word['chamorro']}'",
                 })
-            asked_meanings.add(correct_key)
+            asked_meanings.add(asked)
             questions.append(question)
         
         return {
@@ -1521,31 +1573,32 @@ class DictionaryService:
             "trust": DICTIONARY_TRUST,
         }
 
-    def _words_meaning(self, gloss: str) -> list[str]:
-        """Every headword either dictionary gives for an English meaning."""
+    @property
+    def _answers(self) -> _Answers:
+        """Built with the first quiz, because it reads both dictionaries."""
 
-        return [
-            headword
-            for key in sorted(_short_meanings(gloss))
-            for headword in (*self._words_by_gloss.get(key, ()), *_reference_words_by_gloss().get(key, ()))
-        ]
+        if self._answers_index is None:
+            self._answers_index = _Answers(self._word_list)
+        return self._answers_index
 
     def _wrong_glosses(self, word: dict, pool: list[dict], wanted: int = 3) -> list[str]:
-        """The first short meanings in the pool that would be wrong answers for this word.
+        """Meanings from the pool that are plainly wrong for this word, and unlike each other.
 
-        A word can have several records and several meanings, and all of them are right.
+        A word can have several records in either dictionary, and all their meanings are right.
         """
 
-        records = self._records_by_spelling[_spelling_fold(word["chamorro"])]
-        right = set().union(*map(_gloss_keys, records))
-        wrong: dict[str, str] = {}
+        spelling = _spelling_fold(word["chamorro"])
+        records = [*self._records_by_spelling[spelling], *_reference_records_by_spelling().get(spelling, ())]
+        taken = [_primary_gloss(word), *(meaning for record in records for meaning in _meanings(record))]
+        wrong: list[str] = []
         for other in pool:
             gloss = _primary_gloss(other)
-            if not right & _gloss_keys(other):
-                wrong.setdefault(_gloss_key(gloss), gloss)
+            if not is_broad(gloss) and not any(overlaps(gloss, meaning) for meaning in taken):
+                wrong.append(gloss)
+                taken.append(gloss)
             if len(wrong) == wanted:
                 break
-        return list(wrong.values())
+        return wrong
 
 
 # Singleton instance

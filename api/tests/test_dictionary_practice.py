@@ -7,7 +7,16 @@ from pathlib import Path
 
 import pytest
 
-from api.dictionary_service import DictionaryService, _gloss_keys, _short_meanings
+from api.answer_meanings import ANSWER_WORDS_PATH, CHAMORRO_NUMBERS, is_native_number, meaning_key, number_value, overlaps
+from api.dictionary_service import (
+    DictionaryService,
+    _is_quiz_word,
+    _meanings,
+    _reference_records_by_spelling,
+    _search_reference_words,
+    _spelling_fold,
+    normalize_chamorro,
+)
 
 CATEGORIES = [
     "greetings", "family", "numbers", "colors", "food", "animals", "body", "nature", "places", "time", "verbs", "phrases",
@@ -20,40 +29,148 @@ def service():
     return DictionaryService()
 
 
-def quizzes(service, category, seeds=12, count=10):
+def quizzes(service, category, seeds=40, count=10):
     for seed in range(seeds):
         random.seed(seed)
         yield from service.generate_quiz_questions(category, count=count)["questions"]
+
+
+def typed_question(service, headword):
+    """What a quiz asks for this word, and how it judges the answers."""
+
+    word = next(entry for entry in service._word_list if entry["chamorro"] == headword)
+    asked = service._answers.prompt(word)
+    right, close = service._answers.judge(word, asked)
+    return asked, set(right), set(close)
+
+
+def short_meanings(text):
+    """A looser reading than the app's own, to check it from outside: every piece between commas."""
+
+    pieces = re.split(r"[;,/]|\bor\b", re.sub(r"\([^)]*\)", " ", text.lower()))
+    return {re.sub(r"^(?:also |to |an? |the )+", "", piece.strip(" .!?")) for piece in pieces} - {""}
 
 
 def test_the_topics_are_the_ones_walked_here(service):
     assert [category["id"] for category in service.get_categories()] == CATEGORIES
 
 
-def test_every_word_for_a_meaning_is_a_right_answer(service):
-    """Asking for February accepts Maimu, Fibreru and Chamoru.info's Febreru."""
+@pytest.mark.parametrize("asked_for, asked, typed", [
+    ("guihan", "fish (generic)", "sopas"),  # soup, which lists fish among its ingredients
+    ("åttilung", "black", "hiyuk"),  # a fish with black stripes
+    ("minutu", "minute", "chibi'"),  # tiny, minute, small
+])
+def test_a_word_inside_a_longer_description_is_not_an_answer(service, asked_for, asked, typed):
+    question, right, close = typed_question(service, asked_for)
+    assert question == asked
+    assert typed not in right | close
 
-    questions = service.generate_quiz_questions("time", count=500, question_types=["type_answer"])["questions"]
-    february = next(question for question in questions if question["english_meaning"] == "February")
-    assert {"maimu", "fibreru", "febreru"} <= set(february["acceptable_answers"])
+
+@pytest.mark.parametrize("headword, right, close", [
+    ("dos", {"dos", "hugua"}, set()),
+    ("unu", {"unu", "uno", "hacha"}, set()),
+    ("kuåttru", {"kuåttru", "kuåtro", "fatfat"}, set()),
+    # The question names the older Chamorro number, so the everyday word is close, not right.
+    ("hugua", {"hugua"}, {"dos"}),
+    ("fatfat", {"fatfat"}, {"kuåttru"}),
+    ("Fibreru", {"fibreru", "febreru", "maimu"}, set()),
+    # One word in its Guam and CNMI spellings, and a synonym that lists more than was asked.
+    ("sogru", {"sogru", "sogro"}, {"suegro"}),
+    ("hånåo", {"hånåo", "hanao", "må'pus"}, {"få'pus", "låhu"}),
+])
+def test_right_and_close_answers(service, headword, right, close):
+    _, accepted, near = typed_question(service, headword)
+    assert right <= accepted
+    assert close <= near
+    assert not accepted & near
+
+
+def test_a_short_question_that_means_two_things_is_asked_in_full(service):
+    """"Sand" alone asks for unai. Pepa' is the verb."""
+
+    assert typed_question(service, "pepa'")[0] == "sand, use sandpaper on"
+    assert typed_question(service, "unai")[0] == "sand"
+    # Bukiya is a young cow, so it is no answer for the calf of the leg.
+    asked, right, _ = typed_question(service, "måmahna")
+    assert asked.startswith("calf, the fleshy back part of the leg")
+    assert "bukiya" not in right
+
+
+def test_every_accepted_word_has_that_whole_meaning(service):
+    """Walk every word a topic quiz can ask, and look its accepted answers up again."""
+
+    records = {}
+    for entry in [*service._word_list, *_search_reference_words()]:
+        records.setdefault(normalize_chamorro(entry["chamorro"]), []).append(entry)
+    for word in (word for words in service._categories_cache.values() for word in words if _is_quiz_word(word)):
+        asked, right, _ = typed_question(service, word["chamorro"])
+        value = number_value(asked)
+        whole = {meaning_key(asked), meaning_key(word["definition"])}
+        spelled = set()
+        for typed in right:
+            for entry in records.get(normalize_chamorro(typed), []):
+                if value is not None:
+                    fits = any(
+                        number_value(meaning) == value and is_native_number(meaning) >= is_native_number(asked)
+                        for meaning in _meanings(entry)
+                    )
+                else:
+                    fits = any(meaning_key(meaning) in whole for meaning in _meanings(entry))
+                if fits:
+                    spelled.add(_spelling_fold(entry["chamorro"]))
+        for typed in right - {"uno"}:
+            assert any(_spelling_fold(entry["chamorro"]) in spelled for entry in records[normalize_chamorro(typed)]), (word["chamorro"], typed)
 
 
 @pytest.mark.parametrize("category", [*CATEGORIES, "all"])
-def test_no_quiz_marks_a_right_answer_wrong(service, category):
+def test_no_question_has_two_right_choices(service, category):
     for question in quizzes(service, category):
-        word = question["chamorro_word"]
-        records = [entry for entry in service._word_list if entry["chamorro"].lower() == word.lower()]
-        right = set().union(*map(_gloss_keys, records))
-        if question["type"] == "multiple_choice":
-            wrong = [option for index, option in enumerate(question["options"]) if index != question["correct_answer"]]
-            assert len({option.casefold() for option in question["options"]}) == 4
-            assert not any(_short_meanings(option) & right for option in wrong), question
-        else:
-            asked = _short_meanings(question["english_meaning"])
-            also_right = {
-                entry["chamorro"].lower() for entry in service._categories_cache.get(category, []) if asked & _gloss_keys(entry)
-            }
-            assert also_right <= set(question["acceptable_answers"]), question
+        if question["type"] != "multiple_choice":
+            assert question["correct_answer"] in question["acceptable_answers"]
+            continue
+        spelling = _spelling_fold(question["chamorro_word"])
+        records = [entry for entry in service._word_list if _spelling_fold(entry["chamorro"]) == spelling]
+        meanings = [
+            meaning for entry in [*records, *_reference_records_by_spelling().get(spelling, [])] for meaning in _meanings(entry)
+        ]
+        right = set().union(*map(short_meanings, meanings))
+        values = [number_value(option) for option in question["options"] if number_value(option) is not None]
+        assert len(question["options"]) == 4
+        assert len(values) == len(set(values)), question
+        for index, option in enumerate(question["options"]):
+            if index != question["correct_answer"]:
+                assert not short_meanings(option) & right, question
+                assert not any(overlaps(option, meaning) for meaning in meanings), question
+
+
+def test_every_counted_word_can_be_asked(service):
+    """Greetings has too few unlike meanings for a choice question, so other topics lend it some."""
+
+    choices = service.generate_quiz_questions("greetings", count=10, question_types=["multiple_choice"])
+    assert choices["total"] == choices["available_words"] == 5
+    for category in CATEGORIES:
+        asked = {question["chamorro_word"] for question in quizzes(service, category, seeds=60, count=50)}
+        assert asked == {word["chamorro"] for word in service._categories_cache[category] if _is_quiz_word(word)}
+
+
+def test_the_number_words_come_from_the_dictionaries(service):
+    listed = {
+        entry["chamorro"].lower(): number_value(meaning)
+        for entry in [*service._word_list, *_search_reference_words()]
+        for meaning in _meanings(entry)
+        if number_value(meaning) is not None
+    }
+    # "Uno" is unu written with o. It is accepted when typed and never shown.
+    assert CHAMORRO_NUMBERS == listed | {"uno": 1}
+
+
+def test_quizzes_and_games_keep_the_same_meanings_apart():
+    """cardMeanings.test.ts checks these pairs with the web app's copy of the rule."""
+
+    assert (WEB / "data" / "answerWords.json").read_bytes() == ANSWER_WORDS_PATH.read_bytes()
+    for first, second, apart in json.loads((WEB / "test" / "meaningPairs.json").read_text(encoding="utf-8")):
+        assert overlaps(first, second) is apart, (first, second)
+        assert overlaps(second, first) is apart, (second, first)
 
 
 def test_each_item_names_its_own_source(service):
@@ -100,3 +217,13 @@ def test_the_web_app_walks_the_real_wordle_pools(service):
         for category in CATEGORIES
     }
     assert json.loads((WEB / "test" / "wordleTopics.json").read_text(encoding="utf-8")) == pools
+
+
+def test_the_web_app_deals_the_real_cards(service):
+    """cardMeanings.test.ts deals boards from this list. Write it again when a topic changes on purpose."""
+
+    cards = {
+        category: [[card["front"], card["back"]] for card in service.get_flashcards(category, count=10_000, shuffle=False)["cards"]]
+        for category in CATEGORIES
+    }
+    assert json.loads((WEB / "test" / "topicCards.json").read_text(encoding="utf-8")) == cards
