@@ -3,6 +3,7 @@ export class Lost extends Error {}
 
 /**
  * For a change that must not go out later by itself: signs in and sends now, or fails with `lost`.
+ * `send` reads the answer too: what happens after it returns isn't covered.
  * The mutation also needs `networkMode: 'always'`, or React Query holds it back and sends it once the connection returns.
  */
 export async function nowOrNever<T>(
@@ -26,8 +27,8 @@ export async function nowOrNever<T>(
       new Promise<never>((_, reject) => ended.signal.addEventListener('abort', () => reject(new Lost(lost)))),
     ]);
   } catch (error) {
-    // A fetch that breaks off says so with one of these two.
-    throw error instanceof TypeError || error instanceof DOMException ? new Lost(lost) : error;
+    // A fetch that breaks off says so with one of the first two. An answer that was cut short can't be read.
+    throw error instanceof TypeError || error instanceof DOMException || error instanceof SyntaxError ? new Lost(lost) : error;
   } finally {
     window.clearTimeout(timer);
     window.removeEventListener('offline', end);

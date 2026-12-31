@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminSettings } from './AdminSettings';
@@ -79,5 +79,23 @@ describe('AdminSettings seasonal theme controls', () => {
     expect(screen.getByLabelText('Seasonal theme end date')).toHaveValue('2099-01-06');
     await user.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('sends a double press once, and an earlier success goes away when the next save starts', async () => {
+    const user = userEvent.setup();
+    render(<AdminSettings />);
+    const change = () => user.type(screen.getByLabelText('Banner Title'), '!');
+    await change();
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    act(() => { save.click(); save.click(); });
+    expect(await screen.findByText('Settings saved successfully!')).toBeInTheDocument();
+    expect(adminSettingsMocks.mutateAsync).toHaveBeenCalledTimes(1);
+
+    adminSettingsMocks.mutateAsync.mockRejectedValue(new Error('Not saved'));
+    await change();
+    await user.click(screen.getByRole('button', { name: /Save/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved');
+    expect(screen.queryByText('Settings saved successfully!')).not.toBeInTheDocument();
+    expect(adminSettingsMocks.mutateAsync).toHaveBeenCalledTimes(2);
   });
 });

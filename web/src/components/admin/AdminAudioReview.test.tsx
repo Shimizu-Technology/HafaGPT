@@ -214,6 +214,75 @@ it("shows a retryable update state when the API has not deployed the studio yet"
   expect(screen.queryByRole("button", { name: "Generate candidate" })).not.toBeInTheDocument();
 });
 
+describe("one answer to one press", () => {
+  const candidate = (id: string, status: string) => ({
+    id, word: word.chamorro, provider: "elevenlabs", model: "eleven_v4", input_mode: "original",
+    input_text: word.chamorro, created_at: "2026-10-08T00:00:00Z", status, published: false,
+  });
+  const sent = (end: string) => calls.filter((call) => call.path.endsWith(end)).length;
+  /** Two presses before the page has been drawn again. */
+  const twice = (button: HTMLElement) => act(() => { button.click(); button.click(); });
+  const open = async () => {
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: /Håfa What/ }));
+    await screen.findAllByText(/No candidates yet|Synthesis text/);
+  };
+
+  it("a double press generates once, and a later one generates again", async () => {
+    await open();
+    twice(screen.getByRole("button", { name: "Generate candidate" }));
+    await screen.findByText(/Candidate ready/);
+    expect(sent("/regenerate")).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: "Generate candidate" }));
+    await waitFor(() => expect(sent("/regenerate")).toBe(2));
+  });
+
+  it("a double press publishes once and rejects once", async () => {
+    candidates = [candidate("ready", "approved"), candidate("new", "pending")];
+    await open();
+    twice(screen.getByRole("button", { name: "Publish for learners" }));
+    await screen.findByText(/Published\. Learners/);
+    expect(sent("/publish")).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: "Review this candidate" }));
+    for (const field of ["Chamorro reviewer name", "Island / regional pronunciation", /notes/i])
+      fireEvent.change(screen.getByLabelText(field), { target: { value: "QA fixture" } });
+    twice(screen.getByRole("button", { name: "Reject with notes" }));
+    await screen.findByText(/Review saved/);
+    expect(sent("/review")).toBe(1);
+  });
+
+  it("an earlier success goes away when the next change starts, and a failure can be tried again", async () => {
+    candidates = [candidate("ready", "approved")];
+    const original = global.fetch;
+    let refused = 0;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/regenerate")) return Response.json({});
+      return url.endsWith("/publish")
+        ? Response.json({ error: `Refused ${++refused}`, detail: null }, { status: 503 }) : original(url, init);
+    }));
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Generate candidate" }));
+    await screen.findByText(/Candidate ready/);
+    fireEvent.click(await screen.findByRole("button", { name: "Publish for learners" }));
+    expect(await screen.findByText("Refused 1")).toBeInTheDocument();
+    expect(screen.queryByText(/Candidate ready/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Publish for learners" }));
+    expect(await screen.findByText("Refused 2")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["breaks off", () => new ReadableStream({ start: (body) => body.error(new TypeError("Load failed")) })],
+    ["is cut short", () => '{"candid'],
+  ])("says it could not confirm when the reply %s", async (_, body) => {
+    await open();
+    const original = global.fetch;
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) =>
+      url.endsWith("/regenerate") ? Promise.resolve(new Response(body())) : original(url, init)));
+    fireEvent.click(screen.getByRole("button", { name: "Generate candidate" }));
+    expect(await screen.findByText("We couldn’t confirm whether this went through. Reload this page to check.")).toBeInTheDocument();
+  });
+});
+
 describe("without a connection", () => {
   let changes: string[];
   let offline: boolean;
@@ -279,6 +348,19 @@ describe("without a connection", () => {
     expect(await screen.findByText(lost)).toBeInTheDocument();
     await comeBack();
     expect(changes).toEqual([]);
+  });
+
+  it("says it could not confirm when the connection goes while the reply is read", async () => {
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: /Håfa What/ }));
+    await screen.findByText(/No candidates yet/);
+    const original = global.fetch;
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) =>
+      url.endsWith("/regenerate") ? Promise.resolve(new Response(new ReadableStream())) : original(url, init)));
+    fireEvent.click(screen.getByRole("button", { name: "Generate candidate" }));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+    act(() => connection(false));
+    expect(await screen.findByText(lost)).toBeInTheDocument();
   });
 
   it("sends nothing when the connection goes while it is being prepared", async () => {
