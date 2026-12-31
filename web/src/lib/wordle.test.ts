@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { WORDLE_WORDS } from '../data/wordleWords';
 import { check, keptRound, letterMarks, shareText, today, wordleScore, wordleStars, type WordleRound } from './wordle';
 
 afterEach(() => vi.useRealTimers());
@@ -13,6 +14,12 @@ describe('Wordle', () => {
 
   it('keeps the best mark of each letter for the keyboard', () => {
     expect(letterMarks([check('MOMMM', 'HÅNOM'), check('ZZZOZ', 'HÅNOM')])).toEqual({ M: 'correct', O: 'correct', Z: 'absent' });
+  });
+
+  it('has each word once, in the list of its length', () => {
+    const words = Object.entries(WORDLE_WORDS).flatMap(([letters, list]) => list.map(({ word }) => [word, word.length === Number(letters)] as const));
+    expect(words.filter(([, fits]) => !fits)).toEqual([]);
+    expect(new Set(words.map(([word]) => word)).size).toBe(words.length);
   });
 
   it('has one word a day, by the day in Guam', () => {
