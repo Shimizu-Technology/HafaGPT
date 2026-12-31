@@ -137,7 +137,7 @@ def flashcard_endpoint(monkeypatch, c):
               FlashcardResponse=FlashcardResponse, GenerateFlashcardsResponse=GenerateFlashcardsResponse,
               report_if_provider_error=provider_errors.report_if_provider_error)
     ns.update(read_earlier_cards=read_earlier_cards, fits=fits, run_in_threadpool=run_in_threadpool, get_guam_date=lambda: None,
-        flashcard_day=SimpleNamespace(daily_requests=lambda: 40, count_request=lambda *_, **__: True))
+        flashcard_day=SimpleNamespace(daily_requests=lambda: 40, count_request=lambda *_, **__: True, give_back=lambda *_, **__: None))
     return endpoint('generate_flashcards', ns)
 
 
