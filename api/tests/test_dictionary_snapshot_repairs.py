@@ -50,14 +50,74 @@ def test_every_repair_still_matches_a_snapshot_record():
     assert set(repairs["definitions"]) <= raw_keys
     assert set(repairs["later_senses"]) <= raw_keys
     assert set(repairs["supplied_meanings"]) <= shown
+    assert set(repairs["doubts"]) <= shown
     assert dictionary_snapshot.incomplete_headwords() <= shown
 
 
-def test_agat_reads_as_a_whole_sentence_in_the_right_place(service):
-    for headword in ("Agat", "Hågat"):
-        definition = service.get_word(headword)["definition"]
-        assert definition.startswith("village in southern Guam (pronounced ")
-        assert definition.endswith(")")
+def test_every_meaning_shown_reads_as_a_whole_english_meaning(service):
+    """All 10,350 entries: no Chamorro sentence, cut-off phrase, open bracket or editor's note."""
+
+    assert len(service._word_list) == 10_350
+    damaged = [
+        (entry["chamorro"], text, dictionary_snapshot.meaning_fault(text))
+        for entry in service._word_list
+        for text in meanings(entry)
+        if text and dictionary_snapshot.meaning_fault(text)
+    ]
+    assert damaged == []
+
+
+@pytest.mark.parametrize("text, fault", [
+    ("Kao siña hu hånao gi tasi yan i påtgon", "a Chamorro sentence"),
+    ("touches the", "it stops mid-phrase"),
+    ("shortened form of", "it stops mid-phrase"),
+    ("cut off (esp", "a bracket is not closed"),
+    ("bird or fish ??", "an editor's note"),
+    ("go, leave", None),
+    ("village in southern Guam (pronounced hågat)", None),
+])
+def test_the_check_knows_each_kind_of_damage(text, fault):
+    assert dictionary_snapshot.meaning_fault(text) == fault
+
+
+def test_a_meaning_cut_at_italic_text_is_repaired():
+    """The extraction moved italic text out of a meaning and left a trailing space behind."""
+
+    whole_anyway = {"asta ngai'an", "båsta hiya'", "disdi ngai'an", "håfa na klåsi", "laputa", "manó"}
+    raw = json.loads(dictionary_snapshot.SNAPSHOT_PATH.read_text(encoding="utf-8"))
+    cut = {
+        dictionary_snapshot.one_line(key) for key, data in raw.items()
+        if isinstance(data, dict) and str(data.get("Definition", "")).endswith(" ")
+    }
+    assert len(cut) > 100
+    assert cut - whole_anyway <= set(dictionary_snapshot.repairs()["definitions"])
+
+
+@pytest.mark.parametrize("headword", ["hånåo", "tunulåda", "ménchagu'"])
+def test_a_meaning_we_had_to_leave_out_is_not_hidden(service, headword):
+    assert service.get_word(headword)["more_meanings_url"]
+
+
+def test_a_doubt_the_source_states_is_passed_on_and_the_word_is_not_taught(service):
+    doubts = dictionary_snapshot.repairs()["doubts"]
+    assert "fa'sahngi" in doubts
+    listed = {entry["chamorro"] for words in service._categories_cache.values() for entry in words}
+    for headword, doubt in doubts.items():
+        assert service.get_word(headword)["source_doubt"] == doubt
+        assert headword not in listed
+    assert "source_doubt" not in service.get_word("unu")
+
+
+def test_every_record_of_agat_says_southern_and_names_what_that_rests_on(service):
+    results = [word for word in service.search("Agat", limit=50) if word["chamorro"] in {"Agat", "Hågat", "Ågat"}]
+    assert {word["chamorro"] for word in results} == {"Agat", "Hågat", "Ågat"}
+    for word in results:
+        assert "southern Guam" in word["definition"]
+        assert "central" not in word["definition"]
+        sources = [source["name"] for source in word["trust"]["sources"]]
+        assert sources[0] == "Mayors' Council of Guam"
+        assert len(sources) > 1
+        assert "central Guam" in word["trust"]["summary"]
 
 
 def test_a_word_with_lost_meanings_says_so_and_links_to_the_source(service):
@@ -80,13 +140,12 @@ def test_a_supplied_meaning_leads_and_names_its_own_source(service):
         assert entry["other_meanings"][0]["source"] == "Revised Chamorro dictionary"
 
 
-def test_words_with_lost_meanings_are_never_taught(service, monkeypatch):
+def test_words_with_lost_meanings_are_never_taught(service):
     filled = set(dictionary_snapshot.repairs()["supplied_meanings"])
     partial = dictionary_snapshot.incomplete_headwords() - filled
     listed = {entry["chamorro"] for words in service._categories_cache.values() for entry in words}
     assert listed.isdisjoint(partial)
 
-    monkeypatch.setattr("random.shuffle", lambda _items: None)
     quiz = service.generate_quiz_questions("all", count=20_000, question_types=["type_answer"])
     assert quiz["questions"]
     assert {question["chamorro_word"] for question in quiz["questions"]}.isdisjoint(partial)
@@ -119,6 +178,7 @@ def test_numbers_count_from_one_to_ten_first(service):
 
 @pytest.mark.parametrize("category, headwords", [
     ("animals", ["antikristu", "barigeta", "deris"]),
+    ("nature", ["tråk guåfi", "tråk kimasón", "mueyi"]),
     ("food", ["åfuk", "heggåo"]),
     ("family", ["lilis", "anadót"]),
 ])

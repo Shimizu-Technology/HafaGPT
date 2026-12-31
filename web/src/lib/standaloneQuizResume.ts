@@ -1,4 +1,5 @@
 import { isRetiredQuizQuestion } from '../data/historicalQuizQuestions';
+import { TRUST_LABELS, type ContentTrust } from '../data/contentTrust';
 import type { QuizQuestion } from '../data/quizData';
 import { browserStorage } from './browserStorage';
 export interface QuizResumeResult { question: QuizQuestion; userAnswer: string; isCorrect: boolean }
@@ -14,11 +15,18 @@ export interface StandaloneQuizResume {
   updatedAt: number;
 }
 const key = (owner: string, category: string, count: number) => `hafagpt_standalone_quiz_v1_${owner}_${category}_${count}`;
+function validTrust(value: unknown) {
+  if (value === undefined) return true;
+  const trust = value as ContentTrust | null;
+  return !!trust && Object.keys(TRUST_LABELS).includes(trust.level) && typeof trust.label === 'string' && typeof trust.summary === 'string'
+    && Array.isArray(trust.sources) && trust.sources.every(source => typeof source?.name === 'string')
+    && (trust.notes === undefined || Array.isArray(trust.notes));
+}
 function validQuestion(value: unknown): value is QuizQuestion {
   if (!value || typeof value !== 'object') return false;
   const question = value as QuizQuestion;
   return typeof question.id === 'string' && typeof question.question === 'string'
-    && typeof question.correctAnswer === 'string'
+    && typeof question.correctAnswer === 'string' && validTrust(question.trust)
     && ['multiple_choice', 'fill_blank', 'type_answer'].includes(question.type)
     && (question.type !== 'multiple_choice' || (Array.isArray(question.options)
       && question.options.every(option => typeof option === 'string')

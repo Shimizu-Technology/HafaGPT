@@ -20,12 +20,17 @@ from .time_utils import get_guam_date
 from .dictionary_glosses import definition_gloss_segments, format_definition
 from .dictionary_example_validation import supported_example_pair
 from .dictionary_snapshot import (
+    corrected_reference_definition,
+    definition_evidence,
     display_headword,
+    has_lost_sense,
     incomplete_headwords,
     later_senses,
     one_line,
     part_of_speech,
     repaired_definition,
+    repairs,
+    source_doubt,
     source_page_url,
     supplied_meaning,
 )
@@ -284,6 +289,9 @@ def _search_reference_words() -> tuple[dict, ...]:
     }
     words = []
     for headword, definition in dictionary.items():
+        corrected = corrected_reference_definition(headword)
+        if corrected:
+            definition = corrected["definition"]
         digest = hashlib.sha256(unicodedata.normalize("NFC", headword).strip().encode("utf-8")).hexdigest()
         words.append({
             "word_id": f"chamoru-info-word-v1-{digest}",
@@ -292,7 +300,7 @@ def _search_reference_words() -> tuple[dict, ...]:
             "part_of_speech": "",
             "definition": format_definition(definition),
             "examples": [],
-            "trust": trust,
+            "trust": _corrected_trust(trust, corrected) if corrected else trust,
         })
     return tuple(words)
 
@@ -302,7 +310,18 @@ def _search_reference_ids() -> dict[str, dict]:
     return {word["word_id"]: word for word in _search_reference_words()}
 
 
-def _add_meanings(entry: dict, senses: list[str]) -> None:
+def _corrected_trust(trust: dict, corrected: dict) -> dict:
+    """Say where a corrected fact comes from, beside the dictionary it corrects."""
+
+    return {
+        **trust,
+        "label": "Corrected from a named source",
+        "summary": corrected["evidence_note"],
+        "sources": [*corrected["evidence"], *trust["sources"]],
+    }
+
+
+def _add_meanings(entry: dict, senses: list[str], lost_sense: bool = False) -> None:
     """Attach the meanings beyond the first, and say when the source has still more."""
 
     headword = entry["chamorro"]
@@ -333,30 +352,111 @@ def _add_meanings(entry: dict, senses: list[str]) -> None:
         })
     if other_meanings:
         entry["other_meanings"] = other_meanings
-    if headword in incomplete_headwords():
+    doubt = source_doubt(headword)
+    if doubt:
+        entry["source_doubt"] = doubt
+    if lost_sense or headword in incomplete_headwords():
         entry["more_meanings_url"] = source_page_url(headword)
 
 
-def _all_meanings(entry: dict) -> str:
-    """Every meaning we hold, on one line, for a card or a quiz explanation."""
+_NOT_FOR_CARDS = re.compile(
+    r"\((?:informal, )?(?:slang|vulgar)\)|men's language|\bsex(?:ual|ually)?\b|intercourse|\bpenis\b|vagina|orgasm|testicle|clitoris|genital",
+    re.I,
+)
 
-    meanings = [entry["definition"], *(item["definition"] for item in entry.get("other_meanings", []))]
+
+def _all_meanings(entry: dict) -> str:
+    """The meanings we hold, on one line, for a card or a quiz explanation.
+
+    Slang and sexual senses stay on the word's own page, not in practice.
+    """
+
+    later = [item["definition"] for item in entry.get("other_meanings", [])]
+    meanings = [entry["definition"], *(meaning for meaning in later if not _NOT_FOR_CARDS.search(meaning))]
     return "; also ".join(meaning.rstrip(".") for meaning in meanings if meaning)
+
+
+_BETWEEN_MEANINGS = re.compile(r"[;,](?![^(]*\))")
+_BETWEEN_SHORT_MEANINGS = re.compile(r"[;,/](?![^(]*\))|(?<=[\w)])\.(?=\s|$)")
+_BEFORE_MEANING = re.compile(r"^(?:also |(?:to|a|an|the) (?=\w))+")
+
+
+def _primary_gloss(entry: dict) -> str:
+    """The first short meaning, so a question or a choice stays readable."""
+
+    first = _BETWEEN_MEANINGS.split(entry["definition"], maxsplit=1)[0]
+    return re.split(r"(?<=[a-z]{3})\.\s", first, maxsplit=1)[0].strip().rstrip(".")
+
+
+def _gloss_key(gloss: str) -> str:
+    """One spelling for the same English meaning: "To go." and "go" are one answer."""
+
+    plain = " ".join(re.sub(r"\([^)]*\)", " ", gloss.lower()).split())
+    return _BEFORE_MEANING.sub("", plain).strip(" .!?")
+
+
+def _short_meanings(text: str) -> set[str]:
+    """Each answer in a meaning: "mother / mom" and "mother, mom" both hold two."""
+
+    return {key for gloss in _BETWEEN_SHORT_MEANINGS.split(text) if (key := _gloss_key(gloss))}
+
+
+def _gloss_keys(entry: dict) -> set[str]:
+    """Every short meaning shown for the word."""
+
+    later = [item["definition"] for item in entry.get("other_meanings", [])]
+    return set().union(*map(_short_meanings, [entry["definition"], *later]))
+
+
+@lru_cache(maxsize=1)
+def _reference_words_by_gloss() -> dict[str, tuple[str, ...]]:
+    """Chamoru.info words under each meaning, so a right answer from that dictionary counts."""
+
+    words: dict[str, list[str]] = {}
+    for entry in _search_reference_words():
+        for key in _gloss_keys(entry):
+            words.setdefault(key, []).append(entry["chamorro"])
+    return {key: tuple(found) for key, found in words.items()}
+
+
+def _is_flashcard_word(entry: dict) -> bool:
+    """A meaning that fits a card: "one" is short enough, a taxonomic note is not a meaning."""
+
+    definition = entry["definition"]
+    return 3 <= len(definition) < 200 and not definition.lower().startswith(("type of", "see "))
+
+
+def _is_quiz_word(entry: dict) -> bool:
+    """A single word with a meaning short enough to ask about."""
+
+    definition = entry["definition"]
+    return (
+        len(entry["chamorro"]) <= 20
+        and 3 <= len(definition) <= 100
+        and not definition.lower().startswith(("type of", "see "))
+        and " " not in entry["chamorro"][:10]
+    )
 
 
 def _is_partial(entry: dict) -> bool:
     """True when what we show may leave out the word's main meaning."""
 
-    return "more_meanings_url" in entry and supplied_meaning(entry["chamorro"]) is None
+    headword = entry["chamorro"]
+    return headword in incomplete_headwords() and supplied_meaning(headword) is None
+
+
+def _is_teachable(entry: dict) -> bool:
+    """Practice uses only words whose main meaning is whole and not doubted by its source."""
+
+    return bool(entry["definition"]) and not _is_partial(entry) and "source_doubt" not in entry
 
 
 @lru_cache(maxsize=1)
 def _partial_headword_keys() -> frozenset[str]:
-    """Folded spellings of partial headwords, for word lists that are not keyed by record."""
+    """Folded spellings of headwords that must not be taught, for lists that are not keyed by record."""
 
-    return frozenset(
-        _spelling_fold(headword) for headword in incomplete_headwords() if supplied_meaning(headword) is None
-    )
+    partial = {headword for headword in incomplete_headwords() if supplied_meaning(headword) is None}
+    return frozenset(_spelling_fold(headword) for headword in partial | set(repairs()["doubts"]))
 
 
 def _spelling_fold(term: str) -> str:
@@ -591,7 +691,7 @@ _CATEGORY_RULES: dict[str, tuple[re.Pattern, re.Pattern | None]] = {
                  "lake, waterfall, beach, shore, seashore, coast, seaweed, coral, coral reef, shell, seashell, moonlight, sunlight, sunrise, sunset, "
                  "sunshine, fog, dew, shade, smoke, fire"),
         re.compile(r"\b(?:arm|hat|music|language|title|owner|mine|for sale|crab|fish|bird|fighter|conditioner|station|baby|"
-                   r"seasoning|bullet|instrument|breaker|person|farmer|cutter|money|star (?:apple)|snail|"
+                   r"seasoning|bullet|instrument|breaker|person|farmer|cutter|money|star (?:apple)|snail|truck|metal|"
                    r"(?:sun|wind)(?:burn|stroke|mill)|out|into|away|up|signal|extinguisher|gun|bouquet|"
                    r"prints|clock|raid|gutter)\b"),
     ),
@@ -644,6 +744,8 @@ class DictionaryService:
     _word_list: list = []
     _words_by_id: dict = {}
     _words_by_headword: dict = {}
+    _words_by_gloss: dict = {}
+    _records_by_spelling: dict = {}
     _categories_cache: dict = {}
     
     def __new__(cls):
@@ -697,7 +799,10 @@ class DictionaryService:
                         "examples": [],
                         "trust": DICTIONARY_TRUST,
                     }
-                _add_meanings(entry, later_senses(raw_word, data))
+                corrected = definition_evidence(word)
+                if corrected:
+                    entry["trust"] = _corrected_trust(DICTIONARY_TRUST, corrected)
+                _add_meanings(entry, later_senses(raw_word, data), has_lost_sense(raw_word, data))
                 existing_entry = words_by_id.get(word_id)
                 if existing_entry is not None:
                     raise ValueError(
@@ -719,6 +824,12 @@ class DictionaryService:
             self._word_list = word_list
             self._words_by_id = words_by_id
             self._words_by_headword = words_by_headword
+            self._words_by_gloss = {}
+            self._records_by_spelling = {}
+            for entry in word_list:
+                self._records_by_spelling.setdefault(_spelling_fold(entry["chamorro"]), []).append(entry)
+                for key in _gloss_keys(entry):
+                    self._words_by_gloss.setdefault(key, []).append(entry["chamorro"])
             self._categories_cache = {}
             
             # Pre-categorize words
@@ -731,6 +842,8 @@ class DictionaryService:
             self._word_list = []
             self._words_by_id = {}
             self._words_by_headword = {}
+            self._words_by_gloss = {}
+            self._records_by_spelling = {}
             self._categories_cache = {}
             logger.error(f"Failed to load dictionary: {e}")
     
@@ -784,7 +897,7 @@ class DictionaryService:
         for entry in self._word_list:
             # Category lists feed flashcards, quizzes, and games. A word whose main
             # meaning may be missing stays in search, where its page can say so.
-            if _is_partial(entry) or not entry["definition"]:
+            if not _is_teachable(entry):
                 continue
             definition_lower = entry["definition"].lower()
             part_of_speech = entry.get("part_of_speech", "").lower()
@@ -821,13 +934,16 @@ class DictionaryService:
         """Get list of all vocabulary categories with word counts."""
         categories = []
         for cat_id, cat_info in CATEGORY_DEFINITIONS.items():
-            word_count = len(self._categories_cache.get(cat_id, []))
+            words = self._categories_cache.get(cat_id, [])
+            word_count = len(words)
             categories.append({
                 "id": cat_id,
                 "title": cat_info["title"],
                 "icon": cat_info["icon"],
                 "description": cat_info["description"],
-                "word_count": word_count
+                "word_count": word_count,
+                "flashcard_count": sum(map(_is_flashcard_word, words)),
+                "quiz_count": sum(map(_is_quiz_word, words)),
             })
         return categories
     
@@ -1117,13 +1233,7 @@ class DictionaryService:
         cat_info = CATEGORY_DEFINITIONS.get(category_id, {})
         words = self._categories_cache[category_id]
         
-        # Filter to words with good definitions (not too long, not too short)
-        good_words = [
-            w for w in words 
-            if len(w["definition"]) > 3 and len(w["definition"]) < 200
-            and not w["definition"].lower().startswith("type of")  # Skip taxonomic entries
-            and not w["definition"].lower().startswith("see ")  # Skip cross-references
-        ]
+        good_words = [word for word in words if _is_flashcard_word(word)]
         
         # Shuffle for variety if requested
         if shuffle:
@@ -1335,7 +1445,7 @@ class DictionaryService:
         
         # Get words from category or all words
         if category_id == "all":
-            words = [word for word in self._word_list if word["definition"] and not _is_partial(word)]
+            words = [word for word in self._word_list if _is_teachable(word)]
             category_title = "Mixed Categories"
         elif category_id in self._categories_cache:
             words = self._categories_cache[category_id]
@@ -1343,85 +1453,59 @@ class DictionaryService:
         else:
             return {"questions": [], "total": 0, "category": None}
         
-        # Filter for good quiz words
-        good_words = [
-            w for w in words
-            if len(w["chamorro"]) <= 20  # Not too long
-            and len(w["definition"]) <= 100  # Clear definition
-            and len(w["definition"]) >= 3  # Not empty
-            and not w["definition"].lower().startswith("type of")  # Skip taxonomic
-            and not w["definition"].lower().startswith("see ")  # Skip cross-refs
-            and " " not in w["chamorro"][:10]  # Prefer single words
-        ]
+        good_words = [word for word in words if _is_quiz_word(word)]
         
         if len(good_words) < 4:
             return {"questions": [], "total": 0, "category": category_title}
         
-        # Shuffle and select words
         random.shuffle(good_words)
-        selected_words = good_words[:count]
-        
-        def primary_definition(entry: dict) -> str:
-            """Use a concise primary gloss so quiz choices stay readable and distinct."""
-            return re.split(r"[;,]", entry["definition"], maxsplit=1)[0].strip()
 
         questions = []
-        for i, word in enumerate(selected_words):
-            q_type = question_types[i % len(question_types)]
-            correct_gloss = primary_definition(word)
+        asked_meanings: set[str] = set()
+        for word in good_words:
+            if len(questions) >= count:
+                break
+            q_type = question_types[len(questions) % len(question_types)]
+            correct_gloss = _primary_gloss(word)
+            correct_key = _gloss_key(correct_gloss)
+            # Two words can share a meaning. Ask for its Chamorro once per quiz.
+            if q_type == "type_answer" and correct_key in asked_meanings:
+                continue
             
+            question = {
+                "id": f"q{len(questions) + 1}",
+                "word_id": word["word_id"],
+                "type": q_type,
+                "chamorro_word": word["chamorro"],
+                "english_meaning": correct_gloss,
+                "trust": word.get("trust", DICTIONARY_TRUST),
+            }
             if q_type == "multiple_choice":
-                # Generate unique, concise distractors from other entries.
-                other_glosses_by_key: dict[str, str] = {}
-                for other in good_words:
-                    if other == word:
-                        continue
-                    other_gloss = primary_definition(other)
-                    other_key = other_gloss.casefold()
-                    if other_key != correct_gloss.casefold():
-                        other_glosses_by_key.setdefault(other_key, other_gloss)
-                other_glosses = list(other_glosses_by_key.values())
-                random.shuffle(other_glosses)
-                if len(other_glosses) < 3:
+                wrong_glosses = self._wrong_glosses(word, random.sample(good_words, len(good_words)))
+                if len(wrong_glosses) < 3:
                     continue
-                # Create options with correct answer
-                options = other_glosses[:3] + [correct_gloss]
+                options = [*wrong_glosses, correct_gloss]
                 random.shuffle(options)
-                correct_index = options.index(correct_gloss)
-                
-                questions.append({
-                    "id": f"q{i+1}",
-                    "word_id": word["word_id"],
-                    "type": "multiple_choice",
+                question.update({
                     "question": f"What does '{word['chamorro']}' mean?",
                     "options": options,
-                    "correct_answer": correct_index,
+                    "correct_answer": options.index(correct_gloss),
                     "explanation": f"'{word['chamorro']}' means '{_all_meanings(word)}'",
-                    "chamorro_word": word["chamorro"],
-                    "english_meaning": correct_gloss,
-                    "trust": word.get("trust", DICTIONARY_TRUST),
                 })
-            
-            elif q_type == "type_answer":
-                # Simplify the definition for the question
-                simple_def = correct_gloss
-                
-                questions.append({
-                    "id": f"q{i+1}",
-                    "word_id": word["word_id"],
-                    "type": "type_answer",
-                    "question": f"How do you say '{simple_def}' in Chamorro?",
+            else:
+                answers = [word["chamorro"], *self._words_meaning(correct_gloss)]
+                question.update({
+                    "question": f"How do you say '{correct_gloss}' in Chamorro?",
                     "correct_answer": word["chamorro"].lower(),
-                    "acceptable_answers": [
-                        word["chamorro"].lower(),
-                        normalize_chamorro(word["chamorro"])  # Accept without diacritics
-                    ],
+                    # Any word a dictionary gives for this meaning is right, with or without its marks.
+                    "acceptable_answers": list(dict.fromkeys(
+                        form for answer in answers for form in (answer.lower(), normalize_chamorro(answer))
+                    )),
                     "hint": f"Starts with '{word['chamorro'][0]}'",
-                    "explanation": f"'{simple_def}' in Chamorro is '{word['chamorro']}'",
-                    "chamorro_word": word["chamorro"],
-                    "english_meaning": simple_def,
-                    "trust": word.get("trust", DICTIONARY_TRUST),
+                    "explanation": f"'{correct_gloss}' in Chamorro is '{word['chamorro']}'",
                 })
+            asked_meanings.add(correct_key)
+            questions.append(question)
         
         return {
             "questions": questions,
@@ -1430,6 +1514,32 @@ class DictionaryService:
             "available_words": len(good_words),
             "trust": DICTIONARY_TRUST,
         }
+
+    def _words_meaning(self, gloss: str) -> list[str]:
+        """Every headword either dictionary gives for an English meaning."""
+
+        return [
+            headword
+            for key in sorted(_short_meanings(gloss))
+            for headword in (*self._words_by_gloss.get(key, ()), *_reference_words_by_gloss().get(key, ()))
+        ]
+
+    def _wrong_glosses(self, word: dict, pool: list[dict], wanted: int = 3) -> list[str]:
+        """The first short meanings in the pool that would be wrong answers for this word.
+
+        A word can have several records and several meanings, and all of them are right.
+        """
+
+        records = self._records_by_spelling[_spelling_fold(word["chamorro"])]
+        right = set().union(*map(_gloss_keys, records))
+        wrong: dict[str, str] = {}
+        for other in pool:
+            gloss = _primary_gloss(other)
+            if not right & _gloss_keys(other):
+                wrong.setdefault(_gloss_key(gloss), gloss)
+            if len(wrong) == wanted:
+                break
+        return list(wrong.values())
 
 
 # Singleton instance

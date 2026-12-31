@@ -20,6 +20,14 @@ describe('standalone quiz resume', () => {
     saveStandaloneQuiz('one', 'greetings', 10, saved);
     expect(loadStandaloneQuiz('one', 'greetings', 10, new Set(['obsolete']))).toBeNull();
   });
+  it('keeps each question’s source, and refuses one it cannot read', () => {
+    const trust = { level: 'source_backed' as const, label: 'From a named source', summary: 'Eleven', sources: [{ name: 'Chamoru.info dictionary' }], independentlyReviewed: false };
+    const withTrust = questions.map((question, index) => index === 1 ? { ...question, trust } : question);
+    saveStandaloneQuiz('one', 'dict-numbers', 10, { ...saved, questions: withTrust });
+    expect(loadStandaloneQuiz('one', 'dict-numbers', 10)?.questions[1].trust).toEqual(trust);
+    saveStandaloneQuiz('one', 'dict-numbers', 10, { ...saved, questions: withTrust.map(question => ({ ...question, trust: { level: 'source_backed' } as never })) });
+    expect(loadStandaloneQuiz('one', 'dict-numbers', 10)).toBeNull();
+  });
   it('preserves a final answered question so a failed save can retry after reload', () => {
     const last = { ...saved, currentIndex: questions.length - 1, results: questions.map(question => ({ question, userAnswer: question.correctAnswer, isCorrect: true })), answerState: 'correct' as const };
     saveStandaloneQuiz('one', 'greetings', 10, last);

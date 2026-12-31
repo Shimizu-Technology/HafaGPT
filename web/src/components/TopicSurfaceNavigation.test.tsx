@@ -751,6 +751,38 @@ describe('topic surface navigation', () => {
       );
   });
 
+  it('credits each dictionary card and question to its own source, also after resume', async () => {
+    const trust = (name: string) => ({ level: 'source_backed', label: `From ${name}`, summary: name, sources: [{ name }], independentlyReviewed: false });
+    const credit = () => screen.getByLabelText('Content source status');
+    const { dictionaryFlashcards, dictionaryQuiz } = mocks;
+    try {
+      const [card] = dictionaryFlashcards.cards;
+      mocks.dictionaryFlashcards = { ...dictionaryFlashcards, trust: trust('the Revised dictionary'), cards: [
+        { ...card, trust: trust('Chamoru.info') }, { ...card, source_id: 'dictionary:two', front: 'Second front', trust: trust('the Revised dictionary') },
+      ] } as unknown as typeof dictionaryFlashcards;
+      const cards = renderSurface(<FlashcardViewer />, '/flashcards/:topic', '/flashcards/unmapped?type=dictionary');
+      await waitFor(() => expect(credit()).toHaveTextContent('From Chamoru.info'));
+      cards.unmount();
+
+      const [question] = dictionaryQuiz.questions;
+      mocks.dictionaryQuiz = { trust: trust('the Revised dictionary'), questions: [
+        { ...question, trust: trust('the Revised dictionary') }, { ...question, id: 'second', question: 'Second question', trust: trust('Chamoru.info') },
+      ] } as unknown as typeof dictionaryQuiz;
+      const quiz = renderSurface(<QuizViewer />, '/quiz/:categoryId', '/quiz/dict-numbers');
+      fireEvent.click((await screen.findByText('One')).closest('button')!);
+      expect(credit()).toHaveTextContent('From the Revised dictionary');
+      fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+      expect(credit()).toHaveTextContent('From Chamoru.info');
+      quiz.unmount();
+
+      renderSurface(<QuizViewer />, '/quiz/:categoryId', '/quiz/dict-numbers');
+      expect(await screen.findByText('Second question')).toBeInTheDocument();
+      expect(credit()).toHaveTextContent('From Chamoru.info');
+    } finally {
+      Object.assign(mocks, { dictionaryFlashcards, dictionaryQuiz });
+    }
+  });
+
   it('keeps the legacy dictionary review identity when a stable word ID is present', async () => {
     renderSurface(
       <FlashcardViewer />,

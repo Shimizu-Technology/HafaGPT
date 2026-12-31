@@ -179,6 +179,10 @@ describe('stable vocabulary records', () => {
     expect(screen.queryByText(/other meanings/)).not.toBeInTheDocument();
     missing.unmount();
 
+    const doubted = page({ source_doubt: 'The dictionary’s editors were not sure.' });
+    expect(screen.getByText('The dictionary’s editors were not sure.')).toBeInTheDocument();
+    doubted.unmount();
+
     page({});
     expect(screen.queryByText(/other meanings|It can also mean/)).not.toBeInTheDocument();
   });

@@ -16,7 +16,11 @@ snapshot as `provenance_unresolved`, and that question covers the text already l
 - It skipped the paragraph that adds another use, such as the verb use of a noun (877 headwords).
 - It cut a meaning off at an italic word, removed apostrophes, and kept editors' notes.
 
-Together, 1,157 headwords are missing at least one meaning.
+- It split records at every full stop and moved italic text out of a meaning. A Chamorro example could
+  land in the meaning field, and a meaning could stop mid-phrase (109 records).
+
+Together, 1,157 headwords are missing at least one meaning. Another 25 show it in the record itself:
+a numbered sense is missing, or it was too damaged to show.
 
 ## What we do about it
 
@@ -30,8 +34,19 @@ applies two small files when the dictionary loads:
   and `supplied_meanings`: main meanings taken from the HåfaGPT vocabulary list or Chamoru.info, credited
   to that source. A word with a supplied meaning can be taught again.
 
+  It also holds:
+  - `doubts`: a doubt the dictionary's editors wrote ("not sure", "TBD?"), in words for a learner. The
+    word page shows it, and the word is not used in practice.
+  - `evidence` on a corrected fact, such as Agat being in the south. The word page names it first.
+  - `reference_definitions`: the same corrections for the bundled Chamoru.info dictionary.
+  - `left_out`: a sense too damaged to show. The word is marked as having other meanings.
+
+A cut meaning is completed only from the same record. If the record doesn't hold the rest, the sense is
+left out. `meaning_fault()` describes the damage we look for (a Chamorro sentence, a meaning that stops
+mid-phrase, an open bracket, an editor's note). A test runs it over every meaning of all 10,350 entries.
+
 Do not fill a lost meaning from the Natibu Marianas site until the permission ledger allows it.
 A meaning whose only source we may not use stays marked. Pulan (moon) is one.
 
-If you import a new snapshot, rebuild both files against it. The tests in
+If you import a new snapshot, rebuild both files and `web/src/test/wordleTopics.json` against it. The tests in
 `tests/test_dictionary_snapshot_repairs.py` fail when a repair no longer matches a record.

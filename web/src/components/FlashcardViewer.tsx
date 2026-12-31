@@ -15,6 +15,7 @@ import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
 import { ContentTrustNote } from './ContentTrustNote';
 import {
   getFlashcardTrustForCard,
+  type ContentTrust,
   type FlashcardContentSource,
 } from '../data/contentTrust';
 import { ALL_TOPICS } from '../data/learningPath';
@@ -32,6 +33,7 @@ interface FlashcardData {
   pronunciation?: string;
   example?: string;
   category: string;
+  trust?: ContentTrust;
 }
 
 interface FlashcardsResponse {
@@ -253,7 +255,8 @@ function FlashcardSession() {
         back: card.back,
         pronunciation: undefined, // Dictionary doesn't have pronunciation
         example: card.example || undefined,
-        category: dictionaryData.category?.title || topic || ''
+        category: dictionaryData.category?.title || topic || '',
+        trust: card.trust,
       }));
 
       setFlashcards(mappedCards);

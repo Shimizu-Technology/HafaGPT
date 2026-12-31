@@ -44,6 +44,7 @@ function convertDictionaryQuestion(dq: DictionaryQuizQuestion): QuizQuestion {
       options: dq.options || [],
       correctAnswer: dq.options?.[dq.correct_answer as number] || '',
       explanation: dq.explanation,
+      trust: dq.trust,
     };
   } else {
     return {
@@ -55,6 +56,7 @@ function convertDictionaryQuestion(dq: DictionaryQuizQuestion): QuizQuestion {
       acceptableAnswers: dq.acceptable_answers,
       hint: dq.hint,
       explanation: dq.explanation,
+      trust: dq.trust,
     };
   }
 }
@@ -157,7 +159,7 @@ function QuizViewerSession() {
   const quizReturnTo = learningReturn?.to ?? topicReturn?.to ?? '/quiz';
   const quizReturnLabel = learningReturn?.label ?? topicReturn?.label ?? 'Back to quizzes';
   const contentTrust = isDictionaryQuiz
-    ? dictQuizData?.trust ?? DICTIONARY_CONTENT_TRUST
+    ? questions[currentIndex]?.trust ?? dictQuizData?.trust ?? DICTIONARY_CONTENT_TRUST
     : getLessonTrust(curatedTrustCategory);
 
   // Browser warning when leaving mid-quiz
@@ -694,7 +696,7 @@ function QuizViewerSession() {
                 )}
               </div>
               <p className="text-xs text-teal-700 dark:text-teal-400 mt-2 text-center sm:text-left">
-                10,350+ words • Unlimited new questions • More variety
+                New questions each time, from the published dictionary
               </p>
             </div>
           )}

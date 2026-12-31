@@ -6,6 +6,7 @@ import { appRoutes, safeInternalReturnPath } from '../lib/routes';
 import { ContentTrustNote } from './ContentTrustNote';
 import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
 import { MoreMeaningsNote } from './MoreMeaningsNote';
+import { SourceDoubtNote } from './SourceDoubtNote';
 import { PronunciationButton } from './PronunciationButton';
 import { TTSDisclaimer } from './TTSDisclaimer';
 
@@ -95,6 +96,7 @@ export function VocabularyWordPage() {
                 </ul>
               </div>
             )}
+            {word.source_doubt && <SourceDoubtNote doubt={word.source_doubt} className="mt-4" />}
             {word.more_meanings_url && <MoreMeaningsNote url={word.more_meanings_url} hasMeaning={!!word.definition} className="mt-4" />}
           </div>
 

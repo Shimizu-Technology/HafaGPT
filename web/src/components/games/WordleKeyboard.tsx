@@ -1,6 +1,7 @@
 import { WORDLE_FEEDBACK } from './wordleFeedback';
 import { memo } from 'react';
 import { Delete, CornerDownLeft } from 'lucide-react';
+import { WORDLE_KEYBOARD_ROWS } from '../../lib/gameLetters';
 
 interface WordleKeyboardProps {
   onKeyPress: (key: string) => void;
@@ -9,13 +10,6 @@ interface WordleKeyboardProps {
   letterStates: Record<string, 'correct' | 'present' | 'absent' | 'unused'>;
   disabled?: boolean;
 }
-
-// Chamorro keyboard layout with special characters
-const KEYBOARD_ROWS = [
-  ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
-  ['A', 'Å', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
-  ['Z', 'Ñ', 'C', 'V', 'B', 'N', 'M', "'"],
-];
 
 export const WordleKeyboard = memo(function WordleKeyboard({
   onKeyPress,
@@ -66,7 +60,7 @@ export const WordleKeyboard = memo(function WordleKeyboard({
     <div className="flex flex-col gap-1 sm:gap-1.5 w-full max-w-xl mx-auto">
       {/* First row - QWERTYUIOP */}
       <div className="flex gap-[2px] sm:gap-1.5">
-        {KEYBOARD_ROWS[0].map((key) => (
+        {WORDLE_KEYBOARD_ROWS[0].map((key) => (
           <button
             key={key}
             onClick={() => handleKeyClick(key)}
@@ -81,7 +75,7 @@ export const WordleKeyboard = memo(function WordleKeyboard({
 
       {/* Second row - AÅSDFGHJKL (slightly indented) */}
       <div className="flex gap-[2px] sm:gap-1.5 ">
-        {KEYBOARD_ROWS[1].map((key) => (
+        {WORDLE_KEYBOARD_ROWS[1].map((key) => (
           <button
             key={key}
             onClick={() => handleKeyClick(key)}
@@ -105,7 +99,7 @@ export const WordleKeyboard = memo(function WordleKeyboard({
           <CornerDownLeft className="w-4 h-4 sm:w-5 sm:h-5" />
         </button>
         <div className="flex gap-[2px] sm:gap-1.5 flex-1">
-          {KEYBOARD_ROWS[2].map((key) => (
+          {WORDLE_KEYBOARD_ROWS[2].map((key) => (
             <button
               key={key}
               onClick={() => handleKeyClick(key)}

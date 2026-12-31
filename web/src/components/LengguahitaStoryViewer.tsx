@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, ExternalLink, Loader2, BookOpen, X } from 'l
 import { useStory } from '../hooks/useStoryQuery';
 import { useVocabularyWord } from '../hooks/useVocabularyQuery';
 import { MoreMeaningsNote } from './MoreMeaningsNote';
+import { SourceDoubtNote } from './SourceDoubtNote';
 import { PronunciationButton } from './PronunciationButton';
 import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
 
@@ -123,6 +124,7 @@ function WordPopup({
             <div>
               <p className="text-sm font-medium text-brown-500 dark:text-brown-300">Definition</p>
               <p className="text-brown-800 dark:text-cream-100">{[wordData.definition, ...(wordData.otherMeanings ?? []).map((meaning) => meaning.definition)].filter(Boolean).join('; ')}</p>
+              {wordData.sourceDoubt && <SourceDoubtNote doubt={wordData.sourceDoubt} className="mt-1" />}
               {wordData.moreMeaningsUrl && <MoreMeaningsNote url={wordData.moreMeaningsUrl} hasMeaning={!!wordData.definition} className="mt-1" />}
             </div>
             {wordData.partOfSpeech && (

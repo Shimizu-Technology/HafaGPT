@@ -28,6 +28,7 @@ function EntryText({ word, clampMeaning }: { word: VocabularyWord; clampMeaning:
       {' '}
       <span className={`min-w-0 break-words text-base leading-snug text-brown-700 [overflow-wrap:anywhere] dark:text-cream-200 ${clampMeaning ? 'line-clamp-2' : ''}`}>
         {word.definition || 'We don’t have a meaning for this word yet.'}
+        {word.source_doubt && <span className="text-sm text-amber-900 dark:text-amber-200"> · the dictionary is not sure</span>}
         {word.more_meanings_url && word.definition && <span className="text-sm text-brown-600 dark:text-brown-100"> · has other meanings</span>}
       </span>
     </>

@@ -27,8 +27,29 @@ PARTS_OF_SPEECH = frozenset({
     "idiom.", "infx.", "intj.", "n.", "n.pl.", "name.", "neg.", "num.", "part.", "pp.", "pred.",
     "pref-suf.", "pref.", "prep.", "pro.", "suf.", "vi.", "vt.",
 })
-_LATER_SENSE = re.compile(r"^([2-9])\)\s*(\S.*)$")
-_CUT_AT_ABBREVIATION = re.compile(r"\b(?:e|e\.g|i|i\.e|esp|etc|sp|cf|pl|sg|st)$", re.I)
+_SENSE_NUMBER = re.compile(r"(?:^|\s)([1-9])\)(?=\s|$)")
+# The extraction split every record at its full stops, so these are where a meaning was cut in two.
+_CUT_AT_ABBREVIATION = re.compile(r"(?:\b(?:e|i)|\be\.g|\bi\.e|\besp|\bcf|\bst)$", re.I)
+_CROSS_REFERENCE = re.compile(r"(?:From|Variant|See|Syn|Cf)\s*:")
+_BARE_PART_OF_SPEECH = frozenset({"n", "v", "vt", "vi", "adj", "adv", "intj", "pl"})
+
+# What a damaged meaning looks like. Shared by the reader below and by the test
+# that walks every meaning we show.
+_EDITOR_NOTE = re.compile(
+    r"\d{2}/[A-Z][a-z]{2}/\d{4}|\bTBD\b|\?\?|\b(?:starts|ends) here\b|\bto ?check\b|\bcheck later\b|\bedr\b|\\\w+"
+    r"|\bhold for\b|\bmore info\b|\bnot sure\b|\bforthcoming\b|\bassigned \d|\bDManglona\b"
+)
+_CHAMORRO_WORD = re.compile(
+    r"[^\W\d_]*[åÅñÑáéíóúÁÉÍÓÚ][^\W\d_]*|\b(?:[Yy]u|[Hh]a|[Tt]i|[Gg]ui)['’]|\b(?:[Ee]sta|gi|ya|yan|nu|[Ee]sti|siha|i|si)\b"
+)
+# A meaning that needs one more word: "touches the", "shortened form of", "in the card game".
+_STOPS_SHORT = re.compile(
+    r"(?:(?<=\s)(?:the|a|an|and|than|(?<!oh )my|your|his|her|its|their)"
+    r"|\b(?:euphemism for|pronounced|named|written|called|in the card game|(?:form|variant|synonym|leaf|variety|type) of"
+    r"|(?<!be )similar to|used (?:with|for|in)|followed by|replaced by|made with|drives a|different from|points in"
+    r"|popular name for|used in cooking|rabbitfish after|makes good on|argument in)|[,;:(])$",
+    re.I,
+)
 
 
 def one_line(text: object) -> str:
@@ -84,28 +105,95 @@ def repaired_definition(raw_headword: str, data: object) -> str:
     return _with_apostrophes(definition, other if isinstance(other, list) else [])
 
 
+def meaning_fault(text: str) -> str | None:
+    """Why this text cannot be shown as an English meaning, or None when it reads as a whole one."""
+
+    outside = re.sub(r"\([^()]*\)|'[^']*'$|\[[^\[\]]*\]", " ", text).strip()
+    if text.count("(") != text.count(")") or text.count("[") != text.count("]"):
+        return "a bracket is not closed"
+    if _EDITOR_NOTE.search(text):
+        return "an editor's note"
+    words = re.findall(r"[^\W\d_]+", outside)
+    chamorro = _CHAMORRO_WORD.findall(outside)
+    if len(chamorro) * 5 >= len(words) * 2 and len(words) > 1 and len(chamorro) > 1:
+        return "a Chamorro sentence"
+    if _STOPS_SHORT.search(text) or _CUT_AT_ABBREVIATION.search(text):
+        return "it stops mid-phrase"
+    return None
+
+
+def _with_tail(text: str, following: list[str]) -> str:
+    """Rejoin a sense the extraction cut at a full stop ("cut off (esp" + "hair)")."""
+
+    for tail in following[:4]:
+        if text.count("(") <= text.count(")") and not _CUT_AT_ABBREVIATION.search(text):
+            break
+        joint = "." if tail.startswith(")") or (re.search(r"\b[ei]$", text) and len(tail) == 1) else ". "
+        text = f"{text}{joint}{tail}"
+    return text
+
+
+def _numbered_senses(data: dict) -> tuple[list[str], bool]:
+    """The whole senses numbered 2), 3)..., and whether the record shows that one was lost."""
+
+    fields = [one_line(field) for field in data.get("Other", []) if isinstance(field, str)]
+    read: dict[int, str | None] = {}
+    for index, field in enumerate(fields):
+        # A sense can follow an example that ends in "?", inside the same field.
+        numbers = list(_SENSE_NUMBER.finditer(field))
+        for position, match in enumerate(numbers):
+            last = position == len(numbers) - 1
+            text = field[match.end():len(field) if last else numbers[position + 1].start()].strip()
+            following = fields[index + 1:] if last else []
+            if text in _BARE_PART_OF_SPEECH and following:
+                text, following = following[0], following[1:]
+            text = _with_tail(text, following)
+            number = int(match[1])
+            whole = len(text) >= 3 and not _CROSS_REFERENCE.match(text) and meaning_fault(text) is None
+            if whole or read.get(number) is None:
+                read[number] = text if whole else None
+    later = {number: text for number, text in read.items() if number > 1}
+    # A lone "1)" says there were more, and so does a gap in the numbers.
+    lost = (1 in read and not later) or any(later.get(number) is None for number in range(2, max(later, default=1) + 1))
+    return [text for _number, text in sorted(later.items()) if text], lost
+
+
 def later_senses(raw_headword: str, data: object) -> list[str]:
     """Meanings numbered 2), 3)... that the snapshot holds outside its definition field."""
 
-    if not isinstance(data, dict):
-        return []
     fixed = repairs()["later_senses"].get(one_line(raw_headword))
     if fixed is not None:
         return list(fixed["senses"])
-    fields = [one_line(field) for field in data.get("Other", []) if isinstance(field, str)]
-    senses = []
-    for field in fields:
-        match = _LATER_SENSE.match(field)
-        if match is None:
-            continue
-        sense = match[2].strip()
-        # The extraction split records at every full stop, so a sense that ends at
-        # an abbreviation or inside a parenthesis has lost its tail.
-        if (len(sense) < 3 or sense.count("(") != sense.count(")") or _CUT_AT_ABBREVIATION.search(sense)
-                or re.match(r"(?:From|Variant|See|Syn|Cf)\s*:", sense)):
-            continue
-        senses.append(sense)
-    return senses
+    return _numbered_senses(data)[0] if isinstance(data, dict) else []
+
+
+def has_lost_sense(raw_headword: str, data: object) -> bool:
+    """True when the record shows a meaning, beyond the ones we display, that was lost or left out."""
+
+    key = one_line(raw_headword)
+    fixed = [repairs()[kind].get(key) for kind in ("definitions", "later_senses")]
+    if any(item and item.get("left_out") for item in fixed):
+        return True
+    return fixed[1] is None and isinstance(data, dict) and _numbered_senses(data)[1]
+
+
+def source_doubt(headword: str) -> str | None:
+    """A doubt the dictionary's editors wrote about this entry, in words for a learner."""
+
+    return repairs()["doubts"].get(headword)
+
+
+def definition_evidence(headword: str) -> dict | None:
+    """What a corrected meaning rests on, when it differs from the dictionary's own words."""
+
+    fixed = repairs()["definitions"].get(headword)
+    return fixed if fixed and fixed.get("evidence") else None
+
+
+def corrected_reference_definition(headword: str) -> dict | None:
+    """A correction to an entry of the bundled Chamoru.info dictionary."""
+
+    return repairs()["reference_definitions"].get(headword)
 
 
 def part_of_speech(data: object) -> str:

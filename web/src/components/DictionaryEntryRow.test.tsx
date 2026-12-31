@@ -61,6 +61,11 @@ describe('dictionary entry rows', () => {
     expect(screen.getByRole('link', { name: /abrigånas/ })).toHaveTextContent('We don’t have a meaning for this word yet.');
   });
 
+  it('passes on a doubt the dictionary states', () => {
+    renderRows({ ...linked, source_doubt: 'The editors were not sure.' });
+    expect(screen.getByRole('link', { name: /hånum/ })).toHaveTextContent('the dictionary is not sure');
+  });
+
   it('wraps a very long headword and meaning instead of widening the row', () => {
     const long = { ...linked, chamorro: 'a'.repeat(80), definition: 'meaning '.repeat(60) };
     renderRows(long);

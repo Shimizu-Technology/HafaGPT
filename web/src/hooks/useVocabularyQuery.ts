@@ -11,6 +11,9 @@ export interface VocabularyCategory {
   icon: string;
   description: string;
   word_count: number;
+  /** Words short and whole enough for a card or a quiz question. Older API versions leave these out. */
+  flashcard_count?: number;
+  quiz_count?: number;
 }
 
 export interface WordMeaning {
@@ -32,6 +35,8 @@ export interface VocabularyWord {
   other_meanings?: WordMeaning[];
   /** Set when the published dictionary has meanings for this word that we don't show. */
   more_meanings_url?: string;
+  /** A doubt the dictionary's own editors wrote about this entry. */
+  source_doubt?: string;
   trust?: ContentTrust;
 }
 
@@ -332,6 +337,7 @@ export interface DictionaryQuizQuestion {
   explanation: string;
   chamorro_word: string;
   english_meaning: string;
+  trust?: ContentTrust;
 }
 
 export interface DictionaryQuizResponse {
@@ -384,6 +390,7 @@ export interface EnhancedWordResponse {
     examples: { chamorro: string; english: string }[];
     other_meanings?: WordMeaning[];
     more_meanings_url?: string;
+    source_doubt?: string;
   } | null;
   root_word: string | null;
   morphology_note: string | null;
@@ -395,6 +402,7 @@ export interface SingleWordResponse {
   definition: string;
   otherMeanings?: WordMeaning[];
   moreMeaningsUrl?: string;
+  sourceDoubt?: string;
   partOfSpeech?: string;
   pronunciation?: string;
   examples?: string[];
@@ -419,6 +427,7 @@ async function fetchWord(word: string): Promise<SingleWordResponse> {
       definition: data.definition?.definition || '',
       otherMeanings: data.definition?.other_meanings,
       moreMeaningsUrl: data.definition?.more_meanings_url,
+      sourceDoubt: data.definition?.source_doubt,
       partOfSpeech: data.definition?.part_of_speech,
       examples: data.definition?.examples?.map((e) => 
         e.chamorro || e.english || ''

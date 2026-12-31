@@ -1,4 +1,5 @@
 import { checkFuzzyAnswer } from '../utils/fuzzyMatch';
+import type { ContentTrust } from './contentTrust';
 
 // Quiz question types
 export type QuizType = 'multiple_choice' | 'type_answer' | 'fill_blank';
@@ -13,6 +14,7 @@ export interface QuizQuestion {
   acceptableAnswers?: string[];  // Alternative correct answers (for type_answer)
   hint?: string;
   explanation?: string;  // Shown after answering
+  trust?: ContentTrust;  // Where this question's word comes from, when it isn't the quiz's own source
 }
 
 export interface QuizCategory {

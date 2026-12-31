@@ -11,6 +11,7 @@ import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
 import { frameDistance } from '../lib/gameRound';
 import { GameSaveStatus } from './games/GameSaveStatus';
 import { createClientAttemptId } from '../lib/clientAttemptId';
+import { wrongMeanings } from '../lib/cardMeanings';
 import { useSaveGameResult } from '../hooks/useGamesQuery';
 import { useUser } from '@clerk/clerk-react';
 import { useGameSubscription } from '../hooks/useGameSubscription';
@@ -156,10 +157,7 @@ export function FallingWords() {
       return [];
     }
 
-    return sourceCards.map(card => ({
-      chamorro: card.front,
-      english: card.back,
-    }));
+    return sourceCards.map(card => ({ front: card.front, back: card.back }));
   }, [settings.mode, curatedFlashcards, flashcardsData]);
 
   // Generate a new falling word with answer options
@@ -180,16 +178,15 @@ export function FallingWords() {
       setUsedWordIndices(new Set([randomIndex]));
 
       // Generate wrong answers
-      const wrongAnswers = wordPool.filter((_, index) => index !== randomIndex)
-        .sort(() => Math.random() - 0.5).slice(0, ANSWER_OPTIONS - 1).map(entry => entry.english);
+      const wrongAnswers = wrongMeanings(word, wordPool, ANSWER_OPTIONS - 1);
 
-      const options = [word.english, ...wrongAnswers].sort(() => Math.random() - 0.5);
+      const options = [word.back, ...wrongAnswers].sort(() => Math.random() - 0.5);
       wordIdRef.current += 1;
     positionRef.current = { id: wordIdRef.current, y: 0 };
       setCurrentWord({
         id: wordIdRef.current,
-        chamorro: word.chamorro,
-        english: word.english,
+        chamorro: word.front,
+        english: word.back,
         y: 0,
         speed: currentSpeed,
       });
@@ -206,17 +203,16 @@ export function FallingWords() {
     setUsedWordIndices(prev => new Set([...prev, randomAvailableIndex]));
 
     // Generate wrong answers (can use any word from pool)
-    const wrongAnswers = wordPool.filter((_, index) => index !== randomAvailableIndex)
-      .sort(() => Math.random() - 0.5).slice(0, ANSWER_OPTIONS - 1).map(entry => entry.english);
+    const wrongAnswers = wrongMeanings(word, wordPool, ANSWER_OPTIONS - 1);
 
-    const options = [word.english, ...wrongAnswers].sort(() => Math.random() - 0.5);
+    const options = [word.back, ...wrongAnswers].sort(() => Math.random() - 0.5);
 
     wordIdRef.current += 1;
     positionRef.current = { id: wordIdRef.current, y: 0 };
     setCurrentWord({
       id: wordIdRef.current,
-      chamorro: word.chamorro,
-      english: word.english,
+      chamorro: word.front,
+      english: word.back,
       y: 0,
       speed: currentSpeed,
     });

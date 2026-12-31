@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, Brain, History, Keyboard, ListChecks, Sparkles, Zap } from 'lucide-react';
 import { QUIZ_CATEGORIES } from '../data/quizData';
-import { useVocabularyCategories } from '../hooks/useVocabularyQuery';
+import { useVocabularyCategories, type VocabularyCategory } from '../hooks/useVocabularyQuery';
 import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
 import { useRestorableViewParam } from '../hooks/useRestorableViewParam';
 
@@ -20,8 +20,9 @@ export function QuizList() {
     'Beginner',
   );
   const { data: vocabCategories } = useVocabularyCategories();
+  const quizWords = (category: VocabularyCategory) => category.quiz_count ?? category.word_count;
   const dictionaryCategories = vocabCategories?.categories?.filter(c => c.word_count >= 10) || [];
-  const dictionaryWordCount = vocabCategories?.total_words?.toLocaleString() || '10,000+';
+  const dictionaryWordCount = dictionaryCategories.reduce((total, category) => total + quizWords(category), 0);
   const curatedCategories = QUIZ_CATEGORIES.filter((category) => category.difficulty === quizLevel);
   const categoryCount = quizMode === 'curated' ? curatedCategories.length : dictionaryCategories.length;
 
@@ -77,7 +78,7 @@ export function QuizList() {
           <p className="mt-2 text-sm text-brown-500 dark:text-brown-300">
             {quizMode === 'curated'
               ? 'Handpicked questions with useful explanations.'
-              : `Fresh questions drawn from ${dictionaryWordCount} dictionary words.`}
+              : dictionaryWordCount ? `Fresh questions drawn from ${dictionaryWordCount.toLocaleString()} dictionary words.` : 'Fresh questions drawn from dictionary words.'}
           </p>
         </div>
 
@@ -141,7 +142,7 @@ export function QuizList() {
                 <span className="min-w-0 flex-1">
                   <span className="block text-lg font-bold text-brown-950 dark:text-cream-100">{category.title}</span>
                   <span className="mt-1 block text-sm text-brown-600 dark:text-brown-100">{category.description}</span>
-                  <span className="mt-3 block text-xs font-semibold text-brown-500 dark:text-brown-300">10 random questions • {category.word_count} words</span>
+                  <span className="mt-3 block text-xs font-semibold text-brown-500 dark:text-brown-300">Up to {Math.min(10, quizWords(category))} questions • {quizWords(category)} words</span>
                 </span>
                 <ArrowRight className="mt-1 h-5 w-5 flex-none text-brown-500 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
               </Link>

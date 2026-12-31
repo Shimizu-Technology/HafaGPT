@@ -1,7 +1,7 @@
 import { WORDLE_FEEDBACK } from './games/wordleFeedback';
 import { useGameRoundGuard } from '../hooks/useGameRoundGuard';
 import { useGameReturn } from '../hooks/useGameReturn';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Play, RotateCcw, Calendar, Shuffle, Share2, Sparkles, BookOpen, Grid3X3, Trophy, Star } from 'lucide-react';
 import { GameSaveStatus } from './games/GameSaveStatus';
@@ -14,6 +14,7 @@ import { WordleKeyboard } from './games/WordleKeyboard';
 import { useVocabularyCategories } from '../hooks/useVocabularyQuery';
 import { useDictionaryFlashcards } from '../hooks/useFlashcardsQuery';
 import { browserStorage } from '../lib/browserStorage';
+import { wordleWords } from '../lib/gameLetters';
 import { GamePage, GamePageHeader } from './games/GamePage';
 
 // Curated words organized by length
@@ -75,6 +76,7 @@ const CURATED_WORDS = {
 const DAILY_WORDS = CURATED_WORDS[5];
 
 type Difficulty = 'easy' | 'medium' | 'hard';
+const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
 type WordMode = 'beginner' | 'challenge';
 type GameMode = 'daily' | 'practice';
 type LetterState = 'correct' | 'present' | 'absent' | 'empty';
@@ -89,7 +91,7 @@ interface GuessResult {
   state: LetterState;
 }
 
-const DIFFICULTY_CONFIG = {
+const DIFFICULTY_CONFIG: Record<Difficulty, { length: 4 | 5 | 6; label: string; description: string }> = {
   easy: { length: 4, label: 'Easy', description: '4 letters' },
   medium: { length: 5, label: 'Medium', description: '5 letters' },
   hard: { length: 6, label: 'Hard', description: '6 letters' },
@@ -160,9 +162,20 @@ export function ChamorroWordle() {
 
   // Fetch categories for challenge mode
   const { data: categories } = useVocabularyCategories();
-  const { data: dictionaryWords } = useDictionaryFlashcards(
-    wordMode === 'challenge' ? category : ''
-  );
+  // The topic's whole pool, so a level is offered only when it has a word to play.
+  const { data: dictionaryWords, isLoading: wordsLoading } = useDictionaryFlashcards(category, 1000, false, wordMode === 'challenge');
+  const wordsByDifficulty = useMemo(() => {
+    const words = (d: Difficulty): WordEntry[] => {
+      const { length } = DIFFICULTY_CONFIG[d];
+      return wordleWords(wordMode === 'beginner'
+        ? CURATED_WORDS[length]
+        : (dictionaryWords?.cards ?? []).map(card => ({ word: card.front.toUpperCase(), meaning: card.back })), length);
+    };
+    return { easy: words('easy'), medium: words('medium'), hard: words('hard') };
+  }, [wordMode, dictionaryWords]);
+  const playableDifficulty = wordsByDifficulty[difficulty].length
+    ? difficulty
+    : DIFFICULTIES.find(d => wordsByDifficulty[d].length);
 
   // Get word length based on difficulty
   const wordLength = targetWord?.word.length || DIFFICULTY_CONFIG[difficulty].length;
@@ -170,23 +183,6 @@ export function ChamorroWordle() {
   // Check if daily challenge was already played today
   const dailyKey = `wordle-daily-${new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Guam', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())}`;
   const dailyPlayed = typeof window !== 'undefined' && browserStorage.get(dailyKey);
-
-  // Get available words based on mode and difficulty
-  const getAvailableWords = useCallback((): WordEntry[] => {
-    const targetLength = DIFFICULTY_CONFIG[difficulty].length;
-
-    if (wordMode === 'beginner') {
-      const curatedList = CURATED_WORDS[targetLength as keyof typeof CURATED_WORDS] || [];
-      // Safety filter: ensure all words actually match the target length
-      return curatedList.filter(entry => entry.word.length === targetLength);
-    } else {
-      // Challenge mode - filter dictionary words by length
-      const cards = dictionaryWords?.cards ?? [];
-      return cards
-        .filter((card) => card.front.length === targetLength && !card.front.includes(' '))
-        .map((card) => ({ word: card.front.toUpperCase(), meaning: card.back }));
-    }
-  }, [wordMode, difficulty, dictionaryWords]);
 
   // Start game
   const startGame = useCallback(async (selectedGameMode: GameMode) => {
@@ -201,11 +197,9 @@ export function ChamorroWordle() {
       if (selectedGameMode === 'daily') {
         word = getDailyWord(startDay);
       } else {
-        const words = getAvailableWords();
-        if (words.length === 0) {
-          setMessage('No words available for this category/difficulty');
-          return;
-        }
+        if (!playableDifficulty) return;
+        setDifficulty(playableDifficulty);
+        const words = wordsByDifficulty[playableDifficulty];
         word = words[Math.floor(Math.random() * words.length)];
       }
 
@@ -243,7 +237,7 @@ export function ChamorroWordle() {
     } finally {
       startingRef.current = false;
     }
-  }, [getAvailableWords, isSignedIn, canUse, tryUse, getRoundAttemptId, clearTransitionTimers, saveGameResultMutation, resultUnresolved]);
+  }, [wordsByDifficulty, playableDifficulty, isSignedIn, canUse, tryUse, getRoundAttemptId, clearTransitionTimers, saveGameResultMutation, resultUnresolved]);
 
   // Handle key press
   const handleKeyPress = useCallback((key: string) => {
@@ -631,14 +625,15 @@ export function ChamorroWordle() {
               <div className="mb-4">
                 <h4 className="text-sm font-semibold text-brown-700 dark:text-brown-100 mb-2">Difficulty</h4>
                 <div className="grid grid-cols-3 gap-2">
-                  {(['easy', 'medium', 'hard'] as Difficulty[]).map((d) => (
+                  {DIFFICULTIES.map((d) => (
                     <button
                       type="button"
                       key={d}
                       onClick={() => setDifficulty(d)}
-                      aria-pressed={difficulty === d}
-                      className={`p-2 rounded-xl text-center transition-colors ${
-                        difficulty === d
+                      disabled={!wordsByDifficulty[d].length}
+                      aria-pressed={playableDifficulty === d}
+                      className={`p-2 rounded-xl text-center transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                        playableDifficulty === d
                           ? 'bg-action text-white'
                           : 'bg-cream-100 dark:bg-brown-700 text-brown-700 dark:text-brown-100 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-600'
                       }`}
@@ -674,11 +669,17 @@ export function ChamorroWordle() {
                 </div>
               )}
 
+              {!playableDifficulty && (
+                <p role="status" className="mb-3 text-sm text-brown-700 dark:text-cream-200">
+                  {wordsLoading ? 'Loading words…' : 'We have no words to play for this topic right now. Choose another topic or Beginner.'}
+                </p>
+              )}
+
               {/* Start Practice Button */}
               <button
                 type="button"
                 onClick={() => startGame('practice')}
-              disabled={resultUnresolved || startStatus.pending}
+                disabled={!playableDifficulty || resultUnresolved || startStatus.pending}
                 className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-action px-4 font-bold text-white transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-action-hover"
               >
                 <Play className="w-5 h-5" />

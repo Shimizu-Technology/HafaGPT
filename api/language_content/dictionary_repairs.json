@@ -54,24 +54,30 @@
       "reason": "The field held an editor's note ('tocheck later with Kuri Ogo'), not a meaning."
     },
     "girigirik": {
-      "definition": "type of bird or fish (the source is not sure which)",
-      "reason": "The field read 'type of bird or fish??'."
+      "definition": "type of bird or fish",
+      "reason": "The field read 'type of bird or fish??'. The doubt is shown beside the meaning."
     },
     "Agat": {
       "definition": "village in southern Guam (pronounced hagat)",
       "reason": "The extraction stopped at an italic word. The rest was in the same record's other text. The source says 'central Guam', which is wrong: Hågat is on the southwest coast.",
       "evidence": [
-        "https://www.guampedia.com/agat-hagat/",
-        "https://mcog.guam.gov/villages-list?village=6"
-      ]
+        {
+          "name": "Mayors' Council of Guam",
+          "url": "https://mcog.guam.gov/villages-list?village=6"
+        }
+      ],
+      "evidence_note": "The dictionary says central Guam. We show southern Guam because the Mayors' Council of Guam puts Hågat on the southwestern side of the island, in the southern district."
     },
     "Hågat": {
       "definition": "village in southern Guam (pronounced hågat)",
       "reason": "The extraction stopped at an italic word. The rest was in the same record's other text. The source says 'central Guam', which is wrong: Hågat is on the southwest coast.",
       "evidence": [
-        "https://www.guampedia.com/agat-hagat/",
-        "https://mcog.guam.gov/villages-list?village=6"
-      ]
+        {
+          "name": "Mayors' Council of Guam",
+          "url": "https://mcog.guam.gov/villages-list?village=6"
+        }
+      ],
+      "evidence_note": "The dictionary says central Guam. We show southern Guam because the Mayors' Council of Guam puts Hågat on the southwestern side of the island, in the southern district."
     },
     "chada' gueru": {
       "definition": "egg with chick that failed to hatch",
@@ -96,6 +102,447 @@
     "fa'sahngi": {
       "definition": "exclude, isolate, set aside, segregate",
       "reason": "The meaning ended with an editor's note saying they were not sure about these definitions."
+    },
+    "åbiu": {
+      "definition": "support, help; stronger in meaning than ayuda",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "akå'un": {
+      "definition": "type of pandanus tree; a rare type of pandanus on Guam, different from påhung and kaffu'",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "akabotsi": {
+      "definition": "reach the winning score, twenty-one points, in the card game tres sietti",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "akåsu": {
+      "definition": "if, in case; short form of siakåsu",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "angkåsu": {
+      "definition": "if, in case; short form of siakåsu",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "alaguåni": {
+      "definition": "make alåguan for",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "an": {
+      "definition": "if, when (future, habitual); shortened form of yanggin, anggin",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "b": {
+      "definition": "the fourth letter of the alphabet, named be",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "ch": {
+      "definition": "the fifth letter of the Chamorro alphabet, pronounced /ts/ and named che",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "d": {
+      "definition": "the sixth letter of the Chamorro alphabet, named de",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "f": {
+      "definition": "the eighth letter of the Chamorro alphabet, named effi",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "g": {
+      "definition": "the ninth letter of the Chamorro alphabet, named ge",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "glota": {
+      "definition": "the name of the first letter of the alphabet, glottal stop, written '",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "h": {
+      "definition": "the tenth letter of the alphabet, named he",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "k": {
+      "definition": "the twelfth letter of the Chamorro alphabet, named ke",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "l": {
+      "definition": "the thirteenth letter of the alphabet named le",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "p": {
+      "definition": "the nineteenth letter of the alphabet, named pe",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "r": {
+      "definition": "the twentieth letter of the alphabet, named eri",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "s": {
+      "definition": "the twenty-first letter of the alphabet, named se",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "t": {
+      "definition": "the twenty-second letter of the alphabet, named te",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "y": {
+      "definition": "the twenty-fourth letter of the alphabet, pronounced /dz/ and named ye",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "bebi' Underwood": {
+      "definition": "type of plant, a popular name for chaioti in Guam",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "buena": {
+      "definition": "twelve or more points in the card game tres sietti",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "buenas": {
+      "definition": "twelve or more points in tres sietti (card game)",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "chibi'": {
+      "definition": "tiny, minute, small; smaller than díkiki'",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "chikas": {
+      "definition": "ten points in the card game tres sietti",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "chotdan palådang": {
+      "definition": "type of banana, similar to chotdan long but with brown skin",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "daggi'": {
+      "definition": "type of fish: rabbitfish after mañåhak stage",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "dentru": {
+      "definition": "within; used with di, inside, in",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "difuntu": {
+      "definition": "dead person (male), deceased, one who passed away (male), the late; euphemism for måtai",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "fagut": {
+      "definition": "leaf of akgak (pandanus) tree, used for weaving mats and thatching roofs",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "fuera sin buenas": {
+      "definition": "eleven points, in the card game tres sietti",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "gåyi": {
+      "definition": "type of climbing plant, a type of bayogu: sea bean, St. Thomas' bean",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "gurupa": {
+      "definition": "win a hand but fail to make any points in the card game tres sietti",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "ha'tan": {
+      "definition": "type of fish: rabbitfish, small sesyun",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "handa": {
+      "definition": "flip card facing up, esp. in the card game tres sietti",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "i na": {
+      "definition": "oh, wow; i is usually pronounced with emphasis and extra length",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "in": {
+      "definition": "this; shortened form of ini",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "ini": {
+      "definition": "this (near speaker); archaic form now mostly replaced by esti",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "kabotsi": {
+      "definition": "achieve the winning score, twenty-one points, in the card game tres sietti",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "kádagan": {
+      "definition": "type of plant, similar in taste to broccoli, used in cooking eskabetchi",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "káddagan": {
+      "definition": "type of plant, similar in taste to broccoli, used in cooking eskabetchi",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "kåhit dångkulu": {
+      "definition": "type of plant: citrus smaller than kahit må'gas",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "kaputi": {
+      "definition": "fail to win a point in the card game tres sietti",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "karamånsit": {
+      "definition": "euphemism for karåhu (mild expletive)",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "kariteru": {
+      "definition": "rascal, rogue, one who drives a kareta",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "kintó": {
+      "definition": "and also, along with; shortened form of kuntodu",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "kuka'": {
+      "definition": "crazy, insane; shortened form of kaduka",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "kumpaili": {
+      "definition": "variant of kumpairi, used with third person possessor agreement",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "målas": {
+      "definition": "points from one through nine in the card game tres sietti",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "målik": {
+      "definition": "good, fine, well, abbreviated form of måolik",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "målli'": {
+      "definition": "godmother, abbreviated form of kumairi",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "matgua'": {
+      "definition": "term used in game of batu when the stick is knocked down",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "måtsun": {
+      "definition": "stage of coconut, synonym of månhan biha",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "matuha": {
+      "definition": "one of two upper classes in pre-Spanish Chamorro society, higher than matåo",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "mitåti": {
+      "definition": "millstone, a flat stone use for grinding corn, rice, etc; the base against which the månu is rolled",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "monggus paluma": {
+      "definition": "type of plant: smaller variety of monggus",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "mundonggu": {
+      "definition": "stomach of cow, used for fritåda, rumen, reticulum, tripe",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "nietkut": {
+      "definition": "type of vine, similar to fofgu",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "ñora": {
+      "definition": "respect term used when kissing a woman's hand when performing manngingi'",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "ñot": {
+      "definition": "respect term used when kissing a man's hand when performing manngingi'",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "ó'-": {
+      "definition": "search for (something); alternative form of é'-",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "o'la": {
+      "definition": "hopefully, oh how I wish, usually followed by mohon",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "på'gang": {
+      "definition": "type of clam, larger than tapun",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "påri": {
+      "definition": "form of address used by the parent of a child to the child's godfather; shortened form of kumpairi",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "pítuma": {
+      "definition": "a type of children's game, similar to båtu, but using a wooden or bamboo ring with the objective of tossing and inserting the ring onto the vertical stick",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "plimenta": {
+      "definition": "black or white pepper (ground), the fruit of the piper nigrum species",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "pun": {
+      "definition": "you will; contracted form of the auxiliary para plus the 2sg. agreement un",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "pus": {
+      "definition": "then, shortened form of pues",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "saguåli'": {
+      "definition": "thatched house, usually made with karisu",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "Saipan": {
+      "definition": "Saipan, the largest island of the Commonwealth of the Northern Mariana Islands; pronounced sa'ipan",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "sanababichi": {
+      "definition": "corruption of English son of a bitch",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "såta": {
+      "definition": "type of fish: bristle-toothed surgeonfish, called oda' in Rota",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "såtan å'paka' dadalak-ña": {
+      "definition": "type of fish, similar to sata but with a white tail",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "sis": {
+      "definition": "because of, then why did...alternative form of sa'",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "Songsong": {
+      "definition": "name of village in Rota, a bay in Pagan (Songsong Bay); pronounced songsung",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "sotadót": {
+      "definition": "one who holds the fighting cock during sikat",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "sumai": {
+      "definition": "expression used in the card game tres siette, telling the dealer to give each player ten cards straight when four people are playing",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "tat-": {
+      "definition": "not, un-; shortened form of tåya', attached to words to form their negation",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "tatatmånu": {
+      "definition": "used exclusively in the expression håfa tatatmånu 'how is?'",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "tåtdis": {
+      "definition": "afternoon; used only in the greeting buenas tåtdis 'good afternoon'",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "tinaha": {
+      "definition": "unit of measurement (bushel), twelve gantas",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "Tinian": {
+      "definition": "Tinian, the island immediately south of Saipan in the Northern Marianas, pronounced tini'an",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "tonnas": {
+      "definition": "stick, larger than bålas",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "tutuni": {
+      "definition": "begin; shortened form of tutuhuni",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "un råtu": {
+      "definition": "a moment, an instant; also written as un ratu",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "unråtu": {
+      "definition": "a moment, an instant; also written as un ratu",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "utu": {
+      "definition": "edible seed of the type of breadfruit called dokduk",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "yalaka": {
+      "definition": "mix up with the hands, stir (e.g. corn, rice, batter)",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "yellu": {
+      "definition": "jello, gelatin",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "yennåo": {
+      "definition": "that (near addressee); older form of ennåo",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "yesta": {
+      "definition": "already; older form of esta according to Topping, Ogo, and Dungca",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "‑yi": {
+      "definition": "applicative suffix that adds an argument to the verb; form of ‑i after a vowel",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "yini": {
+      "definition": "this (near speaker); older form of ini",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "yuka": {
+      "definition": "although, even though",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "‑yun": {
+      "definition": "‑able (abilitative); form of ‑un following a vowel",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
+    },
+    "ada låo": {
+      "definition": "isn't it?",
+      "reason": "The extraction deleted apostrophes. The same record's other text has them."
+    },
+    "atyu ha'": {
+      "definition": "that's all, that's it, all there is (far from speaker and addressee)",
+      "reason": "The extraction deleted apostrophes. The same record's other text has them."
+    },
+    "matohling": {
+      "definition": "trip (while walking, running, etc.), stumble, lose one's footing",
+      "reason": "The extraction deleted apostrophes. The same record's other text has them."
+    },
+    "metchiu'": {
+      "definition": "sharp-shooter, bull's eye, esp. in marble game (Saipan)",
+      "reason": "The extraction deleted apostrophes. The same record's other text has them."
+    },
+    "padung": {
+      "definition": "smegma, a sebaceous secretion in the folds of the skin, esp. under a man's foreskin or around a woman's clitoris and labia minora",
+      "reason": "The extraction deleted apostrophes. The same record's other text has them."
+    },
+    "tahlang": {
+      "definition": "weigh (using the hand), estimate weight by using one's body, esp. with the hand or hands",
+      "reason": "The extraction deleted apostrophes. The same record's other text has them."
+    },
+    "tanteha": {
+      "definition": "weigh (by lifting), estimate weight by using one's body, esp. with the hand or hands. (Rota)",
+      "reason": "The extraction deleted apostrophes. The same record's other text has them."
+    },
+    "umé'suetti": {
+      "definition": "seek one's luck, chance something (realis sg. or du.)",
+      "reason": "The extraction deleted apostrophes. The same record's other text has them."
+    },
+    "fañe'lu": {
+      "definition": "brothers and sisters, siblings (irrealis)",
+      "reason": "A stray bracket or comma from the extraction was removed."
+    },
+    "Inarajan": {
+      "definition": "village in southern Guam (pronounced Inalahan)",
+      "reason": "A stray bracket or comma from the extraction was removed."
+    },
+    "aguaguåti": {
+      "definition": "argue for, quarrel with, disagree with, dare (someone), persist strongly",
+      "reason": "A stray bracket or comma from the extraction was removed."
+    },
+    "fa'måolikun": {
+      "definition": "loyal, reliable, steadfast, one who reciprocates friendship",
+      "reason": "The last phrase ('one who makes good on') has no ending anywhere in the record, so it is left out.",
+      "left_out": true
+    },
+    "toftuf": {
+      "definition": "",
+      "reason": "The field held '?, as in: åmut toftuf', not a meaning."
+    },
+    "Ami'": {
+      "definition": "nickname for Carmen, pronounced åmmi'",
+      "reason": "The extraction stopped at an italic word. The rest was in the same record's other text."
     }
   },
   "later_senses": {
@@ -140,6 +587,73 @@
         "king (in a suit of cards)"
       ],
       "reason": "The extraction deleted the first meaning's words from this sense. They are put back."
+    },
+    "foksun": {
+      "senses": [
+        "abcess of gums, inflammation (of gums), pyorrhea"
+      ],
+      "reason": "The extraction deleted the first meaning's words from this sense. They are put back."
+    },
+    "fundiyus": {
+      "senses": [
+        "loincloth, clothing that touches the groin"
+      ],
+      "reason": "The extraction deleted the first meaning's words from this sense. They are put back."
+    },
+    "påo": {
+      "senses": [
+        "perception, sense"
+      ],
+      "reason": "An editor's note to a colleague was left in the sense."
+    },
+    "tunas": {
+      "senses": [
+        "honest, trustworthy"
+      ],
+      "reason": "An example sentence had run on from the sense."
+    },
+    "énnagui'": {
+      "senses": [
+        "That's what... (That's what you get!)"
+      ],
+      "reason": "The sense is only an opening phrase. The same record's example completes it."
+    },
+    "yama": {
+      "senses": [
+        "object to, oppose, disapprove"
+      ],
+      "reason": "The last phrase ('offer a reason or argument in') has no ending in the record, so it is left out.",
+      "left_out": true
+    },
+    "kilitis": {
+      "senses": [
+        "type of bush, also called kilitis å'paka'"
+      ],
+      "reason": "A stray space from the extraction was removed."
+    }
+  },
+  "doubts_rule": "A doubt the dictionary's editors wrote in the entry. Learners see it, and the word is not used in practice.",
+  "doubts": {
+    "fa'sahngi": "The dictionary's editors wrote that they were not sure about these meanings.",
+    "abrigånas": "The dictionary's editors had marked this word to be checked and gave no meaning.",
+    "girigirik": "The dictionary's editors were not sure whether this is a bird or a fish.",
+    "giligilík": "The dictionary's editors were not sure that this insect is a gnat.",
+    "minafak": "The dictionary marks this meaning with a question mark.",
+    "toftuf": "The dictionary gives no meaning, only the phrase åmut toftuf.",
+    "bumarångka": "The dictionary's editors marked this word “TBD?”, so they had not settled it.",
+    "susomuk": "The dictionary's editors marked this word “TBD?”, so they had not settled it."
+  },
+  "reference_definitions": {
+    "Ågat": {
+      "definition": "Village in southern Guam. Hågat.",
+      "reason": "The source says 'central Guam', which is wrong: Hågat is on the southwest coast.",
+      "evidence": [
+        {
+          "name": "Mayors' Council of Guam",
+          "url": "https://mcog.guam.gov/villages-list?village=6"
+        }
+      ],
+      "evidence_note": "The dictionary says central Guam. We show southern Guam because the Mayors' Council of Guam puts Hågat on the southwestern side of the island, in the southern district."
     }
   },
   "supplied_meanings_rule": "Only for a common word whose main meaning the extraction lost, and only from a source HåfaGPT already shows learners. Text is quoted, credited, and at most 10 words.",

@@ -15,7 +15,9 @@ vi.mock('../hooks/useVocabularyQuery', () => ({
         title: 'Greetings & Basics',
         icon: 'G',
         description: 'Essential greetings',
-        word_count: 106,
+        word_count: 17,
+        flashcard_count: 15,
+        quiz_count: 5,
       }],
     },
   }),
@@ -56,13 +58,14 @@ function renderPage(page: React.ReactNode, initialEntry = '/') {
 }
 
 describe('practice entry pages', () => {
-  it('lets learners switch flashcard sources without losing the live corpus count', () => {
+  it('counts only the words a learner can get on a card', () => {
     renderPage(<FlashcardDeckList />);
 
     expect(screen.getByRole('heading', { name: 'Build recall one card at a time' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Dictionary' }));
 
-    expect(screen.getByText('Random practice from 10,350 dictionary words.')).toBeInTheDocument();
+    expect(screen.getByText('Random practice from 15 dictionary words.')).toBeInTheDocument();
+    expect(screen.getByText('15 words • Up to 10 cards at a time')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Greetings & Basics/ })).toHaveAttribute('href', '/flashcards/greetings?type=dictionary');
     expect(screen.getByTestId('location')).toHaveTextContent('/?source=dictionary');
   });
@@ -85,6 +88,13 @@ describe('practice entry pages', () => {
     expect(screen.getByRole('heading', { name: 'Choose advanced quizzes' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Advanced' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('location')).toHaveTextContent('/?level=Advanced');
+  });
+
+  it('promises only the questions a dictionary topic can make', () => {
+    renderPage(<QuizList />, '/quiz?source=dictionary');
+
+    expect(screen.getByText('Fresh questions drawn from 5 dictionary words.')).toBeInTheDocument();
+    expect(screen.getByText('Up to 5 questions • 5 words')).toBeInTheDocument();
   });
 
   it('restores quiz source and level together', () => {
