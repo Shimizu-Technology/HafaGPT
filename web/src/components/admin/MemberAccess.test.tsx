@@ -1,7 +1,7 @@
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AdminUser, MemberChange } from '../../hooks/useAdminQuery';
 import { changeWords, dayAndTime, paidPlan } from '../../lib/memberWords';
@@ -264,6 +264,24 @@ it('sends once for a double tap', async () => {
   expect(sent).toHaveLength(2);
 });
 
+it.each([
+  ['a change', 'Ban: Banned'], ['the welcome steps', 'Show again'],
+])('drops an open question about %s when the browser goes to another person', async (_, row) => {
+  const people: Record<string, AdminUser> = { user_ana: demo, user_ben: { ...demo, user_id: 'user_ben', first_name: 'Ben' } };
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  for (const [id, one] of Object.entries(people)) client.setQueryData(['admin', 'user', id], one);
+  const router = createMemoryRouter([{ path: '/admin/users/:userId', element: <AdminUserDetail /> }], { initialEntries: ['/admin/users/user_ben', '/admin/users/user_ana'], initialIndex: 1 });
+  render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: row }));
+  await sheet();
+  await act(async () => { await router.navigate(-1); });
+  expect(await screen.findByRole('heading', { level: 1, name: 'Ben Example' })).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(document.body.style.overflow).not.toBe('hidden');
+  expect(sent).toEqual([]);
+});
+
 const gone = () => Response.json({ error: 'This account no longer exists.', detail: null }, { status: 404 });
 it.each([
   ['the change says so', () => gone()],
@@ -291,7 +309,7 @@ it.each([
   [{}, 'None', false],
   [{ subscription_status: 'unknown' }, 'We can’t tell right now', false],
   [{ plan_name: 'Premium', subscription_status: 'active' }, 'Premium, active', true],
-  [{ plan_name: 'Premium', subscription_status: 'canceled', paid_until: '2027-01-20T02:00:00+00:00' }, 'Premium, canceled. Paid until Jan 20, 2027', true],
+  [{ plan_name: 'Premium', subscription_status: 'canceled', paid_until: new Date(2027, 0, 20, 12).toISOString() }, 'Premium, canceled. Paid until Jan 20, 2027', true],
   [{ plan_name: 'Premium', subscription_status: 'past_due' }, 'Premium, the last payment didn’t go through', false],
   [{ plan_name: 'Friends & Family', subscription_status: 'active' }, 'None', false],
 ])('says %o as "%s"', (has, text, running) => {

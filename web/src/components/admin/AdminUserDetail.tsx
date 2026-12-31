@@ -8,8 +8,13 @@ import { StatusBadges } from './StatusBadges';
 import { dayAndTime, fullName, paidPlan, type MemberAction } from '../../lib/memberWords';
 import { appRoutes, safeInternalReturnPath } from '../../lib/routes';
 
+/** Each person gets a page of their own, so an open question or an edit can never pass to the next one. */
 export function AdminUserDetail() {
   const { userId } = useParams<{ userId: string }>();
+  return <PersonPage key={userId} userId={userId} />;
+}
+
+function PersonPage({ userId }: { userId: string | undefined }) {
   const [searchParams] = useSearchParams();
   const backTo = safeInternalReturnPath(searchParams.get('return_to'), appRoutes.adminUsers);
   const { data: user, isLoading, error } = useAdminUser(userId || '');
