@@ -13,6 +13,8 @@ import {
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useDeckCards, useReviewCard } from '../hooks/useFlashcardsQuery';
 import { type QualityRating } from '../hooks/useSpacedRepetition';
+import { SAVED_DECK_CONTENT_TRUST } from '../data/contentTrust';
+import { ContentTrustNote } from './ContentTrustNote';
 import { Flashcard } from './Flashcard';
 import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
 import { ReviewRatingButtons } from './ReviewRatingButtons';
@@ -199,11 +201,14 @@ function SavedDeckSession({ deckId }: { deckId: string | undefined }) {
         ) : cards.length === 0 ? (
           <DeckState
             title="This deck has no cards"
-            description="Choose another saved deck or create a new set from the flashcard library."
+            description="Choose another saved deck or study a topic from the flashcard library."
             action="Back to saved decks"
           />
         ) : currentCard ? (
           <div className="flex flex-col items-center">
+            <div className="w-full max-w-sm">
+              <ContentTrustNote trust={SAVED_DECK_CONTENT_TRUST} className="mb-4" compact />
+            </div>
             <p className="mb-4 text-center text-sm font-medium text-brown-600 dark:text-brown-100">
               Listen, flip the card, then choose how well you remembered.
             </p>

@@ -12,6 +12,9 @@ output/hafagpt-review-2026-11-03/eval/model-compare/REPORT.md. Earlier report
 sections are historical. The Brain Dump project overview identifies HafaGPT as
 a Leon/Jerry product; the repository and Round 3 record supply current details.
 
+> **Later change:** the app no longer writes new flashcards, so `FLASHCARD_MODEL`,
+> its endpoint and row 2 below no longer apply. Saved decks still open and review.
+
 ## Requested changes
 
 | Item | Result |

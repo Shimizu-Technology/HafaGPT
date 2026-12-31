@@ -83,7 +83,6 @@ vi.mock('../hooks/useXP', () => ({
 }));
 
 vi.mock('../hooks/useFlashcardsQuery', () => ({
-  useSaveDeck: () => ({ mutate: vi.fn(), isPending: false }),
   useDictionaryFlashcards: () => ({
     data: mocks.dictionaryFlashcards,
     isLoading: false,

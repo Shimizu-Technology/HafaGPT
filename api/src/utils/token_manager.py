@@ -457,7 +457,7 @@ async def summarize_text(
         return text  # Not worth summarizing
     
     try:
-        # Use the same inexpensive reasoning-off model as flashcard generation.
+        # Use the inexpensive reasoning-off model.
         openrouter_key = os.getenv("OPENROUTER_API_KEY")
         if not openrouter_key:
             logger.warning("OPENROUTER_API_KEY not set, skipping summarization")

@@ -4,7 +4,6 @@ import asyncio
 import json
 import logging
 import os
-import time
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Optional
@@ -12,23 +11,20 @@ from unittest.mock import Mock
 
 import pytest
 from fastapi import HTTPException
-from starlette.concurrency import run_in_threadpool
 
 from api import provider_errors
-from api.earlier_cards import fits, read_earlier_cards
 from api.feature_generation import feature_json, strip_card_citations, strip_reply_citations
 
 ROOT = Path(__file__).parents[1]
 
 
 def runtime(monkeypatch, **settings):
-    for key in ('FLASHCARD_MODEL', 'PRACTICE_MODEL'):
-        monkeypatch.delenv(key, raising=False)
+    monkeypatch.delenv('PRACTICE_MODEL', raising=False)
     monkeypatch.setenv('OPENROUTER_API_KEY', 'test-only')
     for key, value in settings.items():
         monkeypatch.setenv(key, value)
     tree = ast.parse((ROOT / 'api/chatbot_service.py').read_text())
-    names = {'MODEL_CONFIG', 'FLASHCARD_MODEL', 'PRACTICE_MODEL', 'flashcard_llm', 'practice_llm', 'OPENROUTER_GEMINI_FLASH_MODEL_ID'}
+    names = {'MODEL_CONFIG', 'PRACTICE_MODEL', 'practice_llm', 'OPENROUTER_GEMINI_FLASH_MODEL_ID'}
     nodes = [n for n in tree.body if
              isinstance(n, ast.ClassDef) and n.name == 'ModelConfigurationError' or
              isinstance(n, ast.FunctionDef) and n.name == 'get_model_client' or
@@ -39,23 +35,20 @@ def runtime(monkeypatch, **settings):
     return namespace
 
 
-def test_defaults_and_independent_overrides(monkeypatch):
+def test_default_and_override(monkeypatch):
     ns = runtime(monkeypatch)
-    assert ns['FLASHCARD_MODEL_ID'] == 'openai/gpt-6-luna'
     assert ns['PRACTICE_MODEL_ID'] == 'openai/gpt-6.1-terra'
     assert set(ns['MODEL_CONFIG']) == {'gpt-5.6-luna', 'gpt-6-luna', 'gpt-6.1-terra'}
-    assert ns['flashcard_llm'].options['timeout'] == 45.0
-    assert ns['flashcard_llm'].options['max_retries'] == 0
-    ns = runtime(monkeypatch, FLASHCARD_MODEL='gpt-5.6-luna', PRACTICE_MODEL='gpt-6-luna')
-    assert ns['FLASHCARD_MODEL_ID'] == 'openai/gpt-5.6-luna'
+    assert ns['practice_llm'].options['timeout'] == 45.0
+    assert ns['practice_llm'].options['max_retries'] == 0
+    ns = runtime(monkeypatch, PRACTICE_MODEL='gpt-6-luna')
     assert ns['PRACTICE_MODEL_ID'] == 'openai/gpt-6-luna'
 
 
-@pytest.mark.parametrize('setting', ['FLASHCARD_MODEL', 'PRACTICE_MODEL'])
 @pytest.mark.parametrize('value', ['', 'typo', 'gpt-6-luna '])
-def test_bad_feature_setting_fails_at_module_initialization(monkeypatch, setting, value):
-    with pytest.raises(RuntimeError, match=setting):
-        runtime(monkeypatch, **{setting: value})
+def test_bad_feature_setting_fails_at_module_initialization(monkeypatch, value):
+    with pytest.raises(RuntimeError, match='PRACTICE_MODEL'):
+        runtime(monkeypatch, PRACTICE_MODEL=value)
 
 
 @pytest.mark.parametrize('value,expected', [
@@ -119,60 +112,6 @@ def endpoint(name, namespace):
     node.decorator_list = []
     exec(compile(ast.Module(body=[node], type_ignores=[]), 'main.py', 'exec'), namespace)
     return namespace[name]
-
-
-def flashcard_endpoint(monkeypatch, c):
-    from api.models import FlashcardResponse, GenerateFlashcardsResponse
-    import sys
-    import openai
-    monkeypatch.setattr(openai, 'OpenAI', lambda **kwargs: c)
-    monkeypatch.setenv('OPENAI_API_KEY', 'test-only')
-    monkeypatch.setitem(sys.modules, 'src.rag.chamorro_rag', SimpleNamespace(rag=SimpleNamespace(
-        create_context=lambda *a, **k: ('English reference text', [{'name': 'local source'}]))))
-    async def auth(*a): return 'test-user'
-    ns = dict(Form=lambda *a, **k: None, Header=lambda *a, **k: None, Optional=Optional, HTTPException=HTTPException,
-              verify_user=auth, json=json, logger=logging.getLogger(__name__), time=time,
-              asyncio=asyncio, os=os, flashcard_llm=c, FLASHCARD_MODEL_ID='openai/gpt-6-luna',
-              feature_json=feature_json, strip_card_citations=strip_card_citations,
-              FlashcardResponse=FlashcardResponse, GenerateFlashcardsResponse=GenerateFlashcardsResponse,
-              report_if_provider_error=provider_errors.report_if_provider_error)
-    ns.update(read_earlier_cards=read_earlier_cards, fits=fits, run_in_threadpool=run_in_threadpool, get_guam_date=lambda: None,
-        flashcard_day=SimpleNamespace(daily_requests=lambda: 40, count_request=lambda *_, **__: True, give_back=lambda *_, **__: None))
-    return endpoint('generate_flashcards', ns)
-
-
-def test_flashcard_endpoint_strips_before_dedupe_and_skips_empty_card(monkeypatch):
-    c = client(json.dumps([
-        {'front': '[local source]', 'back': 'Empty'},
-        {'front': 'Word [local source]', 'back': 'Meaning [local source]', 'example': 'Text [optional]'},
-        {'front': 'Word', 'back': 'Meaning'},
-    ]))
-    result = asyncio.run(flashcard_endpoint(monkeypatch, c)(topic='food', count=3, variety='basic', previous_cards='[]', authorization=None))
-    assert result.count == 1
-    assert result.flashcards[0].front == 'Word'
-    assert result.flashcards[0].example == 'Text [optional]'
-    kw = c.chat.completions.create.call_args.kwargs
-    assert kw['model'] == 'openai/gpt-6-luna' and kw['max_tokens'] == 6000
-    assert 'temperature' not in kw
-
-
-def test_a_new_card_too_long_for_the_next_batch_is_left_out(monkeypatch):
-    c = client(json.dumps([
-        {'front': 'a' * 201, 'back': 'Long word'}, {'front': 'Word', 'back': 'b' * 201},
-        {'front': 'a\u030a' * 200, 'back': 'Fits'}, {'front': 'Word', 'back': 'Meaning'},
-    ]))
-    result = asyncio.run(flashcard_endpoint(monkeypatch, c)(topic='food', count=4, variety='basic', previous_cards='[]', authorization=None))
-    assert [card.back for card in result.flashcards] == ['Fits', 'Meaning']
-    sent_back = json.dumps([dict(front=card.front, back=card.back) for card in result.flashcards])
-    assert len(read_earlier_cards(sent_back)) == 2
-
-
-def test_flashcard_endpoint_provider_failure(monkeypatch):
-    c = client(error=TimeoutError('private provider text'))
-    with pytest.raises(HTTPException) as raised:
-        asyncio.run(flashcard_endpoint(monkeypatch, c)(topic='food', count=3, variety='basic', previous_cards='[]', authorization=None))
-    assert raised.value.status_code == 503
-    assert raised.value.detail == provider_errors.PROVIDER_RETRY_MESSAGE
 
 
 async def _signed_in(_authorization):
@@ -306,11 +245,6 @@ def test_practice_stops_a_fast_account_before_spending(monkeypatch):
         asyncio.run(practice_endpoint(monkeypatch, c, rate_limit=lambda _: False)(ConversationPracticeRequest(**valid_payload())))
     assert caught.value.status_code == 429
     c.chat.completions.create.assert_not_called()
-
-
-def test_a_null_category_falls_back_to_the_topic():
-    source = (ROOT / 'api/main.py').read_text()
-    assert 'category=card_data.get("category") or topic' in source
 
 
 def _feature_reply(text):
