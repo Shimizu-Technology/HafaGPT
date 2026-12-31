@@ -116,6 +116,7 @@ from .learning_attempts import (
     persist_game_result,
 )
 from .live_speech import create_live_speech_router
+from .speech_usage import forget_member
 from .learning_workspace import create_learning_workspace_router
 from .conversation_records import create_conversation_records_router
 from .activity_results import create_activity_results_router
@@ -5968,7 +5969,6 @@ async def clerk_webhook(request: Request):
                 
                 # Delete daily usage
                 delete_optional_user_rows("tutor_usage_reservations", "usage_reservations")
-                delete_optional_user_rows("speech_daily_usage", "speech_usage")
                 cursor.execute("""
                     DELETE FROM user_daily_usage
                     WHERE user_id = %s
@@ -5990,6 +5990,10 @@ async def clerk_webhook(request: Request):
                 delete_optional_user_rows("lesson_concept_exposures", "lesson_concept_exposures")
                 delete_optional_user_rows("topic_progress", "topic_progress")
                 delete_optional_user_rows("user_topic_progress", "user_topic_progress")
+
+                # Last, because live speech waits for this until the commit. The site's daily total keeps the count.
+                if table_exists("speech_daily_usage"):
+                    deleted_counts["speech_usage"] = forget_member(cursor, user_id, today=get_guam_date())
                 
                 conn.commit()
                 cursor.close()

@@ -7,6 +7,7 @@ import { useSpeech } from './useSpeech';
 const auth = vi.hoisted(() => ({ isSignedIn: false as boolean | undefined, userId: null as string | null, getToken: async (): Promise<string | null> => 'member-token' }));
 vi.mock('@clerk/clerk-react', () => ({ useAuth: () => auth }));
 
+type Speech = ReturnType<typeof useSpeech>;
 let spoken: string[];
 let ttsCalls: RequestInit[];
 let ttsStatus: number;
@@ -75,4 +76,27 @@ it.each([
   await act(async () => { const speaking = view.result.current.speak(name); await vi.advanceTimersByTimeAsync(5000); await speaking; });
   expect(ttsCalls).toHaveLength(0);
   expect(spoken).toEqual([name]);
+});
+
+const ways: [string, (view: Speech, text: string) => Promise<unknown>][] = [
+  ['playing', (view, text) => view.speak(text)],
+  ['playing fresh', (view, text) => view.speakFresh(text)],
+  ['preloading', (view, text) => view.preload(text)],
+];
+it.each(ways.flatMap(([name, ask]) => [[name, 'signs out', null, ask], [name, 'changes to another account', 'user_b', ask]] as const))('sends nothing when the member is %s and %s before the token arrives', async (name, change, nextUser, ask) => {
+  let arrive!: (token: string) => void;
+  Object.assign(auth, { isSignedIn: true, userId: 'user_a', getToken: () => new Promise<string>(resolve => { arrive = resolve; }) });
+  const account = render(<LiveSpeechAccount />);
+  const view = renderHook(() => useSpeech());
+  const text = `${name}, ${change}`;
+  let asking!: Promise<unknown>;
+  await act(async () => { asking = ask(view.result.current, text); await vi.waitFor(() => expect(arrive).toBeTypeOf('function')); });
+
+  Object.assign(auth, { isSignedIn: nextUser !== null, userId: nextUser });
+  account.rerender(<LiveSpeechAccount />);
+  await act(async () => { arrive('first-member-token'); await asking; });
+
+  expect(ttsCalls).toHaveLength(0);
+  expect(spoken).toEqual(name === 'preloading' ? [] : [text]);
+  expect(view.result.current).toMatchObject({ speechError: null, isPreloading: false });
 });

@@ -9,15 +9,20 @@ export function setLiveSpeechAccount(next: ReadToken | null) { readToken = next;
 
 export const canUseLiveSpeech = () => readToken !== null;
 
-/** The member's sign-in token, or null when live speech can't be asked for right now. */
+/**
+ * The member's sign-in token, or null when live speech can't be asked for right now.
+ * Every caller goes through here, so a token that arrives after its member signed out is never sent.
+ */
 export async function liveSpeechToken(): Promise<string | null> {
-  if (!readToken) return null;
+  const account = readToken;
+  if (!account) return null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    return await Promise.race([
-      readToken(),
+    const token = await Promise.race([
+      account(),
       new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), TOKEN_TIMEOUT_MS); }),
     ]);
+    return readToken === account ? token : null;
   } catch {
     return null;
   } finally {

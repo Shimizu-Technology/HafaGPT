@@ -241,6 +241,37 @@ def test_requests_at_the_same_moment_cannot_pass_a_limit_together(database, user
     assert sum(_used(database).values()) == limit // 7 * 7
 
 
+def test_deleting_an_account_does_not_give_the_site_its_characters_back(database):
+    def reserve(user_id, characters, today=TODAY):
+        return speech_usage.reserve_speech(user_id, characters, today=today, connect=database)
+    yesterday = TODAY - timedelta(days=1)
+    assert reserve('user_a', 30, yesterday) == 'allowed'
+    for user, characters in (('user_a', 100), ('user_b', 100), ('user_c', 50)):
+        assert reserve(user, characters) == 'allowed'
+    assert reserve('user_d', 1) == 'site_limit'
+    for user, rows in (('user_a', 2), ('user_b', 1), ('user_never_spoke', 0)):
+        with database() as connection, connection.cursor() as cursor:
+            assert speech_usage.forget_member(cursor, user, today=TODAY) == rows
+        assert reserve('user_d', 1) == 'site_limit'
+    assert _used(database) == {speech_usage.DELETED_ACCOUNTS: 200, 'user_c': 50}
+    with database() as connection:
+        assert connection.execute('SELECT characters, user_id FROM speech_daily_usage WHERE usage_date = %s',
+            (yesterday,)).fetchall() == [(30, speech_usage.DELETED_ACCOUNTS)]
+
+
+def test_speech_waits_for_an_account_deletion_in_progress(database):
+    from concurrent.futures import ThreadPoolExecutor, TimeoutError as StillWaiting
+    for user, characters in (('user_a', 100), ('user_b', 100), ('user_c', 50)):
+        assert speech_usage.reserve_speech(user, characters, today=TODAY, connect=database) == 'allowed'
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with database() as connection, connection.cursor() as cursor:
+            speech_usage.forget_member(cursor, 'user_a', today=TODAY)
+            waiting = pool.submit(speech_usage.reserve_speech, 'user_d', 1, today=TODAY, connect=database)
+            with pytest.raises(StillWaiting):
+                waiting.result(timeout=0.5)
+        assert waiting.result(timeout=5) == 'site_limit'
+
+
 def test_a_reached_limit_writes_one_plain_log_line_a_day(database, caplog, monkeypatch):
     monkeypatch.setenv('LIVE_SPEECH_SITE_DAILY_CHARACTERS', '0')
     with caplog.at_level(logging.WARNING, logger='api.speech_usage'):
@@ -264,7 +295,8 @@ def _account_deletion(monkeypatch, database_url):
     node = ast.fix_missing_locations(ast.AsyncFunctionDef(**{**dict(ast.iter_fields(node)), 'decorator_list': []}))
     namespace = {'Request': Request, 'HTTPException': HTTPException, 'json': json, 'os': os,
         'logger': logging.getLogger('live-speech-test'), 'CLERK_WEBHOOK_SECRET': None,
-        'is_production_environment': lambda: False, 'clerk': None}
+        'is_production_environment': lambda: False, 'clerk': None,
+        'forget_member': speech_usage.forget_member, 'get_guam_date': lambda: TODAY}
     exec(compile(ast.Module(body=[node], type_ignores=[]), 'main.py', 'exec'), namespace)
     monkeypatch.setenv('DATABASE_URL', database_url)
 
@@ -273,16 +305,20 @@ def _account_deletion(monkeypatch, database_url):
     return asyncio.run(namespace['clerk_webhook'](SimpleNamespace(body=body, headers={})))
 
 
-def test_account_deletion_covers_the_speech_count(monkeypatch):
+def test_account_deletion_moves_the_speech_count_before_its_one_commit(monkeypatch):
     import psycopg2
-    deleted = []
+    ran = []
 
     class Cursor:
         rowcount = 1
-        def execute(self, query, params=()): deleted.append((repr(query), params))
+        def execute(self, query, params=()): ran.append((repr(query), params))
         def fetchone(self): return ('exists',)
+        def fetchall(self): return []
         def close(self): pass
     monkeypatch.setattr(psycopg2, 'connect', lambda url: SimpleNamespace(
-        cursor=Cursor, commit=lambda: None, rollback=lambda: None, close=lambda: None))
+        cursor=Cursor, commit=lambda: ran.append(('commit', ())), rollback=lambda: None, close=lambda: None))
     _account_deletion(monkeypatch, 'postgresql://localhost/never-opened')
-    assert any("Identifier('speech_daily_usage')" in query and params == ('user_a',) for query, params in deleted)
+    speech = [n for n, (query, _) in enumerate(ran) if 'speech_daily_usage' in query and 'FROM' in query]
+    assert 'INSERT' in ran[speech[-2]][0] and ran[speech[-2]][1] == (speech_usage.DELETED_ACCOUNTS, 'user_a')
+    assert 'DELETE' in ran[speech[-1]][0] and ran[speech[-1]][1] == ('user_a',)
+    assert [n for n, (query, _) in enumerate(ran) if query == 'commit'] == [speech[-1] + 1]
