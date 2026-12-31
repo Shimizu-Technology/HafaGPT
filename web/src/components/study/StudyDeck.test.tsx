@@ -63,34 +63,106 @@ describe('StudyDeck', () => {
     turn('dos-front'); rate(/^Again/);
     await screen.findByRole('button', { name: 'Show the meaning of tres-front' });
     fireEvent.click(screen.getByRole('button', { name: 'Finish this deck' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Saving your last rating…');
+    expect(screen.getByRole('status')).toHaveTextContent('Saving your rating…');
     expect(screen.queryByText(/ratings? (is|are) saved/)).not.toBeInTheDocument();
     await act(async () => save({ days: 6 }));
     expect(screen.getByRole('status')).toHaveTextContent('Your ratings are saved.');
-    expect(screen.getByText('You rated 2 of 3 cards and knew 1. 1 comes back for review tomorrow.')).toBeInTheDocument();
+    expect(screen.getByText('You rated 2 of 3 cards and knew 1. 1 comes back in about a day.')).toBeInTheDocument();
   });
 
-  it('leads back from the end to the card that was refused', async () => {
+  const right = (times: number) => { for (let i = 0; i < times; i += 1) fireEvent.keyDown(window, { key: 'ArrowRight' }); };
+  /** A rating that waits for the test to answer it. */
+  const slow = () => { let save!: (answer: object) => void, refuse!: (error: Error) => void; onRate.mockReturnValueOnce(new Promise((resolve, reject) => { save = resolve; refuse = reject; })); return { save: (answer: object) => act(async () => save(answer)), refuse: () => act(async () => refuse(new Error('offline'))) }; };
+
+  it('saves exactly the refused ratings again from the end, once each', async () => {
+    const first = slow(), second = slow();
+    show();
+    turn('uno-front'); rate(/^Good/); right(1);
+    turn('dos-front'); rate(/^Again/); right(1);
+    turn('tres-front'); rate(/^Easy/);
+    expect(await screen.findByRole('heading', { name: 'Deck finished' })).toBeInTheDocument();
+    await first.refuse(); await second.refuse();
+    expect(screen.getByRole('status')).toHaveTextContent('2 ratings were not saved.');
+    const again = slow();
+    const button = screen.getByRole('button', { name: 'Save 2 ratings again' });
+    button.focus();
+    act(() => { button.click(); button.click(); });
+    expect(onRate.mock.calls.slice(3)).toEqual([[0, 4], [1, 2]]);
+    expect(button).toHaveFocus(); // It stays while the ratings are on their way
+    await again.save({ days: 1 });
+    expect(screen.getByRole('status')).toHaveTextContent('Your ratings are saved.');
+    expect(screen.queryByRole('button', { name: /ratings? again/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Deck finished' })).toHaveFocus();
+  });
+
+  it('offers a refused rating again from the card a learner is on by then', async () => {
+    const first = slow();
+    show();
+    turn('uno-front'); rate(/^Good/); right(1);
+    await first.refuse();
+    expect(front('dos-front')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '1 rating not saved. Save again' }));
+    expect(onRate.mock.calls).toEqual([[0, 4], [0, 4]]);
+    expect(await screen.findByText('Saved. Now turn this card')).toBeInTheDocument();
+    expect(front('dos-front')).toHaveFocus();
+  });
+
+  it('keeps a refused rating when the deck starts again', async () => {
     onRate.mockRejectedValueOnce(new Error('offline'));
     show();
     turn('uno-front'); rate(/^Good/);
     await screen.findByRole('alert');
-    for (let i = 0; i < 3; i += 1) fireEvent.keyDown(window, { key: 'ArrowRight' });
-    fireEvent.click(screen.getByRole('button', { name: 'Go back to the card that was not saved' }));
-    expect(front('uno-front')).toBeInTheDocument();
+    right(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Again from the start' }));
+    right(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Save 1 rating again' }));
+    expect(await screen.findByText('Your rating is saved.')).toBeInTheDocument();
+    expect(onRate.mock.calls).toEqual([[0, 4], [0, 4]]);
   });
 
-  it('starts again without the ratings still on their way from the time before', async () => {
-    let save!: (answer: object) => void;
-    onRate.mockReturnValueOnce(new Promise(resolve => { save = resolve; }));
+  it('keeps a refused rating when new cards come', async () => {
+    const first = slow();
+    const deck = (set: number) => <MemoryRouter><StudyDeck title="Demo" set={set} cards={set ? [{ front: 'nuebu-front', back: 'new' }] : cards} backTo="/flashcards" backLabel="Back" onRate={onRate} finish={() => null} /></MemoryRouter>;
+    const { rerender } = render(deck(0));
+    turn('uno-front'); rate(/^Good/); right(3);
+    rerender(deck(1));
+    expect(front('nuebu-front')).toHaveFocus();
+    expect(screen.queryByText('Saving…')).not.toBeInTheDocument(); // Another card's rating
+    await first.refuse();
+    await act(async () => screen.getByRole('button', { name: '1 rating not saved. Save again' }).click());
+    expect(onRate.mock.calls).toEqual([[0, 4], [0, 4]]);
+  });
+
+  it('starting again during a slow save waits for it on that card, and never moves on by itself', async () => {
+    const first = slow();
     show();
-    turn('uno-front'); rate(/^Good/);
-    for (let i = 0; i < 3; i += 1) fireEvent.keyDown(window, { key: 'ArrowRight' });
+    turn('uno-front'); rate(/^Good/); right(3);
     fireEvent.click(screen.getByRole('button', { name: 'Again from the start' }));
-    await act(async () => save({ days: 1 }));
-    expect(front('uno-front')).toBeInTheDocument();
-    turn('uno-front'); rate(/^Good/);
-    expect(onRate).toHaveBeenCalledTimes(2);
+    turn('uno-front');
+    expect(screen.getAllByText('Saving…')).toHaveLength(1);
+    rate(/^Again/);
+    expect(onRate).toHaveBeenCalledTimes(1);
+    await first.save({ days: 1 });
+    expect(screen.getByRole('button', { name: 'Show the Chamorro side for one' })).toBeInTheDocument();
+    rate(/^Again/);
+    expect(onRate).toHaveBeenLastCalledWith(0, 2);
+    expect(await screen.findByRole('button', { name: 'Show the meaning of dos-front' })).toBeInTheDocument();
+    right(2);
+    expect(screen.getByText(/^You rated 1 of 3 cards\./)).toBeInTheDocument(); // Only this time through
+  });
+
+  it('never drops focus when it moves on', async () => {
+    show();
+    turn('uno-front');
+    screen.getByRole('button', { name: /^Good/ }).focus();
+    right(1);
+    expect(front('dos-front')).toHaveFocus();
+    right(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Again from the start' }));
+    expect(front('uno-front')).toHaveFocus();
+    right(3);
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    expect(front('tres-front')).toHaveFocus();
   });
 
   it('moves with the arrow keys and a swipe, but leaves Alt and an arrow to the browser', () => {
@@ -135,11 +207,12 @@ describe('what the end of a deck says', () => {
 
   it.each([
     [[saved(5, 6), saved(4, 6)], 'You knew 2 of 2 cards.', '', 'Your ratings are saved.'],
-    [[saved(4, 1), saved(2, 1)], 'You knew 1 of 2 cards.', 'All 2 come back for review tomorrow.', 'Your ratings are saved.'],
-    [[saved(2, 1), saved(3, 6)], 'You rated 2 cards.', '1 comes back for review tomorrow.', 'Your ratings are saved.'],
+    [[saved(4, 1), saved(2, 1)], 'You knew 1 of 2 cards.', 'All 2 come back in about a day.', 'Your ratings are saved.'],
+    [[saved(2, 1), saved(3, 6)], 'You rated 2 cards.', '1 comes back in about a day.', 'Your ratings are saved.'],
     [[saved(4)], 'You rated 1 of 2 cards and knew 1.', '', 'Your rating is saved.'], // No day from the server, so no promise
-    [[saved(4, 6), { quality: 4, state: 'failed' } as Rated], 'You rated 1 of 2 cards and knew 1.', '', '1 rating was not saved. Go back to that card to try again.'],
-    [[saved(4, 6), { quality: 4, state: 'failed' } as Rated, { quality: 4, state: 'saving' } as Rated], 'You rated 1 of 2 cards and knew 1.', '', 'Saving your last rating… 1 rating was not saved. Go back to that card to try again.'],
+    [[saved(4, 6), { quality: 4, state: 'failed' } as Rated], 'You rated 1 of 2 cards and knew 1.', '', '1 rating was not saved.'],
+    [[saved(4, 6), { quality: 4, state: 'failed' } as Rated, { quality: 4, state: 'saving' } as Rated], 'You rated 1 of 2 cards and knew 1.', '', 'Saving your rating… 1 rating was not saved.'],
+    [[{ ...saved(5, 1), old: true }], 'You looked through 2 cards.', '', 'Your rating is saved.'], // From the time before
     [[], 'You looked through 2 cards.', '', 'Rate a card after you turn it, and it comes back for review.'],
   ])('describes %j', (rated, score, back, saves) => {
     expect(describeRatings(2, rated)).toMatchObject({ score, back, saves });

@@ -58,7 +58,7 @@ function SavedDeckSession({ deckId }: { deckId: string | undefined }) {
             <ContentTrustNote trust={SAVED_DECK_CONTENT_TRUST} compact />
             {progress && (
               <p className="text-base text-muted">
-                Reviewed {progress.times_reviewed} {progress.times_reviewed === 1 ? 'time' : 'times'}
+                Rated {progress.times_reviewed} {progress.times_reviewed === 1 ? 'time' : 'times'} in this deck
                 {progress.last_reviewed && <>, last on {new Date(progress.last_reviewed).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</>}
               </p>
             )}

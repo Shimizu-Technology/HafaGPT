@@ -10,6 +10,7 @@ const accountMocks = vi.hoisted(() => ({
   refetchDecks: vi.fn(),
   refetchDeck: vi.fn(),
   reviewCard: vi.fn(),
+  due: undefined as { due_cards: { deck_id: string }[]; total_due: number } | undefined,
 }));
 
 vi.mock('@clerk/clerk-react', () => ({
@@ -88,6 +89,9 @@ vi.mock('../hooks/useFlashcardsQuery', () => ({
   }),
 }));
 
+// What /flashcards and the review page count from
+vi.mock('../hooks/useSpacedRepetition', () => ({ useDueCards: () => ({ data: accountMocks.due }) }));
+
 vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: vi.fn(), stop: vi.fn(), isSpeaking: false }) }));
 
 function DeckRouteHarness() {
@@ -104,6 +108,7 @@ describe('saved decks and account utility pages', () => {
   beforeEach(() => {
     accountMocks.decksError = false;
     accountMocks.deckError = false;
+    accountMocks.due = { due_cards: [{ deck_id: 'saved:deck-1' }, { deck_id: 'saved:deck-1' }, { deck_id: 'curated:greetings' }], total_due: 3 };
     accountMocks.refetchDecks.mockReset();
     accountMocks.refetchDeck.mockReset();
     accountMocks.reviewCard.mockReset();
@@ -115,11 +120,27 @@ describe('saved decks and account utility pages', () => {
 
     expect(screen.getByRole('heading', { name: 'Saved decks' })).toBeInTheDocument();
     expect(screen.getByText('6 of 10 reviewed')).toBeInTheDocument();
-    expect(screen.getByText('3 due')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /family words 6 of 10 reviewed 3 due/i })).toHaveAttribute(
+    expect(screen.getByText('1 deck, 2 cards due')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /family words 6 of 10 reviewed 2 due/i })).toHaveAttribute(
       'href',
       '/flashcards/my-deck/deck-1',
     );
+  });
+
+  it.each([
+    ['did not load', undefined],
+    ['is only part of the list', { due_cards: [], total_due: 130 }],
+  ])('says nothing about what is due when the count %s', (_, due) => {
+    accountMocks.due = due;
+    render(<MemoryRouter><MyDecks /></MemoryRouter>);
+    expect(screen.getByText('1 deck')).toBeInTheDocument();
+    expect(screen.queryByText(/due/i)).not.toBeInTheDocument();
+  });
+
+  it('agrees with the review page that nothing is due', () => {
+    accountMocks.due = { due_cards: [], total_due: 0 };
+    render(<MemoryRouter><MyDecks /></MemoryRouter>);
+    expect(screen.getByText('1 deck, nothing due')).toBeInTheDocument();
   });
 
   it('offers a safe retry when saved decks cannot load', () => {

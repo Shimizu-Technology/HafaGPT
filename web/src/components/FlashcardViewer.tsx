@@ -156,7 +156,8 @@ function FlashcardSession({ topic }: { topic: string }) {
   const startAt = conceptReview?.cardIndex ?? 0;
   return (
     <StudyDeck
-      key={`${startAt}:${round}`}
+      key={startAt}
+      set={round}
       title={title}
       source={fromDictionary ? 'Dictionary' : 'Guided deck'}
       cards={cards.map(card => ({
@@ -189,7 +190,7 @@ function FlashcardSession({ topic }: { topic: string }) {
           {returnContext && <Link to={returnContext.to} replace className={mainAction}>{returnContext.label} <ArrowRight className="h-5 w-5 flex-none" aria-hidden="true" /></Link>}
           {fromDictionary && (
             <Button size="large" variant={returnContext ? 'secondary' : 'primary'} aria-disabled={loadingMore} onClick={() => void loadMore()} className="min-h-[3.25rem] w-full text-[1.0625rem]">
-              <Plus className="h-5 w-5 flex-none" aria-hidden="true" /> {loadingMore ? 'Loading more cards…' : `Load ${cards.length < 10 ? 'More' : '10 More'} Cards`}
+              <Plus className="h-5 w-5 flex-none" aria-hidden="true" /> {loadingMore ? 'Loading more cards…' : `Load ${cards.length < 10 ? 'more' : '10 more'} cards`}
             </Button>
           )}
           {notLoaded}

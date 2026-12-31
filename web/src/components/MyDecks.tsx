@@ -2,6 +2,7 @@ import { useUser } from '@clerk/clerk-react';
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useUserDecks } from '../hooks/useFlashcardsQuery';
+import { useDueCards } from '../hooks/useSpacedRepetition';
 import { Button } from './Button';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
 import { PageLoading, PageNotice } from './PageState';
@@ -13,13 +14,17 @@ export function MyDecks() {
   const { user, isLoaded } = useUser();
   const { data, isLoading, isError, refetch } = useUserDecks(user?.id, isLoaded && !!user);
   const decks = data?.decks || [];
-  const cardsDue = decks.reduce((total, deck) => total + deck.cards_due, 0);
+  // Counted from the same list as the review page: the decks' own dates are from an older schedule. If the list isn't all here, say nothing.
+  const { data: due } = useDueCards(undefined, 100);
+  const complete = due && due.due_cards.length >= due.total_due;
+  const dueIn = (deckId: string) => due!.due_cards.filter(card => card.deck_id === `saved:${deckId}`).length;
+  const cardsDue = complete ? decks.reduce((total, deck) => total + dueIn(deck.id), 0) : 0;
 
   return (
     <LearnerPageShell>
       <LearnerPageHeader
         title="Saved decks"
-        subtitle={decks.length > 0 ? `${decks.length} ${decks.length === 1 ? 'deck' : 'decks'}, ${cardsDue ? `${cardsDue} ${cardsDue === 1 ? 'card' : 'cards'} due` : 'nothing due'}` : 'Your personal flashcard practice'}
+        subtitle={decks.length > 0 ? `${decks.length} ${decks.length === 1 ? 'deck' : 'decks'}${!complete ? '' : cardsDue ? `, ${cardsDue} ${cardsDue === 1 ? 'card' : 'cards'} due` : ', nothing due'}` : 'Your personal flashcard practice'}
         spot="cards"
         backTo="/flashcards"
         backLabel="Back to flashcards"
@@ -47,7 +52,7 @@ export function MyDecks() {
                       <span className="block break-words text-lg font-semibold leading-snug [overflow-wrap:anywhere]">{deck.title}</span>{' '}
                       <span className="flex flex-wrap gap-x-3 text-base text-muted">
                         <span>{deck.cards_reviewed} of {deck.total_cards} reviewed</span>{' '}
-                        <span className={deck.cards_due ? 'font-semibold text-coral-700' : ''}>{deck.cards_due ? `${deck.cards_due} due` : 'Nothing due'}</span>
+                        {complete && <span className={dueIn(deck.id) ? 'font-semibold text-coral-700' : ''}>{dueIn(deck.id) ? `${dueIn(deck.id)} due` : 'Nothing due'}</span>}
                       </span>
                     </span>
                     <ArrowRight className="h-5 w-5 flex-none text-coral-700 transition-transform group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden="true" />

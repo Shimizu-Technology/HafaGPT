@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode, type RefObject } from 'react';
 import { describeRatings, petalsFor, type Rated } from '../../lib/deckRatings';
 import { Bloom } from '../day/DayScenes';
 import '../day/day.css';
@@ -13,24 +13,35 @@ export const thirdAction = 'action-button min-h-12 w-full text-coral-700';
 const picture = 'mx-auto !h-36 !w-36 bigtext:!h-24 bigtext:!w-24 short:!h-20 short:!w-20';
 
 /** The end of a deck. The hibiscus opens one petal for each fifth of the deck you knew; with nothing rated there is no score to draw. */
-export function DeckFinished({ title, source, total, rated, backTo, backLabel, trailing, onFix, children }: {
+export function DeckFinished({ title, source, total, rated, backTo, backLabel, trailing, headingRef, resending, onResend, children }: {
   title: string; source?: string; total: number; rated: Rated[]; backTo: string; backLabel: string; trailing?: ReactNode;
-  /** Go to the first card whose rating was refused. */
-  onFix: () => void;
+  headingRef: RefObject<HTMLHeadingElement>;
+  /** Refused ratings are on their way again. */
+  resending: boolean;
+  /** Send every refused rating again. */
+  onResend: () => void;
   children: ReactNode;
 }) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { document.getElementById('root')?.scrollTo({ top: 0, behavior: 'instant' }); heading.current?.focus({ preventScroll: true }); }, []);
+  useEffect(() => { document.getElementById('root')?.scrollTo({ top: 0, behavior: 'instant' }); headingRef.current?.focus({ preventScroll: true }); }, [headingRef]);
   const { known, score, back, saves, failed } = describeRatings(total, rated);
+  // A rating still on its way can be refused, so its button has its place from the start.
+  const [mayFail] = useState(() => rated.some(card => card.state !== 'saved'));
   return (
     <LearnerPageShell>
       <LearnerPageHeader title={title} subtitle={source ? `${source} · Done` : 'Done'} backTo={backTo} backLabel={backLabel} trailing={trailing} maxWidthClassName={WIDE} below={<div className="short:hidden"><LearnerProgress value={100} label="Deck progress" /></div>} />
       <main className="mx-auto max-w-xl px-4 py-8 text-center short:!py-3 lg:py-12">
         <div aria-hidden="true">{rated.length ? <Bloom petals={petalsFor(known, total)} className={picture} /> : <Spot name="cards" className={picture} />}</div>
-        <h2 ref={heading} tabIndex={-1} className="mt-2 text-3xl font-extrabold tracking-tight focus:outline-none bigtext:text-[min(1.875rem,10.7vw)]">Deck finished</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="mt-2 text-3xl font-extrabold tracking-tight focus:outline-none bigtext:text-[min(1.875rem,10.7vw)]">Deck finished</h2>
         <p className="mt-1 min-h-7 text-lg">{score} {back}</p>
         <p role="status" className={`min-h-12 text-base ${failed ? 'text-red-700 dark:text-red-300' : 'text-muted'}`}>{saves}</p>
-        <div className="mt-4 space-y-3">{failed && <button type="button" onClick={onFix} className={secondAction}>Go back to the card that was not saved</button>}{children}</div>
+        <div className="mt-4 space-y-3">
+          {mayFail && (
+            <div className="min-h-12">
+              {(failed > 0 || resending) && <button type="button" data-resend="" aria-disabled={resending} onClick={onResend} className={secondAction}>{resending ? 'Saving…' : `Save ${failed} ${failed === 1 ? 'rating' : 'ratings'} again`}</button>}
+            </div>
+          )}
+          {children}
+        </div>
       </main>
     </LearnerPageShell>
   );

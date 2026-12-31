@@ -15,26 +15,31 @@ const RATINGS: { quality: QualityRating; label: string; hint: string; petals: nu
 const arrow = 'flex h-12 w-12 flex-none items-center justify-center rounded-full border border-brown-300 bg-surface-subtle text-ink aria-disabled:cursor-default aria-disabled:opacity-40 dark:border-brown-500';
 
 /** There from the start and switched on by turning the card, so nothing moves under a thumb. */
-export function RatingPanel({ turned, saving, saved = false, error, onRate, moves }: {
+export function RatingPanel({ turned, saving, saved = false, error, resend, onRate, moves }: {
   turned: boolean;
   /** The rating on its way to the server. */
   saving?: QualityRating | null;
   /** The last rating reached the server. */
   saved?: boolean;
   error?: string | null;
+  /** Ratings of other cards that were refused, to save again from here. Shown until this card is turned. */
+  resend?: { failed: number; busy: boolean; go: () => void };
   onRate: (quality: QualityRating) => void;
   /** Leave out where the cards come one after another. */
   moves?: { onPrevious?: () => void; onNext?: () => void; last: boolean };
 }) {
   const questionId = useId();
   const busy = saving != null;
+  const again = !turned && !busy && !error && resend && (resend.failed > 0 || resend.busy) ? resend : null;
   return (
     <div className="short:flex short:flex-wrap short:items-center short:gap-x-2">
       <div className="flex min-h-12 items-center justify-between gap-2 bigtext:flex-wrap short:!contents">
         {moves && <button type="button" aria-label="Previous card" aria-disabled={!moves.onPrevious} onClick={moves.onPrevious} className={`${arrow} short:order-1`}><ArrowLeft className="h-5 w-5" aria-hidden="true" /></button>}
         {/* A new element for a problem, so it is read out. */}
-        <p key={error ? 'error' : 'question'} id={questionId} role={error ? 'alert' : undefined} className={`min-w-0 flex-1 text-center text-base font-semibold leading-6 bigtext:order-first bigtext:basis-full short:!basis-full short:pb-1 ${error ? 'text-red-700 dark:text-red-300' : ''}`}>
-          {error ?? (busy ? 'Saving…' : turned ? 'How well did you remember?' : saved ? 'Saved. Now turn this card' : 'Turn the card, then rate it')}
+        <p key={error ? 'error' : again ? 'again' : 'question'} id={questionId} role={error || again ? 'alert' : undefined} className={`min-w-0 flex-1 text-center text-base font-semibold leading-6 bigtext:order-first bigtext:basis-full short:!basis-full short:pb-1 ${error ? 'text-red-700 dark:text-red-300' : ''}`}>
+          {again ? (
+            <button type="button" data-resend="" aria-disabled={again.busy} onClick={again.go} className="min-h-12 w-full font-semibold text-red-700 underline underline-offset-4 dark:text-red-300">{again.busy ? 'Saving…' : `${again.failed} ${again.failed === 1 ? 'rating' : 'ratings'} not saved. Save again`}</button>
+          ) : error ?? (busy ? 'Saving…' : turned ? 'How well did you remember?' : saved ? 'Saved. Now turn this card' : 'Turn the card, then rate it')}
         </p>
         {moves && <button type="button" aria-label={moves.last ? 'Finish this deck' : 'Next card'} aria-disabled={!moves.onNext} onClick={moves.onNext} className={`${arrow} short:order-3`}>{moves.last ? <Check className="h-5 w-5" aria-hidden="true" /> : <ArrowRight className="h-5 w-5" aria-hidden="true" />}</button>}
       </div>

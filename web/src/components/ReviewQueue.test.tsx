@@ -1,10 +1,11 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReviewQueue } from './ReviewQueue';
 
 const mocks = vi.hoisted(() => ({
+  cards: [] as object[],
   mutateAsync: vi.fn(), owner: 'a', totalDue: 21, completeStep: vi.fn(),
   refetch: vi.fn(),
 }));
@@ -16,15 +17,7 @@ vi.mock('../hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light', toggleT
 vi.mock('../hooks/useSpacedRepetition', () => ({
   useDueCards: () => ({
     data: {
-      due_cards: [{
-        card_id: 'card-1',
-        deck_id: 'curated:greetings',
-        front: 'Håfa Adai',
-        back: 'Hello',
-        pronunciation: null,
-        example: null,
-        source_kind: 'curated',
-      }],
+      due_cards: mocks.cards,
       total_due: mocks.totalDue,
       has_due_cards: true,
     },
@@ -43,9 +36,11 @@ vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: vi.fn(), stop:
 
 vi.mock('../hooks/useTodaySession', () => ({ useTodaySessionProgress: () => ({ completeStep: mocks.completeStep }) }));
 
+const due = (id: string, front: string, back: string) => ({ card_id: id, deck_id: 'curated:greetings', front, back, pronunciation: null, example: null, source_kind: 'curated' });
+
 describe('ReviewQueue pagination', () => {
   beforeEach(() => {
-    mocks.owner = 'a'; mocks.totalDue = 21; mocks.completeStep.mockReset();
+    mocks.owner = 'a'; mocks.cards = [due('card-1', 'Håfa Adai', 'Hello')]; mocks.totalDue = 21; mocks.completeStep.mockReset();
     mocks.mutateAsync.mockReset();
     mocks.refetch.mockReset();
   });
@@ -113,5 +108,38 @@ describe('ReviewQueue pagination', () => {
     await user.click(screen.getByRole('button', { name: /^Good/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Please try again.');
     expect(screen.getByRole('button', { name: 'Show the Chamorro side for Hello' })).toBeInTheDocument();
+  });
+
+  const turn = () => fireEvent.click(screen.getByRole('button', { name: /^Show the meaning of/ }));
+
+  it('sends one rating for two quick taps', async () => {
+    mocks.totalDue = 1; mocks.mutateAsync.mockResolvedValue({});
+    render(<MemoryRouter><ReviewQueue /></MemoryRouter>);
+    turn();
+    const good = screen.getByRole('button', { name: /^Good/ });
+    await act(async () => { good.click(); good.click(); });
+    expect(mocks.mutateAsync).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the card a learner is on when the list changes behind it', async () => {
+    mocks.cards = [due('card-1', 'Håfa Adai', 'Hello'), due('card-2', 'Adios', 'Goodbye')]; mocks.totalDue = 2; mocks.mutateAsync.mockResolvedValue({});
+    const page = () => <MemoryRouter><ReviewQueue /></MemoryRouter>;
+    const { rerender } = render(page());
+    turn();
+    mocks.cards = [due('card-3', 'Buenas', 'Hi'), ...mocks.cards]; mocks.totalDue = 3;
+    rerender(page());
+    expect(screen.getByRole('button', { name: 'Show the Chamorro side for Hello' })).toBeInTheDocument();
+    await act(async () => { screen.getByRole('button', { name: /^Good/ }).click(); });
+    expect(mocks.mutateAsync).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cardId: 'card-1' }));
+    expect(screen.getByRole('button', { name: 'Show the meaning of Buenas' })).toBeInTheDocument();
+  });
+
+  it('keeps focus on the page after the last card', async () => {
+    mocks.totalDue = 1; mocks.mutateAsync.mockResolvedValue({});
+    render(<MemoryRouter><ReviewQueue /></MemoryRouter>);
+    turn();
+    screen.getByRole('button', { name: /^Good/ }).focus();
+    await act(async () => { screen.getByRole('button', { name: /^Good/ }).click(); });
+    expect(document.activeElement).toHaveTextContent(/^You are caught up/);
   });
 });

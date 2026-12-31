@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode, type TouchEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type TouchEvent } from 'react';
 import type { QualityRating } from '../../hooks/useSpacedRepetition';
 import type { Rated } from '../../lib/deckRatings';
 import { DeckFinished } from './DeckFinished';
@@ -10,12 +10,18 @@ export interface DeckCard { front: string; back: string; pronunciation?: string;
 
 const SWIPE = 50;
 
-/** Go through a deck: turn a card, rate it, and finish with what was really saved. Start a new one with a new `key`. */
-export function StudyDeck({ title, source, cards, startAt = 0, backTo, backLabel, trailing, holdWhileSaving = false, onRate, finish }: {
+/** A rating, and how to send it again: the card it was for may no longer be here. */
+interface Sent extends Rated { send: () => Promise<{ days?: number }>; again?: boolean }
+
+/** Go through a deck: turn a card, rate it, and finish with what was really saved. A rating that was refused can be sent again until the page is left. */
+export function StudyDeck({ title, source, cards, set = 0, startAt = 0, backTo, backLabel, trailing, holdWhileSaving = false, onRate, finish }: {
   title: string;
   /** What kind of deck this is, before the card count. */
   source?: string;
-  cards: DeckCard[]; startAt?: number;
+  cards: DeckCard[];
+  /** Another number for other cards. They start from the first one. */
+  set?: number;
+  startAt?: number;
   backTo: string; backLabel: string; trailing?: ReactNode;
   /** Stay on the card until its rating is saved. */
   holdWhileSaving?: boolean;
@@ -26,24 +32,53 @@ export function StudyDeck({ title, source, cards, startAt = 0, backTo, backLabel
 }) {
   const [index, setIndex] = useState(startAt); // One past the last card is the finish page
   const [flipped, setFlipped] = useState(false);
-  const [rated, setRated] = useState<Record<number, Rated>>({});
+  const [rated, setRated] = useState<Record<string, Sent>>({});
   const [status, setStatus] = useState('');
-  const page = useRef({ index: startAt, saving: new Set<number>(), live: true, run: 0 });
+  const page = useRef({ index: startAt, saving: new Set<string>(), live: true, run: 0 });
   const cardButton = useRef<HTMLButtonElement>(null);
+  const finishHeading = useRef<HTMLHeadingElement>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
+  const landing = useRef<'card' | 'top' | null>(null);
   const last = cards.length - 1;
   const done = index > last;
-  const mine = rated[index];
+  /** The rating of a card this time through, or one from before that isn't saved yet. */
+  const ratingOf = (at: number): Sent | undefined => {
+    const rating = rated[`${set}:${at}`];
+    return rating?.old && rating.state === 'saved' ? undefined : rating;
+  };
 
   useEffect(() => { const now = page.current; now.live = true; return () => { now.live = false; }; }, []);
 
   const goTo = useCallback((next: number, said = '') => {
     if (next < 0 || next > cards.length) return;
+    // The finish page goes away, and the ratings switch off for the next card. Focus would go with them, so it moves on to the card.
+    landing.current = finishHeading.current ? 'top' : document.activeElement?.closest('[role="group"]') ? 'card' : null;
     page.current.index = next;
     setIndex(next);
     setFlipped(false);
     setStatus(next < cards.length ? `${said}Card ${next + 1} of ${cards.length}` : '');
   }, [cards.length]);
+
+  useEffect(() => {
+    if (!landing.current || !cardButton.current) return;
+    if (landing.current === 'top') document.getElementById('root')?.scrollTo({ top: 0, behavior: 'instant' });
+    landing.current = null;
+    cardButton.current.focus({ preventScroll: true });
+  }, [index, set]);
+
+  const startOver = useCallback(() => {
+    page.current.run += 1;
+    // What isn't saved yet stays until it is.
+    setRated(all => Object.fromEntries(Object.entries(all).filter(([, rating]) => rating.state !== 'saved').map(([id, rating]) => [id, { ...rating, old: true }])));
+    goTo(0);
+  }, [goTo]);
+
+  const shownSet = useRef(set);
+  useLayoutEffect(() => {
+    if (shownSet.current === set) return;
+    shownSet.current = set;
+    startOver();
+  }, [set, startOver]);
 
   const move = useCallback((by: number) => {
     if (holdWhileSaving && page.current.saving.size) return;
@@ -60,30 +95,46 @@ export function StudyDeck({ title, source, cards, startAt = 0, backTo, backLabel
     return () => window.removeEventListener('keydown', onKey);
   }, [move, last]);
 
+  /** Send one rating, never twice at a time. */
+  const save = async (id: string, rating: Omit<Sent, 'state'>) => {
+    const { saving } = page.current;
+    if (saving.has(id)) return false;
+    saving.add(id);
+    setRated(all => ({ ...all, [id]: { ...rating, state: 'saving' } }));
+    const settle = (result: Partial<Sent>) => setRated(all => ({ ...all, [id]: { ...all[id], ...result, again: false } })); // It may have become old meanwhile
+    try {
+      const { days } = await rating.send();
+      settle({ state: 'saved', days });
+      return true;
+    } catch {
+      settle({ state: 'failed' });
+      return false;
+    } finally {
+      saving.delete(id);
+    }
+  };
+
   const rate = async (quality: QualityRating) => {
     const at = index;
     const { run, saving } = page.current;
-    if (saving.has(at)) return;
-    saving.add(at);
-    const isCurrent = () => page.current.live && page.current.run === run; // Not after a restart
+    if (saving.has(`${set}:${at}`)) return;
     setStatus('Saving…');
-    setRated(all => ({ ...all, [at]: { quality, state: 'saving' } }));
-    try {
-      const { days } = await onRate(at, quality);
-      if (!isCurrent()) return;
-      setRated(all => ({ ...all, [at]: { quality, state: 'saved', days } }));
-      if (page.current.index !== at) return;
-      const fromRatings = document.activeElement?.closest('[role="group"]');
-      goTo(at + 1, 'Saved. ');
-      // The ratings switch off for the next card, so a keyboard moves on to that card.
-      if (fromRatings) cardButton.current?.focus({ preventScroll: true });
-    } catch {
-      if (!isCurrent()) return;
-      setStatus('');
-      setRated(all => ({ ...all, [at]: { quality, state: 'failed' } }));
-    } finally {
-      saving.delete(at);
-    }
+    const saved = await save(`${set}:${at}`, { quality, send: () => onRate(at, quality) });
+    if (!page.current.live || page.current.run !== run || page.current.index !== at) return;
+    if (saved) goTo(at + 1, 'Saved. ');
+    else setStatus('');
+  };
+
+  const sent = Object.values(rated);
+  const failed = Object.entries(rated).filter(([, rating]) => rating.state === 'failed');
+  const resending = sent.some(rating => rating.again);
+  const resend = async () => {
+    if (resending || !failed.length) return;
+    const results = await Promise.all(failed.map(([id, rating]) => save(id, { ...rating, again: true })));
+    if (!page.current.live || !results.every(Boolean)) return;
+    // The button goes now that its work is done, unless the learner has moved on already.
+    const focused = document.activeElement;
+    if (!focused || focused === document.body || focused.closest('[data-resend]')) (finishHeading.current ?? cardButton.current)?.focus({ preventScroll: true });
   };
 
   const touchEnd = (event: TouchEvent) => {
@@ -96,19 +147,12 @@ export function StudyDeck({ title, source, cards, startAt = 0, backTo, backLabel
     move(x < 0 ? 1 : -1);
   };
 
-  const restart = () => {
-    page.current.run += 1;
-    page.current.saving = new Set();
-    setRated({});
-    goTo(0);
-  };
-  const notSaved = cards.findIndex((_, at) => rated[at]?.state === 'failed');
-
   const header = { title, backTo, backLabel, trailing };
-  if (done) return <DeckFinished {...header} source={source} total={cards.length} rated={Object.values(rated)} onFix={() => goTo(notSaved)}>{finish(restart)}</DeckFinished>;
+  if (done) return <DeckFinished {...header} source={source} total={cards.length} rated={sent} headingRef={finishHeading} resending={resending} onResend={() => void resend()}>{finish(startOver)}</DeckFinished>;
 
   const card = cards[index];
-  const previous = index > 0 ? rated[index - 1] : undefined;
+  const mine = ratingOf(index);
+  const refused = mine?.state === 'failed' && !mine.old;
   return (
     <StudyPage
       {...header}
@@ -124,8 +168,9 @@ export function StudyDeck({ title, source, cards, startAt = 0, backTo, backLabel
         <RatingPanel
           turned={flipped}
           saving={mine?.state === 'saving' ? mine.quality : null}
-          saved={!mine && previous?.state === 'saved'}
-          error={mine?.state === 'failed' ? 'Not saved. Please try again.' : null}
+          saved={!mine && ratingOf(index - 1)?.state === 'saved'}
+          error={refused ? 'Not saved. Please try again.' : null}
+          resend={{ failed: failed.length, busy: resending, go: () => void resend() }}
           onRate={quality => void rate(quality)}
           moves={{ onPrevious: index > 0 ? () => move(-1) : undefined, onNext: () => move(1), last: index === last }}
         />

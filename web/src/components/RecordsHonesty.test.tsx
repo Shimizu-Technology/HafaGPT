@@ -13,6 +13,7 @@ vi.mock('../hooks/useVocabularyQuery', () => ({ useWordOfTheDay: () => ({ isPend
 vi.mock('../hooks/useConversationsQuery', () => ({ useInitUserData: () => mocks.chats }));
 vi.mock('../hooks/useQuizQuery', () => ({ useQuizStats: () => mocks.quizzes }));
 vi.mock('../hooks/useGamesQuery', () => ({ useGameStats: () => mocks.games }));
+vi.mock('../hooks/useSpacedRepetition', () => ({ useDueCards: () => ({ data: undefined }) }));
 vi.mock('../hooks/useFlashcardsQuery', () => ({ useUserDecks: () => mocks.decks }));
 vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ isLoaded: true, user: { id: 'learner' } }) }));
 vi.mock('../hooks/useSubscription', () => ({ usePromoStatus: () => ({}), useSubscription: () => ({}) }));

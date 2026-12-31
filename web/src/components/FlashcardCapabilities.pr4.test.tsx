@@ -7,10 +7,10 @@ import { FlashcardViewer } from './FlashcardViewer';
 const mocks = vi.hoisted(() => ({ dictionaryError: null as Error | null, userId: 'pr4-fixture-user', review: vi.fn(), refetch: vi.fn(), dictionary: {
   cards: [{ source_id: 'pr4-fixture', front: 'Fixture prompt', back: 'Fixture meaning', example: null }],
   category: { id: 'pr4-long-title', title: 'A very long family practice title that remains available to read in full on a phone' },
-}, due: undefined as { total_due: number } | undefined, dueError: false, saved: undefined as { decks: { id: string }[] } | undefined }));
+}, due: undefined as { total_due: number } | undefined, dueError: false, saved: undefined as { decks: { id: string }[] } | undefined, savedError: false }));
 vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ user: { id: mocks.userId } }), useAuth: () => ({ getToken: async () => 'token' }) }));
 vi.mock('../hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }) }));
-vi.mock('../hooks/useFlashcardsQuery', () => ({ useDictionaryFlashcards: () => ({ data: mocks.dictionaryError ? undefined : mocks.dictionary, error: mocks.dictionaryError, isLoading: false, refetch: mocks.refetch }), useUserDecks: () => ({ data: mocks.saved }) }));
+vi.mock('../hooks/useFlashcardsQuery', () => ({ useDictionaryFlashcards: () => ({ data: mocks.dictionaryError ? undefined : mocks.dictionary, error: mocks.dictionaryError, isLoading: false, refetch: mocks.refetch }), useUserDecks: () => ({ data: mocks.saved, isError: mocks.savedError }) }));
 vi.mock('../hooks/useVocabularyQuery', () => ({ useVocabularyCategories: () => ({ data: { categories: [], total_words: 100 } }) }));
 vi.mock('../hooks/useSpacedRepetition', () => ({ useRecordReview: () => ({ mutateAsync: mocks.review, isPending: false }), useDueCards: () => ({ data: mocks.due, isError: mocks.dueError }) }));
 vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: vi.fn(), stop: vi.fn(), isSpeaking: false }) }));
@@ -21,7 +21,7 @@ function show(path: string) {
 }
 const initialDictionary = mocks.dictionary;
 const initialCards = initialDictionary.cards;
-beforeEach(() => { vi.clearAllMocks(); mocks.dictionaryError = null; mocks.due = undefined; mocks.dueError = false; mocks.saved = undefined; mocks.userId = 'pr4-fixture-user'; mocks.dictionary = initialDictionary; mocks.dictionary.cards = initialCards; mocks.review.mockResolvedValue({}); });
+beforeEach(() => { vi.clearAllMocks(); mocks.dictionaryError = null; mocks.due = undefined; mocks.dueError = false; mocks.saved = undefined; mocks.savedError = false; mocks.userId = 'pr4-fixture-user'; mocks.dictionary = initialDictionary; mocks.dictionary.cards = initialCards; mocks.review.mockResolvedValue({}); });
 afterEach(() => { vi.unstubAllGlobals(); });
 it('offers Saved decks only to someone who has one', () => {
   mocks.saved = { decks: [] };
@@ -31,6 +31,16 @@ it('offers Saved decks only to someone who has one', () => {
   mocks.saved = { decks: [{ id: 'one' }] };
   show('/flashcards');
   expect(screen.getByRole('link', { name: 'Saved decks' })).toHaveAttribute('href', '/flashcards/my-decks');
+});
+it('keeps the way to saved decks when nobody knows if there are any', () => {
+  mocks.savedError = true;
+  show('/flashcards');
+  expect(screen.getByRole('link', { name: 'Saved decks' })).toBeInTheDocument();
+});
+it('names a deck tile with its parts apart', () => {
+  show('/flashcards');
+  // The words themselves need the spaces: some browsers join the parts of a name as they are written.
+  expect(screen.getByRole('link', { name: /Greetings & Basics/ }).textContent?.trim()).toBe('Håfa Adai Greetings & Basics 14 cards Beginner');
 });
 it.each([
   [12, 'Review 12 due cards'],
@@ -113,11 +123,24 @@ describe('when the dictionary does not answer', () => {
 });
 
 describe('asking for more dictionary cards', () => {
+  it('keeps a rating that was not saved', async () => {
+    mocks.review.mockRejectedValueOnce(new Error('offline'));
+    mocks.refetch.mockResolvedValue({ data: { ...initialDictionary, cards: [{ source_id: 'new', front: 'New prompt', back: 'New meaning', example: null }] } });
+    show('/flashcards/pr4-long-title?type=dictionary');
+    fireEvent.click(await screen.findByRole('button', { name: 'Show the meaning of Fixture prompt' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Good/ }));
+    await screen.findByRole('alert');
+    fireEvent.click(screen.getByRole('button', { name: 'Get new flashcards' }));
+    await screen.findByRole('button', { name: 'Show the meaning of New prompt' });
+    fireEvent.click(screen.getByRole('button', { name: '1 rating not saved. Save again' }));
+    await waitFor(() => expect(mocks.review).toHaveBeenCalledTimes(2));
+    expect(mocks.review.mock.calls[1]).toEqual(mocks.review.mock.calls[0]); // The old card, not the new one
+  });
   const finish = async () => { show('/flashcards/pr4-long-title?type=dictionary'); fireEvent.click(await screen.findByRole('button', { name: 'Finish this deck' })); };
   it('starts on the new cards', async () => {
     mocks.refetch.mockResolvedValue({ data: { ...initialDictionary, cards: [{ source_id: 'new', front: 'New prompt', back: 'New meaning', example: null }] } });
     await finish();
-    fireEvent.click(screen.getByRole('button', { name: 'Load More Cards' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Load more cards' }));
     expect(await screen.findByRole('button', { name: 'Show the meaning of New prompt' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Finish this deck' }));
     expect(screen.getByText('2 cards this session.')).toBeInTheDocument();
@@ -125,7 +148,7 @@ describe('asking for more dictionary cards', () => {
   it('says so when they do not come', async () => {
     mocks.refetch.mockResolvedValue({ data: initialDictionary, isError: true });
     await finish();
-    fireEvent.click(screen.getByRole('button', { name: 'Load More Cards' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Load more cards' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('More cards did not load.');
     expect(screen.getByRole('heading', { name: 'Deck finished' })).toBeInTheDocument();
   });

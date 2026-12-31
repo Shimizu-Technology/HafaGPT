@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
-import { useDueCards, useRecordReview, type QualityRating } from '../hooks/useSpacedRepetition';
+import { useDueCards, useRecordReview, type DueCard, type QualityRating } from '../hooks/useSpacedRepetition';
 import { useTodaySessionProgress } from '../hooks/useTodaySession';
 import { readTodayStep } from '../lib/todaySession';
 import { Button } from './Button';
@@ -35,9 +35,17 @@ function ReviewQueueSession() {
   const [isLoadingNextPage, setIsLoadingNextPage] = useState(false);
   const [total, setTotal] = useState(0);
   const cardButton = useRef<HTMLButtonElement>(null);
+  const notice = useRef<HTMLDivElement>(null);
+  const sending = useRef(false);
+  /** The card focus is leaving. */
+  const leaving = useRef<string | null>(null);
 
-  const cards = (data?.due_cards ?? []).filter(card => !reviewedCardIds.has(card.card_id));
-  const currentCard = cards[0];
+  // The list is asked for again in the background. The card on screen stays until it is rated, so a rating is always for the card a learner sees.
+  const [held, setHeld] = useState<DueCard | null>(null);
+  const waiting = (data?.due_cards ?? []).filter(card => !reviewedCardIds.has(card.card_id));
+  const currentCard = held && !reviewedCardIds.has(held.card_id) ? held : waiting[0];
+  if (currentCard && currentCard !== held) setHeld(currentCard);
+  const left = waiting.filter(card => card.card_id !== currentCard?.card_id).length;
   const reviewed = reviewedCardIds.size;
 
   // How many were due at the start. More can come due while someone is here.
@@ -47,8 +55,17 @@ function ReviewQueueSession() {
     if (data && !currentCard && !isLoading && !isFetching && !isError && !error && !isLoadingNextPage) completeStep('review');
   }, [data, currentCard, isLoading, isFetching, isError, error, isLoadingNextPage, completeStep]);
 
+  // The ratings switch off for the next card, or go with the last one, so focus moves on to what comes next.
+  useEffect(() => {
+    const next = cardButton.current ?? notice.current;
+    if (!leaving.current || !next || leaving.current === currentCard?.card_id) return; // The page can be drawn once more before that card goes
+    leaving.current = null;
+    next.focus({ preventScroll: true });
+  });
+
   const handleRate = async (quality: QualityRating) => {
-    if (!currentCard || saving !== null) return;
+    if (!currentCard || sending.current) return; // Two quick taps can both come before the page shows "Saving…"
+    sending.current = true;
 
     setError(null);
     setSaving(quality);
@@ -66,14 +83,13 @@ function ReviewQueueSession() {
         },
       });
       if (!active.current) return;
-      const fromRatings = document.activeElement?.closest('[role="group"]');
+      sending.current = false;
+      if (left === 0 || document.activeElement?.closest('[role="group"]')) leaving.current = currentCard.card_id;
       setSaving(null);
       setIsFlipped(false);
       setReviewedCardIds(cardIds => new Set(cardIds).add(currentCard.card_id));
-      // The ratings switch off for the next card, so a keyboard moves on to that card.
-      if (fromRatings) cardButton.current?.focus({ preventScroll: true });
 
-      if (cards.length === 1 && (data?.total_due ?? 0) > 1) {
+      if (left === 0 && (data?.total_due ?? 0) > 1) {
         setIsLoadingNextPage(true);
         const refreshed = await refetch();
         if (!active.current) return;
@@ -81,6 +97,7 @@ function ReviewQueueSession() {
         if (refreshed.isError) setError('More reviews could not load. Please try again.');
       }
     } catch {
+      sending.current = false;
       if (!active.current) return;
       setSaving(null);
       setIsLoadingNextPage(false);
@@ -95,7 +112,7 @@ function ReviewQueueSession() {
     return (
       <LearnerPageShell>
         {header}
-        <main><PageNotice alert title="Reviews could not load" action={<Button size="large" onClick={() => { setError(null); void refetch(); }}>Try again</Button>}>Your saved ratings have not changed.</PageNotice></main>
+        <main ref={notice} tabIndex={-1} className="focus:outline-none"><PageNotice alert title="Reviews could not load" action={<Button size="large" onClick={() => { setError(null); void refetch(); }}>Try again</Button>}>Your saved ratings have not changed.</PageNotice></main>
       </LearnerPageShell>
     );
   }
@@ -106,7 +123,7 @@ function ReviewQueueSession() {
     return (
       <LearnerPageShell>
         {header}
-        <main>
+        <main ref={notice} tabIndex={-1} className="focus:outline-none">
           <PageNotice title="You are caught up" action={<>
             <Link to="/" className="action-button action-primary min-h-12">{today ? 'Continue my day' : 'Back to My day'} <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>
             <Link to="/flashcards" className="action-button action-secondary min-h-12">Study more cards</Link>
@@ -119,13 +136,14 @@ function ReviewQueueSession() {
     );
   }
 
-  const place = `Card ${reviewed + 1} of ${Math.max(total, reviewed + cards.length)}`;
+  const all = Math.max(total, reviewed + 1 + left);
+  const place = `Card ${reviewed + 1} of ${all}`;
   return (
     <StudyPage
       title={TITLE}
       subtitle={place}
       step={reviewed}
-      progress={((reviewed + 1) / Math.max(total, reviewed + cards.length)) * 100}
+      progress={((reviewed + 1) / all) * 100}
       backTo={today ? '/' : '/flashcards'}
       backLabel={today ? 'Back to My day' : 'Back to flashcards'}
       status={saving !== null ? 'Saving…' : reviewed ? `Saved. ${place}` : ''}
