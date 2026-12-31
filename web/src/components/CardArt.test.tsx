@@ -7,9 +7,7 @@ const without = (deck: string) => DEFAULT_FLASHCARD_DECKS[deck].cards.filter(car
 
 describe('the picture on a card', () => {
   it.each([
-    ['numbers', []], ['colors', []], ['animals', []], ['food', []],
-    ['family', ['Female cousin', 'Male cousin', 'Uncle', 'Aunt']], // Nobody could tell these from the others
-    ['body', ['Neck / Nape', 'Stomach / Belly']],
+    ['numbers', []], ['colors', []], ['animals', []], ['food', []], ['family', []], ['body', []],
     ['verbs', ['I do / I make', 'I know / I understand']],
     ['weather', ['Weather / Time', 'Dry Season']],
   ])('is there for every word in %s but these', (deck, abstract) => expect(without(deck)).toEqual(abstract));

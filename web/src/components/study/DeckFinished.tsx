@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode, type RefObject } from 'react';
+import { Check } from 'lucide-react';
 import { describeRatings, petalsFor, type Rated } from '../../lib/deckRatings';
 import { Bloom } from '../day/DayScenes';
 import '../day/day.css';
@@ -20,7 +21,7 @@ export function DeckFinished({ title, source, total, rated, backTo, backLabel, t
   resending: boolean;
   /** Send every refused rating again. */
   onResend: () => void;
-  /** Cards rated Again, to go through once more. */
+  /** Cards rated Again, to go through once more. That ends when each one is known, so it is offered once. */
   missed?: { count: number; practiced: boolean; go: () => void };
   children: ReactNode;
 }) {
@@ -43,7 +44,9 @@ export function DeckFinished({ title, source, total, rated, backTo, backLabel, t
               {(failed > 0 || resending) && <button type="button" data-resend="" aria-disabled={resending} onClick={onResend} className={secondAction}>{resending ? 'Saving…' : `Save ${failed} ${failed === 1 ? 'rating' : 'ratings'} again`}</button>}
             </div>
           )}
-          {missed && <button type="button" onClick={missed.go} className={secondAction}>Go through the {missed.count === 1 ? '' : `${missed.count} `}missed {missed.count === 1 ? 'card' : 'cards'} {missed.practiced ? 'once more' : 'again'}</button>}
+          {missed && (missed.practiced
+            ? <p className="flex min-h-12 items-center justify-center gap-2 text-base font-semibold"><Check className="h-5 w-5 flex-none text-emerald-700 dark:text-emerald-300" aria-hidden="true" /> You got {missed.count === 1 ? 'the missed card' : `the ${missed.count} missed cards`} this time</p>
+            : <button type="button" onClick={missed.go} className={secondAction}>Go through the {missed.count === 1 ? '' : `${missed.count} `}missed {missed.count === 1 ? 'card' : 'cards'} again</button>)}
           {children}
         </div>
       </main>

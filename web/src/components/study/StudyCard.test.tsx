@@ -7,7 +7,7 @@ import { StudyCard } from './StudyCard';
 vi.mock('../../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: vi.fn(), stop: vi.fn(), isSpeaking: false }) }));
 
 const card = { front: 'Håfa Adai', back: 'Hello', pronunciation: 'HAH-fah ah-DIE', example: 'A useful example' };
-function Turning(props: Partial<typeof card> & { sayOnFront?: boolean }) {
+function Turning(props: Partial<typeof card> & { teaching?: boolean }) {
   const [flipped, setFlipped] = useState(false);
   return <StudyCard {...card} {...props} flipped={flipped} onFlip={() => setFlipped(!flipped)} />;
 }
@@ -38,10 +38,21 @@ describe('StudyCard', () => {
     const { container, rerender } = render(<Turning />);
     const front = () => container.querySelector('[aria-hidden="false"]');
     expect(front()).not.toHaveTextContent('HAH-fah');
-    rerender(<Turning sayOnFront />);
+    rerender(<Turning teaching />);
     expect(front()).toHaveTextContent('HAH-fah');
     // The button has its own name, so the sound is its description
     expect(screen.getByRole('button', { name: 'Show the meaning of Håfa Adai' })).toHaveAccessibleDescription('(HAH-fah ah-DIE)');
+  });
+
+  it('shows the picture with the answer, and on the front only where a lesson teaches the word', () => {
+    const art = <svg data-testid="picture" />;
+    const side = () => screen.getByTestId('picture').closest('[aria-hidden]');
+    const { rerender } = render(<StudyCard {...card} art={art} flipped={false} onFlip={() => undefined} />);
+    expect(side()).toHaveAttribute('aria-hidden', 'true'); // On the side that is still down
+    rerender(<StudyCard {...card} art={art} flipped onFlip={() => undefined} />);
+    expect(side()).toHaveAttribute('aria-hidden', 'false');
+    rerender(<StudyCard {...card} art={art} teaching flipped={false} onFlip={() => undefined} />);
+    expect(side()).toHaveAttribute('aria-hidden', 'false');
   });
 
   it('keeps the sound in reach on both sides, apart from the turn', async () => {

@@ -56,8 +56,8 @@ export function QuizList() {
     <LearnerPageShell>
       <LearnerPageHeader title="Quizzes" subtitle="Find out what is sticking" spot="quiz" backTo="/learning" backLabel="Back to lessons" maxWidthClassName={WIDE}
         trailing={(
-          <Link to="/dashboard/quiz-history" className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full bg-surface px-3 text-base font-semibold text-ink">
-            <History className="h-5 w-5" aria-hidden="true" /> History
+          <Link to="/dashboard/quiz-history" className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full bg-surface px-3 text-base font-semibold text-ink snug:gap-0 bigtext:h-[60px] bigtext:w-[60px] bigtext:min-w-0 bigtext:px-0">
+            <History className="h-5 w-5" aria-hidden="true" /> <span className="snug:sr-only">History</span>
           </Link>
         )}
         below={left && (
@@ -73,10 +73,10 @@ export function QuizList() {
         </div>
 
         {!dictionary && (
-          <div role="group" aria-label="Quiz level" className="mt-4 grid max-w-md grid-cols-[repeat(3,auto)] gap-2 max-[359px]:gap-1.5 bigtext:grid-cols-1">
+          <div role="group" aria-label="Quiz level" className="mt-4 flex max-w-md flex-wrap gap-2 max-[359px]:gap-1.5 bigtext:flex-col">
             {QUIZ_LEVELS.map(option => (
               <button key={option} type="button" aria-pressed={level === option} onClick={() => setLevel(option)}
-                className={`min-h-11 min-w-0 whitespace-nowrap rounded-full border px-2 text-base font-semibold max-[359px]:px-1 ${level === option ? 'border-transparent bg-ink text-surface' : 'border-brown-300 text-ink dark:border-brown-500'}`}>{option}</button>
+                className={`min-h-11 flex-auto whitespace-nowrap rounded-full border px-2 text-base font-semibold max-[359px]:px-1 ${level === option ? 'border-transparent bg-ink text-surface' : 'border-brown-300 text-ink dark:border-brown-500'}`}>{option}</button>
             ))}
           </div>
         )}

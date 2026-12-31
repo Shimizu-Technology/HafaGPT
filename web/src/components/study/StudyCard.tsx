@@ -21,18 +21,20 @@ function useRoom() {
 }
 
 /** One card: the Chamorro side in coral, the meaning in teal, and its sound always in the same place. */
-export function StudyCard({ front, back, pronunciation, example, art, fromDictionary = false, sayOnFront = false, flipped, onFlip, cardRef }: {
+export function StudyCard({ front, back, pronunciation, example, art, fromDictionary = false, teaching = false, flipped, onFlip, cardRef }: {
   front: string; back: string; pronunciation?: string; example?: string; art?: ReactNode;
   /** A dictionary lists every meaning, so the first one is large and the others small. */
   fromDictionary?: boolean;
-  /** Lessons write the sound out on the Chamorro side too. */
-  sayOnFront?: boolean;
+  /** Lessons teach the word: its picture and its written sound are on the Chamorro side. Anywhere else they are part of the answer. */
+  teaching?: boolean;
   flipped: boolean; onFlip: () => void; cardRef?: Ref<HTMLButtonElement>;
 }) {
   const backId = useId();
   const soundId = useId();
-  const said = sayOnFront && pronunciation;
+  const said = teaching && pronunciation;
   const room = useRoom();
+  // A long phrase takes two lines, so on the smallest phones its words are smaller.
+  const long = front.length > 14 || back.length > 24;
   const { main, rest } = fromDictionary ? shortMeaning(back) : { main: back, rest: '' };
   return (
     <div className="relative">
@@ -48,7 +50,7 @@ export function StudyCard({ front, back, pronunciation, example, art, fromDictio
         {/* A new card starts fresh, so its answer never shows through while the last one fades. */}
         <span key={`${front}|${back}`} style={{ '--card': `${room}px` } as CSSProperties} className="grid min-h-[min(24rem,var(--card))] w-full beside:!min-h-[7.25rem] lg:min-h-[28rem]">
           <span className={`${face} bg-coral-100 text-ink ${flipped ? 'invisible opacity-0' : ''}`} aria-hidden={flipped}>
-            {art}
+            {teaching && art}
             <span className="block min-w-0 max-w-full">
               <span lang="ch" style={fitWord(front)} className="block max-w-full break-words bigtext:!text-[min(2.25rem,var(--fit))] font-chamorro text-4xl font-semibold leading-tight [overflow-wrap:anywhere] sm:text-5xl lg:text-6xl short:!text-[min(3rem,9vw)]">{front}</span>
               {said && <span id={soundId} className="mt-3 block text-lg italic text-muted beside:!mt-1">({pronunciation})</span>}
@@ -56,15 +58,16 @@ export function StudyCard({ front, back, pronunciation, example, art, fromDictio
             </span>
           </span>
           <span className={`${face} bg-teal-800 text-cream-50 ${flipped ? '' : 'invisible opacity-0'}`} aria-hidden={!flipped}>
+            {!teaching && art}
             <span className="block min-w-0 max-w-full">
               <span id={backId} className="block">
-                <span style={fitWord(main)} className="block max-w-full break-words bigtext:!text-[min(1.875rem,var(--fit))] text-3xl font-bold leading-tight [overflow-wrap:anywhere] sm:text-4xl lg:text-5xl short:!text-[min(2.25rem,8vw)]">{main}</span>{' '}
+                <span style={fitWord(main)} className={`block max-w-full break-words bigtext:!text-[min(1.875rem,var(--fit))] text-3xl font-bold leading-tight [overflow-wrap:anywhere] sm:text-4xl lg:text-5xl short:!text-[min(2.25rem,8vw)] ${long ? 'tiny:text-xl' : ''}`}>{main}</span>{' '}
                 {rest && <span className="mt-2 block max-w-full break-words text-lg leading-snug [overflow-wrap:anywhere] short:!mt-1 short:!text-base">{rest}</span>}{' '}
-                <span lang="ch" style={fitWord(front)} className="mt-4 block max-w-full break-words bigtext:!text-[min(1.5rem,var(--fit))] font-chamorro text-2xl font-semibold leading-tight [overflow-wrap:anywhere] lg:text-3xl short:!mt-1 short:!text-xl">{front}</span>{' '}
-                {pronunciation && <span className="mt-1 block text-lg italic beside:!mt-0">({pronunciation})</span>}{' '}
+                <span lang="ch" style={fitWord(front)} className={`mt-4 block max-w-full break-words bigtext:!text-[min(1.5rem,var(--fit))] font-chamorro text-2xl font-semibold leading-tight [overflow-wrap:anywhere] lg:text-3xl short:!mt-1 short:!text-xl ${long ? 'tiny:mt-1 tiny:text-lg' : ''}`}>{front}</span>{' '}
+                {pronunciation && <span className={`mt-1 block text-lg italic beside:!mt-0 ${long ? 'tiny:mt-0 tiny:text-base tiny:leading-tight' : ''}`}>({pronunciation})</span>}{' '}
                 {example && <span className="mt-4 block border-t border-cream-50/30 pt-3 text-lg short:!mt-1 short:!pt-1">{example}</span>}
               </span>
-              <span className="mt-4 block text-base short:!mt-1">Tap to turn it back</span>
+              <span className="mt-4 block text-base short:!mt-1 tiny:mt-2">Tap to turn it back</span>
             </span>
           </span>
         </span>

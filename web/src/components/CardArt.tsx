@@ -138,6 +138,10 @@ const MEANINGS: Record<string, SpotName | ReactNode> = {
       <path d="M48 26 C36 18 38 6 48 12 C58 6 60 18 48 26 Z" fill={CORAL} />
     </>
   ),
+  'Female cousin': person({ top: SEA, behind: <path d="M22 36 C20 10 76 10 74 36 C82 40 82 58 70 60 H26 C14 58 14 40 22 36 Z" fill={HAIR} />, hair: <><path d="M26 38 C26 20 38 16 48 16 C58 16 70 20 70 38 C60 34 36 34 26 38 Z" fill={HAIR} /><path d="M25 30 C34 18 62 18 71 30" fill="none" stroke={GOLD} strokeWidth="5" /></> }),
+  'Male cousin': person({ top: LEAF, hair: <><path d="M26 34 C24 12 72 12 70 34 Z" fill={CORAL} /><path d="M24 34 H86 C86 27 78 26 70 27" fill={CORAL} /></> }),
+  Aunt: person({ top: GOLD, behind: <circle cx="66" cy="16" r="10" fill={HAIR} />, hair: <path d="M26 42 C22 20 36 16 48 16 C62 16 74 22 70 42 C68 32 58 26 44 26 C36 28 30 32 26 42 Z" fill={HAIR} />, more: <><circle cx="25" cy="50" r="3.5" fill={CORAL} /><circle cx="71" cy="50" r="3.5" fill={CORAL} /></> }),
+  Uncle: person({ top: CORAL, hair: <><path d="M26 44 C26 66 38 66 48 66 C58 66 70 66 70 44 C66 52 60 50 48 50 C36 50 30 52 26 44 Z" fill={HAIR} /><path d="M42 57 Q48 61 54 57" fill="none" stroke={PAPER} />{shortHair(HAIR)}</> }),
   Child: person({ top: SEA, hair: <path d="M46 19 C40 12 50 6 52 12 C54 15 50 17 50 20" fill="none" strokeWidth="4" stroke={HAIR} /> }),
 
   'One (1)': dots(1), 'Two (2)': dots(2), 'Three (3)': dots(3), 'Four (4)': dots(4), 'Five (5)': dots(5),
@@ -223,6 +227,8 @@ const MEANINGS: Record<string, SpotName | ReactNode> = {
   'Hand / Hands': 'hand',
   'Arm / Arms': <><path d="M16 88 V58 C16 46 24 38 34 34 L52 18 C48 8 60 4 66 12 C74 14 72 24 66 28 L56 40 C70 34 88 46 86 66 C84 82 68 88 52 88 Z" fill={SKIN} /><path d="M56 40 C50 46 46 50 44 58 M52 18 L62 26" fill="none" /></>,
   'Foot / Feet / Leg': <><path d="M32 6 H60 V44 C62 56 88 58 90 74 C91 84 84 88 76 88 H36 C24 88 26 72 30 58 Z" fill={SKIN} /><path d="M88 72 C84 70 80 72 79 76 M78 65 C75 65 72 68 71 71 M69 61 C66 62 64 64 63 67" fill="none" /></>,
+  'Neck / Nape': <><path d="M6 90 C8 74 24 70 36 68 V40 H60 V68 C72 70 88 74 90 90 Z" fill={SKIN} /><path d="M24 26 C24 4 72 4 72 26 C72 40 62 48 48 48 C34 48 24 40 24 26 Z" fill={SKIN} /><path d="M24 26 C22 2 74 2 72 26 C62 14 34 14 24 26 Z" fill={HAIR} /><path d="M37 54 H59 V66 H37 Z" fill={CORAL} stroke="none" /><path d="M36 48 V68 M60 48 V68" fill="none" /><path d="M42 36 Q48 41 54 36" fill="none" /></>,
+  'Stomach / Belly': <><path d="M20 8 C26 24 26 34 20 46 C16 58 18 66 22 74 H74 C78 66 80 58 76 46 C70 34 70 24 76 8 Z" fill={SKIN} /><path d="M20 70 H76 L80 90 H52 L48 82 L44 90 H16 Z" fill={TEAL} /><circle cx="48" cy="52" r="17" fill="none" stroke={CORAL} strokeWidth="4" strokeDasharray="7 6" /><path d="M48 49 V55" fill="none" strokeWidth="5" /></>,
   Heart: <path d={HEART} fill={CORAL} />, 'I love': <path d={HEART} fill={CORAL} />, 'I love you': <path d={HEART} fill={CORAL} />,
 
   'Food / Nourishment': (

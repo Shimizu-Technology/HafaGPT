@@ -76,7 +76,7 @@ export function LessonFlashcards({ topic, onComplete, onSkip, initialIndex = 0, 
           front={currentCard.front}
           back={currentCard.back}
           pronunciation={currentCard.pronunciation}
-          sayOnFront
+          teaching
           art={cardArt({ ...currentCard, colors: topic.flashcardCategory === 'colors' }, 'mb-4 !h-24 !w-24 beside:!mb-0 beside:!h-20 beside:!w-20')}
           flipped={isFlipped}
           onFlip={handleFlip}

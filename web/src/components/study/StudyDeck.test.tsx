@@ -91,7 +91,8 @@ describe('StudyDeck', () => {
     await user.click(front('uno-front')!);
     await user.click(screen.getByRole('button', { name: 'Got it' }));
     expect(screen.getByRole('heading', { name: 'Deck finished' })).toHaveFocus();
-    expect(screen.getByRole('button', { name: 'Go through the 2 missed cards once more' })).toBeInTheDocument();
+    expect(screen.getByText('You got the 2 missed cards this time')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /missed/ })).not.toBeInTheDocument();
     expect(screen.getByText(/^You remembered 1 of 3 cards\./)).toBeInTheDocument();
     expect(onRate).not.toHaveBeenCalled();
   });
