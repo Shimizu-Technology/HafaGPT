@@ -5,6 +5,8 @@ import { useVocabularyWordById } from '../hooks/useVocabularyQuery';
 import { appRoutes, safeInternalReturnPath } from '../lib/routes';
 import { ContentTrustNote } from './ContentTrustNote';
 import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
+import { MoreMeaningsNote } from './MoreMeaningsNote';
+import { SourceDoubtNote } from './SourceDoubtNote';
 import { PronunciationButton } from './PronunciationButton';
 import { TTSDisclaimer } from './TTSDisclaimer';
 
@@ -56,7 +58,6 @@ export function VocabularyWordPage() {
       <LearnerPageHeader
         title="Dictionary entry"
         titleAs="p"
-        subtitle="Exact dictionary record"
         icon={BookOpen}
         backTo={returnTo}
         backLabel={backLabel}
@@ -66,7 +67,7 @@ export function VocabularyWordPage() {
         <article className="overflow-hidden rounded-3xl border border-cream-200 bg-white dark:border-brown-700 dark:bg-brown-900">
           <div className="border-b border-cream-200 bg-coral-50 p-6 dark:border-brown-700 sm:p-8">
             <p className="text-sm font-semibold text-coral-700">
-              Chamorro headword
+              Chamorro word
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-3">
               <h1 className="font-chamorro text-4xl font-semibold tracking-tight text-brown-950 dark:text-cream-100">
@@ -80,8 +81,23 @@ export function VocabularyWordPage() {
               <PronunciationButton text={word.chamorro} />
             </div>
             <p className="mt-4 text-xl leading-relaxed text-brown-800 dark:text-cream-100">
-              {word.definition || 'No definition is recorded for this entry.'}
+              {word.definition || 'We don’t have a meaning for this word yet.'}
             </p>
+            {!!word.other_meanings?.length && (
+              <div className="mt-4">
+                <h2 className="text-sm font-semibold text-brown-700 dark:text-cream-200">{word.definition ? 'It can also mean' : 'Meanings'}</h2>
+                <ul className="mt-1 list-disc space-y-1 pl-5 text-lg text-brown-800 marker:text-brown-500 dark:text-cream-100">
+                  {word.other_meanings.map((meaning) => (
+                    <li key={meaning.definition}>
+                      {meaning.definition}
+                      {meaning.source && <span className="ml-2 text-sm text-brown-600 dark:text-brown-100">({meaning.source})</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {word.source_doubt && <SourceDoubtNote doubt={word.source_doubt} className="mt-4" />}
+            {word.more_meanings_url && <MoreMeaningsNote url={word.more_meanings_url} hasMeaning={!!word.definition} className="mt-4" />}
           </div>
 
           <div className="space-y-6 p-6 sm:p-8">

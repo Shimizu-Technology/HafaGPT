@@ -11,6 +11,7 @@ import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
 import { frameDistance } from '../lib/gameRound';
 import { GameSaveStatus } from './games/GameSaveStatus';
 import { createClientAttemptId } from '../lib/clientAttemptId';
+import { wrongMeanings, type WordCard } from '../lib/cardMeanings';
 import { useSaveGameResult } from '../hooks/useGamesQuery';
 import { useUser } from '@clerk/clerk-react';
 import { useGameSubscription } from '../hooks/useGameSubscription';
@@ -159,7 +160,7 @@ export function WordCatch() {
 
   // Word pool for the game
   const wordPool = useMemo(() => {
-    const sourceCards = settings.mode === 'beginner'
+    const sourceCards: readonly WordCard[] | null | undefined = settings.mode === 'beginner'
       ? curatedFlashcards
       : flashcardsData?.cards;
 
@@ -167,10 +168,7 @@ export function WordCatch() {
       return [];
     }
 
-    return sourceCards.map(card => ({
-      chamorro: card.front,
-      english: card.back,
-    }));
+    return sourceCards.map(({ front, back, also_means }) => ({ front, back, also_means }));
   }, [settings.mode, curatedFlashcards, flashcardsData]);
 
   // Generate a flying pair
@@ -181,12 +179,12 @@ export function WordCatch() {
     const wordIndex = Math.floor(Math.random() * wordPool.length);
     const word = wordPool[wordIndex];
 
-    let english = word.english;
+    let english = word.back;
     if (!isCorrect) {
-      // Choose a finite pool with a different meaning, including duplicate definitions.
-      const otherMeanings = wordPool.filter(entry => entry.english !== word.english);
-      if (!otherMeanings.length) return;
-      english = otherMeanings[Math.floor(Math.random() * otherMeanings.length)].english;
+      // Another word with this meaning would be a right match shown as a wrong one.
+      const [wrongMeaning] = wrongMeanings(word, wordPool, 1);
+      if (!wrongMeaning) return;
+      english = wrongMeaning;
     }
 
     // Random start position (from edges)
@@ -223,7 +221,7 @@ export function WordCatch() {
     pairIdRef.current += 1;
     const newPair: FlyingPair = {
       id: pairIdRef.current,
-      chamorro: word.chamorro,
+      chamorro: word.front,
       english,
       isCorrect,
       x: startX,
@@ -251,7 +249,7 @@ export function WordCatch() {
     simulationRef.current.delete(pairId);
     if (pace.challenge) setFlyingPairs(prev => prev.filter(item => item.id !== pairId));
     else {
-      setRoundFeedback(pair.isCorrect ? 'That’s a match!' : `These meanings don’t match. ${pair.chamorro} means ${wordPool.find(word => word.chamorro === pair.chamorro)?.english}.`);
+      setRoundFeedback(pair.isCorrect ? 'That’s a match!' : `These meanings don’t match. ${pair.chamorro} means ${wordPool.find(word => word.front === pair.chamorro)?.back}.`);
       setFlyingPairs(prev => prev.map(item => item.id === pairId ? { ...item, caught: true } : item));
     }
     if (pair.isCorrect) {
@@ -561,7 +559,7 @@ export function WordCatch() {
                 >
                   <BookOpen className={`w-5 h-5 mx-auto mb-1 ${settings.mode === 'challenge' ? 'text-white' : 'text-coral-700'}`} />
                   <span className="text-xs sm:text-sm font-bold block">Challenge</span>
-                  <span className={`text-xs sm:text-xs ${settings.mode === 'challenge' ? 'text-white' : 'text-brown-500 dark:text-brown-100'}`}>Full dictionary</span>
+                  <span className={`text-xs sm:text-xs ${settings.mode === 'challenge' ? 'text-white' : 'text-brown-500 dark:text-brown-100'}`}>Dictionary words</span>
                 </button>
               </div>
             </div>

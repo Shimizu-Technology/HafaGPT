@@ -11,6 +11,14 @@ export interface VocabularyCategory {
   icon: string;
   description: string;
   word_count: number;
+  /** Words short and whole enough for a card or a quiz question. Older API versions leave these out. */
+  flashcard_count?: number;
+  quiz_count?: number;
+}
+
+export interface WordMeaning {
+  definition: string;
+  source?: string;
 }
 
 export interface VocabularyWord {
@@ -23,6 +31,12 @@ export interface VocabularyWord {
     chamorro: string;
     english: string;
   }[];
+  /** The word's other meanings, in the dictionary's order, each with its source when it isn't the entry's own. */
+  other_meanings?: WordMeaning[];
+  /** Set when the published dictionary has meanings for this word that we don't show. */
+  more_meanings_url?: string;
+  /** A doubt the dictionary's own editors wrote about this entry. */
+  source_doubt?: string;
   trust?: ContentTrust;
 }
 
@@ -319,10 +333,12 @@ export interface DictionaryQuizQuestion {
   options?: string[];
   correct_answer: number | string;
   acceptable_answers?: string[];
+  close_answers?: string[];
   hint?: string;
   explanation: string;
   chamorro_word: string;
   english_meaning: string;
+  trust?: ContentTrust;
 }
 
 export interface DictionaryQuizResponse {
@@ -373,6 +389,9 @@ export interface EnhancedWordResponse {
     definition: string;
     part_of_speech: string;
     examples: { chamorro: string; english: string }[];
+    other_meanings?: WordMeaning[];
+    more_meanings_url?: string;
+    source_doubt?: string;
   } | null;
   root_word: string | null;
   morphology_note: string | null;
@@ -382,6 +401,9 @@ export interface EnhancedWordResponse {
 export interface SingleWordResponse {
   chamorro: string;
   definition: string;
+  otherMeanings?: WordMeaning[];
+  moreMeaningsUrl?: string;
+  sourceDoubt?: string;
   partOfSpeech?: string;
   pronunciation?: string;
   examples?: string[];
@@ -404,6 +426,9 @@ async function fetchWord(word: string): Promise<SingleWordResponse> {
       found: data.found,
       chamorro: data.definition?.chamorro || data.root_word || word,
       definition: data.definition?.definition || '',
+      otherMeanings: data.definition?.other_meanings,
+      moreMeaningsUrl: data.definition?.more_meanings_url,
+      sourceDoubt: data.definition?.source_doubt,
       partOfSpeech: data.definition?.part_of_speech,
       examples: data.definition?.examples?.map((e) => 
         e.chamorro || e.english || ''

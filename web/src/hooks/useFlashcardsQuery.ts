@@ -24,6 +24,8 @@ export interface DictionaryFlashcard {
   source_id: string;
   front: string;
   back: string;
+  /** The word's meanings that the card doesn't show, so a game can keep it from a card for one of them. */
+  also_means?: string[];
   part_of_speech: string;
   example: string | null;
   trust?: ContentTrust;

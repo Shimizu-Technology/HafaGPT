@@ -1,8 +1,8 @@
 import { getHistoricalQuestionConceptId } from '../data/historicalQuizQuestions';
 import { useState, useEffect, useRef } from 'react';
 import { useParams, Link, useLocation, useSearchParams, useNavigate } from 'react-router-dom';
-import { Check, X, ChevronRight, RotateCcw, Trophy, Brain, Lightbulb, Loader2, HelpCircle, BookOpen } from 'lucide-react';
-import { getQuizCategory, shuffleQuestions, checkAnswer, QuizQuestion } from '../data/quizData';
+import { Check, Minus, X, ChevronRight, RotateCcw, Trophy, Brain, Lightbulb, Loader2, HelpCircle, BookOpen } from 'lucide-react';
+import { getQuizCategory, shuffleQuestions, judgeAnswer, type AnswerVerdict, type QuizQuestion } from '../data/quizData';
 import { saveQuizAttempt } from '../lib/quizLocalStats';
 import { useSaveQuizResult, type SaveQuizResultParams } from '../hooks/useQuizQuery';
 import { useDictionaryQuiz, DictionaryQuizQuestion } from '../hooks/useVocabularyQuery';
@@ -22,15 +22,27 @@ import { createClientAttemptId } from '../lib/clientAttemptId';
 import { getLearningReturn, readLearningContext } from '../lib/lessonPractice';
 import { usePendingNavigationBlocker } from '../hooks/usePendingNavigationBlocker';
 import { useTodaySessionProgress } from '../hooks/useTodaySession';
-import { loadStandaloneQuiz, saveStandaloneQuiz, clearStandaloneQuiz } from '../lib/standaloneQuizResume';
+import { loadStandaloneQuiz, saveStandaloneQuiz, clearStandaloneQuiz, verdictOf, type QuizResumeResult } from '../lib/standaloneQuizResume';
 import { appRoutes, currentAppPath } from '../lib/routes';
 
-type AnswerState = 'unanswered' | 'correct' | 'incorrect';
+type AnswerState = 'unanswered' | AnswerVerdict;
 
-interface QuestionResult {
-  question: QuizQuestion;
-  userAnswer: string;
-  isCorrect: boolean;
+const ANSWER_FIELD_CLASS: Record<AnswerState, string> = {
+  unanswered: 'border-cream-200 dark:border-brown-700 focus:border-coral-400 bg-white dark:bg-brown-900',
+  correct: 'border-green-500 bg-green-50 dark:bg-green-900/20',
+  close: 'border-amber-500 bg-amber-50 dark:bg-amber-900/20',
+  incorrect: 'border-red-500 bg-red-50 dark:bg-red-900/20',
+};
+const REVIEW_CLASS: Record<AnswerVerdict, string> = {
+  correct: 'bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800',
+  close: 'bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800',
+  incorrect: 'bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800',
+};
+
+function VerdictIcon({ verdict, className }: { verdict: AnswerVerdict; className: string }) {
+  if (verdict === 'correct') return <Check className={`${className} text-green-600 dark:text-green-400`} aria-hidden="true" />;
+  if (verdict === 'close') return <Minus className={`${className} text-amber-700 dark:text-amber-400`} aria-hidden="true" />;
+  return <X className={`${className} text-red-600 dark:text-red-400`} aria-hidden="true" />;
 }
 
 /** Adapt an API-generated dictionary question to the shared quiz model. */
@@ -44,6 +56,7 @@ function convertDictionaryQuestion(dq: DictionaryQuizQuestion): QuizQuestion {
       options: dq.options || [],
       correctAnswer: dq.options?.[dq.correct_answer as number] || '',
       explanation: dq.explanation,
+      trust: dq.trust,
     };
   } else {
     return {
@@ -53,8 +66,10 @@ function convertDictionaryQuestion(dq: DictionaryQuizQuestion): QuizQuestion {
       question: dq.question,
       correctAnswer: dq.correct_answer as string,
       acceptableAnswers: dq.acceptable_answers,
+      closeAnswers: dq.close_answers ?? [],
       hint: dq.hint,
       explanation: dq.explanation,
+      trust: dq.trust,
     };
   }
 }
@@ -113,7 +128,7 @@ function QuizViewerSession() {
   const [currentIndex, setCurrentIndex] = useState(savedQuiz?.currentIndex ?? 0);
   const [userAnswer, setUserAnswer] = useState(savedQuiz?.userAnswer ?? '');
   const [answerState, setAnswerState] = useState<AnswerState>(savedQuiz?.answerState ?? 'unanswered');
-  const [results, setResults] = useState<QuestionResult[]>(savedQuiz?.results ?? []);
+  const [results, setResults] = useState<QuizResumeResult[]>(savedQuiz?.results ?? []);
   const [showResults, setShowResults] = useState(false);
   const [showHint, setShowHint] = useState(false);
   const [isRestarting, setIsRestarting] = useState(false);
@@ -157,7 +172,7 @@ function QuizViewerSession() {
   const quizReturnTo = learningReturn?.to ?? topicReturn?.to ?? '/quiz';
   const quizReturnLabel = learningReturn?.label ?? topicReturn?.label ?? 'Back to quizzes';
   const contentTrust = isDictionaryQuiz
-    ? dictQuizData?.trust ?? DICTIONARY_CONTENT_TRUST
+    ? questions[currentIndex]?.trust ?? dictQuizData?.trust ?? DICTIONARY_CONTENT_TRUST
     : getLessonTrust(curatedTrustCategory);
 
   // Browser warning when leaving mid-quiz
@@ -361,14 +376,21 @@ function QuizViewerSession() {
 
   const currentQuestion = questions[currentIndex];
   const progress = ((currentIndex + 1) / questions.length) * 100;
+  // Close answers are neither right nor wrong, so they stay out of the score.
+  const scoredResults = results.filter(result => !result.isClose);
+  const closeCount = results.length - scoredResults.length;
+  const correctCount = scoredResults.filter(result => result.isCorrect).length;
+  const scorePercent = scoredResults.length ? Math.round((correctCount / scoredResults.length) * 100) : null;
 
   const handleAnswer = (answer: string) => {
     if (answerState !== 'unanswered') return;
     
-    const isCorrect = checkAnswer(currentQuestion, answer);
+    const verdict = judgeAnswer(currentQuestion, answer);
     setUserAnswer(answer);
-    setAnswerState(isCorrect ? 'correct' : 'incorrect');
-    setResults([...results, { question: currentQuestion, userAnswer: answer, isCorrect }]);
+    setAnswerState(verdict);
+    setResults([...results, {
+      question: currentQuestion, userAnswer: answer, isCorrect: verdict === 'correct', ...(verdict === 'close' ? { isClose: true } : {}),
+    }]);
   };
 
   // "I don't know" - marks as incorrect and shows the answer
@@ -405,17 +427,18 @@ function QuizViewerSession() {
       setShowHint(false);
     } else {
       // Quiz finished - save results
-      if (categoryId && categoryTitle) {
-        const finalScore = results.filter(r => r.isCorrect).length;
+      // When every answer was close there is no score to keep.
+      if (categoryId && categoryTitle && scoredResults.length > 0) {
+        const finalScore = correctCount;
         const timeSpent = Math.round((Date.now() - startTimeRef.current) / 1000);
         
         // Always save to localStorage (works offline)
-        saveQuizAttempt(categoryId, finalScore, questions.length);
+        saveQuizAttempt(categoryId, finalScore, scoredResults.length);
         
         // If signed in, also save to database with individual answers
         if (isSignedIn) {
           // Convert results to answer format for API
-          const answers = results.map(r => ({
+          const answers = scoredResults.map(r => ({
             question_id: r.question.id,
             question_text: r.question.question,
             question_type: r.question.type,
@@ -432,7 +455,7 @@ function QuizViewerSession() {
             category_id: categoryId,
             category_title: categoryTitle,
             score: finalScore,
-            total: questions.length,
+            total: scoredResults.length,
             time_spent_seconds: timeSpent,
             answers,
             client_attempt_id: clientAttemptIdRef.current,
@@ -531,9 +554,6 @@ function QuizViewerSession() {
     navigate(quizReturnTo, { replace: true });
   };
 
-  const correctCount = results.filter(r => r.isCorrect).length;
-  const scorePercent = Math.round((correctCount / questions.length) * 100);
-
   // Results Screen
   if (showResults) {
     return (
@@ -543,29 +563,36 @@ function QuizViewerSession() {
         <main className="learner-reading max-w-2xl mx-auto px-4 py-6">
           {/* Score Card */}
           <div className={`mb-6 rounded-2xl border p-6 text-center ${
-            scorePercent >= 80 
+            (scorePercent ?? 0) >= 80 
               ? 'border-green-200 bg-green-50 dark:border-green-800 dark:bg-green-950/40'
-              : scorePercent >= 60
+              : (scorePercent ?? 0) >= 60
               ? 'border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40'
               : 'border-coral-200 bg-coral-50'
           }`}>
             <Trophy className={`w-16 h-16 mx-auto mb-4 ${
-              scorePercent >= 80 
+              (scorePercent ?? 0) >= 80 
                 ? 'text-green-600 dark:text-green-400'
-                : scorePercent >= 60
+                : (scorePercent ?? 0) >= 60
                 ? 'text-amber-700 dark:text-amber-400'
                 : 'text-red-600 dark:text-red-400'
             }`} />
             <h2 className="text-3xl font-bold text-brown-800 dark:text-cream-100 mb-2">
-              {scorePercent}%
+              {scorePercent === null ? 'No score this time' : `${scorePercent}%`}
             </h2>
-            <p className="text-lg text-brown-700 dark:text-brown-100">
-              {correctCount} out of {questions.length} correct
-            </p>
+            {scorePercent !== null && (
+              <p className="text-lg text-brown-700 dark:text-brown-100">
+                {correctCount} out of {scoredResults.length} correct
+              </p>
+            )}
+            {closeCount > 0 && (
+              <p className="mt-1 text-base text-brown-700 dark:text-brown-100">
+                {closeCount === 1 ? '1 close answer is' : `${closeCount} close answers are`} not scored.
+              </p>
+            )}
             <p className="text-sm text-brown-600 dark:text-brown-300 mt-2">
-              {scorePercent >= 80 
+              {(scorePercent ?? 0) >= 80 
                 ? 'Excellent work on this set.'
-                : scorePercent >= 60
+                : (scorePercent ?? 0) >= 60
                 ? 'Good work. Keep practicing.'
                 : 'Keep learning. Another round will help.'}
             </p>
@@ -581,24 +608,18 @@ function QuizViewerSession() {
                 <div 
                   key={idx}
                   className={`p-3 rounded-xl ${
-                    result.isCorrect 
-                      ? 'bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800'
-                      : 'bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800'
+                    REVIEW_CLASS[verdictOf(result)]
                   }`}
                 >
                   <div className="flex items-start gap-2">
-                    {result.isCorrect ? (
-                      <Check className="w-5 h-5 text-green-600 dark:text-green-400 flex-shrink-0 mt-0.5" />
-                    ) : (
-                      <X className="w-5 h-5 text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
-                    )}
+                    <VerdictIcon verdict={verdictOf(result)} className="mt-0.5 h-5 w-5 flex-shrink-0" />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-brown-800 dark:text-cream-100">
                         {result.question.question}
                       </p>
                       {!result.isCorrect && (
-                        <p className="text-xs text-red-600 dark:text-red-400 mt-1">
-                          Your answer: {result.userAnswer}
+                        <p className={`text-xs mt-1 ${result.isClose ? 'text-amber-800 dark:text-amber-300' : 'text-red-600 dark:text-red-400'}`}>
+                          Your answer: {result.userAnswer}{result.isClose && ' (close, not scored)'}
                         </p>
                       )}
                       <p className="text-xs text-green-600 dark:text-green-400 mt-1">
@@ -694,7 +715,7 @@ function QuizViewerSession() {
                 )}
               </div>
               <p className="text-xs text-teal-700 dark:text-teal-400 mt-2 text-center sm:text-left">
-                10,350+ words • Unlimited new questions • More variety
+                New questions each time, from the published dictionary
               </p>
             </div>
           )}
@@ -748,7 +769,7 @@ function QuizViewerSession() {
               <p id="quiz-instructions" className="mt-3 text-base text-muted">{currentQuestion.type === 'multiple_choice' ? 'Choose one answer to check it immediately.' : 'Type your answer and submit it, or choose “I don’t know”.'}</p>
               <TTSDisclaimer variant="inline" className="mt-3 !text-amber-800 dark:!text-amber-200" />
               <p className="mt-3 text-base text-muted">Ask a grown-up to read this with you if audio is unavailable.</p>
-              <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{answerState === 'unanswered' ? '' : answerState === 'correct' ? 'Correct.' : `Incorrect. Correct answer: ${currentQuestion.correctAnswer}`}</p>
+              <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{answerState === 'unanswered' ? '' : answerState === 'correct' ? 'Correct.' : answerState === 'close' ? `Close, so this one isn't scored. The answer here is ${currentQuestion.correctAnswer}` : `Incorrect. Correct answer: ${currentQuestion.correctAnswer}`}</p>
               {/* Hint - Show automatically for type_answer and fill_blank, toggle for multiple_choice */}
               {currentQuestion.hint && answerState === 'unanswered' && (
                 currentQuestion.type === 'multiple_choice' ? (
@@ -852,18 +873,12 @@ function QuizViewerSession() {
                       disabled={answerState !== 'unanswered'}
                       placeholder="Type your answer..."
                       className={`w-full px-4 py-4 text-lg rounded-xl border-2 transition-colors ${
-                        answerState === 'unanswered'
-                          ? 'border-cream-200 dark:border-brown-700 focus:border-coral-400 bg-white dark:bg-brown-900'
-                          : answerState === 'correct'
-                          ? 'border-green-500 bg-green-50 dark:bg-green-900/20'
-                          : 'border-red-500 bg-red-50 dark:bg-red-900/20'
+                        ANSWER_FIELD_CLASS[answerState]
                       } text-brown-800 dark:text-cream-100 placeholder-brown-600 dark:placeholder-brown-200 outline-none`}
                     />
                     {answerState !== 'unanswered' && (
-                      <div className={`absolute right-4 top-1/2 -translate-y-1/2 ${
-                        answerState === 'correct' ? 'text-green-600' : 'text-red-600'
-                      }`}>
-                        {answerState === 'correct' ? <Check className="w-6 h-6" /> : <X className="w-6 h-6" />}
+                      <div className="absolute right-4 top-1/2 -translate-y-1/2">
+                        <VerdictIcon verdict={answerState} className="h-6 w-6" />
                       </div>
                     )}
                   </div>
@@ -887,6 +902,11 @@ function QuizViewerSession() {
                     </div>
                   )}
 
+                  {answerState === 'close' && (
+                    <p className="text-base text-center text-amber-800 dark:text-amber-300">
+                      Close, so this one isn't scored. The answer here is <strong>{currentQuestion.correctAnswer}</strong>.
+                    </p>
+                  )}
                   {answerState === 'incorrect' && (
                     <p className="text-base text-center text-green-700 dark:text-green-400">
                       Correct answer: <strong>{currentQuestion.correctAnswer}</strong>

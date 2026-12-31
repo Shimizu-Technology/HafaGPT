@@ -193,6 +193,15 @@ export function StoryViewer() {
           </p>
         </div>
 
+        {paragraph.needsCheck && (
+          <p className="mb-3 text-sm text-amber-950 dark:text-amber-100">
+            <span className="font-semibold">Not sure about this wording: </span>
+            {paragraph.needsCheck.map((words, index) => (
+              <span key={words}>{index > 0 && ', '}<span lang="ch" className="font-chamorro">{words}</span></span>
+            ))}. A fluent speaker still needs to check it.
+          </p>
+        )}
+
         <div className="border-t border-cream-200 pt-3 dark:border-brown-700">
           <button type="button" onClick={() => setShowEnglish(!showEnglish)} aria-expanded={showEnglish} aria-controls="story-english" className="min-h-11 rounded-lg px-2 text-sm font-semibold text-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:text-ocean-300">{showEnglish ? 'Hide English' : 'Reveal English'}</button>
           {showEnglish && <p id="story-english" className="mt-2 text-brown-700 dark:text-brown-100">{paragraph.english}</p>}

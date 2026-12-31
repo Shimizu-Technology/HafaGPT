@@ -18,6 +18,7 @@ import { UpgradePrompt } from './UpgradePrompt';
 import { getLearningGameReturn, readLearningGameContext } from '../lib/lessonPractice';
 import { GamePage, GamePageHeader } from './games/GamePage';
 import { createClientAttemptId } from '../lib/clientAttemptId';
+import { withoutClashes } from '../lib/cardMeanings';
 
 interface Card {
   id: number;
@@ -119,7 +120,7 @@ export function MemoryMatch() {
   // Only fetch dictionary flashcards in challenge mode
   const { data: flashcardsData, isLoading: flashcardsLoading } = useDictionaryFlashcards(
     settings.category,
-    20,
+    60, // More than a game needs, because cards that share a meaning are left out
     true,
     settings.mode === 'challenge' // Only enable when in challenge mode
   );
@@ -147,9 +148,9 @@ export function MemoryMatch() {
   // Check how many cards are available for current category
   const availableCardCount = useMemo(() => {
     if (settings.mode === 'beginner') {
-      return curatedFlashcards?.length || 0;
+      return withoutClashes(curatedFlashcards ?? []).length;
     }
-    return flashcardsData?.cards?.length || 0;
+    return withoutClashes(flashcardsData?.cards ?? []).length;
   }, [settings.mode, curatedFlashcards, flashcardsData]);
 
   // Timer effect
@@ -238,10 +239,7 @@ export function MemoryMatch() {
       ? curatedFlashcards
       : flashcardsData?.cards;
 
-    if (!sourceCards || sourceCards.length < settings.pairsCount) {
-      console.error('Not enough flashcards to generate cards');
-      return [];
-    }
+    if (!sourceCards) return [];
 
     // For beginner mode, shuffle the curated cards
     // For challenge mode, they're already shuffled by the API
@@ -249,8 +247,12 @@ export function MemoryMatch() {
       ? [...sourceCards].sort(() => Math.random() - 0.5)
       : sourceCards;
 
-    // Take the required number of cards
-    const cardsToUse = shuffledSource.slice(0, settings.pairsCount);
+    // Two pairs that share a meaning would each be a right match for the other.
+    const cardsToUse = withoutClashes<(typeof shuffledSource)[number]>(shuffledSource).slice(0, settings.pairsCount);
+    if (cardsToUse.length < settings.pairsCount) {
+      console.error('Not enough flashcards to generate cards');
+      return [];
+    }
     playedConceptIdsRef.current = settings.mode === 'beginner'
       ? cardsToUse.flatMap((card) => 'conceptId' in card ? [card.conceptId] : [])
       : [];
@@ -509,7 +511,7 @@ export function MemoryMatch() {
                   </div>
                   <span className="text-xs sm:text-sm font-bold block">Challenge</span>
                   <span className={`text-xs sm:text-xs ${settings.mode === 'challenge' ? 'text-white' : 'text-brown-500 dark:text-brown-100'}`}>
-                    Full dictionary
+                    Dictionary words
                   </span>
                 </button>
               </div>

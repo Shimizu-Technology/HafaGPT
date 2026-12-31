@@ -1,24 +1,34 @@
 import { isRetiredQuizQuestion } from '../data/historicalQuizQuestions';
-import type { QuizQuestion } from '../data/quizData';
+import { TRUST_LABELS, type ContentTrust } from '../data/contentTrust';
+import type { AnswerVerdict, QuizQuestion } from '../data/quizData';
 import { browserStorage } from './browserStorage';
-export interface QuizResumeResult { question: QuizQuestion; userAnswer: string; isCorrect: boolean }
+export interface QuizResumeResult { question: QuizQuestion; userAnswer: string; isCorrect: boolean; isClose?: boolean }
 export interface StandaloneQuizResume {
   version: 1;
   questions: QuizQuestion[];
   currentIndex: number;
   results: QuizResumeResult[];
   userAnswer: string;
-  answerState: 'unanswered' | 'correct' | 'incorrect';
+  answerState: 'unanswered' | AnswerVerdict;
   attemptId: string;
   startedAt: number;
   updatedAt: number;
 }
+/** A close answer is neither right nor wrong, so it is not one of the scored results. */
+export const verdictOf = (result: QuizResumeResult): AnswerVerdict => result.isClose ? 'close' : result.isCorrect ? 'correct' : 'incorrect';
 const key = (owner: string, category: string, count: number) => `hafagpt_standalone_quiz_v1_${owner}_${category}_${count}`;
+function validTrust(value: unknown) {
+  if (value === undefined) return true;
+  const trust = value as ContentTrust | null;
+  return !!trust && Object.keys(TRUST_LABELS).includes(trust.level) && typeof trust.label === 'string' && typeof trust.summary === 'string'
+    && Array.isArray(trust.sources) && trust.sources.every(source => typeof source?.name === 'string')
+    && (trust.notes === undefined || Array.isArray(trust.notes));
+}
 function validQuestion(value: unknown): value is QuizQuestion {
   if (!value || typeof value !== 'object') return false;
   const question = value as QuizQuestion;
   return typeof question.id === 'string' && typeof question.question === 'string'
-    && typeof question.correctAnswer === 'string'
+    && typeof question.correctAnswer === 'string' && validTrust(question.trust)
     && ['multiple_choice', 'fill_blank', 'type_answer'].includes(question.type)
     && (question.type !== 'multiple_choice' || (Array.isArray(question.options)
       && question.options.every(option => typeof option === 'string')
@@ -35,10 +45,10 @@ export function loadStandaloneQuiz(owner: string, category: string, count: numbe
       || !Number.isInteger(saved.currentIndex) || saved.currentIndex < 0 || saved.currentIndex >= saved.questions.length
       || !Array.isArray(saved.results) || ![saved.currentIndex, saved.currentIndex + 1].includes(saved.results.length)
       || !saved.results.every((result, index) => result && typeof result.userAnswer === 'string'
-        && typeof result.isCorrect === 'boolean' && result.question?.id === saved.questions[index].id)
-      || typeof saved.userAnswer !== 'string' || !['unanswered', 'correct', 'incorrect'].includes(saved.answerState)
+        && typeof result.isCorrect === 'boolean' && ['undefined', 'boolean'].includes(typeof result.isClose) && !(result.isClose && result.isCorrect) && result.question?.id === saved.questions[index].id)
+      || typeof saved.userAnswer !== 'string' || !['unanswered', 'correct', 'close', 'incorrect'].includes(saved.answerState)
       || (saved.answerState === 'unanswered' ? saved.results.length !== saved.currentIndex
-        : saved.results.length !== saved.currentIndex + 1 || saved.results[saved.currentIndex].isCorrect !== (saved.answerState === 'correct'))
+        : saved.results.length !== saved.currentIndex + 1 || verdictOf(saved.results[saved.currentIndex]) !== saved.answerState)
       || typeof saved.attemptId !== 'string' || !saved.attemptId || !Number.isFinite(saved.startedAt)
       || !Number.isFinite(saved.updatedAt) || Date.now() - saved.updatedAt > 30 * 86400000) return null;
     // Keep the answered prefix verbatim, including retired results and retry ID.
@@ -52,7 +62,7 @@ export function loadStandaloneQuiz(owner: string, category: string, count: numbe
       if (!saved.questions.length) return null;
       saved.currentIndex = Math.min(retainedBeforeCurrent, saved.questions.length - 1);
       const answer = saved.results[saved.currentIndex];
-      saved.answerState = answer ? answer.isCorrect ? 'correct' : 'incorrect' : 'unanswered';
+      saved.answerState = answer ? verdictOf(answer) : 'unanswered';
       if (saved.questions[saved.currentIndex].id !== priorCurrentId) saved.userAnswer = answer?.userAnswer ?? '';
     }
     return saved;

@@ -1,0 +1,420 @@
+{
+  "about": "Shared by quizzes (api/api/answer_meanings.py) and games (web/src/lib/cardMeanings.ts, which reads the same file as web/src/data/answerWords.json). 'chamorro' holds the number words in the Revised dictionary and Chamoru.info, plus uno, the o spelling of unu. 'apart' lists English meanings never offered or dealt together. It never makes an answer right. 'broad' lists meanings that cover most of a topic, so they are never a wrong choice or a game tile. 'ask_in_full' lists English words with two unrelated senses, like the calf of a leg and a young cow, so the question shows the whole meaning.",
+  "english": {
+    "zero": 0,
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "nine": 9,
+    "ten": 10,
+    "eleven": 11,
+    "twelve": 12,
+    "thirteen": 13,
+    "fourteen": 14,
+    "fifteen": 15,
+    "sixteen": 16,
+    "seventeen": 17,
+    "eighteen": 18,
+    "nineteen": 19,
+    "twenty": 20,
+    "thirty": 30,
+    "forty": 40,
+    "fifty": 50,
+    "sixty": 60,
+    "seventy": 70,
+    "eighty": 80,
+    "ninety": 90
+  },
+  "scales": {
+    "hundred": 100,
+    "thousand": 1000,
+    "million": 1000000,
+    "billion": 1000000000
+  },
+  "chamorro": {
+    "seru": 0,
+    "hacha": 1,
+    "uno": 1,
+    "unu": 1,
+    "dos": 2,
+    "hugua": 2,
+    "tres": 3,
+    "tulu": 3,
+    "fatfat": 4,
+    "kuåtro": 4,
+    "kuåttru": 4,
+    "lima": 5,
+    "singku": 5,
+    "sinko": 5,
+    "gunum": 6,
+    "sais": 6,
+    "fiti": 7,
+    "siete": 7,
+    "sietti": 7,
+    "guålu'": 8,
+    "ocho": 8,
+    "otchu": 8,
+    "nuebi": 9,
+    "sigua": 9,
+    "dies": 10,
+    "månut": 10,
+    "onse": 11,
+    "onsi": 11,
+    "dosse": 12,
+    "dossi": 12,
+    "tresse": 13,
+    "tressi": 13,
+    "katotsi": 14,
+    "kåtotse": 14,
+    "kinse": 15,
+    "kinsi": 15,
+    "dies i sais": 16,
+    "disisais": 16,
+    "bente": 20,
+    "benti": 20,
+    "bente i unu": 21,
+    "benti i unu": 21,
+    "trenta": 30,
+    "trienta": 30,
+    "trentai unu": 31,
+    "trientai unu": 31,
+    "kuarenta": 40,
+    "kuårenta": 40,
+    "kuarentai unu": 41,
+    "kuårenta i unu": 41,
+    "singkuenta": 50,
+    "sinkuenta": 50,
+    "singkuentai unu": 51,
+    "sinkuenta i unu": 51,
+    "sisenta": 60,
+    "sisentai unu": 61,
+    "sitenta": 70,
+    "sitenta i unu": 71,
+    "sitentai unu": 71,
+    "ochenta": 80,
+    "otchenta": 80,
+    "uchenta": 80,
+    "ochentai'unu": 81,
+    "otchentai'unu": 81,
+    "nobenta": 90,
+    "nubenta": 90,
+    "nobenta i unu": 91,
+    "nubentai'unu": 91,
+    "sien": 100,
+    "siento": 100,
+    "sientu": 100,
+    "siento i unu": 101,
+    "sientu'unu": 101,
+    "dos sientos": 200,
+    "dos sientus": 200,
+    "kuåtro sientos": 400,
+    "kuåttru sientus": 400,
+    "kinientos": 500,
+    "kinientus": 500,
+    "mit": 1000,
+    "sien mit": 100000,
+    "miyon": 1000000,
+    "miyón": 1000000,
+    "un miyon": 1000000
+  },
+  "apart": {
+    "hello": [
+      "greeting",
+      "hi",
+      "welcome"
+    ],
+    "goodbye": [
+      "farewell"
+    ],
+    "parent": [
+      "mother",
+      "mom",
+      "father"
+    ],
+    "child": [
+      "son",
+      "daughter",
+      "baby"
+    ],
+    "sibling": [
+      "brother",
+      "sister"
+    ],
+    "grandparent": [
+      "grandmother",
+      "grandfather"
+    ],
+    "descendant": [
+      "child",
+      "son",
+      "daughter",
+      "grandson",
+      "granddaughter"
+    ],
+    "meal": [
+      "breakfast",
+      "lunch",
+      "dinner"
+    ],
+    "meat": [
+      "beef",
+      "pork"
+    ],
+    "dessert": [
+      "cake",
+      "candy"
+    ],
+    "bird": [
+      "chicken",
+      "duck",
+      "rooster"
+    ],
+    "chicken": [
+      "rooster"
+    ],
+    "frog": [
+      "toad"
+    ],
+    "rat": [
+      "mouse"
+    ],
+    "sun": [
+      "sunlight"
+    ],
+    "sea": [
+      "ocean"
+    ],
+    "soil": [
+      "sand",
+      "mud"
+    ],
+    "store": [
+      "market"
+    ],
+    "house": [
+      "room"
+    ],
+    "evening": [
+      "night",
+      "dusk"
+    ],
+    "morning": [
+      "dawn",
+      "daybreak",
+      "sunrise"
+    ],
+    "hear": [
+      "listen"
+    ],
+    "do": [
+      "make",
+      "work"
+    ],
+    "know": [
+      "understand"
+    ],
+    "wash": [
+      "clean"
+    ],
+    "get": [
+      "take",
+      "catch",
+      "find",
+      "buy"
+    ],
+    "take": [
+      "catch",
+      "bring"
+    ],
+    "look": [
+      "see"
+    ],
+    "put": [
+      "place"
+    ],
+    "give": [
+      "bring"
+    ],
+    "maybe": [
+      "perhaps"
+    ],
+    "greeting": [
+      "welcome"
+    ],
+    "start": [
+      "begin"
+    ],
+    "say": [
+      "tell"
+    ],
+    "like": [
+      "love",
+      "want"
+    ],
+    "want": [
+      "need",
+      "love"
+    ],
+    "sleep": [
+      "rest"
+    ],
+    "go": [
+      "walk"
+    ],
+    "come": [
+      "arrive"
+    ],
+    "find": [
+      "look"
+    ],
+    "study": [
+      "read"
+    ],
+    "cook": [
+      "make"
+    ],
+    "believe": [
+      "think"
+    ],
+    "wake up": [
+      "stand up"
+    ],
+    "harbor": [
+      "seaport"
+    ],
+    "church": [
+      "chapel",
+      "convent"
+    ],
+    "town": [
+      "city",
+      "village in southern Guam",
+      "village in central Guam",
+      "village in northern Guam",
+      "village in Saipan",
+      "village on Saipan"
+    ],
+    "capital of Guam": [
+      "city",
+      "town"
+    ],
+    "path": [
+      "road"
+    ],
+    "coast": [
+      "seashore"
+    ],
+    "lagoon": [
+      "lake"
+    ],
+    "bed": [
+      "cot"
+    ],
+    "ceiling": [
+      "roof"
+    ],
+    "farm": [
+      "ranch",
+      "garden"
+    ],
+    "room": [
+      "bedroom",
+      "living room",
+      "dining room",
+      "kitchen"
+    ],
+    "academy": [
+      "school"
+    ],
+    "arm": [
+      "hand"
+    ],
+    "chin": [
+      "jaw"
+    ],
+    "waist": [
+      "hip"
+    ],
+    "siblings": [
+      "brothers and sisters"
+    ],
+    "children": [
+      "child",
+      "son",
+      "daughter",
+      "baby",
+      "descendant"
+    ],
+    "seashell": [
+      "shell"
+    ],
+    "hill": [
+      "mountain"
+    ],
+    "reef": [
+      "coral"
+    ],
+    "rock": [
+      "stone"
+    ],
+    "fog": [
+      "cloud",
+      "ocean or sea mist"
+    ],
+    "dawn": [
+      "daybreak",
+      "sunrise",
+      "early morning"
+    ],
+    "daybreak": [
+      "sunrise"
+    ],
+    "dusk": [
+      "night",
+      "sunset"
+    ],
+    "night": [
+      "midnight",
+      "tonight"
+    ],
+    "tonight": [
+      "evening"
+    ],
+    "evening before a festivity": [
+      "Christmas Eve",
+      "New Year's Eve"
+    ],
+    "black": [
+      "blackish"
+    ],
+    "white": [
+      "whitish"
+    ],
+    "blue": [
+      "blueish"
+    ],
+    "gray": [
+      "grayish"
+    ],
+    "purple": [
+      "purplish"
+    ],
+    "octopus": [
+      "squid"
+    ]
+  },
+  "broad": [
+    "animal",
+    "plant",
+    "food",
+    "relative"
+  ],
+  "ask_in_full": [
+    "calf"
+  ]
+}

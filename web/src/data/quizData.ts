@@ -1,4 +1,5 @@
-import { checkFuzzyAnswer } from '../utils/fuzzyMatch';
+import { checkFuzzyAnswer, normalizeChamorro, similarityScore } from '../utils/fuzzyMatch';
+import type { ContentTrust } from './contentTrust';
 
 // Quiz question types
 export type QuizType = 'multiple_choice' | 'type_answer' | 'fill_blank';
@@ -11,8 +12,10 @@ export interface QuizQuestion {
   options?: string[];  // For multiple choice
   correctAnswer: string;
   acceptableAnswers?: string[];  // Alternative correct answers (for type_answer)
+  closeAnswers?: string[];  // Dictionary questions only: words that share part of the meaning
   hint?: string;
   explanation?: string;  // Shown after answering
+  trust?: ContentTrust;  // Where this question's word comes from, when it isn't the quiz's own source
 }
 
 export interface QuizCategory {
@@ -1478,4 +1481,37 @@ export function checkAnswer(question: QuizQuestion, userAnswer: string): boolean
   );
   
   return result.isCorrect;
+}
+
+/** The word with its marks: only case, spacing and the kind of apostrophe are evened out. */
+function writtenForm(text: string): string {
+  return text.normalize('NFC').trim().toLowerCase().replace(/[‘’ʼ`´]/g, "'").replace(/\s+/g, ' ');
+}
+
+export type AnswerVerdict = 'correct' | 'close' | 'incorrect';
+
+/**
+ * Judge an answer to any quiz question.
+ *
+ * In a dictionary question only a word the dictionaries give for that whole meaning is right. A near
+ * spelling, or a word that shares part of the meaning, is "close": the page says so, shows the answer
+ * and leaves the question out of the score.
+ *
+ * The word is read as typed first: håga' is blood, so it is close for "daughter" (håga). Missing or
+ * wrong marks are forgiven only when what was typed is no other word. The API lists those words.
+ */
+export function judgeAnswer(question: QuizQuestion, userAnswer: string): AnswerVerdict {
+  const fromDictionary = question.wordId !== undefined || question.closeAnswers !== undefined;
+  if (question.type === 'multiple_choice' || !fromDictionary) {
+    return checkAnswer(question, userAnswer) ? 'correct' : 'incorrect';
+  }
+  const right = [question.correctAnswer, ...(question.acceptableAnswers ?? [])];
+  const close = question.closeAnswers ?? [];
+  const asWritten = (answer: string) => writtenForm(answer) === writtenForm(userAnswer);
+  const withoutMarks = (answer: string) => normalizeChamorro(answer) === normalizeChamorro(userAnswer);
+  if (right.some(asWritten)) return 'correct';
+  if (close.some(asWritten)) return 'close';
+  if (right.some(withoutMarks)) return 'correct';
+  const nearSpelling = right.some(answer => similarityScore(answer, userAnswer) >= 0.75);
+  return nearSpelling || close.some(withoutMarks) ? 'close' : 'incorrect';
 }

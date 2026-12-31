@@ -11,6 +11,7 @@ import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
 import { frameDistance } from '../lib/gameRound';
 import { GameSaveStatus } from './games/GameSaveStatus';
 import { createClientAttemptId } from '../lib/clientAttemptId';
+import { wrongMeanings, type WordCard } from '../lib/cardMeanings';
 import { useSaveGameResult } from '../hooks/useGamesQuery';
 import { useUser } from '@clerk/clerk-react';
 import { useGameSubscription } from '../hooks/useGameSubscription';
@@ -148,7 +149,7 @@ export function FallingWords() {
 
   // Word pool for the game
   const wordPool = useMemo(() => {
-    const sourceCards = settings.mode === 'beginner'
+    const sourceCards: readonly WordCard[] | null | undefined = settings.mode === 'beginner'
       ? curatedFlashcards
       : flashcardsData?.cards;
 
@@ -156,10 +157,7 @@ export function FallingWords() {
       return [];
     }
 
-    return sourceCards.map(card => ({
-      chamorro: card.front,
-      english: card.back,
-    }));
+    return sourceCards.map(({ front, back, also_means }) => ({ front, back, also_means }));
   }, [settings.mode, curatedFlashcards, flashcardsData]);
 
   // Generate a new falling word with answer options
@@ -180,16 +178,15 @@ export function FallingWords() {
       setUsedWordIndices(new Set([randomIndex]));
 
       // Generate wrong answers
-      const wrongAnswers = wordPool.filter((_, index) => index !== randomIndex)
-        .sort(() => Math.random() - 0.5).slice(0, ANSWER_OPTIONS - 1).map(entry => entry.english);
+      const wrongAnswers = wrongMeanings(word, wordPool, ANSWER_OPTIONS - 1);
 
-      const options = [word.english, ...wrongAnswers].sort(() => Math.random() - 0.5);
+      const options = [word.back, ...wrongAnswers].sort(() => Math.random() - 0.5);
       wordIdRef.current += 1;
     positionRef.current = { id: wordIdRef.current, y: 0 };
       setCurrentWord({
         id: wordIdRef.current,
-        chamorro: word.chamorro,
-        english: word.english,
+        chamorro: word.front,
+        english: word.back,
         y: 0,
         speed: currentSpeed,
       });
@@ -206,17 +203,16 @@ export function FallingWords() {
     setUsedWordIndices(prev => new Set([...prev, randomAvailableIndex]));
 
     // Generate wrong answers (can use any word from pool)
-    const wrongAnswers = wordPool.filter((_, index) => index !== randomAvailableIndex)
-      .sort(() => Math.random() - 0.5).slice(0, ANSWER_OPTIONS - 1).map(entry => entry.english);
+    const wrongAnswers = wrongMeanings(word, wordPool, ANSWER_OPTIONS - 1);
 
-    const options = [word.english, ...wrongAnswers].sort(() => Math.random() - 0.5);
+    const options = [word.back, ...wrongAnswers].sort(() => Math.random() - 0.5);
 
     wordIdRef.current += 1;
     positionRef.current = { id: wordIdRef.current, y: 0 };
     setCurrentWord({
       id: wordIdRef.current,
-      chamorro: word.chamorro,
-      english: word.english,
+      chamorro: word.front,
+      english: word.back,
       y: 0,
       speed: currentSpeed,
     });
@@ -483,7 +479,7 @@ export function FallingWords() {
                 >
                   <BookOpen className={`w-5 h-5 mx-auto mb-1 ${settings.mode === 'challenge' ? 'text-white' : 'text-coral-700'}`} />
                   <span className="text-xs sm:text-sm font-bold block">Challenge</span>
-                  <span className={`text-xs sm:text-xs ${settings.mode === 'challenge' ? 'text-white' : 'text-brown-500 dark:text-brown-100'}`}>Full dictionary</span>
+                  <span className={`text-xs sm:text-xs ${settings.mode === 'challenge' ? 'text-white' : 'text-brown-500 dark:text-brown-100'}`}>Dictionary words</span>
                 </button>
               </div>
             </div>

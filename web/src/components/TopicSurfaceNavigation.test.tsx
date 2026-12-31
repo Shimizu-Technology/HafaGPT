@@ -512,6 +512,57 @@ describe('topic surface navigation', () => {
     expect(mocks.tryUse).toHaveBeenCalledOnce();
   });
 
+  it('says a close dictionary answer is close, and keeps it out of the score', async () => {
+    const [choice] = mocks.dictionaryQuiz.questions;
+    const typed = {
+      id: 'typed-question', word_id: 'revised-word-v1-hugua', type: 'type_answer', question: 'What is the older Chamorro word for two?',
+      correct_answer: 'hugua', acceptable_answers: ['hugua'], close_answers: ['dos'], explanation: '',
+    };
+    mocks.dictionaryQuiz.questions = [choice, typed as never];
+    try {
+      const first = renderSurface(<QuizViewer />, '/quiz/:categoryId', '/quiz/dict-numbers');
+      fireEvent.click((await screen.findByText('One')).closest('button')!);
+      fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'dos' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Submit Answer' }));
+      const close = /Close, so this one isn't scored\. The answer here is/;
+      // On the page and in the spoken status.
+      expect(screen.getAllByText(close)).toHaveLength(2);
+      first.unmount();
+
+      renderSurface(<QuizViewer />, '/quiz/:categoryId', '/quiz/dict-numbers');
+      expect(await screen.findAllByText(close)).toHaveLength(2);
+      fireEvent.click(screen.getByRole('button', { name: 'See Results' }));
+      expect(await screen.findByText('1 out of 1 correct')).toBeInTheDocument();
+      expect(screen.getByText('1 close answer is not scored.')).toBeInTheDocument();
+      expect(screen.getByText('Your answer: dos (close, not scored)')).toBeInTheDocument();
+      await waitFor(() => expect(mocks.saveQuizResult).toHaveBeenCalledOnce());
+      const saved = mocks.saveQuizResult.mock.calls[0][0];
+      expect(saved).toMatchObject({ score: 1, total: 1 });
+      expect(saved.answers.map((answer: { question_id: string }) => answer.question_id)).toEqual(['dictionary-question']);
+    } finally {
+      mocks.dictionaryQuiz.questions = [choice];
+    }
+  });
+
+  it('saves no score when every answer was close', async () => {
+    const [choice] = mocks.dictionaryQuiz.questions;
+    mocks.dictionaryQuiz.questions = [{
+      id: 'typed-question', word_id: 'revised-word-v1-dos', type: 'type_answer', question: "How do you say 'two' in Chamorro?",
+      correct_answer: 'dos', acceptable_answers: ['dos'], explanation: '',
+    } as never];
+    try {
+      renderSurface(<QuizViewer />, '/quiz/:categoryId', '/quiz/dict-numbers');
+      fireEvent.change(await screen.findByRole('textbox'), { target: { value: 'doss' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Submit Answer' }));
+      fireEvent.click(screen.getByRole('button', { name: 'See Results' }));
+      expect(await screen.findByText('No score this time')).toBeInTheDocument();
+      expect(mocks.saveQuizResult).not.toHaveBeenCalled();
+    } finally {
+      mocks.dictionaryQuiz.questions = [choice];
+    }
+  });
+
   it('retries an interrupted standalone result with its original attempt identity after reload', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -749,6 +800,38 @@ describe('topic surface navigation', () => {
         'href',
         '/words/revised-word-v1-quiz?return_to=%2Fquiz%2Fdict-greetings',
       );
+  });
+
+  it('credits each dictionary card and question to its own source, also after resume', async () => {
+    const trust = (name: string) => ({ level: 'source_backed', label: `From ${name}`, summary: name, sources: [{ name }], independentlyReviewed: false });
+    const credit = () => screen.getByLabelText('Content source status');
+    const { dictionaryFlashcards, dictionaryQuiz } = mocks;
+    try {
+      const [card] = dictionaryFlashcards.cards;
+      mocks.dictionaryFlashcards = { ...dictionaryFlashcards, trust: trust('the Revised dictionary'), cards: [
+        { ...card, trust: trust('Chamoru.info') }, { ...card, source_id: 'dictionary:two', front: 'Second front', trust: trust('the Revised dictionary') },
+      ] } as unknown as typeof dictionaryFlashcards;
+      const cards = renderSurface(<FlashcardViewer />, '/flashcards/:topic', '/flashcards/unmapped?type=dictionary');
+      await waitFor(() => expect(credit()).toHaveTextContent('From Chamoru.info'));
+      cards.unmount();
+
+      const [question] = dictionaryQuiz.questions;
+      mocks.dictionaryQuiz = { trust: trust('the Revised dictionary'), questions: [
+        { ...question, trust: trust('the Revised dictionary') }, { ...question, id: 'second', question: 'Second question', trust: trust('Chamoru.info') },
+      ] } as unknown as typeof dictionaryQuiz;
+      const quiz = renderSurface(<QuizViewer />, '/quiz/:categoryId', '/quiz/dict-numbers');
+      fireEvent.click((await screen.findByText('One')).closest('button')!);
+      expect(credit()).toHaveTextContent('From the Revised dictionary');
+      fireEvent.click(screen.getByRole('button', { name: 'Next Question' }));
+      expect(credit()).toHaveTextContent('From Chamoru.info');
+      quiz.unmount();
+
+      renderSurface(<QuizViewer />, '/quiz/:categoryId', '/quiz/dict-numbers');
+      expect(await screen.findByText('Second question')).toBeInTheDocument();
+      expect(credit()).toHaveTextContent('From Chamoru.info');
+    } finally {
+      Object.assign(mocks, { dictionaryFlashcards, dictionaryQuiz });
+    }
   });
 
   it('keeps the legacy dictionary review identity when a stable word ID is present', async () => {

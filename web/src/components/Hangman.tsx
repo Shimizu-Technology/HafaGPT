@@ -11,6 +11,7 @@ import { createClientAttemptId } from '../lib/clientAttemptId';
 import { useSaveGameResult } from '../hooks/useGamesQuery';
 import { useUser } from '@clerk/clerk-react';
 import { useGameSubscription } from '../hooks/useGameSubscription';
+import { canSpell } from '../lib/gameLetters';
 import { UpgradePrompt } from './UpgradePrompt';
 import { formatUsageSummary } from '../lib/usageDisplay';
 import { GamePage, GamePageHeader } from './games/GamePage';
@@ -72,6 +73,8 @@ const BEGINNER_WORD_COUNTS: Record<string, number> = Object.fromEntries(
 
 // Minimum words needed to play
 const MIN_WORDS_TO_PLAY = 3;
+// Words drawn from the dictionary for one game
+const WORDS_PER_GAME = 10;
 
 // Chamorro alphabet (including special characters)
 const CHAMORRO_ALPHABET = 'ABCDEFGHIJKLMNÑOPRSTUVWY\'Å'.split('');
@@ -117,9 +120,7 @@ export function Hangman() {
   const [wordPool, setWordPool] = useState<Array<{ word: string; hint: string }>>([]);
 
   // Only fetch dictionary flashcards in challenge mode
-  const { data: flashcardsData } = useDictionaryFlashcards(
-    settings.mode === 'challenge' ? settings.category : ''
-  );
+  const { data: flashcardsData } = useDictionaryFlashcards(settings.category, 100, true, settings.mode === 'challenge');
 
   // Get available words based on mode
   const availableWords = useMemo(() => {
@@ -137,7 +138,8 @@ export function Hangman() {
       if (!flashcardsData?.cards) return [];
       return flashcardsData.cards
         .filter(card => card.front.length >= 3 && card.front.length <= 12)
-        .filter(card => !card.front.includes(' ')) // Single words only
+        .filter(card => canSpell(card.front.replace(/-/g, ''), CHAMORRO_ALPHABET)) // Only letters on the keyboard
+        .slice(0, WORDS_PER_GAME)
         .map(card => ({
           word: card.front.toUpperCase(),
           hint: card.back,
@@ -409,7 +411,7 @@ export function Hangman() {
                   <Trophy className={`w-6 h-6 ${settings.mode === 'challenge' ? 'text-white' : 'text-teal-700'}`} />
                 </div>
                 <p className={`font-medium ${settings.mode === 'challenge' ? 'text-white' : 'text-brown-800 dark:text-cream-100'}`}>Challenge</p>
-                <p className={`text-xs ${settings.mode === 'challenge' ? 'text-white' : 'text-brown-500 dark:text-brown-100'}`}>Full dictionary</p>
+                <p className={`text-xs ${settings.mode === 'challenge' ? 'text-white' : 'text-brown-500 dark:text-brown-100'}`}>Dictionary words</p>
               </button>
             </div>
           </div>

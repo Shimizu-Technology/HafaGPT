@@ -51,9 +51,9 @@ Reason: Root is source-backed, but the app's standalone 'Hu hånao' first-person
 - `web/src/data/historicalQuizQuestions.ts:19` — `options: ['Hu maigo\'', 'Hu hånao', 'Hu tungo\'', 'Hu gimen'],`
 - `web/src/data/historicalQuizQuestions.ts:20` — `correctAnswer: 'Hu hånao',`
 - `web/src/data/historicalQuizQuestions.ts:21` — `explanation: '"Hu hånao" means "I go" — "hånao" is the verb for going.'`
-- `web/src/data/quizData.ts:999` — `options: ['Hu hånao agupa\'', 'Bai hu hånao agupa\'', 'Malago\' yu\' hånao', 'Siña yu\' hånao'],`
-- `web/src/data/quizData.ts:1000` — `correctAnswer: 'Bai hu hånao agupa\'',`
-- `web/src/data/quizData.ts:1001` — `explanation: '"Bai hu" is the future marker — "Bai hu hånao agupa\'" means "I will go tomorrow".'`
+- `web/src/data/quizData.ts:1002` — `options: ['Hu hånao agupa\'', 'Bai hu hånao agupa\'', 'Malago\' yu\' hånao', 'Siña yu\' hånao'],`
+- `web/src/data/quizData.ts:1003` — `correctAnswer: 'Bai hu hånao agupa\'',`
+- `web/src/data/quizData.ts:1004` — `explanation: '"Bai hu" is the future marker — "Bai hu hånao agupa\'" means "I will go tomorrow".'`
 - `web/src/data/reviewGates.test.ts:6` — `const heldTerms = ['Hu hånao', "Hu kånno'", "Hu maigo'"];`
 
 ### `verbs.sleep_i_current` — I sleep

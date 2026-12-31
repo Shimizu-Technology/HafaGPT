@@ -15,10 +15,35 @@ from functools import lru_cache
 from typing import Optional
 from pathlib import Path
 
+from .answer_meanings import (
+    ASK_IN_FULL,
+    CHAMORRO_NUMBERS,
+    is_broad,
+    is_native_number,
+    listed_meanings,
+    meaning_key,
+    number_value,
+    overlaps,
+)
 from .source_citations import HAFAGPT_LIST_NAME, REVISED_DICTIONARY_NAME
 from .time_utils import get_guam_date
 from .dictionary_glosses import definition_gloss_segments, format_definition
 from .dictionary_example_validation import supported_example_pair
+from .dictionary_snapshot import (
+    corrected_reference_definition,
+    definition_evidence,
+    display_headword,
+    has_lost_sense,
+    incomplete_headwords,
+    later_senses,
+    one_line,
+    part_of_speech,
+    repaired_definition,
+    repairs,
+    source_doubt,
+    source_page_url,
+    supplied_meaning,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -27,10 +52,10 @@ CANONICAL_VOCABULARY_PATH = API_ROOT / "language_content" / "canonical_vocabular
 
 DICTIONARY_TRUST = {
     "level": "source_backed",
-    "label": "Source-backed",
+    "label": "From a published dictionary",
     "summary": (
         f"This entry comes from the {REVISED_DICTIONARY_NAME}. "
-        "Guåhan spelling may differ, so regional variants remain discoverable."
+        "Guåhan spelling may differ. No fluent speaker has checked it for HåfaGPT."
     ),
     "sources": [
         {
@@ -46,10 +71,10 @@ DICTIONARY_TRUST = {
 
 DEVELOPING_CORPUS_TRUST = {
     "level": "developing",
-    "label": "Developing material",
+    "label": "Not yet checked by a fluent speaker",
     "summary": (
-        "This word remains available from HåfaGPT's learning corpus while its exact "
-        "source lineage and regional form are being strengthened."
+        "This word comes from HåfaGPT's own learning list. We have not finished matching it "
+        "to a published dictionary, and no fluent speaker has checked it for us."
     ),
     "sources": [{"name": "HåfaGPT learning corpus"}],
     "region": "Mixed or not yet fully labeled",
@@ -190,7 +215,7 @@ def _canonical_trust(entry: dict) -> dict:
     is_source_backed = review_status in {"verified", "source_backed", "variant"}
     trust = {
         "level": "source_backed" if is_source_backed else "developing",
-        "label": "Source-backed" if is_source_backed else "Developing material",
+        "label": "From a published source" if is_source_backed else "Not yet checked by a fluent speaker",
         "summary": (
             "This word matches an entry in the HåfaGPT vocabulary list, supported by named references."
             if is_source_backed
@@ -274,6 +299,9 @@ def _search_reference_words() -> tuple[dict, ...]:
     }
     words = []
     for headword, definition in dictionary.items():
+        corrected = corrected_reference_definition(headword)
+        if corrected:
+            definition = corrected["definition"]
         digest = hashlib.sha256(unicodedata.normalize("NFC", headword).strip().encode("utf-8")).hexdigest()
         words.append({
             "word_id": f"chamoru-info-word-v1-{digest}",
@@ -282,14 +310,245 @@ def _search_reference_words() -> tuple[dict, ...]:
             "part_of_speech": "",
             "definition": format_definition(definition),
             "examples": [],
-            "trust": trust,
+            "trust": _corrected_trust(trust, corrected) if corrected else trust,
         })
     return tuple(words)
 
 
 @lru_cache(maxsize=1)
+def _reference_records_by_spelling() -> dict[str, list[dict]]:
+    records: dict[str, list[dict]] = {}
+    for entry in _search_reference_words():
+        records.setdefault(_spelling_fold(entry["chamorro"]), []).append(entry)
+    return records
+
+
+@lru_cache(maxsize=1)
 def _search_reference_ids() -> dict[str, dict]:
     return {word["word_id"]: word for word in _search_reference_words()}
+
+
+def _corrected_trust(trust: dict, corrected: dict) -> dict:
+    """Say where a corrected fact comes from, beside the dictionary it corrects."""
+
+    return {
+        **trust,
+        "label": "Corrected from a named source",
+        "summary": corrected["evidence_note"],
+        "sources": [*corrected["evidence"], *trust["sources"]],
+    }
+
+
+def _add_meanings(entry: dict, senses: list[str], lost_sense: bool = False) -> None:
+    """Attach the meanings beyond the first, and say when the source has still more."""
+
+    headword = entry["chamorro"]
+    other_meanings = [{"definition": sense} for sense in senses]
+    supplied = supplied_meaning(headword)
+    if supplied:
+        # The snapshot kept a lesser meaning (nåna, "type of plant"). Lead with the
+        # main one, credited to the source that gives it, and keep the other below.
+        other_meanings.insert(0, {"definition": entry["definition"], "source": REVISED_DICTIONARY_NAME})
+        source = supplied["source"]
+        spelled = supplied["source_headword"]
+        entry.update({
+            "definition": supplied["definition"],
+            "part_of_speech": "",
+            "examples": [],
+            "trust": {
+                **DICTIONARY_TRUST,
+                "label": "From a named source",
+                "summary": (
+                    f"The first meaning comes from the {source['name']}, which spells the word “{spelled}”. "
+                    f"Other meanings come from the {REVISED_DICTIONARY_NAME}. "
+                    "No fluent speaker has checked this entry for HåfaGPT."
+                ),
+                "sources": [source, *DICTIONARY_TRUST["sources"]],
+                "region": "Guåhan and CNMI sources",
+                "orthography": "Spelling varies by source",
+            },
+        })
+    if other_meanings:
+        entry["other_meanings"] = other_meanings
+    doubt = source_doubt(headword)
+    if doubt:
+        entry["source_doubt"] = doubt
+    if lost_sense or headword in incomplete_headwords():
+        entry["more_meanings_url"] = source_page_url(headword)
+
+
+_NOT_FOR_CARDS = re.compile(
+    r"\((?:informal, )?(?:slang|vulgar)\)|men's language|\bsex(?:ual|ually)?\b|intercourse|\bpenis\b|vagina|orgasm|testicle|clitoris|genital",
+    re.I,
+)
+
+
+def _all_meanings(entry: dict) -> str:
+    """The meanings we hold, on one line, for a card or a quiz explanation.
+
+    Slang and sexual senses stay on the word's own page, not in practice.
+    """
+
+    later = [item["definition"] for item in entry.get("other_meanings", [])]
+    meanings = [entry["definition"], *(meaning for meaning in later if not _NOT_FOR_CARDS.search(meaning))]
+    return "; also ".join(meaning.rstrip(".") for meaning in meanings if meaning)
+
+
+_BETWEEN_MEANINGS = re.compile(r"[;,](?![^(]*\))")
+
+
+def _primary_gloss(entry: dict) -> str:
+    """The first short meaning, so a question or a choice stays readable."""
+
+    first = _BETWEEN_MEANINGS.split(entry["definition"], maxsplit=1)[0]
+    return re.split(r"(?<=[a-z]{3})\.\s", first, maxsplit=1)[0].strip().rstrip(".")
+
+
+def _meanings(entry: dict) -> list[str]:
+    """Each whole meaning we hold for the word."""
+
+    later = (item["definition"] for item in entry.get("other_meanings", []))
+    return [meaning for meaning in (entry["definition"], *later) if meaning]
+
+
+def _word_kind(part_of_speech: str) -> str:
+    """Noun, verb or adjective, or nothing when the source doesn't say."""
+
+    label = part_of_speech.lower()
+    if label.startswith(("n.", "name")):
+        return "noun"
+    return "verb" if label.startswith("v") else "adjective" if label.startswith("adj") else ""
+
+
+class _Answers:
+    """Every headword in both dictionaries, by what it can answer in a quiz."""
+
+    def __init__(self, words: list[dict]):
+        kinds: dict[str, set[str]] = {}
+        for entry in words:
+            kinds.setdefault(_spelling_fold(entry["chamorro"]), set()).add(_word_kind(entry["part_of_speech"]))
+        self.by_meaning: dict[str, list[tuple[str, str]]] = {}
+        self.by_listed_meaning: dict[str, list[tuple[str, str, bool]]] = {}
+        self.by_number: dict[int, list[tuple[str, bool]]] = {}
+        for entry in [*words, *_search_reference_words()]:
+            headword = entry["chamorro"]
+            # Chamoru.info rarely names the part of speech, so use the Revised one for the same word.
+            known = {_word_kind(entry["part_of_speech"])} - {""} or kinds.get(_spelling_fold(headword), set())
+            kind = next(iter(known)) if len(known) == 1 else ""
+            for meaning in _meanings(entry):
+                value = number_value(meaning)
+                if value is not None:
+                    self.by_number.setdefault(value, []).append((headword, is_native_number(meaning)))
+                    continue
+                self.by_meaning.setdefault(meaning_key(meaning), []).append((headword, kind))
+                for place, listed in enumerate(listed_meanings(meaning)):
+                    self.by_listed_meaning.setdefault(listed, []).append((headword, kind, place == 0 and "--" not in meaning))
+        for headword, value in CHAMORRO_NUMBERS.items():
+            self.by_number.setdefault(value, []).append((headword, False))
+        self.by_letters: dict[str, set[str]] = {}
+        for entry in [*words, *_search_reference_words()]:
+            self.by_letters.setdefault(normalize_chamorro(entry["chamorro"]), set()).add(_exact_term_key(entry["chamorro"]))
+
+    def prompt(self, word: dict) -> str:
+        """The short meaning, or the whole one when the short one could ask for something else.
+
+        "Sand" alone asks for unai, so pepa' is asked as "sand, use sandpaper on".
+        """
+
+        short, kind = _primary_gloss(word), _word_kind(word["part_of_speech"])
+        if short in ASK_IN_FULL:
+            return word["definition"].strip().rstrip(".")
+        for listed in listed_meanings(short):
+            for _, other, first in self.by_listed_meaning.get(listed, ()):
+                if first and kind and other and other != kind:
+                    return word["definition"].strip().rstrip(".")
+        return short
+
+    def judge(self, word: dict, asked: str) -> tuple[list[str], list[str]]:
+        """The words that are right for the question, and the ones too close to call wrong."""
+
+        value = number_value(asked)
+        if value is not None:
+            native = is_native_number(asked)
+            right = [headword for headword, older in self.by_number[value] if older or not native]
+            near = [headword for headword, _ in self.by_number[value]]
+        else:
+            kind = _word_kind(word["part_of_speech"])
+
+            def fits(other: str) -> bool:
+                return not kind or not other or kind == other
+
+            keys = dict.fromkeys((meaning_key(asked), meaning_key(word["definition"])))
+            whole = [found for key in keys for found in self.by_meaning.get(key, ())]
+            right = [headword for headword, other in whole if fits(other)]
+            near = [headword for headword, _ in whole] + [
+                headword
+                for listed in listed_meanings(asked)
+                for headword, other, first in self.by_listed_meaning.get(listed, ())
+                if first or fits(other)
+            ]
+        right = [word["chamorro"], *right]
+        # The Guam and CNMI spellings (sogro, sogru) are one word, so either is right.
+        spellings = {_spelling_fold(headword) for headword in right}
+        right += [headword for headword in near if _spelling_fold(headword) in spellings]
+        right = list(dict.fromkeys(map(_exact_term_key, right)))
+        accepted = self._typed_forms(right)
+        # Håga is daughter and håga' is blood: another word in the same letters is close, never right.
+        same_letters = [other for headword in right for other in sorted(self.by_letters.get(normalize_chamorro(headword), ()))]
+        close = [*self._typed_forms([_exact_term_key(headword) for headword in near]), *same_letters]
+        return accepted, [form for form in dict.fromkeys(close) if form not in accepted]
+
+    def _typed_forms(self, headwords: list[str]) -> list[str]:
+        """Each word as written, and without its marks unless that spells another word (kuñåo, kunao)."""
+
+        plain = [form for form in map(normalize_chamorro, headwords) if form not in self.by_letters.get(form, ())]
+        return list(dict.fromkeys([*headwords, *plain]))
+
+
+def _is_flashcard_word(entry: dict) -> bool:
+    """A meaning that fits a card: "one" is short enough, a taxonomic note is not a meaning."""
+
+    definition = entry["definition"]
+    return 3 <= len(definition) < 200 and not definition.lower().startswith(("type of", "see "))
+
+
+def _is_quiz_word(entry: dict) -> bool:
+    """A single word with a meaning short enough to ask about."""
+
+    definition = entry["definition"]
+    return (
+        len(entry["chamorro"]) <= 20
+        and 3 <= len(definition) <= 100
+        and not definition.lower().startswith(("type of", "see "))
+        and " " not in entry["chamorro"][:10]
+    )
+
+
+def _is_partial(entry: dict) -> bool:
+    """True when what we show may leave out the word's main meaning."""
+
+    headword = entry["chamorro"]
+    return headword in incomplete_headwords() and supplied_meaning(headword) is None
+
+
+def _is_teachable(entry: dict) -> bool:
+    """Practice uses only words whose main meaning is whole and not doubted by its source."""
+
+    return bool(entry["definition"]) and not _is_partial(entry) and "source_doubt" not in entry
+
+
+@lru_cache(maxsize=1)
+def _partial_headword_keys() -> frozenset[str]:
+    """Folded spellings of headwords that must not be taught, for lists that are not keyed by record."""
+
+    partial = {headword for headword in incomplete_headwords() if supplied_meaning(headword) is None}
+    return frozenset(_spelling_fold(headword) for headword in partial | set(repairs()["doubts"]))
+
+
+def _spelling_fold(term: str) -> str:
+    """Fold the Guam/CNMI vowel spellings (hånom, hånum) but keep å and the glottal stop."""
+
+    return _exact_term_key(term).replace("u", "o").replace("i", "e")
 
 
 def get_spelling_variants(text: str) -> list[str]:
@@ -398,6 +657,139 @@ CATEGORY_DEFINITIONS = {
 }
 
 
+def _whole_words(terms: str) -> str:
+    return "(?:" + "|".join(re.escape(term.strip()) for term in terms.split(",")) + r")(?:e?s)?(?![\w'-])"
+
+
+def _leading(terms: str, extra: str = "") -> re.Pattern:
+    """Match a meaning that opens with one of these words, or with "type of <word>"."""
+
+    kind = r"(?:(?:a |any )?types? of (?:[\w-]+ ){0,2}?)?"
+    return re.compile(f"{kind}{_whole_words(terms)}" + (f"|{extra}" if extra else ""))
+
+
+def _category_sort_key(category_id: str, word: dict) -> tuple:
+    """Numbers run one, two, three; every other list is alphabetical."""
+
+    headword = word["chamorro"].lower()
+    if category_id != "numbers":
+        return (0, 0, headword)
+    value = number_value(word["definition"])
+    # The everyday (Spanish-derived) numbers come first, then the older Chamorro ones.
+    older = is_native_number(word["definition"])
+    # Counting starts at one; zero follows the numbers it is not counted with.
+    return (1 if older else 0, value or 10**12, headword)
+
+
+# (what a meaning must open with, what rules it out)
+_CATEGORY_RULES: dict[str, tuple[re.Pattern, re.Pattern | None]] = {
+    "greetings": (
+        re.compile(r"(?:hello|hi|goodbye|good-bye|farewell|thank you|thanks|please|excuse me|sorry|welcome|"
+                   r"good (?:morning|afternoon|evening|night|day)|greetings?)(?![\w'-])"),
+        None,
+    ),
+    "family": (
+        re.compile(_whole_words(
+            "mother, father, brother, sister, son, daughter, parent, grandmother, grandfather, grandparent, "
+            "grandchild, grandson, granddaughter, uncle, aunt, cousin, spouse, husband, wife, sibling, family, relative, "
+            "ancestor, descendant, nephew, niece, stepmother, stepfather, stepchild, child, children, baby, infant, "
+            "godmother, godfather, godchild, brother-in-law, sister-in-law, mother-in-law, father-in-law, "
+            "son-in-law, daughter-in-law")),
+        re.compile(r"\b(?:superior|name|nickname|crib|sitter|tooth|teeth|talk|tree|plan|bottle|carriage|abuse|"
+                   r"planning|birth|clothes|buggy|powder|mullet|christ|lord|god|church|catholic|nun|priest|order|jesus|"
+                   r"rosary|walker|cradle|procreate)\b"),
+    ),
+    "colors": (
+        re.compile(r"(?:(?:red|blue|green|yellow|white|black|orange|pink|purple|brown|gr[ae]y)"
+                   r"(?:ish)?(?: \(?color\)?)?(?=$|[,;(])|(?:blue|purpl|green|whit|yellow|black)i?e?ish\b)"),
+        re.compile(r"\b(?:race|person|people|skin|eye|fruit|plant|dressed)\b"),
+    ),
+    "food": (
+        _leading("food, rice, coconut, banana, meat, beef, pork, vegetable, fruit, soup, broth, bread, milk, coffee, tea, "
+                 "beverage, meal, dessert, candy, cake, sauce, salt, sugar, butter, egg, taro, yam, sweet potato, "
+                 "potato, mango, papaya, guava, lemon, pancake, noodle, flour, cheese, breakfast, lunch, dinner, supper",
+                 r"(?:cooked|fried|red|roasted?|boiled|barbecued?|green|young|sour|salted) "
+                 r"(?:rice|meat|fish|banana|chicken|pork|egg|coconut|corn)\b"),
+        re.compile(r"\b(?:tree|frond|lea(?:f|ves)|husk|shell|container|grater|plate|tray|eggplant|bush|vine|weed|crab|shoot|"
+                   r"tear|torch|broom|core|fiber|poison\w*|time|bowl|pot|pan|box|bag|room|cup|dish towel|fish trap|shaped|"
+                   r"disease|dispenser|shaker|beater|spoon|knife|poacher|scraper|plantation|field|store|eating|eggs? of|lice|"
+                   r"cloth|dreg|dregs|sheath|bud|trough|husker|seedling|streak|spray|sac|mill|hatch|not edible|without any)\b"),
+    ),
+    "animals": (
+        _leading("dog, cat, bird, pig, chicken, hen, rooster, cow, bull, horse, buffalo, carabao, crab, turtle, lizard, gecko, "
+                 "fish, goat, deer, rat, mouse, snake, frog, toad, insect, bee, ant, spider, butterfly, eel, shark, "
+                 "octopus, squid, shrimp, lobster, monkey, sheep, duck, dove, crow, bat, fruit bat, mosquito, "
+                 "cockroach, centipede, scorpion, fly, snail, whale, dolphin, iguana, wasp, termite, animal"),
+        re.compile(r"\b(?:pox|pen|trap|line|pole|net|spear|spearing|scale|gill|egg|eggs|nest|coop|hook|bait|bite|vendor|food|"
+                   r"feed|tattoo|manure|droppings|meat|catcher|fin|sound|paddle|fishing|constellation|swatter|"
+                   r"house|call|whip|race|rider|cart|away|ball|constantly|out|over|back|up|trousers|move|poison|hunting|"
+                   r"sanctuary|hive|doughnut|nets|repellent|coil|stinger|shell|mango)\b"),
+    ),
+    "body": (
+        re.compile(_whole_words(
+            "head, eye, eyeball, eyebrow, eyelash, eyelid, ear, nose, mouth, tongue, lip, tooth, teeth, hand, arm, leg, foot, feet, "
+            "finger, toe, fingernail, toenail, hair, face, neck, throat, shoulder, chest, breast, stomach, belly, abdomen, knee, kneecap, elbow, "
+            "wrist, ankle, skin, bone, blood, heart, brain, waist, hip, thigh, calf, heel, armpit, chin, cheek, forehead, "
+            "jaw, rib, liver, lung, kidney, spine, backbone, navel, palm, skull, muscle, vein")
+            + r"|(?:back|upper|lower|front|inner) (?:part )?of (?:the )?(?:body|head|neck|leg|arm|foot|hand)\b"),
+        re.compile(r"\b(?:grenade|over|fan|cover|feed|feed\w*|lotion|pin|net|clip|ache|attack|disease|fungus|rash|band|to face|face down|"
+                   r"withstand|canoe|corn|ship|boat|chief|boss|leader|money|made|bag|bags|cut|cuts|style|tree|plant|wash|dye|"
+                   r"tonic|spray|brush|comb|drum|poison\w*|pressure|clot|beat|vessel type|office|school|house|line|start|"
+                   r"bandana|rest|wood|print|of (?:a )?(?:pig|cow|fish|animal|bird|bullet|spear|table)|umbrella|harmonica|sunday|drawers|"
+                   r"measurement|inches|needle|mask|one another|tool|nudge|illness|shoe|direction|shape|coconut|cow)\b"),
+    ),
+    "nature": (
+        _leading("sun, moon, star, rain, rainbow, wind, breeze, air, ocean, sea, reef, lagoon, island, land, soil, dirt, mud, sand, stone, rock, "
+                 "tree, flower, plant, grass, vine, weed, bush, shrub, leaf, forest, jungle, sky, cloud, storm, typhoon, tide, wave, "
+                 "weather, thunder, lightning, earthquake, mountain, hill, cliff, cave, valley, river, stream, spring, "
+                 "lake, waterfall, beach, shore, seashore, coast, seaweed, coral, coral reef, shell, seashell, moonlight, sunlight, sunrise, sunset, "
+                 "sunshine, fog, dew, shade, smoke, fire"),
+        re.compile(r"\b(?:arm|hat|music|language|title|owner|mine|for sale|crab|fish|bird|fighter|conditioner|station|baby|"
+                   r"seasoning|bullet|instrument|breaker|person|farmer|cutter|money|star (?:apple)|snail|truck|metal|"
+                   r"(?:sun|wind)(?:burn|stroke|mill)|out|into|away|up|signal|extinguisher|gun|bouquet|"
+                   r"prints|clock|raid|gutter)\b"),
+    ),
+    "places": (
+        _leading("village, house, home, school, church, chapel, store, market, road, street, highway, path, trail, bridge, room, bedroom, "
+                 "bathroom, kitchen, living room, dining room, door, doorway, window, table, chair, bench, bed, cot, stairs, stairway, roof, floor, wall, ceiling, "
+                 "hospital, clinic, library, office, bank, airport, harbor, port, seaport, cemetery, graveyard, farm, ranch, city, town, country, "
+                 "building, restaurant, bakery, jail, prison, court, courthouse, hotel, theater, park, plaza, fence, yard, garden, "
+                 "shower, toilet, closet, cabinet, furniture, warehouse, academy, convent, post office, shelf, porch",
+                 r"(?:capital of|the capital of) "),
+        re.compile(r"\b(?:arrest|sale|hopping|keeper|lizard|gecko|spider|mate|maker|sick|sickness|fly|flies|wine|court (?:a|some)|"
+                   r"tennis|made|cricket|warming|guest|ruler|sport|money|test|hall monitor|bully|leader|chief|tile|fence post|paper|cover|knife|whales|lawsuit|"
+                   r"measurement|stud|frame|vehicle)\b"),
+    ),
+    "time": (
+        _leading("today, tomorrow, yesterday, monday, tuesday, wednesday, thursday, friday, saturday, sunday, january, "
+                 "february, march, april, may, june, july, august, september, october, november, december, day, day after tomorrow, day before yesterday, "
+                 "week, month, year, night, morning, afternoon, evening, noon, midnight, dawn, daybreak, dusk, sunset, hour, minute, second, "
+                 "time, date, century, season, now, later, tonight, early morning, last night, last week, last year, next week, next year, "
+                 "sometimes, always, never, christmas, christmas eve, new year, easter, holiday",
+                 r"(?:new year's|good friday|all souls'? day|holy week)\b"),
+        re.compile(r"\b(?:glory|jasmine|blindness|fishing|labor|hand|person|worker|may (?:he|it|be)|second hand|"
+                   r"dream|blooming|march (?:in|along)|sickness|gown|breast|parade|walk|letter|open|ask|now that|now if|therefore|mass|"
+                   r"meal|snack|bell|motion|fish|(?:january|may) \d)\b|^may(?! \(|$)|^march,"),
+    ),
+    "verbs": (
+        re.compile(_whole_words(
+            "go, come, see, look, look at, hear, listen, listen to, eat, drink, sleep, wake up, walk, run, speak, talk, say, tell, know, "
+            "understand, want, need, like, love, make, do, give, take, buy, sell, help, ask, answer, read, write, sing, dance, "
+            "play, work, study, learn, teach, sit, stand, stand up, sit down, open, close, cook, clean, wash, bring, carry, put, "
+            "get, find, look for, wait, wait for, stop, begin, start, finish, cry, laugh, smile, swim, jump, throw, catch, cut, pull, push, "
+            "bathe, rest, return, arrive, leave, live, die, think, believe, remember, forget, call, pay, visit, kiss, hug, count")
+            + r"(?=$|[,;(]| \()"),
+        None,
+    ),
+    "phrases": (
+        re.compile(r"(?:yes|no|maybe|perhaps|where|what|when|why|how|who|cannot|can not|help|thank you|you're welcome|"
+                   r"you are welcome|i understand|i don't understand|i do not understand|excuse me|please|sorry)"
+                   r"(?:\? ?\([\w ,-]+\))?\.?(?=$|[,;?])"),
+        None,
+    ),
+}
+
+
 class DictionaryService:
     """Service for loading and querying Chamorro dictionary data."""
     
@@ -406,6 +798,8 @@ class DictionaryService:
     _word_list: list = []
     _words_by_id: dict = {}
     _words_by_headword: dict = {}
+    _answers_index: _Answers | None = None
+    _records_by_spelling: dict = {}
     _categories_cache: dict = {}
     
     def __new__(cls):
@@ -432,16 +826,18 @@ class DictionaryService:
             word_list = []
             words_by_id = {}
             words_by_headword = {}
-            for source_index, (word, data) in enumerate(dictionary.items()):
-                word_id = dictionary_word_id(word)
+            for source_index, (raw_word, data) in enumerate(dictionary.items()):
+                # The ID stays tied to the snapshot's own key, so saved cards and links survive.
+                word_id = dictionary_word_id(raw_word)
+                word = display_headword(raw_word)
                 if isinstance(data, dict):
                     examples, unpaired = self._parse_examples(data.get("Other", []), word)
                     entry = {
                         "word_id": word_id,
                         "source_id": f"revised-dictionary-v1:{source_index}",
                         "chamorro": word,
-                        "part_of_speech": data.get("PartOfSpeech", ""),
-                        "definition": data.get("Definition", ""),
+                        "part_of_speech": part_of_speech(data),
+                        "definition": repaired_definition(raw_word, data),
                         "examples": examples,
                         "unpaired_examples": unpaired,
                         "trust": DICTIONARY_TRUST,
@@ -453,10 +849,14 @@ class DictionaryService:
                         "source_id": f"revised-dictionary-v1:{source_index}",
                         "chamorro": word,
                         "part_of_speech": "",
-                        "definition": str(data),
+                        "definition": one_line(data),
                         "examples": [],
                         "trust": DICTIONARY_TRUST,
                     }
+                corrected = definition_evidence(word)
+                if corrected:
+                    entry["trust"] = _corrected_trust(DICTIONARY_TRUST, corrected)
+                _add_meanings(entry, later_senses(raw_word, data), has_lost_sense(raw_word, data))
                 existing_entry = words_by_id.get(word_id)
                 if existing_entry is not None:
                     raise ValueError(
@@ -465,14 +865,23 @@ class DictionaryService:
                     )
                 word_list.append(entry)
                 words_by_id[word_id] = entry
-                words_by_headword[
-                    unicodedata.normalize("NFC", word).strip()
-                ] = entry
+                headword_key = unicodedata.normalize("NFC", word).strip()
+                first_entry = words_by_headword.setdefault(headword_key, entry)
+                if first_entry is not entry:
+                    # Two records share a headword once an editor's note is stripped
+                    # (påsu). Each shows the other's meaning instead of hiding it.
+                    first_meaning = first_entry["definition"]
+                    first_entry.setdefault("other_meanings", []).append({"definition": entry["definition"]})
+                    entry.setdefault("other_meanings", []).append({"definition": first_meaning})
 
             self._dictionary = dictionary
             self._word_list = word_list
             self._words_by_id = words_by_id
             self._words_by_headword = words_by_headword
+            self._answers_index = None
+            self._records_by_spelling = {}
+            for entry in word_list:
+                self._records_by_spelling.setdefault(_spelling_fold(entry["chamorro"]), []).append(entry)
             self._categories_cache = {}
             
             # Pre-categorize words
@@ -485,6 +894,8 @@ class DictionaryService:
             self._word_list = []
             self._words_by_id = {}
             self._words_by_headword = {}
+            self._answers_index = None
+            self._records_by_spelling = {}
             self._categories_cache = {}
             logger.error(f"Failed to load dictionary: {e}")
     
@@ -536,10 +947,13 @@ class DictionaryService:
         self._categories_cache = {cat_id: [] for cat_id in CATEGORY_DEFINITIONS.keys()}
         
         for entry in self._word_list:
+            # Category lists feed flashcards, quizzes, and games. A word whose main
+            # meaning may be missing stays in search, where its page can say so.
+            if not _is_teachable(entry):
+                continue
             definition_lower = entry["definition"].lower()
             part_of_speech = entry.get("part_of_speech", "").lower()
             
-            # Check each category's keywords with smart matching
             for cat_id, cat_info in CATEGORY_DEFINITIONS.items():
                 if self._matches_category(definition_lower, part_of_speech, cat_id, cat_info["keywords"]):
                     self._categories_cache[cat_id].append(entry)
@@ -550,217 +964,38 @@ class DictionaryService:
             logger.info(f"  Category '{cat_id}': {len(words)} words")
     
     def _matches_category(self, definition: str, part_of_speech: str, category_id: str, keywords: list) -> bool:
+        """Whether a meaning is about the category, judged by whole words.
+
+        A category word has to name the thing ("fish", "type of bird: ..."). It is
+        not enough for the letters to appear ("Antichrist" holds "ant") or for the
+        thing to be mentioned ("chicken pox", "back up, reverse").
         """
-        Smart category matching to avoid false positives.
-        
-        Problems with naive keyword matching:
-        - "one who..." matches "one" for numbers
-        - "the second letter" matches "second" for numbers
-        - "first lady" matches "first" for numbers
-        
-        Solution: Use context-aware matching based on category type.
-        """
-        import re
-        
-        # === NUMBERS: Very strict matching ===
+
+        definition = " ".join(definition.lower().split())
         if category_id == "numbers":
-            # Only match if definition STARTS with the number word
-            number_words = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
-                           "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen",
-                           "eighteen", "nineteen", "twenty", "thirty", "forty", "fifty", "sixty", "seventy",
-                           "eighty", "ninety", "hundred", "thousand", "million", "billion"]
-            
-            # Ordinals only if they're about position/ranking, not "first lady" etc.
-            ordinal_words = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"]
-            
-            for num in number_words:
-                # Definition starts with the number (e.g., "one (1)" or "two, ...")
-                if definition.startswith(num + " ") or definition.startswith(num + ",") or definition.startswith(num + "("):
-                    # But NOT "one who", "one that", "one of the"
-                    if not (definition.startswith("one who") or definition.startswith("one that") or 
-                            definition.startswith("one of") or definition.startswith("one capable")):
-                        return True
-            
-            # Check for actual digit in parentheses like (1), (2), (10), etc.
-            # But NOT single letters like (m), (f), (n)
-            if re.search(r'\(\d{1,3}\)', definition):  # Contains (1), (12), (100), etc.
-                return True
-            
-            # Definition starts with digits (e.g., "1, 2, 3...")
-            if re.search(r'^\d', definition):
-                return True
-            
+            return number_value(definition) is not None
+        rule = _CATEGORY_RULES.get(category_id)
+        if rule is None:
             return False
-        
-        # === COLORS: Strict matching - definition should be about the color itself ===
-        if category_id == "colors":
-            color_words = ["red", "blue", "green", "yellow", "white", "black", "orange", "pink", "purple", "brown", "gray", "grey"]
-            for color in color_words:
-                # Definition starts with or is primarily about the color
-                if re.match(rf"^{re.escape(color)}\b", definition) or f"color: {color}" in definition or f"colour: {color}" in definition:
-                    return True
-                # Or the word is a color adjective
-                if part_of_speech in ["adj.", "adj"] and re.search(rf"\b{re.escape(color)}\b", definition[:40]):
-                    return True
-            return False
-
-        # === GREETINGS: Match greeting meanings, not plants such as "morning glory" ===
-        if category_id == "greetings":
-            greeting_meanings = (
-                "hello", "hi", "goodbye", "farewell", "thank you", "thanks",
-                "please", "excuse me", "sorry", "welcome", "good morning",
-                "good afternoon", "good evening", "good night", "greeting",
-            )
-            primary_meaning = re.split(r"[;,]", definition, maxsplit=1)[0].strip()
-            return any(
-                primary_meaning == meaning
-                or re.match(rf"^{re.escape(meaning)}\b", definition)
-                for meaning in greeting_meanings
-            )
-        
-        # === FAMILY: Strict matching - must be about actual family relationships ===
-        if category_id == "family":
-            # Skip if it's a "one who..." pattern (these are usually occupations)
-            if definition.startswith("one who") or definition.startswith("one that") or definition.startswith("one capable"):
-                return False
-            
-            # Only match if definition STARTS with or IS PRIMARILY about family terms
-            family_terms = ["mother", "father", "brother", "sister", "son", "daughter", 
-                           "parent", "grandmother", "grandfather", "grandparent",
-                           "uncle", "aunt", "cousin", "spouse", "husband", "wife", 
-                           "sibling", "family", "relative", "ancestor", "descendant",
-                           "nephew", "niece", "in-law", "stepmother", "stepfather"]
-            
-            for term in family_terms:
-                # Definition starts with the term
-                if definition.startswith(term):
-                    return True
-                # Or it's in noun form and the term is the primary meaning
-                if part_of_speech in ["n.", "n"] and definition.split(",")[0].strip() == term:
-                    return True
-            
-            # Also match if "child" is the primary meaning (not "crybaby", "childish", etc.)
-            if definition.startswith("child") and not definition.startswith("childish"):
-                return True
-            if definition.startswith("baby") and not definition.startswith("babyish"):
-                return True
-            
-            return False
-        
-        # === FOOD: Strict matching - must be actual food/drink ===
-        if category_id == "food":
-            # Skip entries that are clearly not food (tools, equipment, body parts, etc.)
-            skip_words = ["toilet", "hermit crab", "broom", "tendon", "shore", "coast",
-                         "fish trap", "fishing line", "fishing pole", "spear", "torch",
-                         "container", "tube", "husk", "tear off", "tear ", "perspiration",
-                         "dishonor", "disgrace", "shame", "dove", "pigeon", "frond", "leaf",
-                         "dried shoot", "dried coconut leaf", "feelers of", "core of"]
-            for skip in skip_words:
-                if skip in definition:
-                    return False
-            
-            # Must be actual food items or cooking
-            food_terms = ["food", "rice", "coconut", "banana", "meat", "chicken", "pork", "beef",
-                         "vegetable", "fruit", "soup", "bread", "milk", "coffee", "tea",
-                         "drink", "meal", "dish", "dessert", "sweet", "candy", "cake",
-                         "recipe", "ingredient", "sauce", "salt", "sugar", "pepper", "oil", "butter", 
-                         "egg", "shrimp", "lobster", "taro", "yam", "potato", "mango", "papaya", 
-                         "guava", "citrus", "lime", "lemon", "salty", "sour", "bitter", "spicy",
-                         "cook", "boil", "fry", "bake", "roast", "grill", "pancake", "noodle"]
-            
-            for term in food_terms:
-                if definition.startswith(term) or f"type of food" in definition:
-                    return True
-                # Or it's clearly about eating/cooking
-                first_part = definition.split(",")[0].strip()
-                if part_of_speech in ["n.", "n"] and term in first_part:
-                    return True
-            
-            return False
-        
-        # === ANIMALS: Strict matching ===
-        if category_id == "animals":
-            if definition.startswith(("fish trap", "fishing line", "fishing pole", "fish net", "fish spear")):
-                return False
-            # Must be about an actual animal
-            animal_terms = ["dog", "cat", "bird", "pig", "chicken", "cow", "horse", "buffalo",
-                           "crab", "turtle", "lizard", "gecko", "fish", "goat", "deer", "rat", "mouse",
-                           "snake", "frog", "insect", "bee", "ant", "spider", "butterfly"]
-            
-            for term in animal_terms:
-                if definition.startswith(term) or f"type of {term}" in definition:
-                    return True
-            
-            # Or explicitly says "type of animal/bird/fish/insect"
-            if "type of animal" in definition or "type of bird" in definition:
-                return True
-            
-            return False
-        
-        # === BODY: Strict matching ===
-        if category_id == "body":
-            body_terms = ["head", "eye", "ear", "nose", "mouth", "tongue", "lip", "tooth", "teeth",
-                         "hand", "arm", "leg", "foot", "feet", "finger", "toe", "nail", "hair",
-                         "face", "neck", "shoulder", "chest", "back", "stomach", "belly", "knee",
-                         "elbow", "wrist", "ankle", "skin", "bone", "blood", "heart", "brain"]
-            
-            for term in body_terms:
-                if definition.startswith(term) or f"part of the {term}" in definition:
-                    return True
-                if part_of_speech in ["n.", "n"] and term == definition.split(",")[0].strip():
-                    return True
-            
-            return False
-        
-        # === VERBS: Check part of speech ===
         if category_id == "verbs":
-            # Prefer actual verbs
-            if part_of_speech in ["vt.", "vi.", "v.", "vt", "vi", "v"]:
-                for keyword in keywords:
-                    if keyword in definition:
-                        return True
-            return False
-
-        # === PHRASES: Keep interjections and complete meanings, not broad substrings ===
-        if category_id == "phrases":
-            phrase_meanings = {
-                "yes", "no", "maybe", "perhaps", "where", "what", "when",
-                "why", "how", "who", "cannot", "can not", "help", "thank you",
-                "you're welcome", "you are welcome", "i understand", "i don't understand",
-                "i do not understand", "excuse me", "please", "sorry",
-            }
-            primary_meaning = re.split(r"[;,]", definition, maxsplit=1)[0].strip(" .")
-            return primary_meaning in phrase_meanings
-        
-        # === DEFAULT: Standard keyword matching with filtering ===
-        for keyword in keywords:
-            # Skip number-like words that cause false positives
-            if keyword in ["one", "two", "three", "first", "second", "third"]:
-                continue
-            
-            # Skip words that commonly cause false positives
-            if keyword in ["baby", "child", "elder", "family"]:
-                continue
-            
-            if keyword in definition:
-                # Extra check: avoid matching in "one who [keyword]" patterns
-                if f"one who {keyword}" in definition or f"one that {keyword}" in definition:
-                    continue
-                return True
-        
-        return False
+            return part_of_speech.strip(".") in {"vt", "vi", "v"} and bool(rule[0].match(definition))
+        include, exclude = rule
+        return bool(include.match(definition)) and not (exclude and exclude.search(definition))
     
     def get_categories(self) -> list:
         """Get list of all vocabulary categories with word counts."""
         categories = []
         for cat_id, cat_info in CATEGORY_DEFINITIONS.items():
-            word_count = len(self._categories_cache.get(cat_id, []))
+            words = self._categories_cache.get(cat_id, [])
+            word_count = len(words)
             categories.append({
                 "id": cat_id,
                 "title": cat_info["title"],
                 "icon": cat_info["icon"],
                 "description": cat_info["description"],
-                "word_count": word_count
+                "word_count": word_count,
+                "flashcard_count": sum(map(_is_flashcard_word, words)),
+                "quiz_count": sum(map(_is_quiz_word, words)),
             })
         return categories
     
@@ -777,7 +1012,7 @@ class DictionaryService:
         matching_words = [word for word in words if not normalized_query or
                           normalized_query in normalize_chamorro(word["chamorro"]) or
                           normalized_query in normalize_chamorro(word["definition"])]
-        sorted_words = sorted(matching_words, key=lambda x: x["chamorro"].lower())
+        sorted_words = sorted(matching_words, key=lambda word: _category_sort_key(category_id, word))
         
         return {
             "words": sorted_words[offset:offset + limit],
@@ -822,6 +1057,12 @@ class DictionaryService:
             chamorro_lower = entry["chamorro"].lower()
             chamorro_normalized = normalize_chamorro(entry["chamorro"])
             definition_lower = entry["definition"].lower()
+            later_lower = " ; ".join(meaning["definition"] for meaning in entry.get("other_meanings", [])).lower()
+            other_glosses = {
+                gloss
+                for meaning in entry.get("other_meanings", [])
+                for gloss, _rank in definition_gloss_segments(meaning["definition"])
+            } if entry.get("other_meanings") else ()
             
             # Priority 0: Exact Chamorro match (with diacritics)
             if query_lower == chamorro_lower:
@@ -851,6 +1092,11 @@ class DictionaryService:
                 results.append((2.5, entry))
                 continue
 
+            # A later meaning that is exactly the query ("sky" for airi, "air, wind")
+            if query_normalized in other_glosses:
+                results.append((2.6, entry))
+                continue
+
             # Priority 3: Chamorro starts with (with diacritics)
             if chamorro_lower.startswith(query_lower):
                 results.append((3, entry))
@@ -871,6 +1117,9 @@ class DictionaryService:
             if re.search(rf'\b{re.escape(query_lower)}\b', definition_lower):
                 results.append((5, entry))
                 continue
+            if later_lower and re.search(rf'\b{re.escape(query_lower)}\b', later_lower):
+                results.append((5.5, entry))
+                continue
             
             # Priority 6: Chamorro contains (with diacritics)
             if query_lower in chamorro_lower:
@@ -890,6 +1139,8 @@ class DictionaryService:
             # Priority 8: English definition contains query (partial match)
             if query_lower in definition_lower:
                 results.append((8, entry))
+            elif query_lower in later_lower:
+                results.append((8.5, entry))
         
         # Sort by priority, then alphabetically
         results.sort(key=lambda x: (x[0], len(x[1]["chamorro"]), x[1]["chamorro"].lower()))
@@ -1040,13 +1291,7 @@ class DictionaryService:
         cat_info = CATEGORY_DEFINITIONS.get(category_id, {})
         words = self._categories_cache[category_id]
         
-        # Filter to words with good definitions (not too long, not too short)
-        good_words = [
-            w for w in words 
-            if len(w["definition"]) > 3 and len(w["definition"]) < 200
-            and not w["definition"].lower().startswith("type of")  # Skip taxonomic entries
-            and not w["definition"].lower().startswith("see ")  # Skip cross-references
-        ]
+        good_words = [word for word in words if _is_flashcard_word(word)]
         
         # Shuffle for variety if requested
         if shuffle:
@@ -1064,11 +1309,17 @@ class DictionaryService:
                 ex = word["examples"][0]
                 example = f"{ex.get('chamorro', '')} - {ex.get('english', '')}"
             
+            shown = {meaning_key(meaning) for meaning in _meanings(word)}
             flashcards.append({
                 "word_id": word["word_id"],
                 "source_id": word["source_id"],
                 "front": word["chamorro"],
-                "back": word["definition"],
+                "back": _all_meanings(word),
+                # Not shown. A game keeps two cards apart by these, as a quiz does with its choices.
+                "also_means": [
+                    meaning for meaning in self._every_meaning(word)
+                    if meaning_key(meaning) not in shown and not _NOT_FOR_CARDS.search(meaning)
+                ],
                 "part_of_speech": word.get("part_of_speech", ""),
                 "example": example,
                 "trust": word.get("trust", DICTIONARY_TRUST),
@@ -1136,6 +1387,10 @@ class DictionaryService:
             
             # Skip terms the canonical layer holds for review
             if _is_review_gated(chamorro):
+                continue
+
+            # Skip words whose dictionary entry is known to be missing meanings
+            if _spelling_fold(chamorro) in _partial_headword_keys():
                 continue
 
             # Skip very long words
@@ -1254,7 +1509,7 @@ class DictionaryService:
         
         # Get words from category or all words
         if category_id == "all":
-            words = self._word_list
+            words = [word for word in self._word_list if _is_teachable(word)]
             category_title = "Mixed Categories"
         elif category_id in self._categories_cache:
             words = self._categories_cache[category_id]
@@ -1262,85 +1517,64 @@ class DictionaryService:
         else:
             return {"questions": [], "total": 0, "category": None}
         
-        # Filter for good quiz words
-        good_words = [
-            w for w in words
-            if len(w["chamorro"]) <= 20  # Not too long
-            and len(w["definition"]) <= 100  # Clear definition
-            and len(w["definition"]) >= 3  # Not empty
-            and not w["definition"].lower().startswith("type of")  # Skip taxonomic
-            and not w["definition"].lower().startswith("see ")  # Skip cross-refs
-            and " " not in w["chamorro"][:10]  # Prefer single words
-        ]
+        good_words = [word for word in words if _is_quiz_word(word)]
         
         if len(good_words) < 4:
             return {"questions": [], "total": 0, "category": category_title}
         
-        # Shuffle and select words
         random.shuffle(good_words)
-        selected_words = good_words[:count]
-        
-        def primary_definition(entry: dict) -> str:
-            """Use a concise primary gloss so quiz choices stay readable and distinct."""
-            return re.split(r"[;,]", entry["definition"], maxsplit=1)[0].strip()
+        topic_words = [word for topic in self._categories_cache.values() for word in topic if _is_quiz_word(word)]
 
         questions = []
-        for i, word in enumerate(selected_words):
-            q_type = question_types[i % len(question_types)]
-            correct_gloss = primary_definition(word)
-            
+        asked_meanings: set[str | int] = set()
+        for word in good_words:
+            if len(questions) >= count:
+                break
+            q_type = question_types[len(questions) % len(question_types)]
+            correct_gloss = _primary_gloss(word)
+            wrong_glosses: list[str] = []
             if q_type == "multiple_choice":
-                # Generate unique, concise distractors from other entries.
-                other_glosses_by_key: dict[str, str] = {}
-                for other in good_words:
-                    if other == word:
-                        continue
-                    other_gloss = primary_definition(other)
-                    other_key = other_gloss.casefold()
-                    if other_key != correct_gloss.casefold():
-                        other_glosses_by_key.setdefault(other_key, other_gloss)
-                other_glosses = list(other_glosses_by_key.values())
-                random.shuffle(other_glosses)
-                if len(other_glosses) < 3:
-                    continue
-                # Create options with correct answer
-                options = other_glosses[:3] + [correct_gloss]
+                # A small topic can lack three meanings that are plainly wrong. The other topics fill the gap.
+                pool = [*random.sample(good_words, len(good_words)), *random.sample(topic_words, len(topic_words))]
+                wrong_glosses = self._wrong_glosses(word, pool)
+            if q_type == "type_answer":
+                correct_gloss = self._answers.prompt(word)
+            value = number_value(correct_gloss)
+            asked = meaning_key(correct_gloss) if value is None else value
+            # Two words can share a meaning. Ask for its Chamorro once per quiz.
+            if q_type == "type_answer" and asked in asked_meanings:
+                continue
+            
+            question = {
+                "id": f"q{len(questions) + 1}",
+                "word_id": word["word_id"],
+                "type": q_type,
+                "chamorro_word": word["chamorro"],
+                "english_meaning": correct_gloss,
+                "trust": word.get("trust", DICTIONARY_TRUST),
+            }
+            if q_type == "multiple_choice":
+                options = [*wrong_glosses, correct_gloss]
                 random.shuffle(options)
-                correct_index = options.index(correct_gloss)
-                
-                questions.append({
-                    "id": f"q{i+1}",
-                    "word_id": word["word_id"],
-                    "type": "multiple_choice",
+                question.update({
                     "question": f"What does '{word['chamorro']}' mean?",
                     "options": options,
-                    "correct_answer": correct_index,
-                    "explanation": f"'{word['chamorro']}' means '{word['definition']}'",
-                    "chamorro_word": word["chamorro"],
-                    "english_meaning": correct_gloss,
-                    "trust": word.get("trust", DICTIONARY_TRUST),
+                    "correct_answer": options.index(correct_gloss),
+                    "explanation": f"'{word['chamorro']}' means '{_all_meanings(word)}'",
                 })
-            
-            elif q_type == "type_answer":
-                # Simplify the definition for the question
-                simple_def = correct_gloss
-                
-                questions.append({
-                    "id": f"q{i+1}",
-                    "word_id": word["word_id"],
-                    "type": "type_answer",
-                    "question": f"How do you say '{simple_def}' in Chamorro?",
+            else:
+                right, close = self._answers.judge(word, correct_gloss)
+                question.update({
+                    "question": f"How do you say '{correct_gloss}' in Chamorro?",
                     "correct_answer": word["chamorro"].lower(),
-                    "acceptable_answers": [
-                        word["chamorro"].lower(),
-                        normalize_chamorro(word["chamorro"])  # Accept without diacritics
-                    ],
+                    "acceptable_answers": right,
+                    # The web app says these are close and leaves the question out of the score.
+                    "close_answers": close,
                     "hint": f"Starts with '{word['chamorro'][0]}'",
-                    "explanation": f"'{simple_def}' in Chamorro is '{word['chamorro']}'",
-                    "chamorro_word": word["chamorro"],
-                    "english_meaning": simple_def,
-                    "trust": word.get("trust", DICTIONARY_TRUST),
+                    "explanation": f"'{correct_gloss}' in Chamorro is '{word['chamorro']}'",
                 })
+            asked_meanings.add(asked)
+            questions.append(question)
         
         return {
             "questions": questions,
@@ -1349,6 +1583,38 @@ class DictionaryService:
             "available_words": len(good_words),
             "trust": DICTIONARY_TRUST,
         }
+
+    @property
+    def _answers(self) -> _Answers:
+        """Built with the first quiz, because it reads both dictionaries."""
+
+        if self._answers_index is None:
+            self._answers_index = _Answers(self._word_list)
+        return self._answers_index
+
+    def _every_meaning(self, word: dict) -> list[str]:
+        """Each meaning either dictionary gives for this spelling. All of them are right for the word."""
+
+        spelling = _spelling_fold(word["chamorro"])
+        records = [*self._records_by_spelling[spelling], *_reference_records_by_spelling().get(spelling, ())]
+        return list(dict.fromkeys(meaning.rstrip(".") for record in records for meaning in _meanings(record)))
+
+    def _wrong_glosses(self, word: dict, pool: list[dict], wanted: int = 3) -> list[str]:
+        """Meanings from the pool that are plainly wrong for this word, and unlike each other.
+
+        A word can have several records in either dictionary, and all their meanings are right.
+        """
+
+        taken = [_primary_gloss(word), *self._every_meaning(word)]
+        wrong: list[str] = []
+        for other in pool:
+            gloss = _primary_gloss(other)
+            if not is_broad(gloss) and not any(overlaps(gloss, meaning) for meaning in taken):
+                wrong.append(gloss)
+                taken.append(gloss)
+            if len(wrong) == wanted:
+                break
+        return wrong
 
 
 # Singleton instance

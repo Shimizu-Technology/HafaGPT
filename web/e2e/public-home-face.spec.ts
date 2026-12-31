@@ -11,7 +11,7 @@ const WORD = {
   date: '2026-11-04',
   trust: {
     level: 'source_backed',
-    label: 'Source-backed',
+    label: 'From a published source',
     summary: 'This word matches a HåfaGPT canonical entry supported by named references.',
     sources: [{ name: 'revised_and_updated_chamorro_dictionary.json' }],
     independentlyReviewed: false,
@@ -39,7 +39,7 @@ test('Home greets in Chamorro, keeps its one h1, and shows today\'s word with it
   await expect(card.getByText('Nuebi')).toHaveAttribute('lang', 'ch');
   await expect(card.getByText('Nine')).not.toHaveAttribute('lang', 'ch');
   await expect(card.getByText('Nine')).toBeVisible();
-  await expect(card.getByRole('button', { name: /source-backed/i })).toBeVisible();
+  await expect(card.getByRole('button', { name: /from a published source/i })).toBeVisible();
   await expect(card.getByRole('link', { name: /see the full entry/i })).toHaveAttribute('href', '/words/word-1');
 
   // The existing actions stay.
