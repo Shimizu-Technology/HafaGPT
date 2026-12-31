@@ -20,6 +20,8 @@ vi.mock('../hooks/useVocabularyQuery', () => ({
 }));
 vi.mock('../hooks/useFlashcardsQuery', () => ({ useDictionaryFlashcards: () => ({ data: { cards }, isLoading: false }) }));
 
+vi.mock('../hooks/useGameTimers', () => ({ useGameTimers: () => ({ schedule: (done: () => void) => done(), clear: () => undefined }) }));
+
 describe('a dictionary matching game', () => {
   it('deals no two tiles that say the same thing', async () => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
@@ -29,9 +31,19 @@ describe('a dictionary matching game', () => {
     fireEvent.click(screen.getByRole('button', { name: /hard ?8 pairs/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Start Game' }));
 
-    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Reveal memory card' })).toHaveLength(16));
-    const text = document.body.textContent!;
-    expect(text.match(/eighty/gi)).toHaveLength(1);
-    expect(text).not.toContain('hugua');
+    const tiles = () => screen.getAllByRole('button', { name: /^Reveal memory card$|card: / });
+    await waitFor(() => expect(tiles()).toHaveLength(16));
+    const meanings: string[] = [];
+    for (let tile = 0; tile < 16; tile += 2) {
+      fireEvent.click(tiles()[tile]);
+      fireEvent.click(tiles()[tile + 1]);
+      for (const shown of [tiles()[tile], tiles()[tile + 1]]) {
+        const [, meaning] = shown.getAttribute('aria-label')!.match(/^English card: (.*?)(?:, matched)?$/) ?? [];
+        if (meaning) meanings.push(meaning.toLowerCase().split(';')[0]);
+      }
+      const next = screen.queryByRole('button', { name: /^Next/ });
+      if (next) fireEvent.click(next);
+    }
+    expect(meanings.sort()).toEqual(['eight', 'eighty', 'five', 'four', 'seven', 'six', 'three', 'two']);
   });
 });
