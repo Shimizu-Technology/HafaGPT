@@ -204,6 +204,9 @@ export function useReviewCard(deckId: string) {
       queryClient.invalidateQueries({
         queryKey: flashcardKeys.decks(variables.user_id),
       });
+
+      // The review page's list has the card's new date too
+      for (const key of ['dueCards', 'srSummary', 'homepageData']) queryClient.invalidateQueries({ queryKey: [key] });
     },
   });
 }

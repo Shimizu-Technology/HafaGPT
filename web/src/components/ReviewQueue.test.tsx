@@ -1,10 +1,11 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReviewQueue } from './ReviewQueue';
 
 const mocks = vi.hoisted(() => ({
+  cards: [] as object[],
   mutateAsync: vi.fn(), owner: 'a', totalDue: 21, completeStep: vi.fn(),
   refetch: vi.fn(),
 }));
@@ -16,15 +17,7 @@ vi.mock('../hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light', toggleT
 vi.mock('../hooks/useSpacedRepetition', () => ({
   useDueCards: () => ({
     data: {
-      due_cards: [{
-        card_id: 'card-1',
-        deck_id: 'curated:greetings',
-        front: 'Håfa Adai',
-        back: 'Hello',
-        pronunciation: null,
-        example: null,
-        source_kind: 'curated',
-      }],
+      due_cards: mocks.cards,
       total_due: mocks.totalDue,
       has_due_cards: true,
     },
@@ -39,23 +32,15 @@ vi.mock('../hooks/useSpacedRepetition', () => ({
   }),
 }));
 
-vi.mock('./Flashcard', () => ({
-  Flashcard: ({ front, onFlip }: { front: string; onFlip: (flipped: boolean) => void }) => (
-    <button type="button" onClick={() => onFlip(true)}>{front}</button>
-  ),
-}));
-
-vi.mock('./ReviewRatingButtons', () => ({
-  ReviewRatingButtons: ({ onRate }: { onRate: (quality: 4) => void }) => (
-    <button type="button" onClick={() => onRate(4)}>Good</button>
-  ),
-}));
+vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: vi.fn(), stop: vi.fn(), isSpeaking: false }) }));
 
 vi.mock('../hooks/useTodaySession', () => ({ useTodaySessionProgress: () => ({ completeStep: mocks.completeStep }) }));
 
+const due = (id: string, front: string, back: string) => ({ card_id: id, deck_id: 'curated:greetings', front, back, pronunciation: null, example: null, source_kind: 'curated' });
+
 describe('ReviewQueue pagination', () => {
   beforeEach(() => {
-    mocks.owner = 'a'; mocks.totalDue = 21; mocks.completeStep.mockReset();
+    mocks.owner = 'a'; mocks.cards = [due('card-1', 'Håfa Adai', 'Hello')]; mocks.totalDue = 21; mocks.completeStep.mockReset();
     mocks.mutateAsync.mockReset();
     mocks.refetch.mockReset();
   });
@@ -69,8 +54,8 @@ describe('ReviewQueue pagination', () => {
     const user = userEvent.setup();
 
     render(<MemoryRouter><ReviewQueue /></MemoryRouter>);
-    await user.click(screen.getByRole('button', { name: 'Håfa Adai' }));
-    await user.click(screen.getByRole('button', { name: 'Good' }));
+    await user.click(screen.getByRole('button', { name: 'Show the meaning of Håfa Adai' }));
+    await user.click(screen.getByRole('button', { name: /^Good/ }));
 
     expect(await screen.findByText('Loading more reviews…')).toBeInTheDocument();
     expect(screen.queryByText('You are caught up')).not.toBeInTheDocument();
@@ -82,12 +67,12 @@ describe('ReviewQueue pagination', () => {
     mocks.totalDue = 1; mocks.mutateAsync.mockResolvedValue({});
     const user = userEvent.setup();
     const mounted = render(<MemoryRouter><ReviewQueue /></MemoryRouter>);
-    await user.click(screen.getByRole('button', { name: 'Håfa Adai' }));
-    await user.click(screen.getByRole('button', { name: 'Good' }));
+    await user.click(screen.getByRole('button', { name: 'Show the meaning of Håfa Adai' }));
+    await user.click(screen.getByRole('button', { name: /^Good/ }));
     expect(await screen.findByText('You are caught up')).toBeInTheDocument();
     const completions = mocks.completeStep.mock.calls.length;
     mocks.owner = 'b'; mounted.rerender(<MemoryRouter><ReviewQueue /></MemoryRouter>);
-    expect(screen.getByRole('button', { name: 'Håfa Adai' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show the meaning of Håfa Adai' })).toBeInTheDocument();
     expect(screen.queryByText('You are caught up')).not.toBeInTheDocument();
     expect(mocks.completeStep).toHaveBeenCalledTimes(completions);
   });
@@ -96,13 +81,65 @@ describe('ReviewQueue pagination', () => {
     mocks.mutateAsync.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
     const user = userEvent.setup();
     const mounted = render(<MemoryRouter><ReviewQueue /></MemoryRouter>);
-    await user.click(screen.getByRole('button', { name: 'Håfa Adai' }));
-    await user.click(screen.getByRole('button', { name: 'Good' }));
+    await user.click(screen.getByRole('button', { name: 'Show the meaning of Håfa Adai' }));
+    await user.click(screen.getByRole('button', { name: /^Good/ }));
     mocks.owner = 'b'; mounted.rerender(<MemoryRouter><ReviewQueue /></MemoryRouter>);
     await act(async () => { finish(); });
     expect(mocks.refetch).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Håfa Adai' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show the meaning of Håfa Adai' })).toBeInTheDocument();
     expect(mocks.completeStep).not.toHaveBeenCalled();
   });
 
+  it('counts through every due card and says what was saved', async () => {
+    mocks.totalDue = 1; mocks.mutateAsync.mockResolvedValue({});
+    const user = userEvent.setup();
+    render(<MemoryRouter><ReviewQueue /></MemoryRouter>);
+    expect(screen.getByText('Card 1 of 1')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /next|previous/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show the meaning of Håfa Adai' }));
+    await user.click(screen.getByRole('button', { name: /^Good/ }));
+    expect(await screen.findByText('You reviewed 1 card, and your ratings are saved.')).toBeInTheDocument();
+  });
+  it('keeps a card and its answer in view when the rating is not saved', async () => {
+    mocks.mutateAsync.mockRejectedValue(new Error('offline'));
+    const user = userEvent.setup();
+    render(<MemoryRouter><ReviewQueue /></MemoryRouter>);
+    await user.click(screen.getByRole('button', { name: 'Show the meaning of Håfa Adai' }));
+    await user.click(screen.getByRole('button', { name: /^Good/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Please try again.');
+    expect(screen.getByRole('button', { name: 'Show the Chamorro side for Hello' })).toBeInTheDocument();
+  });
+
+  const turn = () => fireEvent.click(screen.getByRole('button', { name: /^Show the meaning of/ }));
+
+  it('sends one rating for two quick taps', async () => {
+    mocks.totalDue = 1; mocks.mutateAsync.mockResolvedValue({});
+    render(<MemoryRouter><ReviewQueue /></MemoryRouter>);
+    turn();
+    const good = screen.getByRole('button', { name: /^Good/ });
+    await act(async () => { good.click(); good.click(); });
+    expect(mocks.mutateAsync).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the card a learner is on when the list changes behind it', async () => {
+    mocks.cards = [due('card-1', 'Håfa Adai', 'Hello'), due('card-2', 'Adios', 'Goodbye')]; mocks.totalDue = 2; mocks.mutateAsync.mockResolvedValue({});
+    const page = () => <MemoryRouter><ReviewQueue /></MemoryRouter>;
+    const { rerender } = render(page());
+    turn();
+    mocks.cards = [due('card-3', 'Buenas', 'Hi'), ...mocks.cards]; mocks.totalDue = 3;
+    rerender(page());
+    expect(screen.getByRole('button', { name: 'Show the Chamorro side for Hello' })).toBeInTheDocument();
+    await act(async () => { screen.getByRole('button', { name: /^Good/ }).click(); });
+    expect(mocks.mutateAsync).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cardId: 'card-1' }));
+    expect(screen.getByRole('button', { name: 'Show the meaning of Buenas' })).toBeInTheDocument();
+  });
+
+  it('keeps focus on the page after the last card', async () => {
+    mocks.totalDue = 1; mocks.mutateAsync.mockResolvedValue({});
+    render(<MemoryRouter><ReviewQueue /></MemoryRouter>);
+    turn();
+    screen.getByRole('button', { name: /^Good/ }).focus();
+    await act(async () => { screen.getByRole('button', { name: /^Good/ }).click(); });
+    expect(document.activeElement).toHaveTextContent(/^You are caught up/);
+  });
 });

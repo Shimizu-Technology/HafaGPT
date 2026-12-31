@@ -22,7 +22,7 @@ test('a Greetings card shows its phrase, sound and next step without scrolling',
   await page.getByRole('button', { name: 'Start the cards' }).click();
   await page.setViewportSize(SIDEWAYS);
   for (const phrase of ['Håfa Adai', 'Håfa tatatmånu hao?', "Maolek ha' yu'"]) {
-    await expectInView(page, page.getByText(phrase, { exact: true }), phrase);
+    await expectInView(page, page.getByRole('button', { name: /Show the meaning/ }).getByText(phrase, { exact: true }).first(), phrase);
     await expectInView(page, page.getByRole('button', { name: /Show the meaning/ }), 'the card');
     await expectInView(page, page.locator('.big-sound button'), 'Hear it');
     await page.getByRole('button', { name: 'Next card' }).click();

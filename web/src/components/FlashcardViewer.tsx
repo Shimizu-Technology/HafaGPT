@@ -1,29 +1,26 @@
-import { PageLoading } from './PageState';
-import { useState, useEffect } from 'react';
-import { Link, Navigate, useLocation, useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { BookOpen, Loader2, ChevronLeft, ChevronRight, AlertCircle, RefreshCw, Plus, CheckCircle2, Layers3 } from 'lucide-react';
-import { Flashcard } from './Flashcard';
-import { TTSDisclaimer } from './TTSDisclaimer';
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, BookOpen, Plus, RefreshCw } from 'lucide-react';
+import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { useUser } from '@clerk/clerk-react';
 import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
 import { getCuratedCardSourceId } from '../data/conceptEvidence';
-import { useUser } from '@clerk/clerk-react';
+import { getFlashcardTrustForCard, type ContentTrust, type FlashcardContentSource } from '../data/contentTrust';
+import { ALL_TOPICS } from '../data/learningPath';
 import { useDictionaryFlashcards } from '../hooks/useFlashcardsQuery';
 import { useRecordReview, type QualityRating } from '../hooks/useSpacedRepetition';
-import { createCardIdentity, resolveReviewSourceKind } from '../lib/cardIdentity';
-import { ReviewRatingButtons } from './ReviewRatingButtons';
 import { browserStorage } from '../lib/browserStorage';
-import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
-import { ContentTrustNote } from './ContentTrustNote';
-import {
-  getFlashcardTrustForCard,
-  type ContentTrust,
-  type FlashcardContentSource,
-} from '../data/contentTrust';
-import { ALL_TOPICS } from '../data/learningPath';
-import { readTopicReturn } from '../lib/topicReturn';
+import { createCardIdentity, resolveReviewSourceKind } from '../lib/cardIdentity';
 import { readConceptReview } from '../lib/conceptReview';
 import { getLearningReturn, readLearningContext } from '../lib/lessonPractice';
 import { appRoutes, currentAppPath } from '../lib/routes';
+import { readTopicReturn } from '../lib/topicReturn';
+import { Button } from './Button';
+import { ContentTrustNote } from './ContentTrustNote';
+import { GreetingArt, hasGreetingArt } from './GreetingArt';
+import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
+import { PageLoading, PageNotice } from './PageState';
+import { mainAction, secondAction, thirdAction } from './study/DeckFinished';
+import { StudyDeck } from './study/StudyDeck';
 
 interface FlashcardData {
   contentSource: FlashcardContentSource;
@@ -33,7 +30,6 @@ interface FlashcardData {
   back: string;
   pronunciation?: string;
   example?: string;
-  category: string;
   trust?: ContentTrust;
 }
 
@@ -46,7 +42,7 @@ const topicTitles: Record<string, string> = {
   body: 'Body Parts',
   verbs: 'Common Verbs',
   phrases: 'Common Phrases',
-  'common-phrases': 'Everyday Phrases'
+  'common-phrases': 'Everyday Phrases',
 };
 
 /** The topic comes from the address, so a name that every object has, such as "constructor", must not count. */
@@ -66,443 +62,143 @@ export function FlashcardViewer() {
     return <Navigate to={{ search: `?${next}`, hash }} replace />;
   }
   // ProtectedRoute preserves children across account/route changes; start fresh for each.
-  return <FlashcardSession key={`${user?.id ?? 'signed-out'}:${topic}:${searchParams.get('type') ?? 'curated'}`} />;
+  return <FlashcardSession key={`${user?.id ?? 'signed-out'}:${topic}:${searchParams.get('type') ?? 'curated'}`} topic={topic ?? ''} />;
 }
 
-function FlashcardSession() {
-  const { topic } = useParams<{ topic: string }>();
+function FlashcardSession({ topic }: { topic: string }) {
   const location = useLocation();
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const cardTypeParam = searchParams.get('type') as 'curated' | 'dictionary' | 'default' | null;
-  const cardType = cardTypeParam === 'dictionary' ? 'dictionary' : 'curated'; // 'default' is an old name for curated
-  const connectedTopic = ALL_TOPICS.find((candidate) => candidate.flashcardCategory === topic);
-  const topicReturn = connectedTopic
-    ? readTopicReturn(searchParams.toString(), connectedTopic.id)
-    : null;
-  const learningContext = connectedTopic
-    ? readLearningContext(searchParams.toString())
-    : null;
-  const learningReturn = learningContext && connectedTopic
-    && learningContext.topicId === connectedTopic.id
-    ? getLearningReturn(learningContext)
-    : null;
-  const conceptReview = cardType === 'curated' && topic
-    ? readConceptReview(searchParams.toString(), topic)
-    : null;
-  const conceptReviewCardIndex = conceptReview?.cardIndex;
+  const search = searchParams.toString();
+  const cardType = searchParams.get('type') === 'dictionary' ? 'dictionary' : 'curated'; // 'default' is an old name for curated
+  const connectedTopic = ALL_TOPICS.find(candidate => candidate.flashcardCategory === topic);
+  const topicReturn = connectedTopic ? readTopicReturn(search, connectedTopic.id) : null;
+  const learningContext = connectedTopic ? readLearningContext(search) : null;
+  const learningReturn = learningContext && learningContext.topicId === connectedTopic?.id ? getLearningReturn(learningContext) : null;
+  const conceptReview = cardType === 'curated' ? readConceptReview(search, topic) : null;
   const returnContext = conceptReview ?? learningReturn ?? topicReturn;
-  
-  const [flashcards, setFlashcards] = useState<FlashcardData[]>([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-  const [isCardFlipped, setIsCardFlipped] = useState(false); // Track if current card is flipped
-  const [cardsStudied, setCardsStudied] = useState(0); // Track total cards studied this session
-  const [reviewError, setReviewError] = useState<string | null>(null);
-  const [reviewSaved, setReviewSaved] = useState(false);
+  const backTo = returnContext?.to ?? `/flashcards?source=${cardType}`;
+  const backLabel = returnContext?.label ?? 'Back to flashcard decks';
 
-  const recordReviewMutation = useRecordReview();
-  
-  // Use dictionary flashcards API for "dictionary" mode (instant loading from 10,350+ words)
-  const {
-    data: dictionaryData,
-    isLoading: isDictionaryLoading,
-    error: dictionaryError,
-    refetch: refetchDictionary
-  } = useDictionaryFlashcards(
-    topic,
-    10, // Get 10 cards per fetch
-    true, // Shuffle for variety
-    cardType === 'dictionary' && !!topic // Only fetch when in dictionary mode
-  );
-
-  // Load cards based on cardType from URL
-  useEffect(() => {
-    if (!topic) return;
-    
-    if (cardType === 'curated') {
-      // Load hardcoded curated cards immediately
-      loadCuratedCards();
-    } else if (cardType === 'dictionary') {
-      // Dictionary cards are loaded via React Query hook (useDictionaryFlashcards)
-      // If dictionary fails, fallback to hardcoded cards
-      if (dictionaryError) {
-        console.warn('Dictionary API failed, falling back to curated cards');
-        loadCuratedCards();
-      }
-      // Otherwise, dictionary data will be handled by the separate useEffect
-    }
-  }, [topic, cardType, dictionaryError]);
-
-  useEffect(() => {
-    if (cardType !== 'curated') return;
-    setCurrentIndex(conceptReviewCardIndex ?? 0);
-    setIsCardFlipped(false);
-  }, [cardType, conceptReviewCardIndex]);
-
-  // Load curated (hardcoded) cards
-  const loadCuratedCards = () => {
-    if (!topic) return;
-    
-    const deck = own(DEFAULT_FLASHCARD_DECKS, topic);
-    if (deck) {
-      const formattedCards: FlashcardData[] = deck.cards.map((card, index) => ({
-        contentSource: 'curated',
-        sourceId: getCuratedCardSourceId(topic, index),
-        front: card.front,
-        back: card.back,
-        pronunciation: card.pronunciation,
-        example: card.example,
-        category: deck.displayName
-      }));
-      setFlashcards(formattedCards);
-      setCurrentIndex(conceptReview?.cardIndex ?? 0);
-      setError(null);
-    } else {
-      setError(`No curated cards found for topic: ${topic}`);
-    }
-  };
+  const recordReview = useRecordReview();
+  const { data, error, refetch } = useDictionaryFlashcards(topic, 10, true, cardType === 'dictionary');
+  // The set on screen changes only when more cards are asked for, never under a learner's thumb.
+  const [set, setSet] = useState(data);
+  const [round, setRound] = useState(0);
+  const [studied, setStudied] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
+  useEffect(() => { if (data) setSet(current => current ?? data); }, [data]);
 
   // Cards an older version of this page left behind.
-  useEffect(() => {
-    if (topic) browserStorage.remove(`flashcards_temp_${topic}`);
-  }, [topic]);
+  useEffect(() => { if (topic) browserStorage.remove(`flashcards_temp_${topic}`); }, [topic]);
 
-  // Load dictionary cards from API (instant loading from 10,350+ words)
-  // This effect runs when dictionary data is fetched
-  useEffect(() => {
-    if (cardType === 'dictionary' && dictionaryData?.cards && dictionaryData.cards.length > 0) {
-      // Map dictionary cards to FlashcardData format
-      const mappedCards: FlashcardData[] = dictionaryData.cards.map(card => ({
-        contentSource: 'dictionary',
-        sourceId: card.source_id,
-        wordId: card.word_id,
-        front: card.front,
-        back: card.back,
-        pronunciation: undefined, // Dictionary doesn't have pronunciation
-        example: card.example || undefined,
-        category: dictionaryData.category?.title || topic || '',
-        trust: card.trust,
-      }));
+  const deck = own(DEFAULT_FLASHCARD_DECKS, topic);
+  // The dictionary can't be reached: use the deck that comes with the site, and stay with it if the dictionary comes back.
+  const [standIn, setStandIn] = useState(false);
+  const unreached = !set && Boolean(error);
+  if (unreached && deck && cardType === 'dictionary' && !standIn) setStandIn(true);
+  const readyMade = cardType === 'curated' || standIn || unreached;
+  const cards = useMemo((): FlashcardData[] => {
+    if (readyMade) return (deck?.cards ?? []).map((card, index) => ({ ...card, contentSource: 'curated', sourceId: getCuratedCardSourceId(topic, index) }));
+    return (set?.cards ?? []).map(card => ({
+      contentSource: 'dictionary', sourceId: card.source_id, wordId: card.word_id,
+      front: card.front, back: card.back, example: card.example || undefined, trust: card.trust,
+    }));
+  }, [readyMade, deck, set, topic]);
 
-      setFlashcards(mappedCards);
-      setCurrentIndex(0);
-      setError(null);
-    }
-  }, [dictionaryData, cardType, topic]);
+  if (!readyMade && !set) return <LearnerPageShell><PageLoading label="Loading dictionary flashcards…" className="min-h-[80vh]" /></LearnerPageShell>;
 
-  // Load more dictionary cards (for "Load More" button)
-  const loadMoreDictionaryCards = () => {
-    if (cardType === 'dictionary') {
-      setCardsStudied(prev => prev + flashcards.length);
-      setCurrentIndex(0);
-      setIsCardFlipped(false);
-      refetchDictionary();
-    }
-  };
-
-  const handlePrevious = () => {
-    if (currentIndex > 0) {
-      setCurrentIndex(currentIndex - 1);
-      setIsCardFlipped(false); // Reset flip state
-    }
-  };
-
-  const handleNext = () => {
-    if (currentIndex < flashcards.length - 1) {
-      setCurrentIndex(currentIndex + 1);
-      setIsCardFlipped(false); // Reset flip state
-    }
-  };
-
-  // Handle card flip
-  const handleCardFlip = (flipped: boolean) => {
-    setIsCardFlipped(flipped);
-  };
-
-  // Handle card rating (Hard/Good/Easy)
-  const handleRating = async (quality: QualityRating) => {
-    if (!topic || !currentCard) return;
-
-    setReviewError(null);
-    setReviewSaved(false);
-    const sourceKind = resolveReviewSourceKind(currentCard);
-
-    try {
-      await recordReviewMutation.mutateAsync({
-        cardId: createCardIdentity({
-          sourceKind,
-          sourceId: currentCard.sourceId ?? `${sourceKind}:${topic}:${currentIndex}`,
-        }),
-        deckId: `${sourceKind}:${topic}`,
-        quality,
-        content: {
-          front: currentCard.front,
-          back: currentCard.back,
-          pronunciation: currentCard.pronunciation,
-          example: currentCard.example,
-          source_kind: sourceKind,
-        },
-      });
-      setReviewSaved(true);
-      if (currentIndex < flashcards.length - 1) {
-        handleNext();
-      } else {
-        setIsCardFlipped(false);
-      }
-    } catch {
-      setReviewError('Your review was not saved. Please try again.');
-    }
-  };
-
-  // Keyboard navigation
-  useEffect(() => {
-    const handleKeyPress = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowLeft') handlePrevious();
-      if (e.key === 'ArrowRight') handleNext();
-    };
-
-    window.addEventListener('keydown', handleKeyPress);
-    return () => window.removeEventListener('keydown', handleKeyPress);
-  }, [currentIndex, flashcards.length]);
-
-  // Touch swipe support
-  const [touchStart, setTouchStart] = useState<number | null>(null);
-  const [touchEnd, setTouchEnd] = useState<number | null>(null);
-
-  const minSwipeDistance = 50;
-
-  const onTouchStart = (e: React.TouchEvent) => {
-    setTouchEnd(null);
-    setTouchStart(e.targetTouches[0].clientX);
-  };
-
-  const onTouchMove = (e: React.TouchEvent) => {
-    setTouchEnd(e.targetTouches[0].clientX);
-  };
-
-  const onTouchEnd = () => {
-    if (!touchStart || !touchEnd) return;
-    
-    const distance = touchStart - touchEnd;
-    const isLeftSwipe = distance > minSwipeDistance;
-    const isRightSwipe = distance < -minSwipeDistance;
-
-    if (isLeftSwipe) {
-      handleNext();
-    } else if (isRightSwipe) {
-      handlePrevious();
-    }
-  };
-
-  if (error) {
+  const title = own(topicTitles, topic) || set?.category?.title || deck?.displayName || 'Flashcards';
+  if (!cards.length) {
+    const unreachable = cardType === 'dictionary' && Boolean(error);
     return (
-      <LearnerPageShell className="flex items-center justify-center">
-        <div className="text-center px-4">
-          <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-          <p className="text-red-600 dark:text-red-400 mb-4 font-medium">{error}</p>
-          <button
-            onClick={() => navigate(`/flashcards?source=${cardType}`, { replace: true })}
-            className="min-h-11 rounded-xl bg-action px-6 py-2.5 font-semibold text-white hover:bg-action-hover"
-          >
-            Back to Decks
-          </button>
-        </div>
+      <LearnerPageShell>
+        <LearnerPageHeader title={title} backTo={backTo} backLabel={backLabel} maxWidthClassName={WIDE} />
+        <main>
+          <PageNotice alert title={unreachable ? 'These cards did not load' : 'There are no cards here'}
+            action={<>
+              {unreachable && <Button size="large" onClick={() => void refetch()}>Try again</Button>}
+              <Link to={`/flashcards?source=${cardType}`} replace className={`action-button min-h-12 ${unreachable ? 'action-secondary' : 'action-primary'}`}>Back to decks</Link>
+            </>}>
+            {unreachable ? 'Check your connection, then try again.' : 'This address has no deck. Choose another one.'}
+          </PageNotice>
+        </main>
       </LearnerPageShell>
     );
   }
 
-  // Show loading state for dictionary flashcards
-  if (cardType === 'dictionary' && isDictionaryLoading) {
-    return (
-      <LearnerPageShell><PageLoading label="Loading dictionary flashcards…" className="min-h-[80vh]" /></LearnerPageShell>
-    );
-  }
+  const loadMore = async () => {
+    if (loadingMore) return;
+    setLoadingMore(true);
+    setMoreFailed(false);
+    const next = await refetch();
+    setLoadingMore(false);
+    if (!next?.data || next.isError) { setMoreFailed(true); return; }
+    setSet(next.data);
+    setStudied(count => count + cards.length);
+    setRound(count => count + 1);
+  };
 
-  // Show loading state when no cards yet
-  if (flashcards.length === 0 || !flashcards[currentIndex]) {
-    return (
-      <LearnerPageShell><PageLoading label="Loading flashcards…" className="min-h-[80vh]" /></LearnerPageShell>
-    );
-  }
+  const rate = async (index: number, quality: QualityRating) => {
+    const card = cards[index];
+    const sourceKind = resolveReviewSourceKind(card);
+    const result = await recordReview.mutateAsync({
+      cardId: createCardIdentity({ sourceKind, sourceId: card.sourceId ?? `${sourceKind}:${topic}:${index}` }),
+      deckId: `${sourceKind}:${topic}`,
+      quality,
+      content: { front: card.front, back: card.back, pronunciation: card.pronunciation, example: card.example, source_kind: sourceKind },
+    });
+    return { days: result?.interval_days };
+  };
 
-  const currentCard = flashcards[currentIndex];
-  const deckTitle = own(topicTitles, topic || '') || dictionaryData?.category?.title || topic || 'Flashcards';
-  const progress = ((currentIndex + 1) / flashcards.length) * 100;
-  const contentTrust = getFlashcardTrustForCard(
-    currentCard,
-    topic || '',
-    dictionaryData?.trust,
-  );
-  const deckSourceLabel = currentCard.contentSource === 'curated'
-    ? 'Guided deck'
-    : 'Dictionary deck';
-
+  const fromDictionary = !readyMade;
+  const notLoaded = moreFailed && <p role="alert" className="text-base text-red-700 dark:text-red-300">More cards did not load. Please try again.</p>;
+  const startAt = conceptReview?.cardIndex ?? 0;
   return (
-    <LearnerPageShell className="flex flex-col">
-      <LearnerPageHeader
-        title={deckTitle}
-        subtitle={`${deckSourceLabel} · Card ${currentIndex + 1} of ${flashcards.length}`}
-        icon={Layers3}
-        backTo={returnContext?.to ?? `/flashcards?source=${cardType}`}
-        backLabel={returnContext?.label ?? 'Back to flashcard decks'}
-        trailing={(
-          <div className="flex items-center gap-1">
-            <TTSDisclaimer variant="tooltip" />
-            {cardType === 'dictionary' && (
-              <button type="button" onClick={loadMoreDictionaryCards} disabled={isDictionaryLoading} aria-label="Get new flashcards" className="flex h-11 w-11 items-center justify-center rounded-xl text-coral-700 hover:bg-coral-100 disabled:opacity-50">
-                <RefreshCw className={`h-5 w-5 ${isDictionaryLoading ? 'animate-spin' : ''}`} />
-              </button>
+    <StudyDeck
+      key={startAt}
+      set={round}
+      title={title}
+      source={fromDictionary ? 'Dictionary' : 'Guided deck'}
+      cards={cards.map(card => ({
+        ...card,
+        art: hasGreetingArt(card.front) && <GreetingArt phrase={card.front} className="mb-4 !h-24 !w-24 beside:!mb-0 beside:!h-20 beside:!w-20 lg:!h-32 lg:!w-32" />,
+        notes: (
+          <div className="flex flex-col items-start">
+            {notLoaded}
+            <ContentTrustNote key={card.sourceId} trust={getFlashcardTrustForCard(card, topic, set?.trust)} compact />
+            {card.wordId && (
+              <Link to={appRoutes.word(card.wordId, { returnTo: currentAppPath(location.pathname, location.search, location.hash) })} className="inline-flex min-h-11 items-center gap-2 text-base font-semibold text-coral-700 underline underline-offset-4">
+                <BookOpen className="h-4 w-4 flex-none" aria-hidden="true" /> Open this dictionary entry
+              </Link>
             )}
           </div>
-        )}
-        below={(
-          <div className="flex items-center gap-3">
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-cream-200 dark:bg-brown-700" role="progressbar" aria-label="Flashcard progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
-              <div className="h-full bg-action transition-[width,background-color] duration-300" style={{ width: `${progress}%` }} />
-            </div>
-            <span className="text-xs font-semibold text-brown-500 dark:text-brown-300">{currentIndex + 1} / {flashcards.length}</span>
-          </div>
-        )}
-      />
-
-      {/* Flashcard Area */}
-      <div
-        className="flex-1 flex flex-col items-center justify-center px-4 py-4 sm:py-8"
-        onTouchStart={onTouchStart}
-        onTouchMove={onTouchMove}
-        onTouchEnd={onTouchEnd}
-      >
-        <div className="w-full max-w-md">
-          <p className="mb-4 text-base text-brown-600 dark:text-brown-100">Rate cards as you practice to keep your review progress.</p>
-          <ContentTrustNote trust={contentTrust} className="mb-4" compact />
-          <Flashcard
-            front={currentCard.front}
-            back={currentCard.back}
-            pronunciation={currentCard.pronunciation}
-            example={currentCard.example}
-            onFlip={handleCardFlip}
-          />
-          {currentCard.wordId && (
-            <Link
-              to={appRoutes.word(currentCard.wordId, {
-                returnTo: currentAppPath(
-                  location.pathname,
-                  location.search,
-                  location.hash,
-                ),
-              })}
-              className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold text-coral-700 hover:bg-coral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500"
-            >
-              <BookOpen className="h-4 w-4" aria-hidden="true" />
-              Open this dictionary entry
-            </Link>
+        ),
+      }))}
+      startAt={startAt}
+      backTo={backTo}
+      backLabel={backLabel}
+      trailing={fromDictionary && (
+        <button type="button" onClick={() => void loadMore()} aria-disabled={loadingMore} aria-label="Get new flashcards" className="flex h-11 w-11 items-center justify-center text-ink bigtext:h-[60px] bigtext:w-[60px]">
+          <RefreshCw className={`h-5 w-5 ${loadingMore ? 'motion-safe:animate-spin' : ''}`} aria-hidden="true" />
+        </button>
+      )}
+      onRate={rate}
+      finish={restart => (
+        <>
+          {studied > 0 && <p className="text-base">{studied + cards.length} cards this session.</p>}
+          {returnContext && <Link to={returnContext.to} replace className={mainAction}>{returnContext.label} <ArrowRight className="h-5 w-5 flex-none" aria-hidden="true" /></Link>}
+          {fromDictionary && (
+            <Button size="large" variant={returnContext ? 'secondary' : 'primary'} aria-disabled={loadingMore} onClick={() => void loadMore()} className="min-h-[3.25rem] w-full text-[1.0625rem]">
+              <Plus className="h-5 w-5 flex-none" aria-hidden="true" /> {loadingMore ? 'Loading more cards…' : `Load ${cards.length < 10 ? 'more' : '10 more'} cards`}
+            </Button>
           )}
-        </div>
-
-        {isCardFlipped && (
-          <ReviewRatingButtons
-            onRate={(quality) => void handleRating(quality)}
-            disabled={recordReviewMutation.isPending}
-            error={reviewError}
-          />
-        )}
-
-        {reviewSaved && !isCardFlipped && (
-          <p className="mt-4 text-sm font-semibold text-teal-700 dark:text-teal-300" role="status">
-            Review saved. We will bring this card back at the right time.
-          </p>
-        )}
-        
-        {/* Navigation */}
-        <div className="flex items-center justify-center gap-3 mt-4 sm:mt-6">
-          <button
-            onClick={handlePrevious}
-            aria-label="Previous flashcard"
-            disabled={currentIndex === 0}
-            className="flex-none p-3 rounded-full bg-white dark:bg-brown-900 border-2 border-coral-200 disabled:opacity-30 disabled:cursor-not-allowed hover:border-coral-400 transition-colors touch-manipulation"
-          >
-            <ChevronLeft className="w-6 h-6 text-coral-700" />
-          </button>
-
-          {/* Decorative position strip; the header carries the "n / total" count. */}
-          <div className="flex min-w-0 flex-1 items-center justify-center gap-1.5 overflow-hidden" aria-hidden="true">
-            {flashcards.map((_, index) => (
-              <div
-                key={index}
-                className={`h-2 flex-none rounded-full transition-[width,background-color] duration-300 ${
-                  index === currentIndex
-                    ? 'w-8 bg-coral-500 '
-                    : 'w-2 bg-gray-300 dark:bg-brown-600'
-                }`}
-              />
-            ))}
-          </div>
-
-          <button
-            onClick={handleNext}
-            aria-label="Next flashcard"
-            disabled={currentIndex === flashcards.length - 1}
-            className="flex-none p-3 rounded-full bg-white dark:bg-brown-900 border-2 border-coral-200 disabled:opacity-30 disabled:cursor-not-allowed hover:border-coral-400 transition-colors touch-manipulation"
-          >
-            <ChevronRight className="w-6 h-6 text-coral-700" />
-          </button>
-        </div>
-
-        {/* Deck Complete - Load More Section */}
-        {currentIndex === flashcards.length - 1 && flashcards.length > 0 && (
-          <div className="mt-6 p-4 bg-emerald-50 dark:bg-emerald-900/20 rounded-xl border-2 border-emerald-200 dark:border-emerald-700/50">
-            <div className="text-center">
-              <p className="text-emerald-700 dark:text-emerald-300 font-semibold mb-3">
-                <CheckCircle2 className="mx-auto mb-2 h-6 w-6" aria-hidden="true" />
-                Great job! You've finished this deck!
-                {cardsStudied > 0 && (
-                  <span className="block text-sm font-normal mt-1">
-                    Cards studied this session: {cardsStudied + flashcards.length}
-                  </span>
-                )}
-              </p>
-              
-              {cardType === 'dictionary' && (
-                <button
-                  onClick={loadMoreDictionaryCards}
-                  disabled={isDictionaryLoading}
-                  className="flex items-center gap-2 mx-auto px-6 py-3 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold rounded-xl transition-colors disabled:opacity-50"
-                >
-                  {isDictionaryLoading ? (
-                    <>
-                      <Loader2 className="w-5 h-5 animate-spin" />
-                      Loading...
-                    </>
-                  ) : (
-                    <>
-                      <Plus className="w-5 h-5" />
-                      Load 10 More Cards
-                    </>
-                  )}
-                </button>
-              )}
-              
-              {cardType === 'curated' && (
-                <p className="text-sm text-emerald-700 dark:text-emerald-400">
-                  Try <span className="font-semibold">Dictionary mode</span> for unlimited practice!
-                </p>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Desktop hint */}
-        <p className="hidden sm:block text-sm text-brown-600 dark:text-brown-300 mt-6 font-medium">
-          Use arrow keys to navigate • Click card to flip
-        </p>
-
-        {/* Mobile hint */}
-        <p className="sm:hidden text-sm text-brown-600 dark:text-brown-300 mt-6 font-medium">
-          Swipe to navigate • Tap card to flip
-        </p>
-      </div>
-
-    </LearnerPageShell>
+          {notLoaded}
+          {!fromDictionary && !returnContext && connectedTopic && <Link to={appRoutes.quiz(connectedTopic.quizCategory)} className={mainAction}>Take the {title} quiz <ArrowRight className="h-5 w-5 flex-none" aria-hidden="true" /></Link>}
+          <button type="button" onClick={restart} className={secondAction}>Go through it again</button>
+          <Link to={`/flashcards?source=${cardType}`} replace className={thirdAction}>Other decks</Link>
+        </>
+      )}
+    />
   );
 }

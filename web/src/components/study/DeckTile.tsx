@@ -1,0 +1,20 @@
+import { Fragment } from 'react';
+import { Link } from 'react-router-dom';
+import { Spot, type SpotName } from '../SpotArt';
+
+/** A deck that looks like one: the front card over the teal back of the next. */
+export function DeckTile({ to, spot, title, word, meta }: { to: string; spot: SpotName; title: string; word?: string; meta: string[] }) {
+  return (
+    <li className="min-w-0">
+      <Link to={to} className="pressable group relative block h-full rounded-3xl pb-2 pr-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role focus-visible:ring-offset-4 focus-visible:ring-offset-surface">
+        <span aria-hidden="true" className="absolute inset-0 left-2 top-2 rounded-3xl bg-teal-800 transition-transform duration-150 motion-reduce:transition-none [@media(hover:hover)]:group-hover:translate-x-1 [@media(hover:hover)]:group-hover:translate-y-1" />
+        <span className="relative flex h-full min-h-48 flex-col items-start rounded-3xl bg-coral-100 p-4 text-ink max-[359px]:p-3 sm:p-5">
+          <Spot name={spot} className="!h-14 !w-14 sm:!h-16 sm:!w-16" />
+          {word && <span lang="ch" className="mt-3 block max-w-full break-words font-chamorro text-xl font-semibold leading-tight max-[359px]:text-[1.0625rem] [overflow-wrap:anywhere] sm:text-2xl">{word}</span>}{' '}
+          <span className={`block max-w-full break-words font-bold leading-snug ${word ? 'mt-0.5 text-base' : 'mt-3 text-lg'}`}>{title}</span>{' '}
+          <span className="mt-auto flex flex-wrap gap-x-3 pt-2 text-base leading-snug text-muted">{meta.map((part, at) => <Fragment key={part}>{at > 0 && ' '}<span>{part}</span></Fragment>)}</span>
+        </span>
+      </Link>
+    </li>
+  );
+}

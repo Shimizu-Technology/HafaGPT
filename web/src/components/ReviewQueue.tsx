@@ -1,14 +1,19 @@
-import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
-import { PageLoading } from './PageState';
-import { useState, useEffect, useRef } from 'react';
-import { CheckCircle2, RotateCcw } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
+import { useDueCards, useRecordReview, type DueCard, type QualityRating } from '../hooks/useSpacedRepetition';
 import { useTodaySessionProgress } from '../hooks/useTodaySession';
 import { readTodayStep } from '../lib/todaySession';
-import { Flashcard } from './Flashcard';
-import { ReviewRatingButtons } from './ReviewRatingButtons';
-import { useDueCards, useRecordReview, type QualityRating } from '../hooks/useSpacedRepetition';
+import { Button } from './Button';
+import { GreetingArt, hasGreetingArt } from './GreetingArt';
+import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
+import { PageLoading, PageNotice } from './PageState';
+import { RatingPanel } from './study/RatingPanel';
+import { StudyCard } from './study/StudyCard';
+import { StudyPage } from './study/StudyPage';
+
+const TITLE = 'Review due cards';
 
 export function ReviewQueue() {
   const { userId } = useAuth();
@@ -25,21 +30,45 @@ function ReviewQueueSession() {
   const reviewMutation = useRecordReview();
   const [reviewedCardIds, setReviewedCardIds] = useState<Set<string>>(() => new Set());
   const [isFlipped, setIsFlipped] = useState(false);
+  const [saving, setSaving] = useState<QualityRating | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoadingNextPage, setIsLoadingNextPage] = useState(false);
+  const [total, setTotal] = useState(0);
+  const cardButton = useRef<HTMLButtonElement>(null);
+  const notice = useRef<HTMLDivElement>(null);
+  const sending = useRef(false);
+  /** The card focus is leaving. */
+  const leaving = useRef<string | null>(null);
 
-  const allCards = data?.due_cards ?? [];
-  const cards = allCards.filter((card) => !reviewedCardIds.has(card.card_id));
-  const currentCard = cards[0];
+  // The list is asked for again in the background. The card on screen stays until it is rated, so a rating is always for the card a learner sees.
+  const [held, setHeld] = useState<DueCard | null>(null);
+  const waiting = (data?.due_cards ?? []).filter(card => !reviewedCardIds.has(card.card_id));
+  const currentCard = held && !reviewedCardIds.has(held.card_id) ? held : waiting[0];
+  if (currentCard && currentCard !== held) setHeld(currentCard);
+  const left = waiting.filter(card => card.card_id !== currentCard?.card_id).length;
+  const reviewed = reviewedCardIds.size;
+
+  // How many were due at the start. More can come due while someone is here.
+  useEffect(() => { if (data) setTotal(first => first || data.total_due); }, [data]);
 
   useEffect(() => {
     if (data && !currentCard && !isLoading && !isFetching && !isError && !error && !isLoadingNextPage) completeStep('review');
   }, [data, currentCard, isLoading, isFetching, isError, error, isLoadingNextPage, completeStep]);
 
+  // The ratings switch off for the next card, or go with the last one, so focus moves on to what comes next.
+  useEffect(() => {
+    const next = cardButton.current ?? notice.current;
+    if (!leaving.current || !next || leaving.current === currentCard?.card_id) return; // The page can be drawn once more before that card goes
+    leaving.current = null;
+    next.focus({ preventScroll: true });
+  });
+
   const handleRate = async (quality: QualityRating) => {
-    if (!currentCard) return;
+    if (!currentCard || sending.current) return; // Two quick taps can both come before the page shows "Saving…"
+    sending.current = true;
 
     setError(null);
+    setSaving(quality);
     try {
       await reviewMutation.mutateAsync({
         cardId: currentCard.card_id,
@@ -54,101 +83,83 @@ function ReviewQueueSession() {
         },
       });
       if (!active.current) return;
+      sending.current = false;
+      if (left === 0 || document.activeElement?.closest('[role="group"]')) leaving.current = currentCard.card_id;
+      setSaving(null);
       setIsFlipped(false);
-      setReviewedCardIds((cardIds) => new Set(cardIds).add(currentCard.card_id));
+      setReviewedCardIds(cardIds => new Set(cardIds).add(currentCard.card_id));
 
-      if (cards.length === 1 && (data?.total_due ?? 0) > 1) {
+      if (left === 0 && (data?.total_due ?? 0) > 1) {
         setIsLoadingNextPage(true);
         const refreshed = await refetch();
         if (!active.current) return;
         setIsLoadingNextPage(false);
-        if (refreshed.isError) {
-          setError('More reviews could not load. Please try again.');
-        }
+        if (refreshed.isError) setError('More reviews could not load. Please try again.');
       }
     } catch {
+      sending.current = false;
       if (!active.current) return;
+      setSaving(null);
       setIsLoadingNextPage(false);
-      setError('Your review was not saved. Please try again.');
+      setError('Not saved. Please try again.');
     }
   };
 
-  if (isLoading) {
+  if (isLoading) return <LearnerPageShell><PageLoading label="Loading your reviews…" className="min-h-[80vh]" /></LearnerPageShell>;
+
+  const header = <LearnerPageHeader title={TITLE} backTo={today ? '/' : '/flashcards'} backLabel={today ? 'Back to My day' : 'Back to flashcards'} maxWidthClassName={WIDE} />;
+  if (!currentCard && (isError || error) && !isFetching) {
     return (
-      <main className="min-h-screen bg-surface"><PageLoading label="Loading your reviews…" className="min-h-[80vh]" /></main>
+      <LearnerPageShell>
+        {header}
+        <main ref={notice} tabIndex={-1} className="focus:outline-none"><PageNotice alert title="Reviews could not load" action={<Button size="large" onClick={() => { setError(null); void refetch(); }}>Try again</Button>}>Your saved ratings have not changed.</PageNotice></main>
+      </LearnerPageShell>
     );
   }
 
-  if (isError || (!currentCard && error)) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-cream-50 px-4 dark:bg-brown-950">
-        <div className="max-w-sm text-center">
-          <RotateCcw className="mx-auto h-10 w-10 text-coral-700" aria-hidden="true" />
-          <h1 className="mt-3 text-xl font-bold text-brown-900 dark:text-cream-100">Reviews could not load</h1>
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            className="mt-5 min-h-11 rounded-xl bg-action px-5 py-2.5 font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 focus-visible:ring-offset-2"
-          >
-            Try again
-          </button>
-        </div>
-      </main>
-    );
-  }
-
-  if (!currentCard && (isFetching || isLoadingNextPage)) {
-    return (
-      <main className="min-h-screen bg-surface"><PageLoading label="Loading more reviews…" className="min-h-[80vh]" /></main>
-    );
-  }
+  if (!currentCard && (isFetching || isLoadingNextPage)) return <LearnerPageShell><PageLoading label="Loading more reviews…" className="min-h-[80vh]" /></LearnerPageShell>;
 
   if (!currentCard) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-cream-50 px-4 dark:bg-brown-950">
-        <div className="max-w-sm text-center">
-          <CheckCircle2 className="mx-auto h-12 w-12 text-teal-600" aria-hidden="true" />
-          <h1 className="mt-4 text-2xl font-bold text-brown-900 dark:text-cream-100">You are caught up</h1>
-          <p className="mt-2 text-brown-600 dark:text-brown-100">
-            Nice work. New reviews will appear here when they are due.
-          </p>
-          <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
-            <Link to="/" className="pressable inline-flex min-h-11 items-center justify-center rounded-xl bg-action px-5 py-2.5 font-semibold text-white">{today ? 'Continue my day' : 'Back to My day'}</Link>
-            <Link
-              to="/flashcards"
-              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-cream-300 bg-white px-5 py-2.5 font-semibold text-brown-700 hover:bg-cream-100 dark:border-brown-600 dark:bg-brown-900 dark:text-cream-200 dark:hover:bg-brown-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 focus-visible:ring-offset-2"
-            >
-              Study more cards
-            </Link>
-          </div>
-        </div>
-      </main>
+      <LearnerPageShell>
+        {header}
+        <main ref={notice} tabIndex={-1} className="focus:outline-none">
+          <PageNotice title="You are caught up" action={<>
+            <Link to="/" className="action-button action-primary min-h-12">{today ? 'Continue my day' : 'Back to My day'} <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>
+            <Link to="/flashcards" className="action-button action-secondary min-h-12">Study more cards</Link>
+          </>}>
+            {reviewed > 0 && <p>You reviewed {reviewed} {reviewed === 1 ? 'card' : 'cards'}, and your ratings are saved.</p>}
+            <p>New reviews will appear here when they are due.</p>
+          </PageNotice>
+        </main>
+      </LearnerPageShell>
     );
   }
 
+  const all = Math.max(total, reviewed + 1 + left);
+  const place = `Card ${reviewed + 1} of ${all}`;
   return (
-    <LearnerPageShell>
-      <LearnerPageHeader title="Review due cards" subtitle={`${reviewedCardIds.size + 1} of ${reviewedCardIds.size + cards.length}`} />
-
-      <main className="mx-auto flex max-w-4xl flex-col items-center px-4 py-4 sm:py-8">
-        <div className="w-full max-w-md">
-          <Flashcard
-            key={currentCard.card_id}
-            front={currentCard.front}
-            back={currentCard.back}
-            pronunciation={currentCard.pronunciation ?? undefined}
-            example={currentCard.example ?? undefined}
-            onFlip={setIsFlipped}
-          />
-        </div>
-        {isFlipped && (
-          <ReviewRatingButtons
-            onRate={(quality) => void handleRate(quality)}
-            disabled={reviewMutation.isPending}
-            error={error}
-          />
-        )}
-      </main>
-    </LearnerPageShell>
+    <StudyPage
+      title={TITLE}
+      subtitle={place}
+      step={reviewed}
+      progress={((reviewed + 1) / all) * 100}
+      backTo={today ? '/' : '/flashcards'}
+      backLabel={today ? 'Back to My day' : 'Back to flashcards'}
+      status={saving !== null ? 'Saving…' : reviewed ? `Saved. ${place}` : ''}
+      card={(
+        <StudyCard
+          front={currentCard.front}
+          back={currentCard.back}
+          pronunciation={currentCard.pronunciation ?? undefined}
+          example={currentCard.example ?? undefined}
+          art={hasGreetingArt(currentCard.front) && <GreetingArt phrase={currentCard.front} className="mb-4 !h-24 !w-24 beside:!mb-0 beside:!h-20 beside:!w-20 lg:!h-32 lg:!w-32" />}
+          flipped={isFlipped}
+          onFlip={() => setIsFlipped(turned => !turned)}
+          cardRef={cardButton}
+        />
+      )}
+      ratings={<RatingPanel turned={isFlipped} saving={saving} saved={reviewed > 0} error={error} onRate={quality => void handleRate(quality)} />}
+    />
   );
 }

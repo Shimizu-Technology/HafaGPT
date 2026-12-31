@@ -25,7 +25,7 @@ test(`existing saved decks expose the full long title at ${viewport.width}px`, a
     card_type: 'custom', created_at: '2026-10-22T00:00:00Z',
   }] } }));
   await page.goto('/flashcards/my-decks');
-  const heading = page.getByRole('heading', { level: 3, name: title });
+  const heading = page.getByText(title, { exact: true });
   await expect(heading).toBeVisible();
   const rendered = await heading.evaluate(element => ({ width: element.clientWidth, scroll: element.scrollWidth, whiteSpace: getComputedStyle(element).whiteSpace }));
   expect(rendered.whiteSpace).not.toBe('nowrap');

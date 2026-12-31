@@ -3,9 +3,6 @@ import { expect, test } from '@playwright/test';
 test('Saved decks is readable on phones and practice keeps its source on return', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto('/flashcards');
-  const saved = page.getByRole('link', { name: 'Saved decks', exact: true });
-  await expect(saved).toBeVisible();
-  expect((await saved.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await page.getByRole('button', { name: 'Dictionary', exact: true }).click();
   await expect(page).toHaveURL(/source=dictionary/);
   await page.getByRole('link', { name: /Greetings/ }).click();
@@ -13,7 +10,12 @@ test('Saved decks is readable on phones and practice keeps its source on return'
   await expect(page.getByRole('button', { name: /Save this (set|deck)/ })).toHaveCount(0);
   await page.getByRole('link', { name: 'Back to flashcard decks', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Dictionary', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('link', { name: 'Saved decks', exact: true }).click();
+  await page.route('**/api/flashcards/decks?*', route => route.fulfill({ json: { decks: [{ id: 'one', topic: 'greetings', title: 'Greetings', card_type: 'default', total_cards: 2, cards_reviewed: 0, cards_due: 0, created_at: '2026-01-01T00:00:00Z' }] } }));
+  await page.reload();
+  const saved = page.getByRole('link', { name: 'Saved decks', exact: true });
+  await expect(saved).toBeVisible();
+  expect((await saved.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await saved.click();
   await expect(page).toHaveURL(/\/flashcards\/my-decks$/);
 });
 
