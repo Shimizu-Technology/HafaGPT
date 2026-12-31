@@ -15,7 +15,8 @@ function useRoom() {
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
   }, []);
-  return Math.round(Math.min(size.height * 0.47, size.height - 325)); // On the smallest phones, what the bar and the ratings leave
+  // Upright on the smallest phones, no more than the bar and the ratings leave.
+  return Math.round(size.width < size.height ? Math.min(size.height * 0.47, size.height - 325) : size.height * 0.47);
 }
 
 /** One card: the Chamorro side in coral, the meaning in teal, and its sound always in the same place. */
