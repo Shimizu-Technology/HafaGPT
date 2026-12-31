@@ -117,6 +117,7 @@ from .learning_attempts import (
 )
 from .live_speech import create_live_speech_router
 from .speech_usage import forget_member
+from . import paid_plans
 from .learning_workspace import create_learning_workspace_router
 from .conversation_records import create_conversation_records_router
 from .activity_results import create_activity_results_router
@@ -159,6 +160,8 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+# At INFO, httpx logs every address it calls, and some hold a member's ID.
+logging.getLogger('httpx').setLevel(logging.WARNING)
 
 # Initialize Sentry for error tracking (if configured)
 try:
@@ -4278,7 +4281,7 @@ async def get_today_usage(
         # Verify user
         user_id = await verify_user(authorization)
         
-        # Check if user is premium OR if promo period is active (from DB or env)
+        # The promotion counts for everyone. A paid plan is checked below, once a free limit is reached.
         is_premium = is_promo_active_from_db() if get_site_setting("promo_enabled") else is_promo_active()
         
         # Get database connection
@@ -4304,6 +4307,11 @@ async def get_today_usage(
         cursor.close()
         conn.close()
         
+        # So the page doesn't stop a member the server would let through
+        if not is_premium and (chat_count >= FREE_TIER_LIMITS["chat"] or game_count >= FREE_TIER_LIMITS["game"]
+                or quiz_count >= FREE_TIER_LIMITS["quiz"]):
+            is_premium = await run_in_threadpool(paid_plans.has_paid_plan, user_id, clerk)
+
         # Premium users have unlimited (-1 means no limit)
         if is_premium:
             return UsageResponse(
@@ -4361,11 +4369,12 @@ async def increment_usage(
             detail=f"Invalid usage type: {usage_type}. Must be 'chat', 'game', or 'quiz'"
         )
     
+    conn = None
     try:
         # Verify user
         user_id = await verify_user(authorization)
         
-        # Check if user is premium OR if promo period is active (from DB or env)
+        # The promotion counts for everyone. A paid plan is checked below, once the free limit says no.
         is_premium = is_promo_active_from_db() if get_site_setting("promo_enabled") else is_promo_active()
 
         if logical_send_id is not None:
@@ -4374,6 +4383,12 @@ async def increment_usage(
             result = await run_in_threadpool(tutor_reservations.reserve_usage,
                 user_id, usage_type, logical_send_id, today=get_guam_date(),
                 limit=FREE_TIER_LIMITS[usage_type], is_premium=is_premium)
+            # 'retryable' here means only the free limit said no.
+            if (not result["success"] and result["status"] == "retryable"
+                    and await run_in_threadpool(paid_plans.has_paid_plan, user_id, clerk)):
+                result = await run_in_threadpool(tutor_reservations.reserve_usage,
+                    user_id, usage_type, logical_send_id, today=get_guam_date(),
+                    limit=FREE_TIER_LIMITS[usage_type], is_premium=True)
             # Explicit response preserves additive fields; legacy response_model
             # intentionally describes the unchanged unkeyed contract.
             return JSONResponse(result)
@@ -4401,6 +4416,10 @@ async def increment_usage(
         else:
             current_count = 0
         
+        if not is_premium and current_count >= limit:
+            conn.commit()  # Nothing is held open while Clerk answers
+            is_premium = await run_in_threadpool(paid_plans.has_paid_plan, user_id, clerk)
+
         # Check if under limit (premium users always pass)
         if not is_premium and current_count >= limit:
             cursor.close()
@@ -4452,6 +4471,9 @@ async def increment_usage(
             status_code=500,
             detail=f"Failed to increment usage: {str(e)}"
         )
+    finally:
+        if conn is not None:
+            conn.close()
 
 
 # ==========================================
