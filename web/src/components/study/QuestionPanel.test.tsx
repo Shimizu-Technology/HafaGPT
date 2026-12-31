@@ -32,6 +32,16 @@ it('waits for Check, then says which answer is right in words and moves on to Ne
   expect(screen.getByRole('button', { name: 'Next question' })).toHaveFocus();
 });
 
+it('keeps the reason up while the Enter that checked the answer is still held', () => {
+  render(<Quiz question={typed} />);
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'dias' } });
+  fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+  const next = screen.getByRole('button', { name: 'Next question' });
+  // A browser presses the button only when its key event isn't prevented.
+  expect(fireEvent.keyDown(next, { key: 'Enter', repeat: true })).toBe(false);
+  expect(fireEvent.keyDown(next, { key: 'Enter' })).toBe(true);
+});
+
 it('has a voice for Chamorro answers and none for English ones', () => {
   const first = render(<Quiz question={chamorro} />);
   const group = within(screen.getByRole('group'));

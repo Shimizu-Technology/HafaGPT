@@ -190,7 +190,8 @@ export function QuestionPanel({ id, question, answer, verdict, onAnswer, onCheck
           {!verdict ? (
             <Button size="large" onClick={() => check()} disabled={!answer.trim()} className="min-h-[3.25rem] w-full text-[1.0625rem]">Check answer</Button>
           ) : (
-            <Button ref={nextButton} size="large" onClick={event => { if (!isSecondTap(event.detail, checkedAt.current)) next.go(); }} disabled={next.busy} className="min-h-[3.25rem] w-full text-[1.0625rem]">
+            // Focus lands here after a check, so an Enter key still held from checking must not skip the reason.
+            <Button ref={nextButton} size="large" onKeyDown={event => { if (event.repeat) event.preventDefault(); }} onClick={event => { if (!isSecondTap(event.detail, checkedAt.current)) next.go(); }} disabled={next.busy} className="min-h-[3.25rem] w-full text-[1.0625rem]">
               {next.label} <ArrowRight className="h-5 w-5" aria-hidden="true" />
             </Button>
           )}
