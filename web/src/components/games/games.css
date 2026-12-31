@@ -31,7 +31,10 @@
 /* The pictures before a game grow into the room there is. */
 .game-pictures { flex: 1; gap: .75rem; grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); min-height: 5rem; max-height: 24rem; }
 @media (max-height: 600px) { .game-pictures { grid-template: minmax(0, 1fr) / repeat(2, minmax(0, 1fr)); } .game-pictures > :nth-child(n + 3) { display: none; } }
-@media (min-width: 640px) { .game-pictures { flex: none; height: 9rem; grid-template: minmax(0, 1fr) / repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 640px) {
+  .game-pictures { flex: none; height: 9rem; grid-template: minmax(0, 1fr) / repeat(4, minmax(0, 1fr)); }
+  .game-pictures .game-amount { --number: 2.5rem; --thing: 1.9rem; }
+}
 @media (min-width: 1024px) {
   .listen-round { flex: none; min-height: min(600px, calc(100svh - 190px)); margin-top: 2rem; column-gap: 3rem; }
   .listen-word { flex-direction: column; justify-content: center; text-align: center; }
