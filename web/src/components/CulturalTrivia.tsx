@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Landmark, Timer } from 'lucide-react';
 import type { QuizQuestion } from '../data/quizData';
 import type { TriviaQuestion } from '../data/triviaQuestions';
+import { useGamePause } from '../hooks/useGamePause';
 import { useGameRun } from '../hooks/useGameRun';
 import { petalsFor } from '../lib/deckRatings';
 import { TRIVIA_ROUND, TRIVIA_TIME, TRIVIA_TOPICS, dealTrivia, questionsOf, triviaPoints, triviaStars, type TriviaLevel } from '../lib/trivia';
@@ -13,6 +14,7 @@ import { GameEnd } from './games/GameEnd';
 import { GamePage, GamePageHeader } from './games/GamePage';
 import { GameSpot } from './games/GameSpot';
 import { Choice, GameStart } from './games/GameStart';
+import { Paused } from './games/WordScene';
 import { AnswerList } from './study/AnswerList';
 import { QuestionPanel } from './study/QuestionPanel';
 
@@ -42,6 +44,7 @@ export function CulturalTrivia() {
   const checked = said.length > at;
   const last = at === questions.length - 1;
   const timeUp = checked && level !== null && left === 0;
+  const [paused, setPaused] = useGamePause(stage === 'playing' && level !== null && !checked);
   const count = Math.min(TRIVIA_ROUND, questionsOf(topic.id).length);
 
   const check = () => {
@@ -55,7 +58,7 @@ export function CulturalTrivia() {
   const checkNow = useRef(check);
   checkNow.current = check;
 
-  const counting = stage === 'playing' && level !== null && !checked && !run.guard.blocked;
+  const counting = stage === 'playing' && level !== null && !checked && !paused && !run.guard.blocked;
   useEffect(() => {
     if (!counting) return;
     if (left === 0) { checkNow.current(); return; }
@@ -69,9 +72,11 @@ export function CulturalTrivia() {
     setQuestions(dealTrivia(topic.id).map(asQuiz));
     setSaid([]);
     setTally(NOTHING);
+    setPaused(false);
     ask(0);
     setStage('playing');
   };
+  const resume = () => { requestAnimationFrame(() => document.getElementById('trivia-question')?.focus({ preventScroll: true })); setPaused(false); };
   const next = () => {
     if (!last) { ask(at + 1); return; }
     setStage('complete');
@@ -99,15 +104,15 @@ export function CulturalTrivia() {
 
       {stage === 'playing' && (
         <main className={`mx-auto flex w-full flex-1 flex-col px-4 pt-5 short:!max-w-none short:!pt-2 md:max-lg:max-w-xl lg:grid lg:flex-none lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:gap-x-14 lg:pb-12 lg:pt-12 ${WIDE}`}>
-          <QuestionPanel page silent chamorro={false} id="trivia" question={question} answer={checked ? said[at] : answer} timeUp={timeUp}
+          {paused ? <Paused onResume={resume} className="min-h-72 rounded-3xl lg:col-span-2" /> : <QuestionPanel page silent chamorro={false} id="trivia" question={question} answer={checked ? said[at] : answer} timeUp={timeUp}
             verdict={!checked ? null : said[at] === question.correctAnswer ? 'correct' : 'incorrect'}
-            onAnswer={setAnswer} onCheck={check} next={{ label: last ? 'See results' : 'Next question', go: next }} />
+            onAnswer={setAnswer} onCheck={check} next={{ label: last ? 'See results' : 'Next question', go: next }} />}
         </main>
       )}
 
       {stage === 'complete' && (
         <GameEnd title={`${right} of ${questions.length} right`} detail={`${score} points${best > 1 ? `, ${best} in a row at best` : ''}`} petals={petalsFor(right, questions.length)} run={run} onAgain={() => void start()}
-          aside={<><h2 className="sr-only">Your answers</h2><AnswerList answers={questions.map((item, index) => ({ question: item.question, said: said[index], answer: item.correctAnswer, verdict: said[index] === item.correctAnswer ? 'correct' : 'incorrect', explanation: item.explanation, chamorro: false }))} /></>}>
+          aside={<><h2 className="sr-only">Your answers</h2><AnswerList answers={questions.map((item, index) => ({ question: item.question, said: said[index], timeUp: !said[index], answer: item.correctAnswer, verdict: said[index] === item.correctAnswer ? 'correct' : 'incorrect', explanation: item.explanation, chamorro: false }))} /></>}>
           <button type="button" disabled={run.unresolved} onClick={() => setStage('setup')} className={secondAction}>Choose another topic</button>
         </GameEnd>
       )}

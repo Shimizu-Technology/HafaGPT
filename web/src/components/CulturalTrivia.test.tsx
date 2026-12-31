@@ -97,6 +97,57 @@ it('when the time runs out: takes the chosen answer, or says the right one', asy
   expect(screen.getByRole('status')).toHaveTextContent('Correct.');
 });
 
+it('says on the last page that the time ran out, not that they gave an answer', async () => {
+  await play(/^Hard/, /^Food/);
+  wait(10);
+  act(() => { vi.advanceTimersByTime(600); });
+  press('Next question');
+  choose(false); press('Check answer');
+  act(() => { vi.advanceTimersByTime(600); });
+  press('See results');
+  const [first, second] = within(screen.getByRole('heading', { name: 'Look at these again' }).parentElement!).getAllByRole('listitem');
+  expect(first).toHaveTextContent('Time ran out');
+  expect(first).not.toHaveTextContent(/You said|don.t know/);
+  expect(second).toHaveTextContent('You said: ');
+  expect(second).not.toHaveTextContent('Time ran out');
+});
+
+it('pauses when the page is hidden, and goes on from the same second with the same answer', async () => {
+  let hidden = false;
+  const page = vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden);
+  await play(/^Hard/);
+  wait(4);
+  choose(true);
+  const { question } = asked();
+  hidden = true; fireEvent(document, new Event('visibilitychange'));
+  wait(60);
+  hidden = false; fireEvent(document, new Event('visibilitychange'));
+  wait(60);
+  expect(screen.getByRole('timer', { name: '6 seconds left' })).toBeInTheDocument();
+  expect(screen.queryByRole('group')).not.toBeInTheDocument(); // No extra time to read it
+  expect(screen.getByRole('button', { name: 'Resume' })).toHaveFocus();
+  press('Resume');
+  act(() => { vi.advanceTimersByTime(20); });
+  expect(asked().question).toBe(question);
+  expect(screen.getByRole('heading', { level: 2 })).toHaveFocus();
+  wait(1);
+  expect(screen.getByRole('timer', { name: '5 seconds left' })).toBeInTheDocument();
+  press('Check answer');
+  expect(screen.getByRole('status')).toHaveTextContent('Correct.');
+  // The answer stays to be read: there is no clock to stop.
+  hidden = true; fireEvent(document, new Event('visibilitychange'));
+  expect(screen.queryByRole('button', { name: 'Resume' })).not.toBeInTheDocument();
+  page.mockRestore();
+});
+
+it('has nothing to pause without a time limit', async () => {
+  const page = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+  await play();
+  fireEvent(document, new Event('visibilitychange'));
+  expect(screen.queryByRole('button', { name: 'Resume' })).not.toBeInTheDocument();
+  page.mockRestore();
+});
+
 it('stands still while it asks about leaving, and goes on after', async () => {
   await play(/^Easy/);
   wait(2);

@@ -15,8 +15,6 @@ export function WordScene({ sky, line, hearts, of, paused, onResume, className =
   className?: string;
   children: ReactNode;
 }) {
-  const resume = useRef<HTMLButtonElement>(null);
-  useEffect(() => { if (paused) resume.current?.focus({ preventScroll: true }); }, [paused]);
   return (
     <div className="fall-scene relative flex min-w-0 flex-col rounded-3xl bg-teal-100 dark:bg-teal-900/50">
       <div ref={sky} tabIndex={-1} className={`relative flex min-h-0 flex-1 justify-center px-3 focus:outline-none ${className}`}>
@@ -28,12 +26,19 @@ export function WordScene({ sky, line, hearts, of, paused, onResume, className =
         <p className="line-clamp-2 min-w-0 break-words text-base font-semibold leading-snug">{line}</p>
         <Hearts left={hearts} of={of} />
       </div>
-      {paused && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-teal-100 dark:bg-teal-950">
-          <p className="text-2xl font-bold">Paused</p>
-          <Button ref={resume} size="large" onClick={onResume}>Resume</Button>
-        </div>
-      )}
+      {paused && <Paused onResume={onResume} className="absolute inset-0 z-10" />}
+    </div>
+  );
+}
+
+/** Stands where the game was, so that a pause isn't extra time to look at it. */
+export function Paused({ onResume, className }: { onResume: () => void; className: string }) {
+  const resume = useRef<HTMLButtonElement>(null);
+  useEffect(() => { resume.current?.focus({ preventScroll: true }); }, []);
+  return (
+    <div className={`flex flex-col items-center justify-center gap-3 bg-teal-100 dark:bg-teal-950 ${className}`}>
+      <p className="text-2xl font-bold">Paused</p>
+      <Button ref={resume} size="large" onClick={onResume}>Resume</Button>
     </div>
   );
 }

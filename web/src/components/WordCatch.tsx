@@ -171,7 +171,7 @@ export function WordCatch() {
             {flying ? pairs.map(one => (
               // As large as the sky, so that its place is a part of the sky at any size.
               <div key={one.id} ref={layer => { if (layer) layers.current.set(one.id, layer); else layers.current.delete(one.id); }} className="pointer-events-none absolute inset-0" style={{ transform: `translate(${one.from[0]}%, ${one.from[1]}%)` }}>
-                <button type="button" onClick={() => { play({ take: one.id, stays: false }); sky.current?.focus({ preventScroll: true }); }} className="word-card pointer-events-auto w-max -translate-x-1/2 -translate-y-1/2 lg:!max-w-md"><PairWords pair={one} /></button>
+                <button type="button" disabled={paused} onClick={() => { play({ take: one.id, stays: false }); sky.current?.focus({ preventScroll: true }); }} className="word-card pointer-events-auto w-max -translate-x-1/2 -translate-y-1/2 lg:!max-w-md"><PairWords pair={one} /></button>
               </div>
             )) : pair && <div key={pair.id} className="word-card"><PairWords pair={pair} answered={Boolean(answered)} /></div>}
           </WordScene>

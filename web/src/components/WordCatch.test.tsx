@@ -94,4 +94,12 @@ it('fast: stops the clock and the pairs while paused', async () => {
   act(() => { vi.advanceTimersByTime(90_000); });
   expect(screen.getByText('55 seconds left')).toBeInTheDocument();
   expect(screen.getAllByRole('button', { name: /=/ })).toHaveLength(count);
+  // The pairs behind the cover can't be reached, with a key either.
+  const covered = screen.getAllByRole('button', { name: /=/ });
+  for (const pair of covered) { expect(pair).toBeDisabled(); fireEvent.click(pair); }
+  expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  expect(screen.getByRole('img', { name: '3 of 3 hearts left' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+  fireEvent.click(screen.getAllByRole('button', { name: /=/ })[0]);
+  expect(screen.getByRole('status')).not.toBeEmptyDOMElement();
 });
