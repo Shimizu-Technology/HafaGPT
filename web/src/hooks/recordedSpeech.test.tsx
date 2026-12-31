@@ -11,7 +11,7 @@ const forVisitors = ({ children }: { children: ReactNode }) => <RecordedSpeechOn
 /** Speech costs money per request, so nothing a visitor taps may ask for it. */
 it.each([['Not A Recorded Line', 'es-ES'], ['What does it mean?', 'en-US']])('reads "%s" with the device voice for a visitor, never the paid one', async (text, lang) => {
   let utterance: SpeechSynthesisUtterance | undefined;
-  const fetched = vi.fn(async (_url: string) => Response.json({ words: {} }));
+  const fetched = vi.fn<typeof fetch>(async () => Response.json({ words: {} }));
   vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(public text: string) {} });
   vi.stubGlobal('speechSynthesis', { cancel: vi.fn(), getVoices: () => [], speak: vi.fn(value => { utterance = value; value.onstart?.(); }) });
   vi.stubGlobal('fetch', fetched);
