@@ -446,27 +446,6 @@
 
   /* The gloss that opens under a tapped story word. */
   .story-word-popover { animation: popover-in 150ms var(--ease-out) backwards; }
-
-  /* 3D Flip Animation for Flashcards */
-  .perspective-1000 {
-    perspective: 1000px;
-  }
-
-  .transform-style-3d {
-    transform-style: preserve-3d;
-  }
-
-  .backface-hidden {
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
-    transition: visibility 0s linear 150ms;
-  }
-  /* WebKit can draw the far side mirrored, so the side that faces away is also hidden, halfway through the turn. */
-  .backface-hidden[aria-hidden='true'] { visibility: hidden; }
-
-  .rotate-y-180 {
-    transform: rotateY(180deg);
-  }
 }
 
 /* ==========================================================================

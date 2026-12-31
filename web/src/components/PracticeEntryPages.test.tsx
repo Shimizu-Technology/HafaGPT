@@ -6,6 +6,10 @@ import { FlashcardDeckList } from './FlashcardDeckList';
 import { QuizList } from './QuizList';
 import { StoryList } from './StoryList';
 
+vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ user: null }) }));
+vi.mock('../hooks/useSpacedRepetition', () => ({ useDueCards: () => ({}) }));
+vi.mock('../hooks/useFlashcardsQuery', () => ({ useUserDecks: () => ({}) }));
+
 vi.mock('../hooks/useVocabularyQuery', () => ({
   useVocabularyCategories: () => ({
     data: {
@@ -61,11 +65,11 @@ describe('practice entry pages', () => {
   it('counts only the words a learner can get on a card', () => {
     renderPage(<FlashcardDeckList />);
 
-    expect(screen.getByRole('heading', { name: 'Build recall one card at a time' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Flashcards' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Dictionary' }));
 
-    expect(screen.getByText('Random practice from 15 dictionary words.')).toBeInTheDocument();
-    expect(screen.getByText('15 words • Up to 10 cards at a time')).toBeInTheDocument();
+    expect(screen.getByText('Up to 10 cards at a time, picked at random from 15 words.')).toBeInTheDocument();
+    expect(screen.getByText('15 words')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Greetings & Basics/ })).toHaveAttribute('href', '/flashcards/greetings?type=dictionary');
     expect(screen.getByTestId('location')).toHaveTextContent('/?source=dictionary');
   });

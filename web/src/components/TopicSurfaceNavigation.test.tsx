@@ -198,7 +198,7 @@ function completeCuratedGreetingQuiz() {
 describe('topic surface navigation', () => {
   it('replaces the failed flashcard route when returning to decks', async () => {
     const { router } = renderSurface(<FlashcardViewer />, '/flashcards/:topic', '/flashcards/pr1-missing', true);
-    fireEvent.click(await screen.findByRole('button', { name: 'Back to Decks' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Back to decks' }));
     expect(router.state.location.pathname).toBe('/flashcards');
     expect(router.state.historyAction).toBe('REPLACE');
   });
@@ -423,7 +423,7 @@ describe('topic surface navigation', () => {
     );
     renderSurface(<FlashcardViewer />, '/flashcards/:topic', path);
 
-    expect(await screen.findByText("Si Yu'os Ma'åse'")).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: "Show the meaning of Si Yu'os Ma'åse'" })).toBeInTheDocument();
     expect(screen.getByText(/Card 4 of 14/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('link', { name: 'Back to quiz review' }));
     expect(screen.getByTestId('current-location')).toHaveTextContent(
@@ -477,12 +477,11 @@ describe('topic surface navigation', () => {
     fireEvent.click(screen.getByRole('button', {
       name: "Show the meaning of Si Yu'os Ma'åse'",
     }));
-    expect(screen.getByText('Thank you')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show the Chamorro side for Thank you' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Finish review' }));
 
     expect(await screen.findByText(/Card 1 of 14/)).toBeInTheDocument();
-    expect(screen.getByText('Håfa Adai')).toBeInTheDocument();
-    expect(screen.queryByText('Hello')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show the meaning of Håfa Adai' })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('returns a topic quiz to its workspace', async () => {

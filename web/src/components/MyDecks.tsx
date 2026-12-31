@@ -1,20 +1,13 @@
-import { PageLoading } from './PageState';
 import { useUser } from '@clerk/clerk-react';
-import {
-  AlertCircle,
-  ArrowRight,
-  BookOpen,
-  CalendarClock,
-  Layers3,
-  RotateCw,
-} from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useUserDecks } from '../hooks/useFlashcardsQuery';
-import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
+import { Button } from './Button';
+import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
+import { PageLoading, PageNotice } from './PageState';
+import { Spot, topicSpot } from './SpotArt';
 
-function formatTopic(topic: string) {
-  return topic.replace(/-/g, ' ');
-}
+const browse = <Link to="/flashcards" className="action-button action-primary min-h-12">Browse flashcards <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>;
 
 export function MyDecks() {
   const { user, isLoaded } = useUser();
@@ -26,111 +19,42 @@ export function MyDecks() {
     <LearnerPageShell>
       <LearnerPageHeader
         title="Saved decks"
-        subtitle={decks.length > 0 ? `${decks.length} ${decks.length === 1 ? 'deck' : 'decks'} · ${cardsDue} due today` : 'Your personal flashcard practice'}
-        icon={Layers3}
+        subtitle={decks.length > 0 ? `${decks.length} ${decks.length === 1 ? 'deck' : 'decks'}, ${cardsDue ? `${cardsDue} ${cardsDue === 1 ? 'card' : 'cards'} due` : 'nothing due'}` : 'Your personal flashcard practice'}
+        spot="cards"
         backTo="/flashcards"
         backLabel="Back to flashcards"
-        maxWidthClassName="max-w-4xl"
+        maxWidthClassName={WIDE}
       />
 
-      <main className="mx-auto max-w-4xl px-4 py-5 sm:py-8">
+      <main className={`mx-auto px-4 py-6 sm:py-8 ${WIDE}`}>
         {isLoaded && !user ? (
-          <section className="rounded-3xl border border-cream-200 bg-white p-6 text-center dark:border-brown-700 dark:bg-brown-900 sm:p-8">
-            <BookOpen className="mx-auto h-9 w-9 text-coral-700" aria-hidden="true" />
-            <h2 className="mt-4 text-xl font-bold text-brown-950 dark:text-cream-100">Sign in to use saved decks</h2>
-            <p className="mx-auto mt-2 max-w-md text-brown-600 dark:text-brown-300">
-              Sign in to review decks already saved to your account.
-            </p>
-            <Link
-              to="/flashcards"
-              className="pressable mt-5 inline-flex min-h-12 items-center justify-center rounded-xl bg-action px-6 font-semibold text-white hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 focus-visible:ring-offset-2"
-            >
-              Browse flashcards
-            </Link>
-          </section>
+          <PageNotice title="Sign in to use saved decks" action={browse}>Sign in to review decks already saved to your account.</PageNotice>
         ) : !isLoaded || isLoading ? (
           <PageLoading label="Loading your saved decks…" className="min-h-64" />
         ) : isError ? (
-          <section className="rounded-3xl border border-red-200 bg-white p-6 text-center dark:border-red-900 dark:bg-brown-900 sm:p-8">
-            <AlertCircle className="mx-auto h-9 w-9 text-red-600 dark:text-red-300" aria-hidden="true" />
-            <h2 className="mt-4 text-xl font-bold text-brown-950 dark:text-cream-100">Saved decks are unavailable</h2>
-            <p className="mx-auto mt-2 max-w-md text-brown-600 dark:text-brown-300">
-              Your decks have not been changed. Check your connection and try again.
-            </p>
-            <button
-              type="button"
-              onClick={() => refetch()}
-              className="mt-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-action px-6 font-semibold text-white hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 focus-visible:ring-offset-2"
-            >
-              <RotateCw className="h-4 w-4" aria-hidden="true" />
-              Try again
-            </button>
-          </section>
+          <PageNotice alert title="Saved decks are unavailable" action={<Button size="large" onClick={() => void refetch()}>Try again</Button>}>Your decks have not been changed. Check your connection and try again.</PageNotice>
         ) : decks.length === 0 ? (
-          <section className="rounded-3xl border border-coral-200 bg-white p-6 text-center dark:bg-brown-900 sm:p-8">
-            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-coral-100 text-coral-700">
-              <BookOpen className="h-7 w-7" aria-hidden="true" />
-            </span>
-            <h2 className="mt-4 text-xl font-bold text-brown-950 dark:text-cream-100">No saved decks yet</h2>
-            <p className="mx-auto mt-2 max-w-md text-brown-600 dark:text-brown-300">
-              Browse flashcards to practice any topic. Creating, renaming, and deleting personal decks is not available here yet.
-            </p>
-            <Link
-              to="/flashcards"
-              className="pressable mt-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-action px-6 font-semibold text-white hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 focus-visible:ring-offset-2"
-            >
-              Browse flashcards
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          </section>
+          <PageNotice title="No saved decks yet" action={browse}>Browse flashcards to practice any topic. Creating, renaming, and deleting personal decks is not available here yet.</PageNotice>
         ) : (
           <>
-            <section className="mb-5 grid grid-cols-2 gap-3" aria-label="Saved deck summary">
-              <div className="rounded-2xl border border-cream-200 bg-white p-4 dark:border-brown-700 dark:bg-brown-900">
-                <p className="text-sm font-semibold text-brown-500 dark:text-brown-300">Saved decks</p>
-                <p className="mt-1 text-2xl font-bold text-brown-950 dark:text-cream-100">{decks.length}</p>
-              </div>
-              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/20">
-                <p className="text-sm font-semibold text-amber-700 dark:text-amber-300">Due today</p>
-                <p className="mt-1 text-2xl font-bold text-amber-800 dark:text-amber-200">{cardsDue}</p>
-              </div>
-            </section>
-
-            <section aria-labelledby="saved-decks-title">
-              <h2 id="saved-decks-title" className="mb-3 text-xl font-bold text-brown-950 dark:text-cream-100">Your decks</h2>
-              <div className="grid gap-3 md:grid-cols-2">
-                {decks.map((deck) => {
-                  const reviewedPercent = deck.total_cards > 0
-                    ? Math.min(100, Math.round((deck.cards_reviewed / deck.total_cards) * 100))
-                    : 0;
-                  return (
-                    <Link
-                      key={deck.id}
-                      to={`/flashcards/my-deck/${deck.id}`}
-                      aria-label={`Study ${deck.title}, ${deck.cards_due} cards due`}
-                      className="group rounded-2xl border border-cream-200 bg-white p-4 hover:border-coral-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 dark:border-brown-700 dark:bg-brown-900 sm:p-5"
-                    >
-                      <h3 className="break-words [overflow-wrap:anywhere] font-bold text-brown-950 dark:text-cream-100">{deck.title}</h3>
-                      <div className="mt-1 flex items-start justify-between gap-3">
-                        <p className="min-w-0 break-words capitalize text-sm text-brown-500 dark:text-brown-300">{formatTopic(deck.topic)}</p>
-                        <ArrowRight className="h-5 w-5 flex-none text-brown-500 group-hover:text-coral-600 dark:text-brown-300" aria-hidden="true" />
-                      </div>
-
-                      <div className="mt-4 h-2 overflow-hidden rounded-full bg-cream-200 dark:bg-brown-700" aria-hidden="true">
-                        <div className="h-full rounded-full bg-action" style={{ width: `${reviewedPercent}%` }} />
-                      </div>
-                      <div className="mt-2 flex items-center justify-between gap-3 text-xs text-brown-500 dark:text-brown-300">
-                        <span>{deck.cards_reviewed} of {deck.total_cards} reviewed</span>
-                        <span className="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-300">
-                          <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
-                          {deck.cards_due} due
-                        </span>
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
-            </section>
+            <h2 className="sr-only">Your decks</h2>
+            <ul className="grid gap-x-10 lg:grid-cols-2">
+              {decks.map(deck => (
+                <li key={deck.id} className="min-w-0 border-b border-cream-300 dark:border-brown-700">
+                  <Link to={`/flashcards/my-deck/${deck.id}`} className="group flex min-h-20 items-center gap-4 py-2.5 bigtext:gap-[12px]">
+                    <Spot name={topicSpot(deck.topic)} className="!h-14 !w-14" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words text-lg font-semibold leading-snug [overflow-wrap:anywhere]">{deck.title}</span>{' '}
+                      <span className="flex flex-wrap gap-x-3 text-base text-muted">
+                        <span>{deck.cards_reviewed} of {deck.total_cards} reviewed</span>{' '}
+                        <span className={deck.cards_due ? 'font-semibold text-coral-700' : ''}>{deck.cards_due ? `${deck.cards_due} due` : 'Nothing due'}</span>
+                      </span>
+                    </span>
+                    <ArrowRight className="h-5 w-5 flex-none text-coral-700 transition-transform group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </>
         )}
       </main>

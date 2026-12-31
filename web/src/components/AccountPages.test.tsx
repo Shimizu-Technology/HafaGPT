@@ -84,25 +84,11 @@ vi.mock('../hooks/useFlashcardsQuery', () => ({
   },
   useReviewCard: () => ({
     isPending: false,
-    mutate: accountMocks.reviewCard,
+    mutateAsync: accountMocks.reviewCard,
   }),
 }));
 
-vi.mock('./Flashcard', () => ({
-  Flashcard: ({
-    front,
-    back,
-    onFlip,
-  }: {
-    front: string;
-    back: string;
-    onFlip?: (flipped: boolean) => void;
-  }) => (
-    <button type="button" onClick={() => onFlip?.(true)}>
-      Flip {front} to {back}
-    </button>
-  ),
-}));
+vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: vi.fn(), stop: vi.fn(), isSpeaking: false }) }));
 
 function DeckRouteHarness() {
   const navigate = useNavigate();
@@ -121,7 +107,7 @@ describe('saved decks and account utility pages', () => {
     accountMocks.refetchDecks.mockReset();
     accountMocks.refetchDeck.mockReset();
     accountMocks.reviewCard.mockReset();
-    accountMocks.reviewCard.mockImplementation((_input, options) => options?.onSuccess?.());
+    accountMocks.reviewCard.mockResolvedValue({ days_until_next: 30 });
   });
 
   it('summarizes saved deck progress and keeps the study route available', () => {
@@ -130,7 +116,7 @@ describe('saved decks and account utility pages', () => {
     expect(screen.getByRole('heading', { name: 'Saved decks' })).toBeInTheDocument();
     expect(screen.getByText('6 of 10 reviewed')).toBeInTheDocument();
     expect(screen.getByText('3 due')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /study family words, 3 cards due/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /family words 6 of 10 reviewed 3 due/i })).toHaveAttribute(
       'href',
       '/flashcards/my-deck/deck-1',
     );
@@ -145,7 +131,7 @@ describe('saved decks and account utility pages', () => {
     expect(screen.getByText(/have not been changed/i)).toBeInTheDocument();
   });
 
-  it('reviews every saved card and confirms completion without losing navigation', () => {
+  it('reviews every saved card and confirms completion without losing navigation', async () => {
     render(
       <MemoryRouter initialEntries={['/flashcards/my-deck/deck-1']}>
         <Routes>
@@ -154,14 +140,15 @@ describe('saved decks and account utility pages', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole('progressbar', { name: /deck progress/i })).toHaveAttribute('aria-valuenow', '1');
-    fireEvent.click(screen.getByRole('button', { name: /flip nåna to mother/i }));
+    expect(screen.getByText('Saved deck · Card 1 of 2')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: /deck progress/i })).toHaveAttribute('aria-valuenow', '50');
+    fireEvent.click(screen.getByRole('button', { name: 'Show the meaning of nåna' }));
     fireEvent.click(screen.getByRole('button', { name: /^easy/i }));
-    expect(screen.getByRole('button', { name: /flip tåta to father/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Show the meaning of tåta' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /flip tåta to father/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show the meaning of tåta' }));
     fireEvent.click(screen.getByRole('button', { name: /^easy/i }));
-    expect(screen.getByRole('status')).toHaveTextContent(/finished this deck/i);
+    expect(await screen.findByRole('heading', { name: 'Deck finished' })).toBeInTheDocument();
     expect(accountMocks.reviewCard).toHaveBeenCalledTimes(2);
   });
 
@@ -194,7 +181,7 @@ describe('saved decks and account utility pages', () => {
   });
 
   it('does not skip a card while its review is still pending', () => {
-    accountMocks.reviewCard.mockImplementation(() => undefined);
+    accountMocks.reviewCard.mockReturnValue(new Promise(() => undefined));
     render(
       <MemoryRouter initialEntries={['/flashcards/my-deck/deck-1']}>
         <Routes>
@@ -203,16 +190,16 @@ describe('saved decks and account utility pages', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /flip nåna to mother/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show the meaning of nåna' }));
     fireEvent.click(screen.getByRole('button', { name: /^easy/i }));
     fireEvent.click(screen.getByRole('button', { name: /next/i }));
     fireEvent.click(screen.getByRole('button', { name: /^easy/i }));
 
-    expect(screen.getByRole('button', { name: /flip nåna to mother/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show the Chamorro side for mother' })).toBeInTheDocument();
     expect(accountMocks.reviewCard).toHaveBeenCalledOnce();
   });
 
-  it('starts a clean session when the route changes to another deck', () => {
+  it('starts a clean session when the route changes to another deck', async () => {
     render(
       <MemoryRouter initialEntries={['/flashcards/my-deck/deck-1']}>
         <Routes>
@@ -222,13 +209,13 @@ describe('saved decks and account utility pages', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /next/i }));
-    fireEvent.click(screen.getByRole('button', { name: /flip tåta to father/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show the meaning of tåta' }));
     fireEvent.click(screen.getByRole('button', { name: /^easy/i }));
-    expect(screen.getByRole('status')).toHaveTextContent(/finished this deck/i);
+    expect(await screen.findByRole('heading', { name: 'Deck finished' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /open another deck/i }));
-    expect(screen.getByRole('button', { name: /flip håfa adai to hello/i })).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: /deck progress/i })).toHaveAttribute('aria-valuenow', '1');
-    expect(screen.queryByText(/finished this deck/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show the meaning of Håfa adai' })).toBeInTheDocument();
+    expect(screen.getByText('Saved deck · Card 1 of 1')).toBeInTheDocument();
+    expect(screen.queryByText('Deck finished')).not.toBeInTheDocument();
   });
 });

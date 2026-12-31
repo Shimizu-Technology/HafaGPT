@@ -39,17 +39,7 @@ vi.mock('../hooks/useSpacedRepetition', () => ({
   }),
 }));
 
-vi.mock('./Flashcard', () => ({
-  Flashcard: ({ front, onFlip }: { front: string; onFlip: (flipped: boolean) => void }) => (
-    <button type="button" onClick={() => onFlip(true)}>{front}</button>
-  ),
-}));
-
-vi.mock('./ReviewRatingButtons', () => ({
-  ReviewRatingButtons: ({ onRate }: { onRate: (quality: 4) => void }) => (
-    <button type="button" onClick={() => onRate(4)}>Good</button>
-  ),
-}));
+vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: vi.fn(), stop: vi.fn(), isSpeaking: false }) }));
 
 vi.mock('../hooks/useTodaySession', () => ({ useTodaySessionProgress: () => ({ completeStep: mocks.completeStep }) }));
 
@@ -69,8 +59,8 @@ describe('ReviewQueue pagination', () => {
     const user = userEvent.setup();
 
     render(<MemoryRouter><ReviewQueue /></MemoryRouter>);
-    await user.click(screen.getByRole('button', { name: 'Håfa Adai' }));
-    await user.click(screen.getByRole('button', { name: 'Good' }));
+    await user.click(screen.getByRole('button', { name: 'Show the meaning of Håfa Adai' }));
+    await user.click(screen.getByRole('button', { name: /^Good/ }));
 
     expect(await screen.findByText('Loading more reviews…')).toBeInTheDocument();
     expect(screen.queryByText('You are caught up')).not.toBeInTheDocument();
@@ -82,12 +72,12 @@ describe('ReviewQueue pagination', () => {
     mocks.totalDue = 1; mocks.mutateAsync.mockResolvedValue({});
     const user = userEvent.setup();
     const mounted = render(<MemoryRouter><ReviewQueue /></MemoryRouter>);
-    await user.click(screen.getByRole('button', { name: 'Håfa Adai' }));
-    await user.click(screen.getByRole('button', { name: 'Good' }));
+    await user.click(screen.getByRole('button', { name: 'Show the meaning of Håfa Adai' }));
+    await user.click(screen.getByRole('button', { name: /^Good/ }));
     expect(await screen.findByText('You are caught up')).toBeInTheDocument();
     const completions = mocks.completeStep.mock.calls.length;
     mocks.owner = 'b'; mounted.rerender(<MemoryRouter><ReviewQueue /></MemoryRouter>);
-    expect(screen.getByRole('button', { name: 'Håfa Adai' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show the meaning of Håfa Adai' })).toBeInTheDocument();
     expect(screen.queryByText('You are caught up')).not.toBeInTheDocument();
     expect(mocks.completeStep).toHaveBeenCalledTimes(completions);
   });
@@ -96,13 +86,32 @@ describe('ReviewQueue pagination', () => {
     mocks.mutateAsync.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
     const user = userEvent.setup();
     const mounted = render(<MemoryRouter><ReviewQueue /></MemoryRouter>);
-    await user.click(screen.getByRole('button', { name: 'Håfa Adai' }));
-    await user.click(screen.getByRole('button', { name: 'Good' }));
+    await user.click(screen.getByRole('button', { name: 'Show the meaning of Håfa Adai' }));
+    await user.click(screen.getByRole('button', { name: /^Good/ }));
     mocks.owner = 'b'; mounted.rerender(<MemoryRouter><ReviewQueue /></MemoryRouter>);
     await act(async () => { finish(); });
     expect(mocks.refetch).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Håfa Adai' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show the meaning of Håfa Adai' })).toBeInTheDocument();
     expect(mocks.completeStep).not.toHaveBeenCalled();
   });
 
+  it('counts through every due card and says what was saved', async () => {
+    mocks.totalDue = 1; mocks.mutateAsync.mockResolvedValue({});
+    const user = userEvent.setup();
+    render(<MemoryRouter><ReviewQueue /></MemoryRouter>);
+    expect(screen.getByText('Card 1 of 1')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /next|previous/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show the meaning of Håfa Adai' }));
+    await user.click(screen.getByRole('button', { name: /^Good/ }));
+    expect(await screen.findByText('You reviewed 1 card, and your ratings are saved.')).toBeInTheDocument();
+  });
+  it('keeps a card and its answer in view when the rating is not saved', async () => {
+    mocks.mutateAsync.mockRejectedValue(new Error('offline'));
+    const user = userEvent.setup();
+    render(<MemoryRouter><ReviewQueue /></MemoryRouter>);
+    await user.click(screen.getByRole('button', { name: 'Show the meaning of Håfa Adai' }));
+    await user.click(screen.getByRole('button', { name: /^Good/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Please try again.');
+    expect(screen.getByRole('button', { name: 'Show the Chamorro side for Hello' })).toBeInTheDocument();
+  });
 });
