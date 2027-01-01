@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { CONVERSATION_CONTENT_TRUST } from '../data/contentTrust';
 import { conversationScenarios, type ConversationScenario } from '../data/conversationScenarios';
 import { ContentTrustNote } from './ContentTrustNote';
+import { backToPlace } from '../lib/cameFrom';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
 import { SceneSpot } from './practice/SceneSpot';
 
@@ -28,7 +29,7 @@ function SceneRow({ scene }: { scene: ConversationScenario }) {
 export function ConversationList() {
   return (
     <LearnerPageShell>
-      <LearnerPageHeader title="Conversation practice" subtitle="Pick a scene and type what you would say. AI plays the other person." maxWidthClassName={WIDE} />
+      <LearnerPageHeader title="Conversation practice" subtitle="Pick a scene and type what you would say. AI plays the other person." {...backToPlace()} maxWidthClassName={WIDE} />
       <main className={`mx-auto px-4 pb-8 pt-4 sm:pt-6 ${WIDE}`}>
         <div className="space-y-6 lg:space-y-8">
           {LEVELS.map(({ id, name }) => (

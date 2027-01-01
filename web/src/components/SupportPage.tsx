@@ -1,5 +1,6 @@
-import { ArrowRight, BookOpen, ExternalLink, HelpCircle, Mail, MessageCircle } from 'lucide-react';
+import { ArrowRight, ChevronDown, ExternalLink, Mail } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { WIDE } from './LearnerPage';
 import { PublicPage } from './PublicPage';
 
 const faqs = [
@@ -21,59 +22,52 @@ const faqs = [
   },
 ];
 
-const resourceLinkClass = 'flex min-h-14 items-center justify-between gap-3 rounded-xl border border-cream-200 px-4 py-3 font-semibold text-brown-700 [@media(hover:hover)_and_(pointer:fine)]:hover:border-coral-300 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 dark:border-brown-700 dark:text-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700/50';
+const heading = 'text-2xl font-bold tracking-tight';
+const line = 'border-b border-cream-300 dark:border-brown-700';
+const row = 'flex min-h-14 items-center justify-between gap-3 rounded-lg py-3 text-lg font-semibold leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role';
+const arrow = 'h-5 w-5 flex-none text-coral-700';
 
 export default function SupportPage() {
   return (
-    <PublicPage title="Support" titleAs="p" subtitle="Answers, account help, and a direct way to reach us" icon={HelpCircle}>
-      <section className="rounded-3xl border border-coral-200 bg-coral-50 p-6 sm:p-8">
-        <h1 className="text-3xl font-bold tracking-tight text-brown-950 dark:text-cream-100">How can we help?</h1>
-        <p className="mt-3 max-w-2xl leading-relaxed text-brown-600 dark:text-brown-100">
-          A real person reads every message. Ask about a school message, report something that did not work, suggest a feature, or request help with your account.
-        </p>
-        <a href="mailto:support@shimizu-technology.com" className="pressable mt-6 inline-flex min-h-12 items-center gap-2 rounded-xl bg-action px-5 font-semibold text-white [@media(hover:hover)_and_(pointer:fine)]:hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 focus-visible:ring-offset-2">
-          <Mail className="h-5 w-5" aria-hidden="true" />
-          Email support
-        </a>
-        <p className="mt-3 break-all text-sm text-brown-500 dark:text-brown-300">support@shimizu-technology.com</p>
-      </section>
-
-      <section className="mt-6 rounded-3xl border border-cream-200 bg-white p-5 dark:border-brown-700 dark:bg-brown-900 sm:p-7">
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cream-100 text-coral-700 dark:bg-brown-700">
-            <MessageCircle className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div>
-            <h2 className="text-xl font-bold text-brown-950 dark:text-cream-100">Frequently asked questions</h2>
-          </div>
-        </div>
-        <div className="mt-5 divide-y divide-cream-200 border-y border-cream-200 dark:divide-brown-700 dark:border-brown-700">
-          {faqs.map((faq) => (
-            <details key={faq.question} className="group py-1">
-              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 font-semibold text-brown-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 dark:text-cream-100 [&::-webkit-details-marker]:hidden">
-                {faq.question}
-                <span className="text-xl font-normal text-coral-700 group-open:rotate-45" aria-hidden="true">+</span>
-              </summary>
-              <p className="pb-4 pr-8 text-base leading-relaxed text-brown-600 dark:text-brown-100">{faq.answer}</p>
-            </details>
-          ))}
-        </div>
-      </section>
-
-      <section className="mt-6 rounded-3xl border border-cream-200 bg-white p-5 dark:border-brown-700 dark:bg-brown-900 sm:p-7">
-        <div className="mb-4 flex items-center gap-3">
-          <BookOpen className="h-5 w-5 text-coral-700" aria-hidden="true" />
-          <h2 className="text-xl font-bold text-brown-950 dark:text-cream-100">Helpful links</h2>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Link to="/about" className={resourceLinkClass}>About HåfaGPT <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
-          <Link to="/privacy" className={resourceLinkClass}>Privacy policy <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
-          <Link to="/pricing" className={resourceLinkClass}>Plans and limits <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
-          <a href="https://shimizu-technology.com" target="_blank" rel="noopener noreferrer" className={resourceLinkClass}>
-            Shimizu Technology <ExternalLink className="h-4 w-4" aria-hidden="true" />
+    <PublicPage title="Support" subtitle="Answers, account help, and a direct way to reach us" maxWidthClassName={WIDE}>
+      <div className="grid gap-10 lg:grid-cols-[1fr_1.35fr] lg:gap-16">
+        <section>
+          <h2 className={heading}>How can we help?</h2>
+          <p className="mt-2 max-w-prose text-lg leading-relaxed">
+            A real person reads every message. Ask about a school message, report something that did not work, suggest a feature, or request help with your account.
+          </p>
+          <a href="mailto:support@shimizu-technology.com" className="action-button action-primary mt-5 min-h-[3.25rem] px-6 text-[1.0625rem]">
+            <Mail className="h-5 w-5" aria-hidden="true" />
+            Email support
           </a>
-        </div>
-      </section>
+          <p className="mt-2 break-words text-base text-muted [overflow-wrap:anywhere]">support@shimizu-technology.com</p>
+        </section>
+
+        <section className="lg:row-span-2">
+          <h2 className={heading}>Frequently asked questions</h2>
+          <div className="mt-2">
+            {faqs.map((faq) => (
+              <details key={faq.question} className={`group ${line}`}>
+                <summary className={`${row} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
+                  {faq.question}
+                  <ChevronDown className={`${arrow} transition-transform motion-reduce:transition-none group-open:rotate-180`} aria-hidden="true" />
+                </summary>
+                <p className="max-w-prose pb-5 pr-8 text-base leading-relaxed text-muted">{faq.answer}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        <section>
+          <h2 className={heading}>Helpful links</h2>
+          <ul className="mt-2">
+            <li className={line}><Link to="/about" className={row}>About HåfaGPT <ArrowRight className={arrow} aria-hidden="true" /></Link></li>
+            <li className={line}><Link to="/privacy" className={row}>Privacy policy <ArrowRight className={arrow} aria-hidden="true" /></Link></li>
+            <li className={line}><Link to="/pricing" className={row}>Plans and limits <ArrowRight className={arrow} aria-hidden="true" /></Link></li>
+            <li className={line}><a href="https://shimizu-technology.com" target="_blank" rel="noopener noreferrer" className={row}>Shimizu Technology <ExternalLink className={arrow} aria-hidden="true" /></a></li>
+          </ul>
+        </section>
+      </div>
     </PublicPage>
   );
 }

@@ -53,6 +53,8 @@
 .word-keys { grid-area: keys; display: grid; }
 .word-keys > * { grid-area: 1 / 1; min-width: 0; }
 .word-letters { display: grid; gap: .375rem; grid-template-columns: repeat(7, minmax(0, 1fr)); align-content: center; }
+/* On the smallest phones the letters use some of the page's edge, so each stays wide enough to tap. */
+@media (max-width: 359px) { .word-letters { gap: .25rem; margin-inline: -.5rem; } }
 @media (min-width: 1024px), (min-width: 500px) and (max-height: 500px) {
   .word-round { grid-template: 'flower keys' minmax(4rem, 1fr) 'word keys' auto / minmax(0, 1fr) minmax(0, 1.1fr); column-gap: 1rem; }
 }

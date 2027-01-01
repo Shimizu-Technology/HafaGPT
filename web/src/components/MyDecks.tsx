@@ -39,7 +39,7 @@ export function MyDecks() {
         ) : isError ? (
           <PageNotice alert title="Saved decks are unavailable" action={<Button size="large" onClick={() => void refetch()}>Try again</Button>}>Your decks have not been changed. Check your connection and try again.</PageNotice>
         ) : decks.length === 0 ? (
-          <PageNotice title="No saved decks yet" action={browse}>Browse flashcards to practice any topic. Creating, renaming, and deleting personal decks is not available here yet.</PageNotice>
+          <PageNotice title="No saved decks yet" action={browse}>Practice with the ready-made ones.</PageNotice>
         ) : (
           <>
             <h2 className="sr-only">Your decks</h2>

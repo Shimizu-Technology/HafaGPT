@@ -22,6 +22,7 @@ import { BrandMark } from './BrandMark';
 import { PageNotice } from './PageState';
 import { Spot } from './SpotArt';
 import { ToolLinks } from './ToolLinks';
+import { useRememberPlace } from '../lib/cameFrom';
 import { Honesty, LookUp, useTold } from './day/DayChrome';
 import { DayStrip } from './day/DayStrip';
 import { EverydayPhrases } from './day/EverydayPhrases';
@@ -238,6 +239,7 @@ export function HomePage() {
   const authLoadTimedOut = useAuthLoadTimeout(isLoaded, RETURNING_ACCOUNT_TIMEOUT_MS);
   const clerk = useClerk();
   const isSignedIn = Boolean(user);
+  useRememberPlace('/');
   const { hash } = useLocation();
   useEffect(() => { if (hash === '#words') document.getElementById('words')?.scrollIntoView(); }, [hash]);
   useInitUserData(null, isLoaded && isSignedIn);
@@ -325,7 +327,7 @@ export function HomePage() {
                 <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-tight sm:text-4xl"><span lang="ch" className="font-chamorro font-semibold">Håfa Adai</span>{user?.firstName ? `, ${user.firstName}` : ''}</h1>
                 {streak && streak.current_streak > 0 && (
                   <p className="inline-flex min-h-9 items-center gap-2 rounded-full bg-surface px-3.5 text-base font-semibold text-ink">
-                    <Flame className="h-5 w-5 text-coral-700" aria-hidden="true" /> {streak.current_streak}-day streak
+                    <Flame className="h-5 w-5 text-coral-700" aria-hidden="true" /> {streak.current_streak.toLocaleString()}-day streak
                   </p>
                 )}
               </div>
@@ -344,7 +346,7 @@ export function HomePage() {
             <section aria-labelledby="practice-heading">
               <h2 id="practice-heading" className={`flex min-h-11 items-center ${heading}`}>Practice</h2>
               <ToolLinks guest={false} className="mt-1 sm:grid-cols-2" />
-              <Link to="/library" className="mt-2 inline-flex min-h-11 items-center gap-1 text-base font-semibold text-coral-700 underline underline-offset-4">Everything, with saved decks and history</Link>
+              <Link to="/library" className="mt-2 inline-flex min-h-11 items-center gap-1 text-base font-semibold text-coral-700 underline underline-offset-4">All the tools</Link>
             </section>
             <ProgressSummary
               isLoading={isLoading}

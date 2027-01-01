@@ -48,7 +48,7 @@ it('opens signed-in Home with where they left off, then every practice one tap a
   const session = screen.getByText('The plan card');
   const after = (element: HTMLElement) => Boolean(session.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING);
   expect(after(screen.getByRole('searchbox'))).toBe(true);
-  for (const [name, href] of [[/Flashcards/, '/flashcards'], [/Quizzes/, '/quiz'], [/Games/, '/games'], [/Stories/, '/stories'], [/Conversation practice/, '/practice'], [/saved decks/, '/library'], [/Translate/, '/chat?intent=translate']] as const) {
+  for (const [name, href] of [[/Flashcards/, '/flashcards'], [/Quizzes/, '/quiz'], [/Games/, '/games'], [/Stories/, '/stories'], [/Conversation practice/, '/practice'], [/^All the tools$/, '/library'], [/Translate/, '/chat?intent=translate']] as const) {
     expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
   }
   expect(screen.queryByText('Free account')).not.toBeInTheDocument();

@@ -1,40 +1,31 @@
 import { useEffect } from 'react';
+import { AlertCircle, CheckCircle2 } from 'lucide-react';
 
 interface ToastProps {
   message: string;
-  icon: string;
   description?: string;
+  /** Something may have gone wrong: another icon, and it stays long enough to read and act on. */
+  failed?: boolean;
   onClose: () => void;
-  duration?: number;
 }
 
-export function Toast({ message, icon, description, onClose, duration = 2500 }: ToastProps) {
+/** A short word about something that just happened, over the page. */
+export function Toast({ message, description, failed = false, onClose }: ToastProps) {
   useEffect(() => {
-    const timer = setTimeout(() => {
-      onClose();
-    }, duration);
-
+    const timer = setTimeout(onClose, failed ? 8000 : 2500);
     return () => clearTimeout(timer);
-  }, [duration, onClose]);
+  }, [failed, onClose]);
+  const Icon = failed ? AlertCircle : CheckCircle2;
 
   return (
-    <div role="status" className="fixed top-20 sm:top-24 left-1/2 -translate-x-1/2 z-50 animate-slide-down">
-      <div className="bg-cream-50 dark:bg-brown-900 border border-cream-300 dark:border-brown-700 rounded-xl shadow-2xl px-4 py-3 min-w-[280px] sm:min-w-[320px] backdrop-blur-xl">
-        <div className="flex items-center gap-3">
-          <span aria-hidden="true" className="text-2xl">{icon}</span>
-          <div className="flex-1">
-            <p className="font-semibold text-brown-800 dark:text-cream-100 text-sm">
-              {message}
-            </p>
-            {description && (
-              <p className="text-xs text-brown-600 dark:text-brown-300 mt-0.5">
-                {description}
-              </p>
-            )}
-          </div>
+    <div role="status" className="fixed left-1/2 top-20 z-50 w-max max-w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 animate-slide-down sm:top-24">
+      <div className="flex items-start gap-3 rounded-2xl border border-cream-300 bg-surface px-4 py-3 text-ink shadow-lg dark:border-brown-700">
+        <Icon className={`mt-0.5 h-6 w-6 flex-none ${failed ? 'text-coral-700' : 'text-teal-700 dark:text-teal-300'}`} aria-hidden="true" />
+        <div className="min-w-0 flex-1 break-words">
+          <p className="text-base font-semibold">{message}</p>
+          {description && <p className="text-base text-muted">{description}</p>}
         </div>
       </div>
     </div>
   );
 }
-

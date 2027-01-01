@@ -34,8 +34,8 @@ function UserRow({ user, detailHref }: { user: AdminUser; detailHref: string }) 
       </td>
       <td className="whitespace-nowrap px-4 py-4 text-right tabular-nums">
         <div className="text-sm text-brown-600 dark:text-brown-300">
-          <p>{user.total_messages} messages</p>
-          <p>{user.total_quizzes} quizzes · {user.total_games} games</p>
+          <p>{user.total_messages.toLocaleString()} messages</p>
+          <p>{user.total_quizzes.toLocaleString()} quizzes · {user.total_games.toLocaleString()} games</p>
         </div>
       </td>
       <td className="whitespace-nowrap px-4 py-4 text-right tabular-nums">
@@ -62,22 +62,22 @@ function MobileUserCard({ user, detailHref }: { user: AdminUser; detailHref: str
           <div className="min-w-0">
             {/* The whole card opens the person. */}
             <Link to={detailHref} className="block !min-h-0 after:absolute after:inset-0 font-medium text-brown-800 dark:text-cream-100 [@media(hover:hover)]:hover:underline break-words">{fullName(user)}</Link>
-            {[user.first_name, user.last_name].filter(Boolean).join(' ').trim() ? <p className="text-sm text-brown-600 dark:text-brown-100 truncate">{user.email || 'No email'}</p> : <p className="text-sm text-brown-600 dark:text-brown-100 truncate">No name on account</p>}
+            {[user.first_name, user.last_name].filter(Boolean).join(' ').trim() ? <p className="text-sm text-brown-600 dark:text-brown-100 [overflow-wrap:anywhere]">{user.email || 'No email'}</p> : <p className="text-sm text-brown-600 dark:text-brown-100">No name on account</p>}
           </div>
         </div>
       </div>
       <div className="flex flex-wrap gap-1.5 mt-3">
         <StatusBadges user={user} />
       </div>
-      <div className="grid grid-cols-3 gap-2 mt-3 text-center text-xs text-brown-600 dark:text-brown-100">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,4.5rem),1fr))] gap-2 mt-3 text-center text-xs text-brown-600 dark:text-brown-100">
         <div className="bg-cream-50 dark:bg-brown-700/50 rounded-lg py-1.5">
-          <span className="font-semibold text-brown-700 dark:text-brown-100">{user.total_messages}</span> msgs
+          <span className="font-semibold text-brown-700 dark:text-brown-100">{user.total_messages.toLocaleString()}</span> msgs
         </div>
         <div className="bg-cream-50 dark:bg-brown-700/50 rounded-lg py-1.5">
-          <span className="font-semibold text-brown-700 dark:text-brown-100">{user.total_quizzes}</span> quiz
+          <span className="font-semibold text-brown-700 dark:text-brown-100">{user.total_quizzes.toLocaleString()}</span> quiz
         </div>
         <div className="bg-cream-50 dark:bg-brown-700/50 rounded-lg py-1.5">
-          <span className="font-semibold text-brown-700 dark:text-brown-100">{user.total_games}</span> games
+          <span className="font-semibold text-brown-700 dark:text-brown-100">{user.total_games.toLocaleString()}</span> games
         </div>
       </div>
       <p className="text-xs text-brown-600 dark:text-brown-100 mt-2">
@@ -156,7 +156,7 @@ export function AdminUsers() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-brown-800 dark:text-cream-100">Users</h1>
-          <p className="text-brown-600 dark:text-brown-300">{data?.total || 0} total users. Open someone to change what they have or to see a plan they pay for.</p>
+          <p className="text-brown-600 dark:text-brown-300">{(data?.total ?? 0).toLocaleString()} total users. Open someone to change what they have or to see a plan they pay for.</p>
         </div>
         
         <div className="relative">

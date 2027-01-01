@@ -1,28 +1,44 @@
 import { useMemo, useState } from 'react';
 import { 
   BarChart3, TrendingUp, Users, Loader2,
-  MessageSquare, Gamepad2, GraduationCap, PieChart,
+  MessageSquare, Gamepad2, GraduationCap, Sigma,
   BookOpen, Clock, Target, ArrowRight
 } from 'lucide-react';
 import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, 
-  Tooltip, Legend, ResponsiveContainer, PieChart as RechartsPie, 
-  Pie, Cell
+  Tooltip, Legend, ResponsiveContainer
 } from 'recharts';
 import { useUsageTrends, useUserGrowth, useFeatureUsage, useAdvancedAnalytics } from '../../hooks/useAdminQuery';
+import { useTheme } from '../../hooks/useTheme';
 import { AdminLayout } from './AdminLayout';
+import { getQuizCategory } from '../../data/quizData';
+import { savedGame } from '../../lib/gameRecords';
+import { BarList } from './BarList';
 import { daySpan, fillDailySeries, formatDayKey, periodDays } from '../../lib/adminDailySeries';
 
 type Period = '7d' | '30d' | '90d';
+const PERIODS: Record<Period, string> = { '7d': '7 days', '30d': '30 days', '90d': '90 days' };
 
-const COLORS = ['#0f766e', '#138a82', '#0d5f59', '#35a19a', '#164e49', '#68b8b1'];
+/** Three lines that stay apart for every kind of colour sight, on the light and the dark card. */
+const LINES = { light: ['#C8453C', '#0879A8', '#B07F10'], dark: ['#E0655B', '#2B97B5', '#BD8A1E'] };
+
+/** The quiz or dictionary topic by its name, not its id. */
+const quizName = (id: string) => getQuizCategory(id)?.title
+  ?? `${id.replace(/^dict-/, '').replace(/[-_]/g, ' ').replace(/^./, letter => letter.toUpperCase())}${id.startsWith('dict-') ? ' (dictionary)' : ''}`;
+
+/** Each row with its part of all of them, the largest first. */
+const shares = (counts: Record<string, number> | undefined, nameOf: (id: string) => string) => {
+  const rows = Object.entries(counts ?? {}).map(([id, value]) => ({ name: nameOf(id), value })).sort((a, b) => b.value - a.value);
+  const total = rows.reduce((sum, row) => sum + row.value, 0);
+  return { of: total, rows: rows.map(row => ({ ...row, note: `${total ? Math.round((row.value / total) * 100) : 0}%` })) };
+};
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const FUNNEL_COLORS = ['#0f766e', '#0f766e', '#0f766e', '#0f766e', '#0f766e'];
 
 export function AdminAnalytics() {
   const [period, setPeriod] = useState<Period>('30d');
   const chartInk = 'rgb(var(--muted))';
+  const { theme } = useTheme();
   
   const { data: usageData, isLoading: usageLoading, isError: usageError } = useUsageTrends(period);
   const { data: growthData, isLoading: growthLoading, isError: growthError } = useUserGrowth(period);
@@ -59,11 +75,11 @@ export function AdminAnalytics() {
   
   // Prepare funnel data
   const funnelData = advancedData?.user_funnel ? [
-    { name: 'Any activity', value: advancedData.user_funnel.total_users, fill: FUNNEL_COLORS[0] },
-    { name: 'Chatted', value: advancedData.user_funnel.chatted, fill: FUNNEL_COLORS[1] },
-    { name: 'Played a game', value: advancedData.user_funnel.played_game, fill: FUNNEL_COLORS[2] },
-    { name: 'Took a quiz', value: advancedData.user_funnel.took_quiz, fill: FUNNEL_COLORS[3] },
-    { name: '2+ recorded days', value: advancedData.user_funnel.returned, fill: FUNNEL_COLORS[4] },
+    { name: 'Any activity', value: advancedData.user_funnel.total_users },
+    { name: 'Chatted', value: advancedData.user_funnel.chatted },
+    { name: 'Played a game', value: advancedData.user_funnel.played_game },
+    { name: 'Took a quiz', value: advancedData.user_funnel.took_quiz },
+    { name: '2+ recorded days', value: advancedData.user_funnel.returned },
   ] : [];
   
   // Get heatmap color based on intensity
@@ -77,15 +93,9 @@ export function AdminAnalytics() {
     return 'bg-teal-700 dark:bg-teal-500';
   };
   
-  // Prepare pie chart data for games
-  const gamesPieData = featureData?.game_breakdown 
-    ? Object.entries(featureData.game_breakdown).map(([name, value]) => ({ name, value }))
-    : [];
-  
-  // Prepare pie chart data for quizzes  
-  const quizzesPieData = featureData?.quiz_breakdown
-    ? Object.entries(featureData.quiz_breakdown).map(([name, value]) => ({ name, value }))
-    : [];
+  const gameShares = shares(featureData?.game_breakdown, type => savedGame(type).title);
+  const quizShares = shares(featureData?.quiz_breakdown, quizName);
+  const lines = LINES[theme];
   
   return (
     <AdminLayout>
@@ -115,7 +125,7 @@ export function AdminAnalytics() {
                     : 'bg-white dark:bg-brown-900 text-brown-600 dark:text-brown-300 [@media(hover:hover)]:hover:bg-cream-100 dark:[@media(hover:hover)]:hover:bg-brown-700 border border-cream-200 dark:border-brown-700'
                 }`}
               >
-                {p === '7d' ? '7 days' : p === '30d' ? '30 days' : '90 days'}
+                {PERIODS[p]}
               </button>
             ))}
           </div>
@@ -134,7 +144,7 @@ export function AdminAnalytics() {
         ) : (
           <>
             {/* Summary Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3 sm:gap-4">
               <div className="bg-white dark:bg-brown-900 rounded-xl p-4 border border-cream-200 dark:border-brown-700">
                 <div className="flex items-center gap-3 mb-2">
                   <MessageSquare className="w-5 h-5 text-coral-500" />
@@ -143,7 +153,7 @@ export function AdminAnalytics() {
                 <p className="text-2xl font-bold text-brown-800 dark:text-cream-100">
                   {usageData?.totals?.chat?.toLocaleString() ?? "—"}
                 </p>
-                <p className="text-xs text-brown-600 dark:text-brown-100">Last {period}</p>
+                <p className="text-xs text-brown-600 dark:text-brown-100">Last {PERIODS[period]}</p>
               </div>
               
               <div className="bg-white dark:bg-brown-900 rounded-xl p-4 border border-cream-200 dark:border-brown-700">
@@ -154,7 +164,7 @@ export function AdminAnalytics() {
                 <p className="text-2xl font-bold text-brown-800 dark:text-cream-100">
                   {usageData?.totals?.games?.toLocaleString() ?? "—"}
                 </p>
-                <p className="text-xs text-brown-600 dark:text-brown-100">Last {period}</p>
+                <p className="text-xs text-brown-600 dark:text-brown-100">Last {PERIODS[period]}</p>
               </div>
               
               <div className="bg-white dark:bg-brown-900 rounded-xl p-4 border border-cream-200 dark:border-brown-700">
@@ -165,7 +175,7 @@ export function AdminAnalytics() {
                 <p className="text-2xl font-bold text-brown-800 dark:text-cream-100">
                   {usageData?.totals?.quizzes?.toLocaleString() ?? "—"}
                 </p>
-                <p className="text-xs text-brown-600 dark:text-brown-100">Last {period}</p>
+                <p className="text-xs text-brown-600 dark:text-brown-100">Last {PERIODS[period]}</p>
               </div>
               
               <div className="bg-white dark:bg-brown-900 rounded-xl p-4 border border-cream-200 dark:border-brown-700">
@@ -181,7 +191,7 @@ export function AdminAnalytics() {
             </div>
             
             {/* Usage Trends Chart */}
-            <div className="bg-white dark:bg-brown-900 rounded-xl p-6 border border-cream-200 text-brown-600 dark:border-brown-700 dark:text-brown-100">
+            <div className="bg-white dark:bg-brown-900 rounded-xl p-4 sm:p-6 border border-cream-200 text-brown-600 dark:border-brown-700 dark:text-brown-100">
               <h2 className="text-lg font-semibold text-brown-800 dark:text-cream-100 mb-4 flex items-center gap-2">
                 <TrendingUp className="w-5 h-5 text-coral-500" />
                 Daily usage
@@ -206,9 +216,9 @@ export function AdminAnalytics() {
                       itemStyle={{ color: '#f8fafc' }}
                     />
                     <Legend formatter={(value) => <span style={{ color: chartInk }}>{value}</span>} />
-                    <Line type="monotone" dataKey="chat_count" name="Chat" stroke="rgb(var(--focus-role))" strokeWidth={2} dot={false} />
-                    <Line type="monotone" dataKey="game_count" name="Games" stroke="rgb(var(--focus-role))" strokeDasharray="6 3" strokeWidth={2} dot={false} />
-                    <Line type="monotone" dataKey="quiz_count" name="Quizzes" stroke="rgb(var(--focus-role))" strokeDasharray="2 3" strokeWidth={2} dot={false} />
+                    <Line type="monotone" dataKey="chat_count" name="Chat" stroke={lines[0]} strokeWidth={2} dot={false} />
+                    <Line type="monotone" dataKey="game_count" name="Games" stroke={lines[1]} strokeDasharray="6 3" strokeWidth={2} dot={false} />
+                    <Line type="monotone" dataKey="quiz_count" name="Quizzes" stroke={lines[2]} strokeDasharray="2 3" strokeWidth={2} dot={false} />
                   </LineChart>
                 </ResponsiveContainer>
               ) : usageData ? null : (
@@ -219,7 +229,7 @@ export function AdminAnalytics() {
             </div>
             
             {/* User Growth Chart */}
-            <div className="bg-white dark:bg-brown-900 rounded-xl p-6 border border-cream-200 text-brown-600 dark:border-brown-700 dark:text-brown-100">
+            <div className="bg-white dark:bg-brown-900 rounded-xl p-4 sm:p-6 border border-cream-200 text-brown-600 dark:border-brown-700 dark:text-brown-100">
               <h2 className="text-lg font-semibold text-brown-800 dark:text-cream-100 mb-4 flex items-center gap-2">
                 <Users className="w-5 h-5 text-teal-500" />
                 User growth
@@ -233,7 +243,7 @@ export function AdminAnalytics() {
                       tick={{ fontSize: 12, fill: 'currentColor' }}
                       tickFormatter={(value) => formatDayKey(String(value))}
                     />
-                    <YAxis tick={{ fontSize: 12, fill: 'currentColor' }} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: 'currentColor' }} />
                     <Tooltip 
                       labelFormatter={(value) => formatDayKey(String(value), { month: 'long', day: 'numeric', year: 'numeric' })}
                       contentStyle={{ backgroundColor: '#2A1F1A', border: 'none', borderRadius: '8px' }}
@@ -253,120 +263,54 @@ export function AdminAnalytics() {
             
             {/* Feature Breakdown */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Games Breakdown */}
-              <div className="bg-white dark:bg-brown-900 rounded-xl p-6 border border-cream-200 dark:border-brown-700">
+              <div className="bg-white dark:bg-brown-900 rounded-xl p-4 sm:p-6 border border-cream-200 dark:border-brown-700">
                 <h2 className="text-lg font-semibold text-brown-800 dark:text-cream-100 mb-4 flex items-center gap-2">
                   <Gamepad2 className="w-5 h-5 text-teal-500" />
-                  Games Breakdown
+                  Games, all time
                 </h2>
-                {gamesPieData.length > 0 ? (
-                  <ResponsiveContainer width="100%" height={250}>
-                    <RechartsPie>
-                      <Pie
-                        data={gamesPieData}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={60}
-                        outerRadius={80}
-                        paddingAngle={5}
-                        dataKey="value"
-                        label={({ name, percent = 0 }) => `${name} (${(percent * 100).toFixed(0)}%)`}
-                        labelLine={false}
-                      >
-                        {gamesPieData.map((_, index) => (
-                          <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                        ))}
-                      </Pie>
-                      <Tooltip />
-                    </RechartsPie>
-                  </ResponsiveContainer>
-                ) : (
-                  <div className="h-[250px] flex items-center justify-center text-brown-600 dark:text-brown-100">
-                    No game data yet
-                  </div>
+                {gameShares.rows.length > 0 ? <BarList {...gameShares} /> : (
+                  <p className="text-base text-brown-600 dark:text-brown-100">No game data yet</p>
                 )}
-                {/* Legend */}
-                <div className="flex flex-wrap gap-2 mt-4 justify-center">
-                  {gamesPieData.map((entry, index) => (
-                    <div key={entry.name} className="flex items-center gap-1.5 text-xs">
-                      <div className="w-3 h-3 rounded" style={{ backgroundColor: COLORS[index % COLORS.length] }} />
-                      <span className="text-brown-600 dark:text-brown-300">{entry.name}: {entry.value}</span>
-                    </div>
-                  ))}
-                </div>
               </div>
               
-              {/* Quizzes Breakdown */}
-              <div className="bg-white dark:bg-brown-900 rounded-xl p-6 border border-cream-200 dark:border-brown-700">
+              <div className="bg-white dark:bg-brown-900 rounded-xl p-4 sm:p-6 border border-cream-200 dark:border-brown-700">
                 <h2 className="text-lg font-semibold text-brown-800 dark:text-cream-100 mb-4 flex items-center gap-2">
                   <GraduationCap className="w-5 h-5 text-teal-500" />
-                  Quizzes Breakdown
+                  Quizzes, all time
                 </h2>
-                {quizzesPieData.length > 0 ? (
-                  <ResponsiveContainer width="100%" height={250}>
-                    <RechartsPie>
-                      <Pie
-                        data={quizzesPieData}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={60}
-                        outerRadius={80}
-                        paddingAngle={5}
-                        dataKey="value"
-                        label={({ name, percent = 0 }) => `${name} (${(percent * 100).toFixed(0)}%)`}
-                        labelLine={false}
-                      >
-                        {quizzesPieData.map((_, index) => (
-                          <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                        ))}
-                      </Pie>
-                      <Tooltip />
-                    </RechartsPie>
-                  </ResponsiveContainer>
-                ) : (
-                  <div className="h-[250px] flex items-center justify-center text-brown-600 dark:text-brown-100">
-                    No quiz data yet
-                  </div>
+                {quizShares.rows.length > 0 ? <BarList {...quizShares} /> : (
+                  <p className="text-base text-brown-600 dark:text-brown-100">No quiz data yet</p>
                 )}
-                {/* Legend */}
-                <div className="flex flex-wrap gap-2 mt-4 justify-center">
-                  {quizzesPieData.map((entry, index) => (
-                    <div key={entry.name} className="flex items-center gap-1.5 text-xs">
-                      <div className="w-3 h-3 rounded" style={{ backgroundColor: COLORS[index % COLORS.length] }} />
-                      <span className="text-brown-600 dark:text-brown-300">{entry.name}: {entry.value}</span>
-                    </div>
-                  ))}
-                </div>
               </div>
             </div>
             
             {/* All-Time Totals */}
-            <div className="bg-cream-50 dark:bg-brown-900 rounded-xl p-6 border border-cream-200 dark:border-brown-700">
+            <div className="bg-cream-50 dark:bg-brown-900 rounded-xl p-4 sm:p-6 border border-cream-200 dark:border-brown-700">
               <h2 className="text-lg font-semibold text-brown-800 dark:text-cream-100 mb-4 flex items-center gap-2">
-                <PieChart className="w-5 h-5 text-coral-500" />
+                <Sigma className="w-5 h-5 text-coral-500" />
                 All-time platform totals
               </h2>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-4">
                 <div className="text-center">
-                  <p className="text-3xl font-bold text-coral-600">
+                  <p className="text-2xl font-bold tabular-nums text-brown-800 dark:text-cream-100 sm:text-3xl">
                     {featureData?.chat_total?.toLocaleString() ?? "—"}
                   </p>
                   <p className="text-sm text-brown-600 dark:text-brown-300">Chat messages</p>
                 </div>
                 <div className="text-center">
-                  <p className="text-3xl font-bold text-teal-600">
+                  <p className="text-2xl font-bold tabular-nums text-brown-800 dark:text-cream-100 sm:text-3xl">
                     {featureData?.games_total?.toLocaleString() ?? "—"}
                   </p>
                   <p className="text-sm text-brown-600 dark:text-brown-300">Games played</p>
                 </div>
                 <div className="text-center">
-                  <p className="text-3xl font-bold text-teal-600">
+                  <p className="text-2xl font-bold tabular-nums text-brown-800 dark:text-cream-100 sm:text-3xl">
                     {featureData?.quizzes_total?.toLocaleString() ?? "—"}
                   </p>
                   <p className="text-sm text-brown-600 dark:text-brown-300">Completed quizzes</p>
                 </div>
                 <div className="text-center">
-                  <p className="text-3xl font-bold text-teal-600">
+                  <p className="text-2xl font-bold tabular-nums text-brown-800 dark:text-cream-100 sm:text-3xl">
                     {featureData?.conversations_total?.toLocaleString() ?? "—"}
                   </p>
                   <p className="text-sm text-brown-600 dark:text-brown-300">Conversations</p>
@@ -375,22 +319,23 @@ export function AdminAnalytics() {
             </div>
             
             {/* Quiz Pass Rates */}
-            <div className="bg-white dark:bg-brown-900 rounded-xl p-6 border border-cream-200 dark:border-brown-700">
+            <div className="bg-white dark:bg-brown-900 rounded-xl p-4 sm:p-6 border border-cream-200 dark:border-brown-700">
               <h2 className="text-lg font-semibold text-brown-800 dark:text-cream-100 mb-4 flex items-center gap-2">
                 <Target className="w-5 h-5 text-teal-500" />
                 Quiz pass rates
               </h2>
+              <p className="mb-4 text-sm text-brown-600 dark:text-brown-100">Each bar shows the average score.</p>
               {advancedData?.quiz_pass_rates && advancedData.quiz_pass_rates.length > 0 ? (
                 <div className="space-y-3">
                   {advancedData.quiz_pass_rates.map((quiz) => (
                     <div key={quiz.category} className="flex items-center gap-4">
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-sm font-medium text-brown-700 dark:text-brown-100 truncate">
-                            {quiz.category}
+                        <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4">
+                          <span className="min-w-0 text-sm font-medium text-brown-700 dark:text-brown-100 break-words">
+                            {quizName(quiz.category)}
                           </span>
-                          <span className="text-sm font-bold text-brown-800 dark:text-cream-100">
-                            {quiz.avg_score}%
+                          <span className="text-sm text-brown-600 dark:text-brown-100">
+                            Average score <strong className="text-brown-800 dark:text-cream-100">{quiz.avg_score}%</strong>
                           </span>
                         </div>
                         <div className="h-2 bg-cream-200 dark:bg-brown-700 rounded-full overflow-hidden">
@@ -403,7 +348,7 @@ export function AdminAnalytics() {
                           />
                         </div>
                         <p className="text-xs text-brown-600 dark:text-brown-100 mt-0.5">
-                          {quiz.attempts} attempts · {quiz.pass_rate}% pass rate
+                          {quiz.attempts.toLocaleString()} attempts · {quiz.pass_rate}% passed
                         </p>
                       </div>
                     </div>
@@ -417,7 +362,7 @@ export function AdminAnalytics() {
             </div>
             
             {/* Learning Path Progress */}
-            <div className="bg-white dark:bg-brown-900 rounded-xl p-6 border border-cream-200 dark:border-brown-700">
+            <div className="bg-white dark:bg-brown-900 rounded-xl p-4 sm:p-6 border border-cream-200 dark:border-brown-700">
               <h2 className="text-lg font-semibold text-brown-800 dark:text-cream-100 mb-4 flex items-center gap-2">
                 <BookOpen className="w-5 h-5 text-emerald-500" />
                 Learning path progress
@@ -429,7 +374,7 @@ export function AdminAnalytics() {
                       key={topic.topic_id} 
                       className="bg-cream-50 dark:bg-brown-700/50 rounded-lg p-3"
                     >
-                      <p className="text-sm font-medium text-brown-700 dark:text-brown-100 truncate mb-2">
+                      <p className="text-sm font-medium text-brown-700 dark:text-brown-100 break-words mb-2">
                         {topic.topic_name}
                       </p>
                       <div className="flex items-center gap-2">
@@ -457,21 +402,22 @@ export function AdminAnalytics() {
             </div>
             
             {/* Peak Hours Heatmap */}
-            <div className="bg-white dark:bg-brown-900 rounded-xl p-6 border border-cream-200 dark:border-brown-700">
+            <div className="bg-white dark:bg-brown-900 rounded-xl p-4 sm:p-6 border border-cream-200 dark:border-brown-700">
               <h2 className="text-lg font-semibold text-brown-800 dark:text-cream-100 mb-4 flex items-center gap-2">
                 <Clock className="w-5 h-5 text-amber-500" />
                 Peak activity hours
                 <span className="text-xs font-normal text-brown-600 dark:text-brown-100 ml-2">
-                  Last {period === '7d' ? '7 days' : period === '90d' ? '90 days' : '30 days'}
+                  Last {PERIODS[period]}
                 </span>
               </h2>
               {advancedData?.peak_hours ? (
-                <div className="overflow-x-auto">
-                  <div className="min-w-[600px]">
+                <div tabIndex={0} role="group" aria-label="Peak activity hours" className="overflow-x-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role">
+                  {/* All 24 hours fit on a phone. Only at a large text size is there something to scroll to. */}
+                  <div className="min-w-[15.5rem]">
                     {/* Hour labels */}
                     <div className="flex mb-1 ml-12">
                       {[0, 3, 6, 9, 12, 15, 18, 21].map((hour) => (
-                        <div key={hour} className="flex-1 text-xs text-brown-600 dark:text-brown-100">
+                        <div key={hour} className="flex-1 whitespace-nowrap text-xs max-sm:even:invisible text-brown-600 dark:text-brown-100">
                           {hour === 0 ? '12am' : hour === 12 ? '12pm' : hour > 12 ? `${hour-12}pm` : `${hour}am`}
                         </div>
                       ))}
@@ -482,7 +428,7 @@ export function AdminAnalytics() {
                         <span className="w-10 text-xs text-brown-600 dark:text-brown-100 text-right pr-2">
                           {DAYS[dayIndex]}
                         </span>
-                        <div className="flex-1 flex gap-0.5">
+                        <div className="flex flex-1 gap-px sm:gap-0.5">
                           {dayData.map((count, hourIndex) => (
                             <div
                               key={hourIndex}
@@ -513,7 +459,7 @@ export function AdminAnalytics() {
             </div>
             
             {/* User Funnel */}
-            <div className="bg-white dark:bg-brown-900 rounded-xl p-6 border border-cream-200 dark:border-brown-700">
+            <div className="bg-white dark:bg-brown-900 rounded-xl p-4 sm:p-6 border border-cream-200 dark:border-brown-700">
               <h2 className="text-lg font-semibold text-brown-800 dark:text-cream-100 mb-4 flex items-center gap-2">
                 <ArrowRight className="w-5 h-5 text-teal-500" />
                 Learning activity reach
@@ -521,62 +467,7 @@ export function AdminAnalytics() {
               <p className="mb-4 text-sm text-brown-600 dark:text-brown-100">Independent activity counts in this period. Learners can use tools in any order; these percentages describe reach, not conversion between steps.</p>
               <p className="mb-4 text-xs text-brown-600 dark:text-brown-100">Recorded days use Guam time and saved chat, game, and quiz events. Lessons retain their start, completion, and latest activity dates; earlier repeat visits may be missing.</p>
               {funnelData.length > 0 && funnelData[0].value > 0 ? (
-                <div className="flex flex-col lg:flex-row items-center gap-6">
-                  {/* Funnel visualization */}
-                  <div className="flex-1 w-full">
-                    <div className="space-y-2">
-                      {funnelData.map((stage, index) => {
-                        const widthPercent = (stage.value / funnelData[0].value) * 100;
-                        const conversionRate = index > 0 
-                          ? ((stage.value / funnelData[0].value) * 100).toFixed(0)
-                          : '100';
-                        return (
-                          <div key={stage.name} className="relative">
-                            <div 
-                              className="h-10 rounded-lg flex items-center justify-between px-4 transition-colors"
-                              style={{ 
-                                width: `${Math.max(widthPercent, 20)}%`,
-                                backgroundColor: stage.fill,
-                                marginLeft: 0
-                              }}
-                            >
-                              <span className="text-sm font-medium text-white truncate">
-                                {stage.name}
-                              </span>
-                              <span className="text-sm font-bold text-white">
-                                {stage.value}
-                              </span>
-                            </div>
-                            {index > 0 && (
-                              <span className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-full pl-2 text-xs text-brown-600 dark:text-brown-100">
-                                {conversionRate}%
-                              </span>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                  {/* Stats */}
-                  <div className="lg:w-48 space-y-3">
-                    <div className="text-center lg:text-left">
-                      <p className="text-2xl font-bold text-teal-600">
-                        {funnelData[0].value > 0 
-                          ? ((funnelData[4].value / funnelData[0].value) * 100).toFixed(0) 
-                          : 0}%
-                      </p>
-                      <p className="text-xs text-brown-600 dark:text-brown-100">2+ recorded days</p>
-                    </div>
-                    <div className="text-center lg:text-left">
-                      <p className="text-2xl font-bold text-teal-600">
-                        {funnelData[0].value > 0 
-                          ? ((funnelData[2].value / funnelData[0].value) * 100).toFixed(0) 
-                          : 0}%
-                      </p>
-                      <p className="text-xs text-brown-600 dark:text-brown-100">Game adoption</p>
-                    </div>
-                  </div>
-                </div>
+                <BarList of={funnelData[0].value} rows={funnelData.map(stage => ({ ...stage, note: `${Math.round((stage.value / funnelData[0].value) * 100)}%` }))} />
               ) : (
                 <div className="h-[200px] flex items-center justify-center text-brown-600 dark:text-brown-100">
                   No learning activity yet

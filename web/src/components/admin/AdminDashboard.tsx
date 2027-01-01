@@ -62,7 +62,7 @@ function StatCard({ title, value, description, comparison, comparisonLabel = 'pr
           {comparison && (
             <p className={`mt-1 inline-flex items-center gap-1 text-xs font-medium tabular-nums ${tone}`}>
               <Direction className="h-3.5 w-3.5 flex-none" aria-hidden="true" />
-              <span>{change > 0 ? '+' : ''}{change} vs {comparisonLabel}</span>
+              <span>{change > 0 ? '+' : ''}{change.toLocaleString()} vs {comparisonLabel}</span>
             </p>
           )}
         </div>
@@ -162,30 +162,30 @@ export function AdminDashboard() {
           <h2 className="text-base sm:text-lg font-semibold text-brown-800 dark:text-cream-100 mb-3">
             Users
           </h2>
-          <div className="grid grid-cols-2 xl:grid-cols-4 gap-2 sm:gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2 sm:gap-3 xl:grid-cols-4">
             <StatCard
               title="Total users"
-              value={stats?.total_users ?? "—"}
+              value={stats?.total_users?.toLocaleString() ?? "—"}
               description={stats?.new_users_this_week
-                ? `${stats.new_users_this_week.current} new this week · ${stats.new_users_this_week.previous} the week before`
+                ? `${stats.new_users_this_week.current.toLocaleString()} new this week · ${stats.new_users_this_week.previous.toLocaleString()} the week before`
                 : undefined}
             />
             <StatCard
               title="Premium"
-              value={stats?.premium_users ?? "—"}
+              value={stats?.premium_users?.toLocaleString() ?? "—"}
 
 
               description={`${stats?.total_users ? Math.round((stats.premium_users / stats.total_users) * 100) : 0}% of total`}
             />
             <StatCard
               title="Free"
-              value={stats?.free_users ?? "—"}
+              value={stats?.free_users?.toLocaleString() ?? "—"}
 
 
             />
             <StatCard
               title="Active this week"
-              value={stats?.active_users_this_week?.current ?? "—"}
+              value={stats?.active_users_this_week?.current?.toLocaleString() ?? "—"}
 
 
               comparison={stats?.active_users_this_week}
@@ -199,7 +199,7 @@ export function AdminDashboard() {
           <h2 className="text-base sm:text-lg font-semibold text-brown-800 dark:text-cream-100 mb-3">
             Platform activity
           </h2>
-          <div className="grid grid-cols-2 xl:grid-cols-4 gap-2 sm:gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2 sm:gap-3 xl:grid-cols-4">
             <StatCard
               title="Chats"
               value={stats?.total_conversations?.toLocaleString() ?? "—"}
@@ -235,7 +235,7 @@ export function AdminDashboard() {
           <h2 className="text-base sm:text-lg font-semibold text-brown-800 dark:text-cream-100 mb-3">
             Engagement
           </h2>
-          <div className="grid grid-cols-2 xl:grid-cols-4 gap-2 sm:gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2 sm:gap-3 xl:grid-cols-4">
             <div className="bg-white dark:bg-brown-900 rounded-xl p-3 sm:p-4 border border-cream-200 dark:border-brown-700 ">
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -244,7 +244,7 @@ export function AdminDashboard() {
                     {stats?.avg_messages_per_user?.toFixed(1) ?? "—"}
                   </p>
                   <p className="text-xs sm:text-xs text-brown-600 dark:text-brown-100 mt-0.5">
-                    {stats?.users_with_messages ?? "—"} users messaged
+                    {stats?.users_with_messages?.toLocaleString() ?? "—"} users messaged
                   </p>
                 </div>
               </div>
@@ -258,7 +258,7 @@ export function AdminDashboard() {
                     {stats?.avg_quiz_score != null ? `${stats.avg_quiz_score.toFixed(0)}%` : '—'}
                   </p>
                   <p className="text-xs sm:text-xs text-brown-600 dark:text-brown-100 mt-0.5">
-                    {stats?.users_with_quizzes ?? "—"} users quizzed
+                    {stats?.users_with_quizzes?.toLocaleString() ?? "—"} users quizzed
                   </p>
                 </div>
               </div>
@@ -272,7 +272,7 @@ export function AdminDashboard() {
                     {stats?.avg_quizzes_per_user?.toFixed(1) ?? "—"}
                   </p>
                   <p className="text-xs sm:text-xs text-brown-600 dark:text-brown-100 mt-0.5">
-                    {stats?.total_quiz_attempts ?? "—"} total attempts
+                    {stats?.total_quiz_attempts?.toLocaleString() ?? "—"} total attempts
                   </p>
                 </div>
               </div>
@@ -286,7 +286,7 @@ export function AdminDashboard() {
                     {stats?.avg_games_per_user?.toFixed(1) ?? "—"}
                   </p>
                   <p className="text-xs sm:text-xs text-brown-600 dark:text-brown-100 mt-0.5">
-                    {stats?.users_with_games ?? "—"} users played
+                    {stats?.users_with_games?.toLocaleString() ?? "—"} users played
                   </p>
                 </div>
               </div>
@@ -319,7 +319,7 @@ export function AdminDashboard() {
                   />
                 </div>
                 <p className="text-xs text-brown-600 dark:text-brown-100 mt-1">
-                  {stats?.users_with_messages ?? "—"} of {stats?.total_users ?? "—"} users
+                  {stats?.users_with_messages?.toLocaleString() ?? "—"} of {stats?.total_users?.toLocaleString() ?? "—"} users
                 </p>
               </div>
               
@@ -341,7 +341,7 @@ export function AdminDashboard() {
                   />
                 </div>
                 <p className="text-xs text-brown-600 dark:text-brown-100 mt-1">
-                  {stats?.users_with_games ?? "—"} of {stats?.total_users ?? "—"} users
+                  {stats?.users_with_games?.toLocaleString() ?? "—"} of {stats?.total_users?.toLocaleString() ?? "—"} users
                 </p>
               </div>
               
@@ -363,7 +363,7 @@ export function AdminDashboard() {
                   />
                 </div>
                 <p className="text-xs text-brown-600 dark:text-brown-100 mt-1">
-                  {stats?.users_with_quizzes ?? "—"} of {stats?.total_users ?? "—"} users
+                  {stats?.users_with_quizzes?.toLocaleString() ?? "—"} of {stats?.total_users?.toLocaleString() ?? "—"} users
                 </p>
               </div>
               
@@ -385,7 +385,7 @@ export function AdminDashboard() {
                   />
                 </div>
                 <p className="text-xs text-brown-600 dark:text-brown-100 mt-1">
-                  {stats?.users_with_lessons ?? "—"} of {stats?.total_users ?? "—"} users
+                  {stats?.users_with_lessons?.toLocaleString() ?? "—"} of {stats?.total_users?.toLocaleString() ?? "—"} users
                 </p>
               </div>
             </div>
@@ -412,14 +412,14 @@ export function AdminDashboard() {
             </div>
           </div>
           
-          <div className="grid grid-cols-2 xl:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 bigtext:grid-cols-1 xl:grid-cols-5 gap-3">
             {/* DAU */}
             <div className="bg-cream-50 dark:bg-brown-700/50 rounded-lg p-3" title="Daily active users - unique users who engaged today">
               <div className="flex items-center gap-1.5 mb-1">
                 <Calendar className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
                 <span className="text-xs font-medium text-brown-600 dark:text-brown-300">DAU</span>
               </div>
-              <p className="text-lg font-bold text-brown-800 dark:text-cream-100">{stats?.dau ?? "—"}</p>
+              <p className="text-lg font-bold text-brown-800 dark:text-cream-100">{stats?.dau?.toLocaleString() ?? "—"}</p>
               <p className="text-xs text-brown-600 dark:text-brown-100">Active today</p>
             </div>
             
@@ -429,7 +429,7 @@ export function AdminDashboard() {
                 <CalendarDays className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
                 <span className="text-xs font-medium text-brown-600 dark:text-brown-300">WAU</span>
               </div>
-              <p className="text-lg font-bold text-brown-800 dark:text-cream-100">{stats?.wau ?? "—"}</p>
+              <p className="text-lg font-bold text-brown-800 dark:text-cream-100">{stats?.wau?.toLocaleString() ?? "—"}</p>
               <p className="text-xs text-brown-600 dark:text-brown-100">Last 7 days</p>
             </div>
             
@@ -439,7 +439,7 @@ export function AdminDashboard() {
                 <CalendarRange className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
                 <span className="text-xs font-medium text-brown-600 dark:text-brown-300">MAU</span>
               </div>
-              <p className="text-lg font-bold text-brown-800 dark:text-cream-100">{stats?.mau ?? "—"}</p>
+              <p className="text-lg font-bold text-brown-800 dark:text-cream-100">{stats?.mau?.toLocaleString() ?? "—"}</p>
               <p className="text-xs text-brown-600 dark:text-brown-100">Last 30 days</p>
             </div>
             
@@ -454,7 +454,7 @@ export function AdminDashboard() {
             </div>
             
             {/* Returning Users */}
-            <div className="bg-cream-50 dark:bg-brown-700/50 rounded-lg p-3 col-span-2 xl:col-span-1" title="Percentage of users who have been active on more than one day (came back after first visit)">
+            <div className="bg-cream-50 dark:bg-brown-700/50 rounded-lg p-3 col-span-2 bigtext:col-span-1 xl:col-span-1" title="Percentage of users who have been active on more than one day (came back after first visit)">
               <div className="flex items-center gap-1.5 mb-1">
                 <RefreshCw className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 <span className="text-xs font-medium text-brown-600 dark:text-brown-300">Returning</span>
@@ -479,7 +479,7 @@ export function AdminDashboard() {
               stats.top_users.map((user, index) => (
                 <div 
                   key={user.user_id} 
-                  className="flex items-center gap-3 px-4 py-3 [@media(hover:hover)]:hover:bg-cream-50 dark:[@media(hover:hover)]:hover:bg-brown-700/50 transition-colors"
+                  className="flex items-center gap-3 bigtext:flex-wrap px-4 py-3 [@media(hover:hover)]:hover:bg-cream-50 dark:[@media(hover:hover)]:hover:bg-brown-700/50 transition-colors"
                 >
                   {/* Rank */}
                   <div className="flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center bg-cream-100 text-xs font-bold text-brown-700 dark:bg-brown-700 dark:text-cream-200">
@@ -505,21 +505,21 @@ export function AdminDashboard() {
                   
                   {/* User info */}
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-brown-800 dark:text-cream-100 truncate">
+                    <p className="text-sm font-medium text-brown-800 dark:text-cream-100 break-words">
                       {user.name}
                     </p>
-                    <p className="text-xs text-brown-600 dark:text-brown-100 truncate">
+                    <p className="text-xs text-brown-600 dark:text-brown-100 [overflow-wrap:anywhere]">
                       {user.email}
                     </p>
                   </div>
                   
                   {/* Stats */}
-                  <div className="flex-shrink-0 text-right">
+                  <div className="flex-shrink-0 text-right bigtext:basis-full bigtext:text-left">
                     <p className="text-sm font-bold text-brown-800 dark:text-cream-100">
                       {user.total_activity.toLocaleString()}
                     </p>
                     <p className="text-xs text-brown-600 dark:text-brown-100">
-                      {user.messages}m · {user.quizzes}q · {user.games}g
+                      {user.messages.toLocaleString()}m · {user.quizzes.toLocaleString()}q · {user.games.toLocaleString()}g
                     </p>
                   </div>
                 </div>

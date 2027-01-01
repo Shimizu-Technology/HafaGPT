@@ -11,6 +11,7 @@ import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
 import { RecordsError } from './RecordsError';
 import { Spot, topicSpot } from './SpotArt';
 import { accessNote, ToolLinks } from './ToolLinks';
+import { useRememberPlace } from '../lib/cameFrom';
 
 const LEVELS = [
   { id: 'beginner', title: 'Beginner', note: 'Start here.', topics: BEGINNER_PATH },
@@ -45,7 +46,7 @@ function TopicRow({ topic, progress, guest }: { topic: LearningTopic; progress?:
           {done && <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-teal-700 text-white"><Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" /></span>}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-lg bigtext:text-[min(1.125rem,8.2vw)] font-semibold leading-snug">{topic.title}</span>
+          <span className="block text-lg bigtext:text-[min(1.125rem,8.2vw)] font-semibold leading-snug">{topic.title.split(/(\d+-\d+)/).map((part, at) => at % 2 ? <span key={at} className="whitespace-nowrap">{part}</span> : part)}</span>
           <span className="flex flex-wrap items-center gap-x-2 text-base leading-snug text-muted">
             {guest ? `${topic.estimatedMinutes} min · ${accessNote(isOpenLesson(topic.id))}`
               : done && progress ? <><span>Done</span><Stars progress={progress} />{progress.best_quiz_score != null && <span>{progress.best_quiz_score}%</span>}</>
@@ -63,6 +64,7 @@ function TopicRow({ topic, progress, guest }: { topic: LearningTopic; progress?:
 export function LearningPathPage() {
   const { user } = useUser();
   const guest = !user;
+  useRememberPlace('/learning');
   const { data: progress, isError, isFetching, refetch } = useAllProgress();
   const { streak } = useStreak();
   const byTopic = new Map(progress?.topics.map(item => [item.topic.id, item.progress]) ?? []);
@@ -109,8 +111,8 @@ export function LearningPathPage() {
                 {([
                   ['Stars', `${progress.topics.reduce((sum, item) => sum + (item.progress.completed_at ? starsFor(item.progress.best_quiz_score) : 0), 0)}/${progress.topics.length * 3}`],
                   ['Average score', averageScore(progress.topics.map(item => item.progress))],
-                  ['Cards viewed', progress.topics.reduce((sum, item) => sum + (item.progress.flashcards_viewed || 0), 0)],
-                  ['Day streak', streak ? streak.current_streak : <><span aria-hidden="true">—</span><span className="sr-only">Not available</span></>],
+                  ['Cards viewed', progress.topics.reduce((sum, item) => sum + (item.progress.flashcards_viewed || 0), 0).toLocaleString()],
+                  ['Day streak', streak ? streak.current_streak.toLocaleString() : <><span aria-hidden="true">—</span><span className="sr-only">Not available</span></>],
                 ] as [string, ReactNode][]).map(([label, value]) => (
                   <div key={label} className="flex flex-col-reverse justify-end rounded-2xl bg-surface-subtle px-4 py-3">
                     <dt className="text-base text-muted">{label}</dt>
@@ -123,7 +125,7 @@ export function LearningPathPage() {
           <section aria-labelledby="tools-heading">
             <h2 id="tools-heading" className={heading}>Practice another way</h2>
             <ToolLinks guest={guest} className="mt-1" />
-            <Link to="/library" className="mt-2 inline-flex min-h-11 items-center text-base font-semibold text-coral-700 underline underline-offset-4">{guest ? 'All the tools' : 'All the tools, saved decks and history'}</Link>
+            <Link to="/library" className="mt-2 inline-flex min-h-11 items-center text-base font-semibold text-coral-700 underline underline-offset-4">All the tools</Link>
           </section>
           {guest && (
             <section aria-labelledby="account-heading" className="rounded-3xl bg-surface-subtle p-5 sm:p-6">

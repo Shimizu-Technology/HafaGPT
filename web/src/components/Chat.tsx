@@ -154,7 +154,7 @@ function ChatSession() {
   const [showOptions, setShowOptions] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
   const [showToast, setShowToast] = useState(false);
-  const [toastData, setToastData] = useState<{ icon: string; message: string; description: string; duration?: number } | null>(null);
+  const [toastData, setToastData] = useState<{ message: string; description: string; failed: boolean } | null>(null);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [showUpgradePrompt, setShowUpgradePrompt] = useState(false);
   // The chat being shared, which need not be the open one.
@@ -1259,8 +1259,8 @@ function ChatSession() {
   /** The same chat's window was opened again since: it shows how sharing stands now, so an older answer stays quiet. */
   const reopened = (asked: { id: string }) => sharingNow.current !== asked && sharingNow.current?.id === asked.id;
 
-  const showNotice = (icon: string, message: string, description: string, duration?: number) => {
-    setToastData({ icon, message, description, duration });
+  const showNotice = (message: string, description: string, failed = false) => {
+    setToastData({ message, description, failed });
     setShowToast(true);
   };
 
@@ -1853,9 +1853,9 @@ End of Export
           onClose={() => setSharing(null)}
           onStopped={() => {
             setSharing(current => current === sharing ? null : current);
-            if (!reopened(sharing)) showNotice('🗑️', 'Stopped sharing', 'The link no longer works.');
+            if (!reopened(sharing)) showNotice('Stopped sharing', 'The link no longer works.');
           }}
-          onStopFailed={() => !reopened(sharing) && showNotice('⚠️', 'This chat may still be shared', 'We couldn’t confirm that sharing stopped. Open Share and try again.', 8000)}
+          onStopFailed={() => !reopened(sharing) && showNotice('This chat may still be shared', 'We couldn’t confirm that sharing stopped. Open Share and try again.', true)}
         />
       )}
 
@@ -1864,10 +1864,9 @@ End of Export
       {/* Toast Notification */}
       {showToast && toastData && (
         <Toast
-          icon={toastData.icon}
           message={toastData.message}
           description={toastData.description}
-          duration={toastData.duration}
+          failed={toastData.failed}
           onClose={() => setShowToast(false)}
         />
       )}

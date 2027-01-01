@@ -150,7 +150,7 @@ export function FallingWords() {
       )}
 
       {stage === 'complete' && (
-        <GameEnd title={right >= FALL_WORDS ? `You got all ${FALL_WORDS} words` : said ? `${right} of ${said} right` : 'Round finished'} detail={`${score} points, up to level ${level}, ${minutes(seconds.current)}`}
+        <GameEnd title={right >= FALL_WORDS ? `You got all ${FALL_WORDS} words` : said ? `${right} of ${said} right` : 'Round finished'} detail={`${score.toLocaleString()} points, up to level ${level}, ${minutes(seconds.current)}`}
           petals={petalsFor(right, said)} words={missed} run={run} onAgain={() => void start()}>
           <button type="button" disabled={run.unresolved} onClick={() => { words.release(); setStage('setup'); }} className={secondAction}>Choose other words</button>
         </GameEnd>

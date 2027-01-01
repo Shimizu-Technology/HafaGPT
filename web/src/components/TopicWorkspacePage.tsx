@@ -143,13 +143,13 @@ export function TopicWorkspacePage() {
               <h2 id="progress-heading" className={heading}>Your progress</h2>
               {lastActivity && <p className="text-base text-muted">Last activity {lastActivity}</p>}
             </div>
-            <dl className="mt-3 grid grid-cols-3 gap-2">
+            <dl className="mt-3 grid grid-cols-[auto_1fr_1fr] gap-2 bigtext:grid-cols-1">
               {[
                 ['Lesson', data.progress.completed_at ? 'Completed' : data.progress.started_at ? 'In progress' : 'Not started'],
-                ['Cards viewed', data.progress.flashcards_viewed],
+                ['Cards viewed', data.progress.flashcards_viewed.toLocaleString()],
                 ['Best quiz', data.progress.best_quiz_score === null ? '—' : `${data.progress.best_quiz_score}%`],
               ].map(([label, value]) => (
-                <div key={label} className="flex flex-col-reverse justify-end rounded-2xl bg-surface-subtle px-3 py-3 sm:px-4">
+                <div key={label} className="flex flex-col-reverse justify-end rounded-2xl bg-surface-subtle px-3 py-3 max-[359px]:px-2 sm:px-4">
                   <dt className="text-base leading-tight text-muted">{label}</dt>
                   <dd className="break-words text-lg font-bold leading-snug">{value}</dd>
                 </div>
@@ -191,7 +191,7 @@ export function TopicWorkspacePage() {
                       ? `${result.percentage === null
                         ? `${result.score}${result.total === null ? ' points' : ` of ${result.total}`}`
                         : `${Math.round(result.percentage)}%`} · ${formatDate(result.created_at) || 'recently'}`
-                      : `${result.score} points · ${formatDate(result.created_at) || 'recently'}`}
+                      : `${result.score.toLocaleString()} points · ${formatDate(result.created_at) || 'recently'}`}
                     to={result.result_type === 'quiz'
                       ? appRoutes.quizReview(result.id, { returnTo: topicHome })
                       : appRoutes.gameResult(result.id, { returnTo: topicHome })}

@@ -159,7 +159,8 @@ describe('saved deck capability copy', () => {
   it('does not advertise a save path that is unavailable in ordinary decks', () => {
     view(<MyDecks />);
     expect(screen.queryByText(/choose a topic, and save a deck/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/creating, renaming, and deleting/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'No saved decks yet' })).toBeInTheDocument();
+    expect(screen.getByText('Practice with the ready-made ones.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /browse flashcards/i })).toHaveAttribute('href', '/flashcards');
   });
 });

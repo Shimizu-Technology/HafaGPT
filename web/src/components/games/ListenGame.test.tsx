@@ -129,7 +129,7 @@ describe('a listening game', () => {
     const finish = screen.getByRole('button', { name: 'Finish' });
     act(() => { finish.click(); finish.click(); });
     expect(await screen.findByRole('heading', { name: '9 of 10 right' })).toHaveFocus();
-    expect(screen.getByText('1100 points')).toBeInTheDocument();
+    expect(screen.getByText('1,100 points')).toBeInTheDocument();
     expect(mocks.save).toHaveBeenCalledOnce();
     expect(mocks.save.mock.calls[0][0]).toEqual({ client_attempt_id: expect.stringMatching(/^[a-f0-9-]{36}$/), game_type: 'sound_match', score: 1100, stars: 3, difficulty: 'easy', category_id: 'animals', category_title: 'Animals' });
   });

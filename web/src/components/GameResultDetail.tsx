@@ -61,7 +61,7 @@ export function GameResultDetail() {
         <div className={`grid gap-8 ${words.length ? 'lg:grid-cols-[1fr_1.3fr] lg:grid-rows-[auto_1fr] lg:gap-x-16' : ''}`}>
           <div className="min-w-0 text-center">
             <GameSpot to={game.to} className="mx-auto !h-32 !w-32 bigtext:!h-24 bigtext:!w-24 short:!h-20 short:!w-20 lg:!h-40 lg:!w-40" />
-            <h2 className="mt-2 text-balance text-3xl font-extrabold tracking-tight bigtext:text-[min(1.875rem,10.7vw)]">{result.score} points</h2>
+            <h2 className="mt-2 text-balance text-3xl font-extrabold tracking-tight bigtext:text-[min(1.875rem,10.7vw)]">{result.score.toLocaleString()} points</h2>
             {result.stars != null && <p className="mt-1 flex items-center justify-center gap-1.5 text-lg font-bold">{result.stars} of 3 <Star className="h-5 w-5 flex-none fill-amber-400 text-amber-700" aria-hidden="true" /><span className="sr-only">stars</span></p>}
             {round && <p className="mt-1 text-lg">{round}</p>}
             <p className="text-base text-muted"><time dateTime={result.created_at}>{quizWhen(result.created_at)}</time>{result.time_seconds ? ` · ${quizMinutes(result.time_seconds)}` : ''}</p>

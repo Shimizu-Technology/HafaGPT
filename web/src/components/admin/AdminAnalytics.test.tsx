@@ -29,11 +29,46 @@ vi.mock('recharts', () => {
   };
 });
 
+vi.mock('../../hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light' }) }));
 vi.mock('./AdminLayout', () => ({
   AdminLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
 const usage = (rows: unknown[]) => ({ period: '7d', window_end: '2026-10-30', data: rows, totals: { chat: 0, games: 0, quizzes: 0 } });
+
+const barOf = (name: string) => {
+  const row = screen.getByText(name).closest('li')!;
+  return [row.textContent, (row.querySelector('[style]') as HTMLElement).style.width];
+};
+
+describe('AdminAnalytics lists', () => {
+  beforeEach(() => {
+    analyticsMocks.usage = { data: usage([]), isLoading: false, isError: false };
+    analyticsMocks.growth = { data: undefined, isLoading: false, isError: false };
+    analyticsMocks.feature = { data: { game_breakdown: { word_scramble: 250, memory_match: 1500, a_new_game: 250 }, quiz_breakdown: { 'common-phrases': 1, 'dict-animals': 1, Unknown: 2 } }, isLoading: false, isError: false };
+    analyticsMocks.advanced = { data: { quiz_pass_rates: [{ category: 'common-phrases', attempts: 1200, avg_score: 81, pass_rate: 77 }], user_funnel: { total_users: 1000, chatted: 240, played_game: 0, took_quiz: 1000, returned: 5 } }, isLoading: false, isError: false };
+  });
+
+  it('calls games and quizzes by their names, and draws each bar as long as its percentage', () => {
+    render(<AdminAnalytics />);
+    expect(barOf('Memory Match')).toEqual(['Memory Match1,500 · 75%', '75%']);
+    expect(barOf('Word Scramble')).toEqual(['Word Scramble250 · 13%', '12.5%']);
+    // One we have no name for still reads as words.
+    expect(barOf('A New Game')).toEqual(['A New Game250 · 13%', '12.5%']);
+    expect(barOf('Animals (dictionary)')).toEqual(['Animals (dictionary)1 · 25%', '25%']);
+    expect(barOf('Unknown')).toEqual(['Unknown2 · 50%', '50%']);
+    expect(barOf('Any activity')).toEqual(['Any activity1,000 · 100%', '100%']);
+    expect(barOf('Chatted')).toEqual(['Chatted240 · 24%', '24%']);
+    expect(barOf('Played a game')).toEqual(['Played a game0 · 0%', '0%']);
+  });
+
+  it('says that the large number and the bar of a quiz are the average score', () => {
+    render(<AdminAnalytics />);
+    expect(screen.getByText('Each bar shows the average score.')).toBeInTheDocument();
+    expect(screen.getByText('81%').parentElement).toHaveTextContent(/^Average score 81%$/);
+    expect(screen.getByText(/1,200 attempts/)).toHaveTextContent('1,200 attempts · 77% passed');
+  });
+});
 
 describe('AdminAnalytics data states', () => {
   afterEach(() => vi.useRealTimers());

@@ -199,7 +199,7 @@ export function WordCatch() {
       )}
 
       {stage === 'complete' && (
-        <GameEnd title={`${caught} ${caught === 1 ? 'word' : 'words'} caught`} detail={`${score} points, ${best > 1 ? `${best} in a row at best, ` : ''}${minutes(seconds)}`} petals={petalsFor(caught + refused, seen)} words={missed} run={run} onAgain={() => void start()}>
+        <GameEnd title={`${caught} ${caught === 1 ? 'word' : 'words'} caught`} detail={`${score.toLocaleString()} points, ${best > 1 ? `${best} in a row at best, ` : ''}${minutes(seconds)}`} petals={petalsFor(caught + refused, seen)} words={missed} run={run} onAgain={() => void start()}>
           <button type="button" disabled={run.unresolved} onClick={() => { words.release(); setStage('setup'); }} className={secondAction}>Choose other words</button>
         </GameEnd>
       )}

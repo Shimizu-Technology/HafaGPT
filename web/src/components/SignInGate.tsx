@@ -8,9 +8,11 @@ import { getTopic } from '../data/learningPath';
 import { OPEN_LESSON_ID } from '../lib/openLesson';
 import { appRoutes } from '../lib/routes';
 import { lazyNamed } from '../lib/lazyNamed';
-import { GamesPreview } from './GatePreview';
+import { gameGroups } from '../data/gameCatalog';
+import { backToPlace } from '../lib/cameFrom';
+import { GameGroup } from './games/GameGroup';
 import { KeyPhrases } from './KeyPhrases';
-import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
+import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
 import { topicSpot } from './SpotArt';
 import { TTSDisclaimer } from './TTSDisclaimer';
 
@@ -84,6 +86,8 @@ export function SignInGate() {
   const choice = gateChoiceFor(pathname);
   const path = pathname.replace(/\/$/, '');
   const catalogue = !choice && path === '/games';
+  const width = catalogue ? WIDE : 'max-w-3xl';
+  const place = backToPlace();
   const preview = Object.prototype.hasOwnProperty.call(PREVIEWS, path) ? PREVIEWS[path] : null;
   const topic = getTopic(/^\/learn(?:ing)?\/([^/]+)$/.exec(path)?.[1] ?? '');
   const returnTo = `${pathname}${search}${hash}`;
@@ -93,13 +97,13 @@ export function SignInGate() {
       <LearnerPageHeader
         title={choice?.title ?? info.title}
         subtitle={choice?.meta ?? preview?.subtitle ?? info.subtitle}
-        backTo={choice?.backTo ?? '/'}
-        backLabel={choice?.backLabel ?? 'Back to My day'}
-        spot={topic ? topicSpot(topic.id) : path.startsWith('/quiz') ? 'quiz' : path.startsWith('/flashcards') ? 'cards' : undefined}
-        maxWidthClassName="max-w-3xl"
+        backTo={choice?.backTo ?? place.backTo}
+        backLabel={choice?.backLabel ?? place.backLabel}
+        spot={topic ? topicSpot(topic.id) : path.startsWith('/quiz') ? 'quiz' : path.startsWith('/flashcards') ? 'cards' : catalogue ? 'games' : undefined}
+        maxWidthClassName={width}
       />
 
-      <main className="mx-auto max-w-3xl px-4 py-6 sm:py-8">
+      <main className={`mx-auto px-4 py-6 sm:py-8 ${width}`}>
         {preview && (
           <div className="mb-8">
             <Suspense fallback={<div className="min-h-[100svh]" />}><preview.List /></Suspense>
@@ -107,10 +111,10 @@ export function SignInGate() {
         )}
         <section
           aria-label="Create a free account"
-          className={`rounded-3xl bg-surface-subtle p-5 sm:p-6 ${catalogue ? 'mb-8' : ''}`}
+          className={`rounded-3xl bg-surface-subtle p-5 sm:p-6 ${catalogue ? 'max-w-3xl' : ''}`}
         >
           <div className="flex items-start gap-4">
-            <BrandMark className="h-10 w-10 flex-none" seasonal={seasonal} />
+            <BrandMark className="h-10 w-10 flex-none max-sm:hidden" seasonal={seasonal} />
             <div className="min-w-0 flex-1">
               <p className="text-lg font-semibold leading-snug">{choice?.description ?? info.description}</p>
               <p className="mt-1 text-base text-muted">Free, no card needed. You&rsquo;ll come straight back to this page.</p>
@@ -126,7 +130,7 @@ export function SignInGate() {
           </div>
         </section>
 
-        {catalogue && <GamesPreview />}
+        {catalogue && gameGroups.filter(group => group.id !== 'all').map(group => <GameGroup key={group.id} {...group} />)}
 
         {topic && (
           <section aria-labelledby="gate-phrases" className="mt-8">

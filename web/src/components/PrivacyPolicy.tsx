@@ -1,23 +1,22 @@
-import { Shield, Eye, Database, Mail, Lock, UserCheck } from 'lucide-react';
+import { WIDE } from './LearnerPage';
 import { PublicPage } from './PublicPage';
 
 export default function PrivacyPolicy() {
   return (
-    <PublicPage title="Privacy policy" subtitle="What HåfaGPT collects, why, and the choices you have" icon={Shield}>
-        <article className="rounded-3xl border border-cream-200 bg-white p-5 dark:border-brown-700 dark:bg-brown-900 sm:p-8">
+    <PublicPage title="Privacy policy" subtitle="What HåfaGPT collects, why, and the choices you have" maxWidthClassName={WIDE}>
+        <article className="max-w-[44rem] text-base leading-relaxed sm:text-lg sm:leading-relaxed">
           
           {/* Last Updated */}
-          <p className="text-sm text-brown-500 dark:text-brown-300 mb-6">
+          <p className="mb-6 text-base text-muted">
             Last updated: August 18, 2026
           </p>
 
           {/* Introduction */}
-          <section className="mb-8">
-            <h2 className="text-xl font-semibold text-brown-800 dark:text-cream-100 mb-3 flex items-center gap-2">
-              <Lock className="w-5 h-5 text-coral-700" />
+          <section className="mb-10">
+            <h2 className="mb-2 text-2xl font-bold leading-tight tracking-tight">
               Introduction
             </h2>
-            <p className="text-brown-700 dark:text-brown-100 leading-relaxed">
+            <p>
               HåfaGPT is committed to protecting your privacy. 
               This Privacy Policy explains how we collect, use, and safeguard your information 
               when you use our Chamorro language learning application.
@@ -25,29 +24,28 @@ export default function PrivacyPolicy() {
           </section>
 
           {/* Information We Collect */}
-          <section className="mb-8">
-            <h2 className="text-xl font-semibold text-brown-800 dark:text-cream-100 mb-3 flex items-center gap-2">
-              <Database className="w-5 h-5 text-coral-700" />
+          <section className="mb-10">
+            <h2 className="mb-2 text-2xl font-bold leading-tight tracking-tight">
               Information We Collect
             </h2>
-            <div className="space-y-4 text-brown-700 dark:text-brown-100">
+            <div className="space-y-5">
               <div>
-                <h3 className="font-medium text-brown-800 dark:text-cream-200 mb-1">Account Information</h3>
-                <p className="leading-relaxed">
+                <h3 className="mb-1 text-lg font-semibold sm:text-xl">Account Information</h3>
+                <p>
                   When you create an account, we collect your email address and name through our 
                   authentication provider (Clerk). This is used to identify you and save your learning progress.
                 </p>
               </div>
               <div>
-                <h3 className="font-medium text-brown-800 dark:text-cream-200 mb-1">Learning Data</h3>
-                <p className="leading-relaxed">
+                <h3 className="mb-1 text-lg font-semibold sm:text-xl">Learning Data</h3>
+                <p>
                   We store your quiz results, game scores, conversation history, and learning preferences 
                   to personalize your experience and track your progress.
                 </p>
               </div>
               <div>
-                <h3 className="font-medium text-brown-800 dark:text-cream-200 mb-1">Usage Information</h3>
-                <p className="leading-relaxed">
+                <h3 className="mb-1 text-lg font-semibold sm:text-xl">Usage Information</h3>
+                <p>
                   We collect limited product analytics, such as page visits and explicitly allowlisted
                   learning events, along with privacy-masked session replay through PostHog. Automatic
                   click capture is disabled, form inputs and chat message content are masked or
@@ -60,12 +58,11 @@ export default function PrivacyPolicy() {
           </section>
 
           {/* How We Use Your Information */}
-          <section className="mb-8">
-            <h2 className="text-xl font-semibold text-brown-800 dark:text-cream-100 mb-3 flex items-center gap-2">
-              <Eye className="w-5 h-5 text-coral-700" />
+          <section className="mb-10">
+            <h2 className="mb-2 text-2xl font-bold leading-tight tracking-tight">
               How We Use Your Information
             </h2>
-            <ul className="list-disc list-inside space-y-2 text-brown-700 dark:text-brown-100">
+            <ul className="list-disc space-y-1.5 pl-6 marker:text-muted">
               <li>Provide and improve our Chamorro language learning services</li>
               <li>Personalize your learning experience based on your skill level</li>
               <li>Save and sync your progress across devices</li>
@@ -76,12 +73,11 @@ export default function PrivacyPolicy() {
           </section>
 
           {/* AI Chat & Conversations */}
-          <section className="mb-8">
-            <h2 className="text-xl font-semibold text-brown-800 dark:text-cream-100 mb-3 flex items-center gap-2">
-              <UserCheck className="w-5 h-5 text-coral-700" />
+          <section className="mb-10">
+            <h2 className="mb-2 text-2xl font-bold leading-tight tracking-tight">
               AI Chat & Conversations
             </h2>
-            <p className="text-brown-700 dark:text-brown-100 leading-relaxed">
+            <p>
               Your prompts, relevant conversation context, and uploaded content are sent to the AI
               provider needed to answer your request. Conversations are stored so you can revisit
               them and continue learning. We do not use private family conversations to train a
@@ -91,15 +87,14 @@ export default function PrivacyPolicy() {
           </section>
 
           {/* Data Security */}
-          <section className="mb-8">
-            <h2 className="text-xl font-semibold text-brown-800 dark:text-cream-100 mb-3 flex items-center gap-2">
-              <Shield className="w-5 h-5 text-coral-700" />
+          <section className="mb-10">
+            <h2 className="mb-2 text-2xl font-bold leading-tight tracking-tight">
               Data Security
             </h2>
-            <p className="text-brown-700 dark:text-brown-100 leading-relaxed">
+            <p>
               We use industry-standard security measures to protect your data, including:
             </p>
-            <ul className="list-disc list-inside space-y-2 text-brown-700 dark:text-brown-100 mt-2">
+            <ul className="list-disc space-y-1.5 pl-6 marker:text-muted mt-2">
               <li>Encrypted data transmission (HTTPS)</li>
               <li>Secure authentication via Clerk</li>
               <li>Protected database with encryption at rest</li>
@@ -108,14 +103,14 @@ export default function PrivacyPolicy() {
           </section>
 
           {/* Third-Party Services */}
-          <section className="mb-8">
-            <h2 className="text-xl font-semibold text-brown-800 dark:text-cream-100 mb-3">
+          <section className="mb-10">
+            <h2 className="mb-2 text-2xl font-bold leading-tight tracking-tight">
               Third-Party Services
             </h2>
-            <p className="text-brown-700 dark:text-brown-100 leading-relaxed mb-3">
+            <p className="mb-3">
               We use the following third-party services:
             </p>
-            <ul className="list-disc list-inside space-y-2 text-brown-700 dark:text-brown-100">
+            <ul className="list-disc space-y-1.5 pl-6 marker:text-muted">
               <li><strong>Clerk</strong> - Authentication and user management</li>
               <li><strong>OpenRouter and selected model providers</strong> - AI-powered chat responses</li>
               <li><strong>OpenAI</strong> - Search embeddings and selected AI processing</li>
@@ -131,20 +126,20 @@ export default function PrivacyPolicy() {
           </section>
 
           {/* Your Rights */}
-          <section className="mb-8">
-            <h2 className="text-xl font-semibold text-brown-800 dark:text-cream-100 mb-3">
+          <section className="mb-10">
+            <h2 className="mb-2 text-2xl font-bold leading-tight tracking-tight">
               Your Rights
             </h2>
-            <p className="text-brown-700 dark:text-brown-100 leading-relaxed">
+            <p>
               You have the right to:
             </p>
-            <ul className="list-disc list-inside space-y-2 text-brown-700 dark:text-brown-100 mt-2">
+            <ul className="list-disc space-y-1.5 pl-6 marker:text-muted mt-2">
               <li>Access your personal data</li>
               <li>Request deletion of your account and data</li>
               <li>Request a copy of your learning data</li>
               <li>Opt out of non-essential communications</li>
             </ul>
-            <p className="text-brown-700 dark:text-brown-100 leading-relaxed mt-3">
+            <p className="mt-3">
               We keep account and learning data while your account is active or as needed to operate
               the service, meet security obligations, and honor deletion requests. Contact us if you
               want a copy of your data or permanent deletion. Some limited records may remain briefly
@@ -153,11 +148,11 @@ export default function PrivacyPolicy() {
           </section>
 
           {/* Children's Privacy */}
-          <section className="mb-8">
-            <h2 className="text-xl font-semibold text-brown-800 dark:text-cream-100 mb-3">
+          <section className="mb-10">
+            <h2 className="mb-2 text-2xl font-bold leading-tight tracking-tight">
               Children's Privacy
             </h2>
-            <p className="text-brown-700 dark:text-brown-100 leading-relaxed">
+            <p>
               HåfaGPT is designed for families, but a parent or guardian should create and supervise
               accounts used by children under 13. Children should not upload documents containing
               sensitive personal information. We do not knowingly collect personal information from
@@ -167,28 +162,27 @@ export default function PrivacyPolicy() {
           </section>
 
           {/* Contact Us */}
-          <section className="mb-4">
-            <h2 className="text-xl font-semibold text-brown-800 dark:text-cream-100 mb-3 flex items-center gap-2">
-              <Mail className="w-5 h-5 text-coral-700" />
+          <section className="mb-10">
+            <h2 className="mb-2 text-2xl font-bold leading-tight tracking-tight">
               Contact Us
             </h2>
-            <p className="text-brown-700 dark:text-brown-100 leading-relaxed">
+            <p>
               If you have any questions about this Privacy Policy or your data, please contact us at:
             </p>
             <a 
               href="mailto:support@shimizu-technology.com"
-              className="inline-block mt-2 text-coral-700 hover:underline font-medium"
+              className="text-link [overflow-wrap:anywhere]"
             >
               support@shimizu-technology.com
             </a>
           </section>
 
           {/* Changes */}
-          <section className="pt-6 border-t border-cream-200 dark:border-brown-700">
-            <h2 className="text-xl font-semibold text-brown-800 dark:text-cream-100 mb-3">
+          <section>
+            <h2 className="mb-2 text-2xl font-bold leading-tight tracking-tight">
               Changes to This Policy
             </h2>
-            <p className="text-brown-700 dark:text-brown-100 leading-relaxed">
+            <p>
               We may update this Privacy Policy from time to time. We will notify you of any 
               significant changes by posting a notice in the app or sending you an email.
             </p>

@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 test('system appearance stays live until a visitor makes an explicit choice', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/support');
-  await expect(page.getByRole('heading', { name: 'How can we help?', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Support', exact: true })).toBeVisible();
   await expect(page.locator('html')).toHaveClass(/dark/);
   expect(await page.evaluate(() => localStorage.getItem('theme'))).toBeNull();
   await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute('content', '#1C1512');
@@ -27,7 +27,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test(`forward routes reset the real scroller and browser history restores it (${colorScheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     await page.goto('/support');
-    const heading = page.getByRole('heading', { name: 'How can we help?', exact: true });
+    const heading = page.getByRole('heading', { name: 'Support', exact: true });
     await expect(heading).toBeVisible();
     const about = page.getByRole('navigation', { name: 'Information' }).getByRole('link', { name: 'About', exact: true });
     await about.scrollIntoViewIfNeeded();

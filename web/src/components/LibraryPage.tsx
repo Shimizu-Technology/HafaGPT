@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
 import { useUser } from '@clerk/clerk-react';
 import { useUserPreferences } from '../hooks/useUserPreferences';
+import { useUserDecks } from '../hooks/useFlashcardsQuery';
+import { backFromLibrary, useRememberPlace } from '../lib/cameFrom';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
 import { Spot } from './SpotArt';
 import { PRACTICE_TOOLS, ToolLinks, TOOLS } from './ToolLinks';
@@ -10,9 +12,14 @@ export function LibraryPage() {
   const together = preferences.learner_mode === 'with_child';
   const audioFirst = preferences.reading_support === 'audio_pictures';
   const { user } = useUser();
+  useRememberPlace('/library');
+  // Only what another page already loaded: no request for a link, and nothing moves. Not known means the link stays.
+  const { data: saved } = useUserDecks(user?.id, false);
+  const kept = [['/flashcards/my-decks', 'Saved decks'], ['/dashboard/quiz-history', 'Quiz history'], ['/dashboard/game-history', 'Game history'], ['/settings', 'Learning settings']]
+    .filter(([to]) => to !== '/flashcards/my-decks' || saved?.decks.length !== 0);
   return (
     <LearnerPageShell>
-      <LearnerPageHeader title="All the tools" subtitle="Practice a different way, or find what you saved" backLabel="Back to lessons" backTo="/learning" maxWidthClassName={WIDE} />
+      <LearnerPageHeader title="All the tools" subtitle="Practice a different way, or find what you saved" {...backFromLibrary()} maxWidthClassName={WIDE} />
       <main className={`mx-auto px-4 py-6 sm:py-8 ${WIDE}`}>
         {(together || audioFirst) && (
           <section aria-labelledby="listening-heading" className="mb-8 flex items-center gap-5 rounded-3xl bg-surface-subtle p-5 sm:p-6">
@@ -29,7 +36,7 @@ export function LibraryPage() {
         )}
         <ToolLinks guest={!user} descriptions tools={[TOOLS.dictionary, ...PRACTICE_TOOLS]} className="sm:grid-cols-2" />
         {user && <nav aria-label="What you saved" className="mt-6 flex flex-wrap gap-x-6 text-base font-semibold text-coral-700">
-          {[['/flashcards/my-decks', 'Saved decks'], ['/dashboard/quiz-history', 'Quiz history'], ['/dashboard/game-history', 'Game history'], ['/settings', 'Learning settings']].map(([to, label]) => (
+          {kept.map(([to, label]) => (
             <Link key={to} to={to} className="inline-flex min-h-11 items-center underline underline-offset-4">{label}</Link>
           ))}
         </nav>}

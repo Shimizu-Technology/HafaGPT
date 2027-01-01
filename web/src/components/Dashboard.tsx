@@ -22,23 +22,26 @@ import { QuizRow } from './study/QuizRow';
 
 /** The days in a row, as the server counts them. */
 function headline({ current_streak: days, is_today_active: today }: StreakData) {
-  if (days > 1) return `${days} days in a row`;
+  if (days > 1) return `${days.toLocaleString()} days in a row`;
   if (days === 1) return today ? 'You practiced today' : 'You practiced yesterday';
   return 'Welcome back';
 }
 
-function Section({ id, title, line, to, more, children }: { id: string; title: string; line?: ReactNode; to: string; more: string; children: ReactNode }) {
+function Section({ id, title, line, lineClass = 'min-h-6', to, more, children }: { id: string; title: string; line?: ReactNode; lineClass?: string; to: string; more: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <h2 id={id} className="text-2xl font-extrabold tracking-tight">{title}</h2>
         <Link to={to} className="inline-flex min-h-11 items-center text-base font-semibold text-coral-700 underline underline-offset-4">{more}</Link>
       </div>
-      {line && <p className="min-h-6 text-base text-muted">{line}</p>}
+      {line && <p className={`text-base text-muted ${lineClass}`}>{line}</p>}
       {children}
     </section>
   );
 }
+
+/** Side by side on a computer, both lines take two rows, so the two lists start at the same height. */
+const beside = 'min-h-6 lg:min-h-12';
 
 /** What a learner did this week, what they remember, and how the last quizzes and games went. */
 export function Dashboard() {
@@ -96,7 +99,7 @@ export function Dashboard() {
               {nothingYet ? <p>Finish a quiz or a game, or rate a few cards, and it shows here.</p> : <>
                 {streak && (today || !streak.is_today_active || streak.current_streak > 1) && <p>{today ? `Today: ${today}.` : streak.is_today_active ? 'You practiced today.' : streak.current_streak > 0 ? 'A chat, a game or a quiz today keeps it going.' : 'A chat, a game or a quiz starts a new run of days.'}</p>}
                 {week && <p>{week}</p>}
-                {streak && streak.longest_streak > streak.current_streak && streak.longest_streak > 1 && <p className="text-base text-muted">Your longest run is {streak.longest_streak} days.</p>}
+                {streak && streak.longest_streak > streak.current_streak && streak.longest_streak > 1 && <p className="text-base text-muted">Your longest run is {streak.longest_streak.toLocaleString()} days.</p>}
               </>}
             </div>
           </div>
@@ -120,7 +123,7 @@ export function Dashboard() {
         </Section>
 
         <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
-          <Section id="quizzes" title="Last quizzes" to={quizStats?.total_quizzes === 0 ? '/quiz' : '/dashboard/quiz-history'} more={quizStats?.total_quizzes === 0 ? 'Take a quiz' : 'Quiz history'}
+          <Section id="quizzes" lineClass={beside} title="Last quizzes" to={quizStats?.total_quizzes === 0 ? '/quiz' : '/dashboard/quiz-history'} more={quizStats?.total_quizzes === 0 ? 'Take a quiz' : 'Quiz history'}
             line={quizStats && (quizStats.total_quizzes === 0 ? 'No quizzes yet.' : <>
               {quizCount(quizStats.total_quizzes)} so far, {Math.round(quizStats.average_score)}% right on average.
               {best && quizStats.total_quizzes > 1 && ` Best topic: ${best}, ${Math.round(quizStats.best_category_percentage ?? 0)}%.`}
@@ -137,7 +140,7 @@ export function Dashboard() {
             </ul>
           </Section>
 
-          <Section id="games" title="Last games" to={gameStats?.total_games === 0 ? appRoutes.games : appRoutes.gameHistory} more={gameStats?.total_games === 0 ? 'Play a game' : 'Game history'}
+          <Section id="games" lineClass={beside} title="Last games" to={gameStats?.total_games === 0 ? appRoutes.games : appRoutes.gameHistory} more={gameStats?.total_games === 0 ? 'Play a game' : 'Game history'}
             line={gameStats && (gameStats.total_games === 0 ? 'No games yet.' : `${gameCount(gameStats.total_games)} so far, ${gameStats.average_stars.toFixed(1)} of 3 stars on average.`)}>
             {games.isError && <div className="mt-3"><RecordsError title="Game progress is unavailable" hasData={Boolean(gameStats)} retrying={games.isFetching} onRetry={() => void games.refetch()} /></div>}
             {games.isLoading && <PageLoading label="Loading your games…" className="min-h-80" />}

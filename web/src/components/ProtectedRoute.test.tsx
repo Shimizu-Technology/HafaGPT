@@ -94,7 +94,11 @@ describe('ProtectedRoute sign-in gate', () => {
     expect(screen.getAllByText(/no card needed/i)).toHaveLength(1);
     // The mark is the hibiscus, and no tinted icon tile sits beside the title.
     expect(document.querySelector('svg[viewBox="0 0 48 48"]')).toBeInTheDocument();
-    expect(document.querySelector('[class*="bg-coral-100"]')).not.toBeInTheDocument();
+    expect(document.querySelector('.page-sky [class*="bg-coral-100"]')).not.toBeInTheDocument();
+    // Every game, with the pictures a member sees.
+    const games = within(screen.getByRole('main')).getAllByRole('link');
+    expect(games).toHaveLength(12);
+    for (const game of games) expect(game.querySelector('svg.spot')).toBeInTheDocument();
   });
 
   it('shows the first phrases of a chosen topic, and carries a guest through sign-up back to it', async () => {

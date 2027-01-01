@@ -236,7 +236,7 @@ function PersonPage({ userId }: { userId: string | undefined }) {
         
         {/* Learning Preferences */}
         <div className="bg-white dark:bg-brown-900 rounded-xl p-6 border border-cream-200 dark:border-brown-700">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center justify-between bigtext:flex-wrap mb-4">
             <h2 className="text-lg font-semibold text-brown-800 dark:text-cream-100 flex items-center gap-2">
               <Sliders className="w-5 h-5 flex-none text-coral-500" />
               Learning preferences
