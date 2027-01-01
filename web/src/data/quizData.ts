@@ -1,5 +1,6 @@
 import { normalizeChamorro, similarityScore } from '../utils/fuzzyMatch';
 import guidedAnswers from './guidedAnswers.json';
+import otherWords from './otherWords.json';
 import type { ContentTrust } from './contentTrust';
 
 // Quiz question types
@@ -14,6 +15,7 @@ export interface QuizQuestion {
   correctAnswer: string;
   acceptableAnswers?: string[];  // Alternative correct answers (for type_answer)
   closeAnswers?: string[];  // Dictionary questions only: words that share part of the meaning
+  wrongAnswers?: string[];  // Spelled nearly like the answer, but another word. Chamorro ones are in otherWords.json.
   hint?: string;
   explanation?: string;  // Shown after answering
   trust?: ContentTrust;  // Where this question's word comes from, when it isn't the quiz's own source
@@ -95,6 +97,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
         question: 'How do you ask "What is your name?" in Chamorro?',
         correctAnswer: 'Håyi na\'ån-mu?',
         acceptableAnswers: ['Håyi na\'ån-mu?', 'Håyi na\'ån-mu', 'hayi naan-mu', 'Hayi naan-mu'],
+        wrongAnswers: ['Håfa na\'ån-mu?'],
         hint: 'It starts with "Håyi"',
         explanation: '"Håyi" means "who" and "na\'ån-mu" means "your name".'
       },
@@ -976,6 +979,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
         question: 'What does "Ti siña" mean?',
         correctAnswer: 'Cannot',
         acceptableAnswers: ['Cannot', 'cannot', 'Can not', 'can not', 'Can\'t', 'can\'t'],
+        wrongAnswers: ['can', 'cat'],
         hint: '"Ti" makes it negative',
         explanation: '"Ti siña" means "cannot" or "not possible".'
       },
@@ -1485,6 +1489,18 @@ function typedInBlank(question: QuizQuestion, userAnswer: string): string | unde
 
 export type AnswerVerdict = 'correct' | 'close' | 'incorrect';
 
+const OTHER_WORDS = new Set(otherWords.words);
+const OTHER_IN_SAME_SPELLING = new Set(otherWords.sameSpelling);
+/** O and u, or e and i, are mostly two spellings of one word: the one in Guam and the one in the CNMI. */
+const oneSpelling = (word: string) => word.replace(/u/g, 'o').replace(/i/g, 'e');
+
+/** Whether what was typed is a word of its own, and not a slip in one of these answers. */
+function isOtherWord(typed: string, answers: string[]): boolean {
+  const word = plainForms(typed)[0];
+  return OTHER_WORDS.has(word) && answers.map(answer => plainForms(answer)[0])
+    .every(answer => oneSpelling(answer) !== oneSpelling(word) || OTHER_IN_SAME_SPELLING.has(`${answer} ${word}`));
+}
+
 const GUIDED_ANSWERS: Partial<Record<string, { right: string[]; close: string[] }>> = guidedAnswers;
 
 /**
@@ -1495,9 +1511,10 @@ const GUIDED_ANSWERS: Partial<Record<string, { right: string[]; close: string[] 
  *
  * The word is read as typed first: håga' is blood, so it is close for "daughter" (håga). Missing or
  * wrong marks are forgiven only when what was typed is no other word. In a fill-in question the whole
- * sentence counts the same as the word in the blank. The API lists those words for
- * its dictionary questions. For the questions in this file they come from guidedAnswers.json, which
- * api/scripts/build_guided_answers.py works out with the same rules, beside the answers written here.
+ * sentence counts the same as the word in the blank. Another real word in nearly the same letters is
+ * wrong: bihu is grandfather, so it is no slip in tihu (uncle). The API lists those words for
+ * its dictionary questions. For the questions in this file they come from guidedAnswers.json, beside the
+ * answers written here. api/scripts/build_guided_answers.py works out that file and otherWords.json.
  */
 export function judgeAnswer(question: QuizQuestion, userAnswer: string): AnswerVerdict {
   const written = [question.correctAnswer, ...(question.acceptableAnswers ?? [])];
@@ -1511,13 +1528,15 @@ export function judgeAnswer(question: QuizQuestion, userAnswer: string): AnswerV
   const close = question.closeAnswers ?? guided?.close ?? [];
   const judge = (typed: string): AnswerVerdict => {
     const asWritten = (answer: string) => writtenForm(answer) === writtenForm(typed);
-    const withoutMarks = (answer: string) => plainForms(answer).some((form, index) => form === plainForms(typed)[index]);
+    const plain = plainForms(typed);
+    const withoutMarks = (answer: string) => plainForms(answer).some((form, index) => form === plain[index]);
     if (!writtenForm(typed)) return 'incorrect';
     if (right.some(asWritten)) return 'correct';
     if (close.some(asWritten)) return 'close';
     if (right.some(withoutMarks)) return 'correct';
     const nearSpelling = right.some(answer => similarityScore(answer, typed) >= 0.75);
-    return nearSpelling || close.some(withoutMarks) ? 'close' : 'incorrect';
+    if (close.some(withoutMarks)) return 'close';
+    return nearSpelling && !question.wrongAnswers?.some(withoutMarks) && !isOtherWord(typed, right) ? 'close' : 'incorrect';
   };
   const verdict = judge(userAnswer);
   const blank = verdict === 'correct' ? undefined : typedInBlank(question, userAnswer);
