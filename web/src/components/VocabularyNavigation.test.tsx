@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { VocabularyCategory } from './VocabularyCategory';
 import { VocabularyList } from './VocabularyList';
 import { VocabularyWordPage } from './VocabularyWordPage';
+import { recentWords } from '../lib/recentWords';
 
 
 const mocks = vi.hoisted(() => ({
@@ -137,6 +138,29 @@ describe('stable vocabulary records', () => {
     fireEvent.click(within(recent).getByRole('button', { name: 'Clear' }));
     expect(screen.queryByText('Words you looked up')).toBeNull();
     mocks.user = null;
+  });
+
+  it.each([['they sign out', null], ['somebody else signs in', { id: 'b' }]])('keeps an opened word for the person who opened it, also when %s on its page', (_what, next) => {
+    localStorage.clear(); sessionStorage.clear(); mocks.user = { id: 'a' };
+    const page = () => <MemoryRouter initialEntries={['/words/revised-word-v1-stable']}><Routes><Route path="/words/:wordId" element={<VocabularyWordPage />} /></Routes></MemoryRouter>;
+    const { rerender } = render(page());
+    mocks.user = next; rerender(page());
+    expect(recentWords('a').map(word => word.chamorro)).toEqual(['hånum']);
+    expect(recentWords(next?.id)).toEqual([]);
+    mocks.user = null;
+  });
+
+  it('keeps a word once that was opened before it was known who is there', () => {
+    localStorage.clear(); sessionStorage.clear(); mocks.user = { id: 'a' }; mocks.loaded = false;
+    const kept = vi.spyOn(Storage.prototype, 'setItem');
+    const writes = () => kept.mock.calls.filter(([key]) => key.startsWith('hafagpt_recent_words')).map(([key]) => key);
+    const page = () => <MemoryRouter initialEntries={['/words/revised-word-v1-stable']}><Routes><Route path="/words/:wordId" element={<VocabularyWordPage />} /></Routes></MemoryRouter>;
+    const { rerender } = render(page());
+    expect(writes()).toEqual([]);
+    mocks.loaded = true; rerender(page()); rerender(page());
+    expect(writes()).toEqual(['hafagpt_recent_words_v1_a']);
+    expect(recentWords('a').map(word => word.chamorro)).toEqual(['hånum']);
+    kept.mockRestore(); mocks.user = null;
   });
 
   it('does not announce a new query as empty while its results are still pending', () => {
