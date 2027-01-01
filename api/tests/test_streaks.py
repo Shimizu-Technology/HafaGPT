@@ -356,3 +356,19 @@ def test_a_streak_that_cant_be_read_says_nothing_about_the_member(monkeypatch, c
         assert scope[name](member, 'unused')['streak'] is None
     assert 'RuntimeError' in caplog.text
     assert member not in caplog.text and 'practice_days' not in caplog.text
+
+
+@pytest.mark.parametrize('opened_first', [True, False])
+@pytest.mark.parametrize('scores, best, finished', [
+    ([0], 0, False), ([0, 0], 0, False), ([0, 50], 50, False), ([50, 0], 50, False),
+    ([0, 80], 80, True), ([80, 0, 60], 80, True), ([69], 69, False), ([70, 90, 85], 90, True),
+])
+def test_a_lessons_best_score_is_kept_from_the_first_quiz_on(member, opened_first, scores, best, finished):
+    """Also when that first one had nothing right. A lower score never takes its place, and 70% finishes the lesson."""
+    member.today(START)
+    if opened_first:
+        assert member.step('start').json()['progress']['best_quiz_score'] is None
+    for score in scores:
+        answer = member.step('quiz_completed', quiz_score=score).raise_for_status().json()
+    assert answer['progress']['best_quiz_score'] == best
+    assert answer['is_completed'] is finished and (answer['progress']['completed_at'] is not None) is finished
