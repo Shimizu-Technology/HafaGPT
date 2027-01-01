@@ -17,8 +17,6 @@ interface LessonCompleteProps {
   answers?: Answered[];
   completionSaved?: boolean;
   isSaving?: boolean;
-  /** Experience points for this quiz, once the server has given them. */
-  earned?: { xp: number; level?: number } | null;
   /** Without an account the result is not saved, so say so and offer one. */
   onSignUp?: () => void;
   onRestart?: () => void;
@@ -28,7 +26,7 @@ interface LessonCompleteProps {
   onNextTopic: () => void;
 }
 
-export function LessonComplete({ topic, totalTopics, completedTopics, quizScore, answers = [], completionSaved = false, isSaving = false, earned, onSignUp, onRestart, wordsLeft = 0, onWordsLeft, onNextTopic }: LessonCompleteProps) {
+export function LessonComplete({ topic, totalTopics, completedTopics, quizScore, answers = [], completionSaved = false, isSaving = false, onSignUp, onRestart, wordsLeft = 0, onWordsLeft, onNextTopic }: LessonCompleteProps) {
   const location = useLocation();
   const isPassing = quizScore >= 70;
   const nextTopic = getNextTopic(topic.id);
@@ -42,21 +40,20 @@ export function LessonComplete({ topic, totalTopics, completedTopics, quizScore,
   };
   const today = context?.source === 'today';
   const practiceHref = practice ? today ? withTodayStep(practice.href, 'use') : practice.href : '/games';
-  const levelLabel = `${topic.level[0].toUpperCase()}${topic.level.slice(1)}`;
   const main = 'action-button action-primary min-h-[3.25rem] w-full text-[1.0625rem]';
   const second = 'action-button action-secondary min-h-12 w-full';
   const rest = isPassing && wordsLeft > 0 && <button type="button" onClick={onWordsLeft} disabled={isSaving} className={second}>{wordsLeft === 1 ? 'See the other word' : `See the other ${wordsLeft} words`}</button>;
+  const saved = !isPassing ? 'Saved. Score 70% to finish this lesson.'
+    : completedTopics === undefined ? 'Saved.'
+    : completedTopics === totalTopics ? `Saved. You finished all ${totalTopics} ${topic.level} topics!`
+    : `Saved. ${completedTopics} of ${totalTopics} ${topic.level} topics done.`;
   return (
     <div className="mx-auto w-full max-w-xl">
     <div className="space-y-3 text-center">
       <Bloom petals={petalsFor(quizScore, 100)} className="mx-auto h-32 w-32" />
       <h2 className="text-3xl bigtext:text-[min(1.875rem,10.7vw)] font-extrabold tracking-tight">{isPassing ? completionSaved ? 'Lesson complete' : 'Quiz finished' : 'Keep practicing'}</h2>
       <p className="text-lg">{topic.title} · {quizScore}% quiz score</p>
-      <p className="min-h-12 text-base text-muted" role="status">{onSignUp ? 'Your result was not saved. A free account saves your progress and opens the other lessons.' : isSaving ? 'Saving your lesson…' : completionSaved ? isPassing ? 'Course progress saved. Recall improves with practice over time.' : 'Result saved. Score 70% to complete this topic.' : 'Course progress has not saved yet.'}</p>
-      {/* In the page, with its place kept, so it never covers a button. */}
-      {!onSignUp && <p role="status" className="!mt-0 min-h-7 text-lg font-bold">{earned && <>+{earned.xp} XP{earned.level !== undefined && ` · You reached level ${earned.level}`}</>}</p>}
-      {completedTopics !== undefined && <p className="text-base text-muted">{levelLabel} Path Progress: {completedTopics}/{totalTopics} topics completed</p>}
-      {completedTopics === totalTopics && <p className="text-base font-semibold">You've completed all {topic.level} topics!</p>}
+      <p className="min-h-12 text-base text-muted" role="status">{onSignUp ? 'Your result was not saved. A free account saves your progress and opens the other lessons.' : isSaving ? 'Saving your lesson…' : completionSaved ? saved : 'Not saved yet.'}</p>
 
       <div className="space-y-3 pt-3">
         {!isPassing && <button type="button" onClick={onRestart} disabled={isSaving} className={main}>Try again</button>}
@@ -68,7 +65,7 @@ export function LessonComplete({ topic, totalTopics, completedTopics, quizScore,
           </>
         ) : (
           <>
-            {today && <Link to="/" replace className={main}>Continue my day<ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>}
+            {today && <Link to="/" replace className={isPassing ? main : second}>Continue my day<ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>}
             {!today && isPassing && nextTopic && <button type="button" onClick={onNextTopic} disabled={isSaving} className={main}>Continue to {nextTopic.title}<ArrowRight className="h-5 w-5" aria-hidden="true" /></button>}
             {rest}
             {isPassing && practice && (

@@ -16,6 +16,9 @@ export interface LessonResume {
   updatedAt: number;
 }
 export const emptyLessonResume = (): LessonResume => ({ step: 'intro', cardIndex: 0, viewed: [0], score: null, saved: false, updatedAt: Date.now() });
+/** The same cards once more, after a quiz about them that wasn't passed. Cards of another set stay seen. */
+export const cardsAgain = ({ viewed }: LessonResume, { from, to }: { from: number; to: number }): LessonResume =>
+  ({ ...emptyLessonResume(), step: 'flashcards', cardIndex: from, viewed: [...viewed.filter(index => index < from || index >= to), from] });
 /** The owner of a lesson done without an account. */
 export const GUEST = 'guest';
 const storeFor = (owner: string) => owner === GUEST ? tabStorage : browserStorage;

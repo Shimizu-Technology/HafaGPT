@@ -10,6 +10,10 @@ const fillsBlank = (question: string) => /^complete\b/i.test(question);
 export const answersInChamorro = (question: string): boolean =>
   fillsBlank(question) || /\bchamorro\b/i.test(question.replace(QUOTED, ''));
 
+/** The English word a question asks the Chamorro for. */
+export const askedMeaning = (question: string): string | undefined =>
+  !fillsBlank(question) && answersInChamorro(question) ? question.match(QUOTED)?.[0].slice(1, -1) : undefined;
+
 /** The question as it is written, split so the Chamorro it quotes can stand out. Quotes go, because the type replaces them. */
 export function questionParts(question: string): { text: string; chamorro: boolean }[] {
   if (!fillsBlank(question) && answersInChamorro(question)) return [{ text: question, chamorro: false }];

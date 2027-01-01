@@ -44,9 +44,10 @@ export function MemoryMatch() {
   const sound = useWordPrompt();
   const { say, sayRecorded, stop, openPlayer } = sound;
   const [stage, setStage] = useState<'setup' | 'playing' | 'complete'>('setup');
-  const run = useGameRun({ playing: stage === 'playing', complete: stage === 'complete' });
-  const [tiles, setTiles] = useState<Tile[]>([]);
   const [{ up, found, turns }, turn] = useReducer(turnCard, NEW_BOARD);
+  const allFound = stage === 'playing' && found.length === pairs;
+  const run = useGameRun({ playing: stage === 'playing' && !allFound, complete: stage === 'complete' || allFound });
+  const [tiles, setTiles] = useState<Tile[]>([]);
   const [shown, setShown] = useState<Tile | null>(null);
   const [seconds, setSeconds] = useState(0);
   const startedAt = useRef(0);
@@ -55,11 +56,13 @@ export function MemoryMatch() {
   const enough = useMemo(() => apart(words.words, LEVELS.hard.pairs).length >= pairs, [words.words, pairs]);
   const waiting = words.waiting || (enough ? '' : 'This topic has too few words for this many pairs.');
   const cards = useMemo(() => tiles.map(tile => tile.word), [tiles]);
-  const allFound = stage === 'playing' && found.length === pairs;
 
+  const saveBoard = useRef<(took: number) => void>(() => {});
   useEffect(() => {
     if (!allFound) return;
-    setSeconds(secondsSince(startedAt.current));
+    const took = secondsSince(startedAt.current);
+    setSeconds(took);
+    saveBoard.current(took); // Here and not at Finish, so a board that is done counts for whoever leaves now
     finishButton.current?.focus({ preventScroll: true });
   }, [allFound]);
 
@@ -100,9 +103,11 @@ export function MemoryMatch() {
   const finish = () => {
     stop();
     setStage('complete');
+  };
+  saveBoard.current = took => {
     run.finish({
       game_type: 'memory_match', mode: source, category_id: topic.id, category_title: words.title, difficulty: level,
-      score, moves: turns, pairs, time_seconds: seconds, stars: pairsStars(turns, pairs),
+      score: pairsScore(turns, took, pairs), moves: turns, pairs, time_seconds: took, stars: pairsStars(turns, pairs),
       concept_ids: cards.filter((word, at) => cards.indexOf(word) === at).flatMap(word => word.conceptId ?? []),
     });
   };

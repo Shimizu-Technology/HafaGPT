@@ -41,9 +41,9 @@ export function TodayPlanCard({ plan, isLoading = false, gamesLeft = true, sound
               : !gamesLeft ? 'The game can wait: today’s free games are used up.' : 'The game can wait: its sound isn’t loading right now.'}</p>
           </div>
         </div>
-        <Link to={next ? contextualHref(next.to, activityStep(next)) : '/learning'} className="action-button action-primary mt-5 min-h-[3.25rem] text-[1.0625rem] lg:mt-auto">
+        <div className="mt-5 lg:mt-auto lg:pt-5"><Link to={next ? contextualHref(next.to, activityStep(next)) : '/learning'} className="action-button action-primary min-h-[3.25rem] w-full text-[1.0625rem]">
           {finished ? 'Choose another topic' : completed.length ? 'Continue today' : 'Start today'}<ArrowRight className="h-5 w-5" aria-hidden="true" />
-        </Link>
+        </Link></div>
       </div>
       <div className="mt-5 lg:mt-0">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 text-base">

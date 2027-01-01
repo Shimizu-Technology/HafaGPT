@@ -31,18 +31,21 @@ export function PicturePairs() {
   const [level, setLevel] = useState<Level>('easy');
   const { pairs, across } = LEVELS[level];
   const [stage, setStage] = useState<'setup' | 'playing' | 'complete'>('setup');
-  const run = useGameRun({ playing: stage === 'playing', complete: stage === 'complete' });
-  const [cards, setCards] = useState<HeardWord[]>([]);
   const [{ up, found, turns }, turn] = useReducer(turnCard, NEW_BOARD);
+  const allFound = stage === 'playing' && found.length === pairs;
+  const run = useGameRun({ playing: stage === 'playing' && !allFound, complete: stage === 'complete' || allFound });
+  const [cards, setCards] = useState<HeardWord[]>([]);
   const [shown, setShown] = useState<HeardWord | null>(null);
   const [seconds, setSeconds] = useState(0);
   const startedAt = useRef(0);
   const finishButton = useRef<HTMLButtonElement>(null);
-  const allFound = stage === 'playing' && found.length === pairs;
 
+  const saveBoard = useRef<(took: number) => void>(() => {});
   useEffect(() => {
     if (!allFound) return;
-    setSeconds(secondsSince(startedAt.current));
+    const took = secondsSince(startedAt.current);
+    setSeconds(took);
+    saveBoard.current(took); // Here and not at Finish, so a board that is done counts for whoever leaves now
     finishButton.current?.focus({ preventScroll: true });
   }, [allFound]);
 
@@ -69,9 +72,11 @@ export function PicturePairs() {
   const finish = () => {
     stop();
     setStage('complete');
+  };
+  saveBoard.current = took => {
     run.finish({
-      game_type: 'picture_pairs', score, stars: pairsStars(turns, pairs), difficulty: level,
-      category_id: topic.id, category_title: topic.name, moves: turns, pairs, time_seconds: seconds,
+      game_type: 'picture_pairs', score: pairsScore(turns, took, pairs), stars: pairsStars(turns, pairs), difficulty: level,
+      category_id: topic.id, category_title: topic.name, moves: turns, pairs, time_seconds: took,
     });
   };
 

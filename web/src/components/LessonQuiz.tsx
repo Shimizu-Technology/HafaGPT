@@ -1,9 +1,10 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useUser } from '@clerk/clerk-react';
 import { LearningTopic } from '../data/learningPath';
-import { answersInChamorro } from '../lib/quizWords';
+import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
+import { answersInChamorro, askedMeaning } from '../lib/quizWords';
 import { asTap, cardQuestion, tapQuiz } from '../lib/tapQuestions';
-import { answerArt } from './CardArt';
+import { answerArt, meaningArt } from './CardArt';
 import { QUIZ_CATEGORIES, judgeAnswer, type QuizQuestion } from '../data/quizData';
 import { HISTORICAL_QUIZ_QUESTIONS, isRetiredQuizQuestion, getHistoricalQuestionConceptId } from '../data/historicalQuizQuestions';
 import { getQuestionConceptId } from '../data/conceptEvidence';
@@ -331,9 +332,13 @@ function LessonQuizSession({
   }, [currentIndex, isAnswered, isSignedIn]);
 
   const currentQuestion = allQuestions[currentIndex];
-  // Chamorro answers have their sound instead: a picture would give their meaning away.
+  // Chamorro answers have their sound: a picture there would give their meaning away, so the word that is asked for has it instead.
+  const deck = DEFAULT_FLASHCARD_DECKS[topic.flashcardCategory]?.cards ?? [];
+  const colors = topic.flashcardCategory === 'colors';
   const pictures = picturesFirst && currentQuestion?.options && !answersInChamorro(currentQuestion.question)
-    ? answerArt(currentQuestion.options, topic.flashcardCategory === 'colors', '!h-14 !w-14 flex-none') : null;
+    ? answerArt(currentQuestion.options, deck, colors, '!h-14 !w-14 flex-none') : null;
+  const asked = picturesFirst && currentQuestion ? askedMeaning(currentQuestion.question) : undefined;
+  const askedArt = asked && meaningArt(asked, deck, colors, 'mb-3 !h-20 !w-20 short:!hidden');
   const done = allQuestions.length ? (currentIndex + (isAnswered ? 1 : 0)) / allQuestions.length : 0;
   useEffect(() => { onProgress?.(done); }, [onProgress, done]);
   const isLastQuestion = currentIndex === allQuestions.length - 1;
@@ -472,7 +477,7 @@ function LessonQuizSession({
         <span>{correctCount} correct</span>
       </div>
       <QuestionPanel
-        id="lesson-quiz" question={currentQuestion} pictures={pictures} focusFirst={askedToResume}
+        id="lesson-quiz" question={currentQuestion} pictures={pictures} above={askedArt} focusFirst={askedToResume}
         answer={isChoice ? selectedAnswer ?? '' : typedAnswer} verdict={verdict}
         onAnswer={isChoice ? setSelectedAnswer : setTypedAnswer} onCheck={checkAnswer}
         next={{

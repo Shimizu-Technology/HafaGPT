@@ -309,14 +309,27 @@ interface Pictured { front: string; back: string; /** From a deck about colors, 
 
 const own = <T,>(record: Record<string, T>, key: string): T | undefined => (Object.prototype.hasOwnProperty.call(record, key) ? record[key] : undefined);
 
-/** The same drawings by one plain meaning, so "Grandmother" finds "Grandmother / Grandma". */
-const BY_WORD = new Map(Object.keys(MEANINGS).flatMap(key => key.split(' / ').map(word => [word.replace(/ \(.*\)$/, '').toLowerCase(), key] as const)));
+/** What a meaning says, without its notes: "A dessert" and "Dessert" are one, and so are "Goodbye" and "Bye / Goodbye". */
+const meant = (english: string) => english.toLowerCase().replace(/\(.*?\)/g, '').split('/').map(word => word.trim().replace(/^an? |[.?!]+$|s$/g, ''));
+const BY_MEANING = new Map(Object.keys(MEANINGS).flatMap(key => meant(key).map(word => [word, key] as const)));
 
-/** A drawing for every answer, or none: one answer without its picture would stand out. */
-export function answerArt(answers: string[], colors: boolean, className?: string): ReactNode[] | null {
-  const drawn = answers.map(answer => /^([1-9]|10)$/.test(answer) ? <Sticker className={className}>{dots(Number(answer))}</Sticker> : colors ? cardArt({ front: '', back: answer, colors }, className)
-    : cardArt({ front: '', back: BY_WORD.get(answer.split('/')[0].trim().toLowerCase()) ?? answer }, className));
-  return drawn.every(Boolean) ? drawn : null;
+/** The card of the same lesson that an English answer is about. */
+const cardOf = (answer: string, deck: Pictured[]) => deck.find(card => card.back === answer) ?? deck.find(card => meant(card.back)[0] === meant(answer)[0])
+  ?? deck.find(card => meant(card.back).some(word => meant(answer).includes(word)));
+
+/** A drawing for one English answer. */
+export function meaningArt(answer: string, deck: Pictured[], colors: boolean, className?: string): ReactNode {
+  if (/^([1-9]|10)$/.test(answer)) return <Sticker className={className}>{dots(Number(answer))}</Sticker>;
+  const card = cardOf(answer, deck);
+  return (card && cardArt({ ...card, colors }, className))
+    ?? cardArt({ front: '', back: colors ? answer : meant(answer).map(word => BY_MEANING.get(word)).find(Boolean) ?? answer, colors }, className);
+}
+
+/** A drawing for every answer, or none: one answer without its picture would stand out. And no drawing twice. */
+export function answerArt(answers: string[], deck: Pictured[], colors: boolean, className?: string): ReactNode[] | null {
+  const cards = answers.flatMap(answer => cardOf(answer, deck) ?? []);
+  const drawn = answers.map(answer => meaningArt(answer, deck, colors, className));
+  return drawn.every(Boolean) && new Set(cards).size === cards.length ? drawn : null;
 }
 
 /** The picture on a card, or null for a word nobody could draw. */

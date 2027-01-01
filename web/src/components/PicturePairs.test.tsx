@@ -48,6 +48,10 @@ it('says every card that is turned, and saves the board as before', async () => 
   }
   const finish = screen.getByRole('button', { name: 'Finish' });
   expect(finish).toHaveFocus();
+  expect(mocks.save).toHaveBeenCalledOnce(); // Before Finish, for whoever leaves now
+  const warned = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(warned);
+  expect(warned.defaultPrevented).toBe(false);
   act(() => { finish.click(); finish.click(); });
   expect(screen.getByRole('heading', { name: '4 pairs found' })).toHaveFocus();
   expect(mocks.save).toHaveBeenCalledOnce();

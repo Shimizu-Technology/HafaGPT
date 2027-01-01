@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
 import { LessonPage } from './LessonPage';
@@ -13,7 +13,7 @@ vi.mock('../hooks/useTodaySession', () => ({ useTodaySessionProgress: () => ({ c
 vi.mock('../hooks/useUserPreferences', () => ({ useUserPreferences: () => ({ preferences: { learner_mode: mocks.mode, reading_support: 'independent' } }) }));
 vi.mock('./LessonIntro', () => ({ LessonIntro: ({ onComplete }: { onComplete: () => void }) => <button onClick={onComplete}>Start cards</button> }));
 vi.mock('./LessonFlashcards', () => ({ LessonFlashcards: ({ onComplete, onProgress }: { onComplete: (count: number, concepts: string[]) => void; onProgress: (index: number, viewed: number[]) => void }) => <><button onClick={() => onProgress(1, [0, 1])}>See two cards</button><button onClick={() => onComplete(1, ['fixture-concept'])}>Finish cards</button></> }));
-vi.mock('./LessonQuiz', () => ({ LessonQuiz: ({ onComplete, onProgress }: { onComplete: (score: number) => void; onProgress: (done: number) => void }) => <><button onClick={() => onProgress(0.5)}>Answer half</button><button onClick={() => onComplete(80)}>Finish quiz</button></> }));
+vi.mock('./LessonQuiz', () => ({ LessonQuiz: ({ onComplete, onProgress }: { onComplete: (score: number) => void; onProgress: (done: number) => void }) => <><button onClick={() => onProgress(0.5)}>Answer half</button><button onClick={() => onComplete(80)}>Finish quiz</button><button onClick={() => onComplete(0)}>Fail quiz</button></> }));
 const tree = () => (<MemoryRouter initialEntries={['/learn/greetings?topic=greetings&category=greetings&source=today&return_to=%2F']}><Routes><Route path="/learn/:topicId" element={<LessonPage />} /></Routes></MemoryRouter>);
 const view = () => render(tree());
 beforeEach(() => {
@@ -43,16 +43,17 @@ describe('lesson continuity and save recovery', () => {
     expect(screen.queryByText(/XP$/)).not.toBeInTheDocument();
     expect(mocks.xp.mock.calls.filter(([payload]) => payload.activity_type === 'topic_complete')).toHaveLength(0);
   });
-  it('says what the quiz earned inside the page, where it covers no button', async () => {
-    const user = userEvent.setup();
-    mocks.xp.mockImplementation(async ({ activity_type }: { activity_type: string }) => activity_type === 'quiz_complete' ? { xp_earned: 10, level_up: true, new_level: 3 } : { xp_earned: 0 });
-    view();
-    expect(screen.getByRole('progressbar', { name: 'Lesson progress' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Start cards' })); await user.click(screen.getByRole('button', { name: 'Finish cards' })); await user.click(screen.getByRole('button', { name: 'Finish quiz' }));
-    const earned = await screen.findByText('+10 XP · You reached level 3');
-    expect(screen.getByRole('main')).toContainElement(earned);
-    expect(earned).toHaveAttribute('role', 'status');
-    expect(document.querySelector('.learner-toast-offset')).toBeNull();
+  it('opens the cards again after a quiz that was not passed, and still shows its result after a reload', async () => {
+    const user = userEvent.setup(); const first = view();
+    await user.click(screen.getByRole('button', { name: 'Start cards' })); await user.click(screen.getByRole('button', { name: 'Finish cards' })); await user.click(screen.getByRole('button', { name: 'Fail quiz' }));
+    expect(await screen.findByText('Saved. Score 70% to finish this lesson.')).toBeInTheDocument();
+    expect(screen.queryByText(/XP/)).toBeNull();
+    first.unmount();
+    const second = view(); expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument(); second.unmount();
+    render(<MemoryRouter><Routes><Route path="/" element={<Link to="/learn/greetings?source=today&return_to=%2F">Continue today</Link>} /><Route path="/learn/:topicId" element={<LessonPage />} /></Routes></MemoryRouter>);
+    await user.click(screen.getByRole('link', { name: 'Continue today' }));
+    expect(screen.getByRole('button', { name: 'Finish cards' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
   it('moves its bar with every card and question, and goes on from there after a reload', async () => {
     const user = userEvent.setup();

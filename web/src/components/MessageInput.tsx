@@ -2,6 +2,7 @@ import { useCallback, useState, KeyboardEvent, ClipboardEvent, RefObject, ReactN
 import { Send, Mic, Camera, X, FileText, File as FileIcon, Square, Paperclip, Sparkles } from 'lucide-react';
 import { triggerHaptic } from '../hooks/useHaptic';
 import { keepTutorDraft, readTutorDraft } from '../lib/pendingReply';
+import { usePlaceholder } from '../hooks/usePlaceholder';
 
 // Supported file types
 const SUPPORTED_FILE_TYPES = [
@@ -33,6 +34,8 @@ interface MessageInputProps {
   disabled?: boolean;
   inputRef?: RefObject<HTMLTextAreaElement>;
   placeholder?: string;
+  /** For a field too narrow for the whole placeholder. */
+  shortPlaceholder?: string;
   contextLabel?: string;
   /** Interactive task switcher shown in the toolbar instead of the static label. */
   taskControl?: ReactNode;
@@ -59,7 +62,7 @@ interface FileWithPreview {
   id: string; // Unique ID for React keys
 }
 
-export function MessageInput({ draftScope, onSend, completedSend, disabled, inputRef, placeholder, contextLabel, taskControl, scrollControl, showDisclaimer = true, compact = false, inline = false, bodyMaxHeight, sendError, onDisabledClick, requireAccount, prefill, loading, onCancel }: MessageInputProps) {
+export function MessageInput({ draftScope, onSend, completedSend, disabled, inputRef, placeholder, shortPlaceholder = 'Message…', contextLabel, taskControl, scrollControl, showDisclaimer = true, compact = false, inline = false, bodyMaxHeight, sendError, onDisabledClick, requireAccount, prefill, loading, onCancel }: MessageInputProps) {
   const [input, setInput] = useState(() => readTutorDraft(draftScope).text);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
@@ -79,6 +82,8 @@ export function MessageInput({ draftScope, onSend, completedSend, disabled, inpu
   const [fileError, setFileError] = useState<string | null>(null);
   const localRef = useRef<HTMLTextAreaElement>(null);
   const textareaRef = inputRef || localRef;
+  const { ref: watchWidth, placeholder: shownPlaceholder } = usePlaceholder(placeholder || 'Message HåfaGPT…', shortPlaceholder);
+  useEffect(() => { watchWidth(textareaRef.current); return () => watchWidth(null); }, [watchWidth, textareaRef]);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const selectedFilesRef = useRef<FileWithPreview[]>([]);
@@ -505,7 +510,7 @@ export function MessageInput({ draftScope, onSend, completedSend, disabled, inpu
             ref={textareaRef} value={input}
             onChange={event => { draftRevision.current += 1; setInput(event.target.value); }}
             onKeyDown={handleKeyDown} onPaste={submitting ? undefined : handlePaste}
-            placeholder={placeholder || 'Message HåfaGPT…'} rows={1}
+            placeholder={shownPlaceholder} rows={1}
             readOnly={Boolean(disabled && onDisabledClick)}
             aria-description={disabled && onDisabledClick ? 'Press Enter or Space to sign in and start chatting.' : undefined}
             aria-label="Message input" title={disabled && onDisabledClick ? 'Sign in to start chatting' : 'Message HåfaGPT'}

@@ -102,7 +102,7 @@ export function LearningPathPage() {
               <dl className="mt-3 grid grid-cols-2 gap-2 bigtext:grid-cols-1">
                 {([
                   ['Petals', `${progress.topics.reduce((sum, item) => sum + lessonPetals(item), 0)}/${progress.topics.length * 5}`],
-                  ['Average score', averageScore(progress.topics.map(item => item.progress))],
+                  ['Average best score', averageBest(progress.topics.map(item => item.progress))],
                   ['Cards viewed', progress.topics.reduce((sum, item) => sum + (item.progress.flashcards_viewed || 0), 0).toLocaleString()],
                   ['Day streak', streak ? streak.current_streak.toLocaleString() : <><span aria-hidden="true">—</span><span className="sr-only">Not available</span></>],
                 ] as [string, ReactNode][]).map(([label, value]) => (
@@ -134,7 +134,7 @@ export function LearningPathPage() {
   );
 }
 
-function averageScore(all: TopicProgress[]): string {
+function averageBest(all: TopicProgress[]): string {
   const scores = all.filter(item => item.completed_at && item.best_quiz_score !== null).map(item => item.best_quiz_score as number);
   return scores.length ? `${Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length)}%` : '—';
 }

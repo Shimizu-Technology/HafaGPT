@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { lazy, Suspense, type ComponentType } from 'react';
 import { SignInButton, SignUpButton } from '@clerk/clerk-react';
 import { Link, useLocation } from 'react-router-dom';
 import { usePromoStatus } from '../hooks/useSubscription';
@@ -7,7 +7,7 @@ import { BrandMark } from './BrandMark';
 import { getTopic } from '../data/learningPath';
 import { OPEN_LESSON_ID } from '../lib/openLesson';
 import { appRoutes } from '../lib/routes';
-import { lazyNamed } from '../lib/lazyNamed';
+import { lazyNamed, loadRoute } from '../lib/lazyNamed';
 import { gameGroups } from '../data/gameCatalog';
 import { backToPlace } from '../lib/cameFrom';
 import { GameGroup } from './games/GameGroup';
@@ -23,6 +23,12 @@ const PREVIEWS: Record<string, { List: ReturnType<typeof lazyNamed>; subtitle: s
   '/practice': { List: lazyNamed(() => import('./ConversationList'), 'Scenes'), subtitle: 'Look around. Talking needs a free account', wide: true },
   '/dashboard': { List: lazyNamed(() => import('./AccountPreviews'), 'ProgressPreview'), subtitle: 'What you remember, kept in a free account', wide: true },
   '/settings': { List: lazyNamed(() => import('./AccountPreviews'), 'SettingsPreview'), subtitle: 'Make practice fit you' },
+};
+
+/** One quiz or one deck: a few of its own questions or cards. */
+const SAMPLES: Record<string, ComponentType<{ id: string }>> = {
+  quiz: lazy(async () => ({ default: (await loadRoute(() => import('./study/StudyPreview'))).QuizSample })),
+  flashcards: lazy(async () => ({ default: (await loadRoute(() => import('./study/StudyPreview'))).DeckSample })),
 };
 
 interface FeatureInfo {
@@ -77,7 +83,7 @@ const quietAction = 'action-button min-h-12 text-coral-700';
 /**
  * What a signed-out visitor sees on a route that needs an account. Games shows
  * its real catalogue read-only; a chosen topic or game is named, a topic with
- * its first phrases;
+ * its first phrases, a quiz or a deck with a few of its own;
  * everything else gets a plain explanation. Signing up or in returns to the
  * same address, so the visitor lands on what they chose.
  */
@@ -86,11 +92,16 @@ export function SignInGate() {
   const { data: promo } = usePromoStatus();
   const seasonal = promo?.theme === 'christmas' ? 'christmas' : promo?.theme === 'newyear' ? 'newyear' : null;
   const info = getFeatureInfo(pathname);
-  const choice = gateChoiceFor(pathname);
   const path = pathname.replace(/\/$/, '');
+  const [, kind, id] = /^\/(quiz|flashcards)\/(.+)$/.exec(path) ?? [];
+  // A dictionary deck has the same address as one of ours, but for its `type`.
+  const choice = kind && new URLSearchParams(search).get('type') === 'dictionary' ? null : gateChoiceFor(pathname);
+  const Sample = kind && choice ? SAMPLES[kind] : null;
   const catalogue = !choice && path === '/games';
   const place = backToPlace();
-  const preview = Object.prototype.hasOwnProperty.call(PREVIEWS, path) ? PREVIEWS[path] : null;
+  // A quiz or a deck that isn't one of ours has nothing to show, so the list of ours is there.
+  const list = kind && !choice ? `/${kind}` : path;
+  const preview = Object.prototype.hasOwnProperty.call(PREVIEWS, list) ? PREVIEWS[list] : null;
   const width = catalogue || preview?.wide ? WIDE : 'max-w-3xl';
   const topic = getTopic(/^\/learn(?:ing)?\/([^/]+)$/.exec(path)?.[1] ?? '');
   const returnTo = `${pathname}${search}${hash}`;
@@ -107,6 +118,11 @@ export function SignInGate() {
       />
 
       <main className={`mx-auto px-4 py-6 sm:py-8 ${width}`}>
+        {Sample && id && (
+          <div className="mb-8">
+            <Suspense fallback={<div className="min-h-[100svh]" />}><Sample id={id} /></Suspense>
+          </div>
+        )}
         {preview && (
           <div className="mb-8">
             <Suspense fallback={<div className="min-h-[100svh]" />}><preview.List /></Suspense>
@@ -145,6 +161,12 @@ export function SignInGate() {
         {topic && (
           <p className="mt-6 text-base text-muted">
             Want to try one first? <Link to={appRoutes.lesson(OPEN_LESSON_ID)} className="font-semibold text-coral-700 underline underline-offset-4">Greetings &amp; Basics</Link> is free, no account.
+          </p>
+        )}
+
+        {kind === 'quiz' && (
+          <p className="mt-6 text-base text-muted">
+            Want to answer some now? <Link to={appRoutes.lesson(OPEN_LESSON_ID)} className="font-semibold text-coral-700 underline underline-offset-4">Greetings &amp; Basics</Link> is a free lesson with a short quiz at its end, no account.
           </p>
         )}
 

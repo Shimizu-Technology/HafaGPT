@@ -15,6 +15,15 @@ export function getChatIntentPlaceholder(intent: string | null): string {
   }
 }
 
+/** The same in fewer words, for a narrow phone. */
+export function getShortChatIntentPlaceholder(intent: string | null): string {
+  switch (normalizeChatIntent(intent)) {
+    case 'translate': return 'Paste words to translate…';
+    case 'practice': return 'Try a phrase…';
+    default: return 'Ask about a word…';
+  }
+}
+
 export function getChatIntentLabel(intent: string | null): string {
   switch (normalizeChatIntent(intent)) {
     case 'translate': return 'Translate';

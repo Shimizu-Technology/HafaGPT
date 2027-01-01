@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useClerk, useUser } from '@clerk/clerk-react';
-import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
+import { useParams, useNavigate, useNavigationType, Link, useLocation } from 'react-router-dom';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { useUpdateProgress, useAllProgress } from '../hooks/useLearningPath';
 import { useUserPreferences } from '../hooks/useUserPreferences';
@@ -22,10 +22,14 @@ import { browserStorage } from '../lib/browserStorage';
 
 import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
 import { cardSet } from '../lib/tapQuestions';
-import { clearLessonResume, GUEST, loadLessonResume, saveLessonResume, emptyLessonResume, type LessonStep } from '../lib/lessonResume';
+import { cardsAgain, clearLessonResume, GUEST, loadLessonResume, saveLessonResume, emptyLessonResume, type LessonStep } from '../lib/lessonResume';
 import { useTodaySessionProgress } from '../hooks/useTodaySession';
 
 const STEPS: LessonStep[] = ['intro', 'flashcards', 'quiz', 'complete'];
+
+const NOT_SAVED = 'Your result has not saved yet. Keep this page open and try again.';
+/** The lesson counts already, and the points for it are still to come. */
+const ALMOST_SAVED = 'Your lesson is saved, but not everything about it. Try once more to finish.';
 
 const STEP_LABEL: Record<LessonStep, string> = { intro: 'Intro', flashcards: 'Cards', quiz: 'Quiz', complete: 'Done' };
 
@@ -89,17 +93,22 @@ function LessonPageSession() {
 
   const pictures = wantsPictures(preferences);
   const cardCount = DEFAULT_FLASHCARD_DECKS[getTopic(topicId ?? '')?.flashcardCategory ?? '']?.cards.length ?? 0;
-  const [resume, setResume] = useState(() => loadLessonResume(user?.id ?? GUEST, topicId ?? '', cardCount));
+  const arrived = useNavigationType();
+  const [resume, setResume] = useState(() => {
+    const kept = loadLessonResume(user?.id ?? GUEST, topicId ?? '', cardCount);
+    // Going on with a lesson that wasn't passed means its cards, not the old result. A reload or Back still shows the result.
+    return arrived !== 'POP' && cardCount && kept.step === 'complete' && kept.saved && !kept.xpPending && (kept.score ?? 0) < 70
+      ? cardsAgain(kept, pictures ? cardSet(cardCount, kept.cardIndex) : { from: 0, to: cardCount }) : kept;
+  });
   const [currentStep, setCurrentStep] = useState<LessonStep>(resume.step);
   const [quizScore, setQuizScore] = useState<number | null>(resume.score);
   const [completionSaved, setCompletionSaved] = useState(resume.saved);
   const [resumeStorageAvailable, setResumeStorageAvailable] = useState(true);
   const [xpPending, setXpPending] = useState(resume.xpPending ?? false);
   const [isSavingCompletion, setIsSavingCompletion] = useState(false);
-  const [progressError, setProgressError] = useState<string | null>(user && resume.step === 'complete' && (!resume.saved || resume.xpPending) ? resume.saved ? 'Your lesson progress is saved, but XP has not synced yet. Retry saving to finish.' : 'Your lesson result has not synced yet. Retry saving to update course progress.' : null);
+  const [progressError, setProgressError] = useState<string | null>(user && resume.step === 'complete' && (!resume.saved || resume.xpPending) ? resume.saved ? ALMOST_SAVED : NOT_SAVED : null);
   const { completeStep } = useTodaySessionProgress();
   const { data: allProgress } = useAllProgress();
-  const [earned, setEarned] = useState<{ xp: number; level?: number } | null>(null);
   /** How much of the cards or the quiz is done, from 0 to 1. */
   const [quizDone, setQuizDone] = useState(0);
   const [pendingLessonExposure, setPendingLessonExposure] = useState<PendingLessonExposure | null>(null);
@@ -216,19 +225,20 @@ function LessonPageSession() {
     setIsSavingCompletion(true);
     setXpPending(true);
     setProgressError(null);
+    let kept = false;
     const requestScope = `${ownerId}:${topicId}`;
     try {
       await updateProgress.mutateAsync({ topicId, action: 'quiz_completed', quizScore: score });
       if (lessonExposureScopeRef.current !== requestScope) return;
       setCompletionSaved(true);
+      kept = true;
       if (score >= 70) completeStep('learn');
-      const data = await awardXP.mutateAsync({ activity_type: 'quiz_complete', activity_id: topicId, quiz_score: score, minutes_spent: 0, deduplicate: true });
+      await awardXP.mutateAsync({ activity_type: 'quiz_complete', activity_id: topicId, quiz_score: score, minutes_spent: 0, deduplicate: true });
       if (lessonExposureScopeRef.current !== requestScope) return;
-      if (data.xp_earned > 0) setEarned({ xp: data.xp_earned, level: data.level_up ? data.new_level || undefined : undefined });
       if (score >= 70) await awardXP.mutateAsync({ activity_type: 'topic_complete', activity_id: topicId, minutes_spent: 0, deduplicate: true });
       if (lessonExposureScopeRef.current === requestScope) setXpPending(false);
     } catch {
-      if (lessonExposureScopeRef.current === requestScope) setProgressError('Some activity has not saved. Retry to sync your lesson progress and XP. Keep this page open until the save succeeds.');
+      if (lessonExposureScopeRef.current === requestScope) setProgressError(kept ? ALMOST_SAVED : NOT_SAVED);
     } finally { if (lessonExposureScopeRef.current === requestScope) setIsSavingCompletion(false); }
   };
   const handleQuizComplete = (score: number, answers: Answered[]) => {
@@ -240,7 +250,7 @@ function LessonPageSession() {
   };
   const restartLesson = () => {
     setResume(emptyLessonResume()); setCurrentStep('intro'); setQuizScore(null);
-    setCompletionSaved(false); setXpPending(false); setProgressError(null); setEarned(null); setQuizDone(0);
+    setCompletionSaved(false); setXpPending(false); setProgressError(null); setQuizDone(0);
   };
 
   /** On to the cards this lesson hasn't shown yet, and then a quiz about those. */
@@ -332,7 +342,6 @@ function LessonPageSession() {
             completedTopics={allProgress ? getPath(topic.level).filter(candidate => allProgress.topics.some(item => item.topic.id === candidate.id && item.progress.completed_at) || (candidate.id === topic.id && completionSaved && (quizScore ?? 0) >= 70)).length : undefined}
             completionSaved={Boolean(ownerId) && completionSaved}
             isSaving={isSavingCompletion}
-            earned={earned}
             onRestart={restartLesson}
             wordsLeft={pictures ? unseen.length : 0}
             onWordsLeft={seeTheRest}
