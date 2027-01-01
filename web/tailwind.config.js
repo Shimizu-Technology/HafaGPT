@@ -1,5 +1,5 @@
 import plugin from 'tailwindcss/plugin.js';
-import { LOW_SIDEWAYS, LOW_WINDOW, SIDEWAYS_PHONE, TOP_MENU } from './src/lib/layoutWidths.ts';
+import { LOW_COMPUTER, LOW_SIDEWAYS, LOW_WINDOW, SIDEWAYS_PHONE, TOP_MENU } from './src/lib/layoutWidths.ts';
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -146,7 +146,8 @@ export default {
     // A phone held sideways: no height to spare. Put `!` on these, because sm: and lg: come after them.
     plugin(({ addVariant }) => addVariant('short', `@media ${SIDEWAYS_PHONE}`)),
     // A window that is low for its text: what is docked joins the page.
-    plugin(({ addVariant }) => addVariant('low', `@media ${LOW_WINDOW}, ${LOW_SIDEWAYS}`)),
+    plugin(({ addVariant }) => addVariant('low', `@media ${LOW_WINDOW}, ${LOW_SIDEWAYS}, ${LOW_COMPUTER}`)),
+    plugin(({ addVariant }) => addVariant('lowdesk', `@media ${LOW_COMPUTER}`)),
     // The sideways phone, when the text also leaves room for a picture beside the words.
     plugin(({ addVariant }) => addVariant('beside', '[data-beside] &')),
     // The narrowest phones: `upto-[359px]:`. Where two apply, the narrower one wins. (Tailwind has no `max-[…px]:` while its screens are in rem.)

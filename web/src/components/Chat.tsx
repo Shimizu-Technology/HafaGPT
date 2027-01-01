@@ -41,6 +41,7 @@ import { forgetConversationIntent, getChatIntentPlaceholder, normalizeChatIntent
 import { useChatAutoScroll } from '../hooks/useChatAutoScroll';
 import { useChatViewport } from '../hooks/useChatViewport';
 import { useMediaQuery } from '../hooks/useMediaQuery';
+import { LOW_COMPUTER } from '../lib/layoutWidths';
 import { browserStorage } from '../lib/browserStorage';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { getTopic } from '../data/learningPath';
@@ -543,6 +544,9 @@ function ChatSession() {
   const largeText = useLargeText();
   // No room under the messages for more than the field.
   const lowForText = useMediaQuery('(max-height: 26rem)');
+  // There the page is taller than the window and scrolls.
+  const lowComputer = useMediaQuery(LOW_COMPUTER);
+  const lowView = viewport.height < 420 && !lowComputer;
   const crowded = largeText || lowForText;
   // Handler to open sign-in modal for unauthenticated users
   const handleSignInClick = () => {
@@ -1532,13 +1536,13 @@ End of Export
   const composerBodyRoom = viewport.height - (compactKeyboard ? 0 : viewport.keyboardOpen ? 72 : 142) - (inlineComposer ? 28 : 100);
   // The menu measures itself; the keyboard takes its place.
   const menuRoom = viewport.keyboardOpen ? '0px' : '(var(--top-menu) + var(--tab-bar))';
-  const composerBodyHeight = viewport.height < 420
+  const composerBodyHeight = lowView
     ? `max(40px, calc(${composerBodyRoom}px - ${menuRoom} - ${compactKeyboard ? '0px' : 'max(0px, calc(env(safe-area-inset-top, 0px) - 16px))'} - ${inlineComposer ? '0px' : 'max(0px, calc(env(safe-area-inset-bottom, 0px) - 16px))'}))`
     : undefined;
   const viewportStyle: CSSProperties & { '--chat-viewport-height': string; '--chat-viewport-top': string } = {
     '--chat-viewport-height': `${viewport.height}px`,
     '--chat-viewport-top': `${viewport.top}px`,
-    ...(viewport.isMobile || viewport.keyboardOpen || viewport.height < 420 ? {
+    ...(viewport.isMobile || viewport.keyboardOpen || lowView ? {
     top: viewport.keyboardOpen ? viewport.top : `calc(${viewport.top}px + var(--top-menu))`,
     height: viewport.keyboardOpen ? viewport.height : `calc(${viewport.height}px - ${menuRoom})`,
     } : {}),
@@ -1567,7 +1571,7 @@ End of Export
 
   return (
     <main id="main-content" style={viewportStyle}
-      className={`flex min-h-0 overflow-hidden bg-surface text-ink ${viewport.isMobile || viewport.keyboardOpen || viewport.height < 420 ? 'fixed left-0 right-0 z-40' : 'relative h-[calc(100dvh-var(--top-menu))]'}`}>
+      className={`flex min-h-0 overflow-hidden bg-surface text-ink ${viewport.isMobile || viewport.keyboardOpen || lowView ? 'fixed left-0 right-0 z-40' : 'relative h-[calc(100dvh-var(--top-menu))] lowdesk:min-h-[16rem]'}`}>
       {/* Sidebar - Only show if signed in */}
       {isSignedIn && (
         <ConversationSidebar
@@ -1729,7 +1733,7 @@ End of Export
           key={composerScope}
           draftScope={composerScope}
           onSend={handleSend}
-          compact={viewport.height < 420}
+          compact={lowView || lowComputer}
           inline={inlineComposer}
           bodyMaxHeight={composerBodyHeight}
           sendError={failedAttempt?.reservationPending ? (
@@ -1743,8 +1747,8 @@ End of Export
           <div role="alert" className={`mb-2 flex items-start gap-x-3 gap-y-1 overflow-y-auto ${viewport.keyboardOpen ? 'max-h-24' : 'max-h-[168px] flex-wrap bigtext:max-h-[132px] bigtext:!py-[8px] sm:flex-nowrap sm:items-center'} rounded-2xl bg-red-50 px-3 py-2 text-base text-red-900 dark:bg-red-950/40 dark:text-red-200`}>
             <div className={`min-w-0 flex-1 ${viewport.keyboardOpen ? '' : 'basis-full bigtext:contents sm:basis-0'}`}>
               <p className="font-semibold bigtext:basis-full bigtext:text-[min(1rem,7.5vw)] bigtext:leading-tight">{failureTitle}</p>
-              <p className="truncate bigtext:hidden" title={failedAttempt.message}>{failedAttempt.message}{failedAttempt.files?.length ? ` · ${failedAttempt.files.length} file${failedAttempt.files.length === 1 ? '' : 's'}` : ''}</p>
-              {/* With large text the buttons come before the reason. The message itself is in the field, and "Sign in" says what to do. */}
+              <p className={`truncate ${failedAttempt.signInExpired ? 'bigtext:hidden' : 'bigtext:order-last bigtext:basis-full'}`} title={failedAttempt.message}>{failedAttempt.message}{failedAttempt.files?.length ? ` · ${failedAttempt.files.length} file${failedAttempt.files.length === 1 ? '' : 's'}` : ''}</p>
+              {/* With large text the buttons come before the message they send and the reason. "Sign in" says what to do by itself. */}
               <p className={failedAttempt.signInExpired && copiedMessage !== 'no' ? 'bigtext:hidden' : 'bigtext:order-last bigtext:basis-full'}>{failedAttempt.signInExpired && copiedMessage === 'no' ? 'We couldn’t copy it. Select your message and copy it, then sign in again.' : error}</p>
             </div>
             {failedAttempt.signInExpired

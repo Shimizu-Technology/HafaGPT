@@ -424,6 +424,8 @@ describe('Chat stable conversation route', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Chat input' }));
     await screen.findByRole('button', { name: /^(Retry|Send again)$/ });
     expect(state.sendMessageStream).not.toHaveBeenCalled();
+    // What will be sent is named at every text size: the draft in the field can have changed since.
+    expect(screen.getByRole('alert').querySelector('[title="Test message"]')).not.toHaveClass('bigtext:hidden');
     fireEvent.click(screen.getByRole('button', { name: /^(Retry|Send again)$/ }));
     await waitFor(() => expect(state.sendMessageStream).toHaveBeenCalledTimes(1));
     expect(state.sendMessageStream.mock.calls[0][0]).toBe('Test message');

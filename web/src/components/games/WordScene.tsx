@@ -23,7 +23,7 @@ export function WordScene({ sky, line, hearts, of, paused, onResume, className =
         {children}
       </div>
       <div className="fall-ground relative flex min-h-14 flex-none items-center justify-between gap-3 px-4 py-2 bigtext:flex-wrap text-brown-950 dark:text-cream-100">
-        <p className="line-clamp-2 min-w-0 bigtext:line-clamp-none break-words text-base font-semibold leading-snug">{line}</p>
+        <p className="line-clamp-2 min-w-0 bigtext:line-clamp-4 break-words text-base font-semibold leading-snug">{line}</p>
         <Hearts left={hearts} of={of} />
       </div>
       {paused && <Paused onResume={onResume} className="absolute inset-0 z-10" />}

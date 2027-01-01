@@ -16,5 +16,11 @@ export const TOP_MENU = `(min-width: 40rem), ${SIDEWAYS_PHONE}`;
  */
 export const LOW_WINDOW = '(min-height: 577px) and (max-height: 36rem), (min-width: 500px) and (min-height: 501px) and (max-height: 31rem)';
 
-/** The same for a phone held sideways. Again only with larger text: the smallest one is 320 pixels high, and 19rem is 304. */
+/**
+ * Lower still, on a computer. Again only with larger text, since 19rem is 304 pixels at the usual size, and 25rem is
+ * 400. Here nothing at all is docked (`lowdesk:`).
+ */
+export const LOW_COMPUTER = '(min-width: 1024px) and (min-height: 305px) and (max-height: 19rem), (min-width: 1024px) and (min-height: 401px) and (max-height: 25rem)';
+
+/** The same on a phone held sideways. The smallest one is 320 pixels high. */
 export const LOW_SIDEWAYS = '(min-width: 500px) and (max-width: 1023px) and (max-height: 19rem)';

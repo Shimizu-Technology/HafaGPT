@@ -108,7 +108,7 @@ test('the tutor options open as on a phone wherever the page has its phone layou
   }
 });
 
-for (const [width, height, text] of [[568, 320, 16], [568, 320, 32], [750, 342, 20], [750, 342, 32], [844, 390, 24], [844, 390, 32], [640, 720, 32], [1024, 768, 32]] as const) {
+for (const [width, height, text] of [[568, 320, 16], [568, 320, 32], [750, 342, 20], [750, 342, 32], [844, 390, 24], [844, 390, 32], [640, 720, 32], [1024, 768, 32], [1280, 500, 32], [1280, 440, 32]] as const) {
   test(`the tutor leaves the menu free at ${width}x${height} with text at ${text / 16 * 100}%`, async ({ page }) => {
     await browserTextSize(page, text);
     await page.setViewportSize({ width, height });
@@ -119,6 +119,8 @@ for (const [width, height, text] of [[568, 320, 16], [568, 320, 32], [750, 342, 
     for (const link of await menu.getByRole('link').all()) await link.click({ trial: true, timeout: 2000 });
     expect((await page.getByTestId('chat-messages').boundingBox())!.height, 'room for the messages').toBeGreaterThanOrEqual(64);
     for (const part of [page.getByLabel('Message input'), page.getByRole('button', { name: 'Send message' })]) {
+      // A low computer window scrolls to its box.
+      if (width > 1024) await part.scrollIntoViewIfNeeded();
       const box = (await part.boundingBox())!;
       expect(box.y).toBeGreaterThanOrEqual(0);
       expect(box.y + box.height).toBeLessThanOrEqual(height);
@@ -138,4 +140,14 @@ test('pages know the room the menu takes, also when the text size changes while 
     await browserTextSize(page, text);
     await expect.poll(room, { message: `${width}x${height}, text ${text}` }).toEqual({ top: 0, bottom: 0, atTop });
   }
+});
+
+test('in a low computer window with text at 200%, the next step is not docked over a card', async ({ page }) => {
+  await browserTextSize(page, 32);
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await page.goto('/learn/greetings');
+  await page.getByRole('button', { name: 'Start the cards' }).click();
+  await expect(page.locator('.lesson-dock')).toHaveCSS('position', 'static');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.locator('.lesson-dock')).toHaveCSS('position', 'sticky');
 });

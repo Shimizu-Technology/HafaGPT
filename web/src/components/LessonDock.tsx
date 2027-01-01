@@ -5,7 +5,7 @@ export function LessonDock({ children, beside = false, tall = false }: { childre
   return (
     <>
     <div className={`order-last h-6 flex-none short:!h-2 ${beside ? 'lg:hidden' : ''}`} aria-hidden="true" />
-    <div className={`lesson-dock order-last sticky bottom-0 z-20 -mx-4 mt-auto bigtext:static ${tall ? 'lesson-dock--tall low:!static' : ''} data-[tall]:static border-t border-cream-300 bg-surface px-4 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-3 short:!pt-2 short:!pb-[max(.5rem,env(safe-area-inset-bottom))] short:[&_.action-button]:!min-h-[48px] short:[&_.action-button]:!text-[min(1.0625rem,3vw)] short:[&_.action-button]:!py-1 dark:border-brown-700 ${beside ? 'lg:static lg:mx-0 lg:mt-0 lg:border-0 lg:p-0' : ''}`}>
+    <div className={`lesson-dock order-last sticky bottom-0 z-20 -mx-4 mt-auto bigtext:static lowdesk:!static ${tall ? 'lesson-dock--tall low:!static' : ''} data-[tall]:static border-t border-cream-300 bg-surface px-4 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-3 short:!pt-2 short:!pb-[max(.5rem,env(safe-area-inset-bottom))] short:[&_.action-button]:!min-h-[48px] short:[&_.action-button]:!text-[min(1.0625rem,3vw)] short:[&_.action-button]:!py-1 dark:border-brown-700 ${beside ? 'lg:static lg:mx-0 lg:mt-0 lg:border-0 lg:p-0' : ''}`}>
       {children}
     </div>
     </>
