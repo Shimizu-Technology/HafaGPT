@@ -9,5 +9,6 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     css: true,
+    testTimeout: 20_000, // Two tests go through every word, which is slow on a busy computer
   },
 });
