@@ -34,8 +34,10 @@ test('story quiz exposes selected answers and deliberate listening without autop
   await page.goto('/stories/hafa-adai-maria');
   await expect(page.getByRole('heading', { name: 'Håfa Adai, Maria!', exact: true })).toBeVisible();
   expect(speechRequests).toBe(0);
-  while (await page.getByRole('button', { name: 'Next page', exact: true }).count()) {
+  const pages = Number((await page.getByRole('heading', { name: /^Page 1 of / }).innerText()).split(' ').pop());
+  for (let number = 2; number <= pages; number += 1) {
     await page.getByRole('button', { name: 'Next page', exact: true }).click();
+    await expect(page.getByRole('heading', { name: `Page ${number} of ${pages}`, exact: true })).toBeVisible();
   }
   const takeQuiz = page.getByRole('button', { name: 'Answer 3 questions', exact: true });
   // Check emitted CSS, not only class strings: dynamic variant names can be purged.

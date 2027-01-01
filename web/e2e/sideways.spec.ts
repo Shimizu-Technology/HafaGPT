@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { mockLongLists } from './pageHeight';
+import { browserTextSize, mockLongLists } from './pageHeight';
 
 /** An iPhone turned sideways, with Safari's bars. */
 const SIDEWAYS = { width: 750, height: 342 };
@@ -77,7 +77,7 @@ test('on a computer at 200%, the dishes follow the word directly', async ({ page
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/day/dinner/play');
   await expect(page.locator('h1').first()).toBeAttached();
-  await page.evaluate(() => { document.documentElement.style.fontSize = '32px'; });
+  await browserTextSize(page, 32);
   const gap = () => page.evaluate(() => {
     const word = document.querySelector('.day-sound')!.closest('.rounded-3xl')!.getBoundingClientRect();
     return document.querySelector('svg.day-art')!.getBoundingClientRect().top - word.bottom;

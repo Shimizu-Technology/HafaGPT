@@ -133,7 +133,7 @@ export function Dashboard() {
             <ul className="mt-1">
               {quizStats?.recent_results.slice(0, 4).map(result => (
                 <QuizRow key={result.id} quiz={result.category_id} to={appRoutes.quizReview(result.id, { returnTo: '/dashboard' })} title={result.category_title || 'Quiz'}
-                  end={<span className="block text-right text-base"><span className="block text-lg font-bold">{result.score} of {result.total}</span><span className="block text-muted">{Math.round(result.percentage)}%</span></span>}>
+                  end={<span className="block text-right text-base bigtext:text-left"><span className="block text-lg font-bold">{result.score} of {result.total}</span><span className="block text-muted">{Math.round(result.percentage)}%</span></span>}>
                   {result.category_id.startsWith('dict-') && 'Dictionary quiz · '}<time dateTime={result.created_at}>{dayWhen(result.created_at)}</time>
                 </QuizRow>
               ))}

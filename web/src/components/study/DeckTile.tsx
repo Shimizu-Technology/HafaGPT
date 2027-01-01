@@ -22,7 +22,7 @@ export function DeckTile({ to, spot, title, word, meta, done }: {
             <Spot name={spot} className="!h-14 !w-14 sm:!h-16 sm:!w-16" />
             {done && <span aria-hidden="true"><Bloom petals={Math.max(done.remembered ? 1 : 0, petalsFor(done.remembered, done.total))} className="h-10 w-10 sm:h-12 sm:w-12" /></span>}
           </span>
-          {word && <span lang="ch" className="mt-3 block max-w-full break-words font-chamorro text-xl font-semibold leading-tight slim:text-[1.0625rem] [overflow-wrap:anywhere] sm:text-2xl">{word}</span>}{' '}
+          {word && <span lang="ch" className="mt-3 block max-w-full break-words font-chamorro text-xl font-semibold leading-tight slim:text-[1.0625rem] [overflow-wrap:anywhere] md:text-2xl">{word}</span>}{' '}
           <span className={`block max-w-full break-words font-bold leading-snug ${word ? 'mt-0.5 text-base' : 'mt-3 text-lg'}`}>{title}</span>{' '}
           <span className="mt-auto flex flex-wrap gap-x-3 pt-2 text-base leading-snug text-muted">{done ? <span className="font-semibold text-ink">{done.remembered} of {done.total} remembered</span> : meta.map((part, at) => <Fragment key={part}>{at > 0 && ' '}<span>{part}</span></Fragment>)}</span>
         </span>

@@ -34,7 +34,7 @@ export function PreferenceRow<T extends string | number>({ id, label, options, i
           <span className="block text-base leading-snug text-muted">{label}</span>
           <span className="block text-lg font-bold leading-snug">{unknown ?? options.find(one => one.id === chosen)?.title ?? other}</span>
         </span>
-        {!unknown && <span className="flex-none text-base font-semibold text-coral-700 bigtext:ml-[calc(44px+1.5rem)]">{shown ? 'Close' : 'Change'}</span>}
+        {!unknown && <span className="flex-none text-base font-semibold text-coral-700 bigtext:ml-[calc(44px+.75rem)]">{shown ? 'Close' : 'Change'}</span>}
       </button>
       {shown && (
         <div id={choices} role="group" aria-label={label} className="grid gap-2 pb-4 pt-1 sm:grid-cols-2 bigtext:!grid-cols-1">

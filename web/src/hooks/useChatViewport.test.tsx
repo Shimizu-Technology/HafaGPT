@@ -26,7 +26,7 @@ class Viewport extends EventTarget {
   scale = 1;
 }
 let visual: Viewport;
-let coarse: boolean;
+let coarse: boolean, rem: number;
 function resize(height: number, top = 0, scale = 1) {
   act(() => {
     visual.height = height; visual.offsetTop = top; visual.scale = scale;
@@ -36,11 +36,11 @@ function resize(height: number, top = 0, scale = 1) {
 }
 beforeEach(() => {
   vi.useFakeTimers();
-  visual = new Viewport(); coarse = true;
+  visual = new Viewport(); coarse = true; rem = 16;
   Object.defineProperty(window, 'visualViewport', { configurable: true, value: visual });
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
   Object.defineProperty(window, 'innerHeight', { configurable: true, value: 844 });
-  Object.defineProperty(window, 'matchMedia', { configurable: true, value: vi.fn(() => ({ matches: coarse })) });
+  Object.defineProperty(window, 'matchMedia', { configurable: true, value: vi.fn((query: string) => ({ matches: query.includes('min-width') ? window.innerWidth / rem >= 40 : coarse })) });
   vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => window.setTimeout(() => callback(0), 0));
   vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(id => window.clearTimeout(id));
 });
@@ -76,6 +76,11 @@ describe('useChatViewport', () => {
     resize(450);
     expect(result.current.isMobile).toBe(false);
     expect(result.current.keyboardOpen).toBe(true);
+  });
+  it('makes room for the menu at the bottom on a wider screen with large text, as the layout does', () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 });
+    rem = 32;
+    expect(renderHook(() => useChatViewport()).result.current.isMobile).toBe(true);
   });
   it('uses the layout baseline when Android resizes both viewport heights', () => {
     const { result } = renderHook(() => useChatViewport());

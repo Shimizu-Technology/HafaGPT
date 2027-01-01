@@ -171,7 +171,7 @@
   [data-large-text] #root { scroll-padding: 1rem 0 7.5rem; }
   /* On a phone held sideways the bars scroll away too; only a lesson's footer stays. */
   @media (min-width: 500px) and (max-width: 1023px) and (max-height: 500px) { #root#root { scroll-padding: 1rem 0 6rem; } }
-  @media (min-width: 40rem) and (min-height: 501px) and (max-height: 32.5rem) { #root#root { scroll-padding: 1rem 0; } }
+  @media (min-width: 768px) and (min-height: 501px) and (max-height: 36rem) { #root#root { scroll-padding: 1rem 0 9rem; } }
   /* The space around the words doesn't grow with them, so a long word has the most room there is. */
   [data-large-text] :is(.px-3, .px-4, .px-5, .px-6) { padding-inline: 14px; }
   [data-large-text] :is(.p-4, .p-5, .p-6) { padding: 14px; }
@@ -179,7 +179,7 @@
   /* A section's title is never larger than the page's. */
   [data-large-text] main h2:is(.text-xl, .text-2xl) { font-size: min(1.25rem, 10.5vw); }
   /* How tall the tab bar of a phone is, for the tutor, which ends right above it. */
-  :root { --tab-bar: 64px; }
+  :root { --tab-bar: 4rem; }
   [data-large-text] { --tab-bar: 97px; }
 }
 

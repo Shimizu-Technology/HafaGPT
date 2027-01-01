@@ -1599,7 +1599,7 @@ End of Export
                 className="flex h-11 min-w-11 bigtext:h-[52px] bigtext:min-w-[52px] shrink-0 items-center justify-center gap-2 rounded-full bg-surface px-3 text-ink sm:px-4">
                 <Menu className="h-5 w-5" aria-hidden="true" /><span className="hidden text-base font-semibold sm:inline">Chats</span>
               </button>}
-              <h1 className="min-w-0 flex-1 truncate px-1 text-lg font-bold leading-tight bigtext:order-last bigtext:basis-full sm:text-xl" title={headerTitle}>
+              <h1 className={`min-w-0 flex-1 truncate px-1 text-lg font-bold leading-tight sm:text-xl ${activeConversationId || linkedTopic ? 'bigtext:order-last bigtext:basis-full' : 'bigtext:sr-only'}`} title={headerTitle}>
                 {headerTitle}
               </h1>
             </div>
@@ -1737,20 +1737,20 @@ End of Export
               </button>
             </div>
           ) : error && failedAttempt ? (
-          <div role="alert" className={`mb-2 flex items-start gap-x-3 gap-y-1 overflow-y-auto ${viewport.keyboardOpen ? 'max-h-24' : 'max-h-[168px] flex-wrap bigtext:max-h-[132px] sm:flex-nowrap sm:items-center'} rounded-2xl bg-red-50 px-3 py-2 text-base text-red-900 dark:bg-red-950/40 dark:text-red-200`}>
-            <div className={`min-w-0 flex-1 ${viewport.keyboardOpen ? '' : 'basis-full bigtext:order-last sm:basis-0'}`}>
-              <p className="font-semibold bigtext:leading-tight">{failureTitle}</p>
+          <div role="alert" className={`mb-2 flex items-start gap-x-3 gap-y-1 overflow-y-auto ${viewport.keyboardOpen ? 'max-h-24' : 'max-h-[168px] flex-wrap bigtext:max-h-[132px] bigtext:!py-[8px] sm:flex-nowrap sm:items-center'} rounded-2xl bg-red-50 px-3 py-2 text-base text-red-900 dark:bg-red-950/40 dark:text-red-200`}>
+            <div className={`min-w-0 flex-1 ${viewport.keyboardOpen ? '' : 'basis-full bigtext:contents sm:basis-0'}`}>
+              <p className="font-semibold bigtext:basis-full bigtext:text-[min(1rem,7.5vw)] bigtext:leading-tight">{failureTitle}</p>
               <p className="truncate bigtext:hidden" title={failedAttempt.message}>{failedAttempt.message}{failedAttempt.files?.length ? ` · ${failedAttempt.files.length} file${failedAttempt.files.length === 1 ? '' : 's'}` : ''}</p>
-              {/* With large text the buttons come first. The message itself is in the field, and "Sign in" says what to do. */}
-              <p className={failedAttempt.signInExpired && copiedMessage !== 'no' ? 'bigtext:hidden' : ''}>{failedAttempt.signInExpired && copiedMessage === 'no' ? 'We couldn’t copy it. Select your message and copy it, then sign in again.' : error}</p>
+              {/* With large text the buttons come before the reason. The message itself is in the field, and "Sign in" says what to do. */}
+              <p className={failedAttempt.signInExpired && copiedMessage !== 'no' ? 'bigtext:hidden' : 'bigtext:order-last bigtext:basis-full'}>{failedAttempt.signInExpired && copiedMessage === 'no' ? 'We couldn’t copy it. Select your message and copy it, then sign in again.' : error}</p>
             </div>
             {failedAttempt.signInExpired
               ? <>
                 <button type="button" onClick={() => void handleCopyUnsent()} className="inline-flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-xl border border-danger px-3 font-semibold hover:bg-red-100 dark:hover:bg-red-900/40 sm:min-w-[9rem] sm:flex-none bigtext:min-h-[52px] bigtext:text-[min(1rem,8vw)]">{copiedMessage === 'yes' ? 'Copied' : <span>Copy<span className="bigtext:sr-only"> message</span></span>}</button>
                 <button type="button" onClick={() => void handleSignInAgain()} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-danger sm:flex-none px-3 font-semibold text-white hover:bg-danger-hover bigtext:min-h-[52px] bigtext:whitespace-nowrap bigtext:text-[min(1rem,8vw)]">Sign in</button>
               </>
-              : <button type="button" onClick={handleRetry} disabled={preparingSend || loading || replyPending} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-danger sm:flex-none px-3 font-semibold text-white hover:bg-danger-hover disabled:opacity-50">
-                <RefreshCw className="h-4 w-4" aria-hidden="true" />{failedAttempt.edit ? 'Retry' : 'Send again'}
+              : <button type="button" onClick={handleRetry} disabled={preparingSend || loading || replyPending} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-danger sm:flex-none px-3 font-semibold text-white hover:bg-danger-hover disabled:opacity-50 bigtext:whitespace-nowrap bigtext:text-[min(1rem,8vw)]">
+                <RefreshCw className="h-4 w-4 bigtext:hidden" aria-hidden="true" />{failedAttempt.edit ? 'Retry' : 'Send again'}
               </button>}
             <button type="button" onClick={dismissFailure} aria-label="Dismiss" className={`${failedAttempt.signInExpired ? 'bigtext:hidden' : ''} -mr-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-red-800 hover:bg-red-100 dark:text-red-200 dark:hover:bg-red-900/40`}>
               <X className="h-4 w-4" aria-hidden="true" />

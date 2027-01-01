@@ -144,7 +144,7 @@ export default {
     // A phone held sideways: no height to spare. Put `!` on these, because sm: and lg: come after them.
     plugin(({ addVariant }) => addVariant('short', '@media (min-width: 500px) and (max-width: 1023px) and (max-height: 500px)')),
     // A computer whose text is so large that the window is low for it: what is docked joins the page.
-    plugin(({ addVariant }) => addVariant('low', '@media (min-width: 40rem) and (min-height: 501px) and (max-height: 32.5rem)')),
+    plugin(({ addVariant }) => addVariant('low', '@media (min-width: 768px) and (min-height: 501px) and (max-height: 36rem)')),
     // The sideways phone, when the text also leaves room for a picture beside the words.
     plugin(({ addVariant }) => addVariant('beside', '[data-beside] &')),
   ],

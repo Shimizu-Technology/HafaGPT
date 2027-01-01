@@ -64,7 +64,7 @@ export default function SupportPage() {
             <li className={line}><Link to="/about" className={row}>About HåfaGPT <ArrowRight className={arrow} aria-hidden="true" /></Link></li>
             <li className={line}><Link to="/privacy" className={row}>Privacy policy <ArrowRight className={arrow} aria-hidden="true" /></Link></li>
             <li className={line}><Link to="/pricing" className={row}>Plans and limits <ArrowRight className={arrow} aria-hidden="true" /></Link></li>
-            <li className={line}><a href="https://shimizu-technology.com" target="_blank" rel="noopener noreferrer" className={row}>Shimizu Technology <ExternalLink className={arrow} aria-hidden="true" /></a></li>
+            <li className={line}><a href="https://shimizu-technology.com" target="_blank" rel="noopener noreferrer" className={`${row} bigtext:text-[min(1rem,8vw)]`}>Shimizu Technology <ExternalLink className={arrow} aria-hidden="true" /></a></li>
           </ul>
         </section>
       </div>

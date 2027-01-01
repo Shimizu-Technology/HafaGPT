@@ -9,7 +9,8 @@ export interface ChatViewport {
 
 function readViewport(): Omit<ChatViewport, 'keyboardOpen'> {
   return {
-    isMobile: window.innerWidth < 640,
+    // As the layout sees it: with large text a wider screen also has the menu at the bottom.
+    isMobile: !(window.matchMedia?.('(min-width: 40rem)').matches ?? window.innerWidth >= 640),
     top: window.visualViewport?.offsetTop || 0,
     height: window.visualViewport?.height || window.innerHeight,
   };

@@ -23,7 +23,7 @@ export function PictureRow({ to, art, title, end, children }: {
           <span className="block text-lg bigtext:text-[min(1.125rem,8.2vw)] font-semibold leading-snug">{title}</span>
           <span className="block text-base text-muted">{children}</span>
         </span>
-        {end && <span className="flex-none bigtext:ml-[60px]">{end}</span>}
+        {end && <span className="flex-none bigtext:ml-[60px] bigtext:min-w-0 bigtext:flex-1 bigtext:basis-[calc(100%-60px)]">{end}</span>}
         <ArrowRight className="h-5 w-5 flex-none text-coral-700 transition-transform bigtext:hidden motion-reduce:transition-none [@media(hover:hover)]:group-hover:translate-x-1" aria-hidden="true" />
       </Link>
     </li>

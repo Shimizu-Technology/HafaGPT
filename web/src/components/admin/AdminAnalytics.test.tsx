@@ -46,7 +46,7 @@ describe('AdminAnalytics lists', () => {
     analyticsMocks.usage = { data: usage([]), isLoading: false, isError: false };
     analyticsMocks.growth = { data: undefined, isLoading: false, isError: false };
     analyticsMocks.feature = { data: { game_breakdown: { word_scramble: 250, memory_match: 1500, a_new_game: 250 }, quiz_breakdown: { 'common-phrases': 1, 'dict-animals': 1, Unknown: 2 } }, isLoading: false, isError: false };
-    analyticsMocks.advanced = { data: { quiz_pass_rates: [{ category: 'common-phrases', attempts: 1200, avg_score: 81, pass_rate: 77 }], user_funnel: { total_users: 1000, chatted: 240, played_game: 0, took_quiz: 1000, returned: 5 } }, isLoading: false, isError: false };
+    analyticsMocks.advanced = { data: { quiz_pass_rates: [{ category: 'Numbers 1-10', attempts: 1200, avg_score: 81, pass_rate: 77 }], user_funnel: { total_users: 1000, chatted: 240, played_game: 0, took_quiz: 1000, returned: 5 } }, isLoading: false, isError: false };
   });
 
   it('calls games and quizzes by their names, and draws each bar as long as its percentage', () => {
@@ -62,9 +62,23 @@ describe('AdminAnalytics lists', () => {
     expect(barOf('Played a game')).toEqual(['Played a game0 · 0%', '0%']);
   });
 
+  it('keeps two entries with the same name apart, and names one that has none', () => {
+    const complaints = vi.spyOn(console, 'error').mockImplementation(() => {});
+    analyticsMocks.feature = { data: { game_breakdown: {}, quiz_breakdown: { 'dict-body-parts': 3, 'dict-body_parts': 2, '': 4, 'dict-': 1 } }, isLoading: false, isError: false };
+    render(<AdminAnalytics />);
+    expect(screen.getAllByText('Body parts (dictionary)').map(name => name.closest('li')!.textContent)).toEqual(['Body parts (dictionary)3 · 30%', 'Body parts (dictionary)2 · 20%']);
+    expect(screen.getAllByText('Unknown', { selector: 'li span' })).toHaveLength(2);
+    expect(complaints).not.toHaveBeenCalled();
+    complaints.mockRestore();
+  });
+
   it('says that the large number and the bar of a quiz are the average score', () => {
+    (analyticsMocks.advanced.data as { quiz_pass_rates: object[] }).quiz_pass_rates.push({ category: '', attempts: 3, avg_score: 40, pass_rate: 0 });
     render(<AdminAnalytics />);
     expect(screen.getByText('Each bar shows the average score.')).toBeInTheDocument();
+    // The server sends the title here, and it stays as it is.
+    expect(screen.getByText('Numbers 1-10')).toBeInTheDocument();
+    expect(screen.getByText('40%').closest('.flex-1')).toHaveTextContent(/^Unknown/);
     expect(screen.getByText('81%').parentElement).toHaveTextContent(/^Average score 81%$/);
     expect(screen.getByText(/1,200 attempts/)).toHaveTextContent('1,200 attempts · 77% passed');
   });
