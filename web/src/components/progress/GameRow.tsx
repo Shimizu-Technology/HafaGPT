@@ -9,10 +9,10 @@ import { PictureRow } from '../study/QuizRow';
 export function GameRow({ game, when, returnTo }: { game: GameResult; when: string; returnTo: string }) {
   const { to, title } = savedGame(game.game_type);
   return (
-    <PictureRow to={appRoutes.gameResult(game.id, { returnTo })} art={<GameSpot to={to} className="!h-14 !w-14 flex-none max-[359px]:!h-10 max-[359px]:!w-10" />} title={title}
+    <PictureRow to={appRoutes.gameResult(game.id, { returnTo })} art={<GameSpot to={to} className="!h-14 !w-14 flex-none slim:!h-10 slim:!w-10 bigtext:!h-[48px] bigtext:!w-[48px]" />} title={title}
       end={(
-        <span className="block text-right text-base max-[359px]:max-w-[5.6rem]">
-          {game.stars != null && <span className="flex items-center justify-end gap-1 whitespace-nowrap text-lg font-bold">{game.stars} of 3 <Star className="h-5 w-5 flex-none fill-amber-400 text-amber-700" aria-hidden="true" /><span className="sr-only">stars</span></span>}
+        <span className="block text-right text-base slim:max-w-[5.6rem] bigtext:!max-w-none bigtext:text-left">
+          {game.stars != null && <span className="flex items-center justify-end gap-1 bigtext:justify-start whitespace-nowrap text-lg font-bold">{game.stars} of 3 <Star className="h-5 w-5 flex-none fill-amber-400 text-amber-700" aria-hidden="true" /><span className="sr-only">stars</span></span>}
           <span className="block text-muted">{game.score.toLocaleString()} points</span>
         </span>
       )}>

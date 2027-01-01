@@ -1737,11 +1737,11 @@ End of Export
               </button>
             </div>
           ) : error && failedAttempt ? (
-          <div role="alert" className={`mb-2 flex items-start gap-x-3 gap-y-1 overflow-y-auto ${viewport.keyboardOpen ? 'max-h-24' : 'max-h-[168px] flex-wrap sm:flex-nowrap sm:items-center'} rounded-2xl bg-red-50 px-3 py-2 text-base text-red-900 dark:bg-red-950/40 dark:text-red-200`}>
-            <div className={`min-w-0 flex-1 ${viewport.keyboardOpen ? '' : 'basis-full sm:basis-0'}`}>
+          <div role="alert" className={`mb-2 flex items-start gap-x-3 gap-y-1 overflow-y-auto ${viewport.keyboardOpen ? 'max-h-24' : 'max-h-[168px] flex-wrap bigtext:max-h-[132px] sm:flex-nowrap sm:items-center'} rounded-2xl bg-red-50 px-3 py-2 text-base text-red-900 dark:bg-red-950/40 dark:text-red-200`}>
+            <div className={`min-w-0 flex-1 ${viewport.keyboardOpen ? '' : 'basis-full bigtext:order-last sm:basis-0'}`}>
               <p className="font-semibold bigtext:leading-tight">{failureTitle}</p>
-              <p className={`truncate ${failedAttempt.signInExpired ? 'bigtext:hidden' : ''}`} title={failedAttempt.message}>{failedAttempt.message}{failedAttempt.files?.length ? ` · ${failedAttempt.files.length} file${failedAttempt.files.length === 1 ? '' : 's'}` : ''}</p>
-              {/* With large text there is room for the buttons or this, and the buttons say it too. */}
+              <p className="truncate bigtext:hidden" title={failedAttempt.message}>{failedAttempt.message}{failedAttempt.files?.length ? ` · ${failedAttempt.files.length} file${failedAttempt.files.length === 1 ? '' : 's'}` : ''}</p>
+              {/* With large text the buttons come first. The message itself is in the field, and "Sign in" says what to do. */}
               <p className={failedAttempt.signInExpired && copiedMessage !== 'no' ? 'bigtext:hidden' : ''}>{failedAttempt.signInExpired && copiedMessage === 'no' ? 'We couldn’t copy it. Select your message and copy it, then sign in again.' : error}</p>
             </div>
             {failedAttempt.signInExpired

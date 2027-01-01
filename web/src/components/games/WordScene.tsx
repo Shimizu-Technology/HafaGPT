@@ -22,8 +22,8 @@ export function WordScene({ sky, line, hearts, of, paused, onResume, className =
         <svg className="fall-shore" viewBox="0 0 400 14" preserveAspectRatio="none" aria-hidden="true"><path d="M0 6 Q100 -2 200 5 T400 3 V14 H0 Z" /></svg>
         {children}
       </div>
-      <div className="fall-ground relative flex min-h-14 flex-none items-center justify-between gap-3 px-4 py-2 text-brown-950 dark:text-cream-100">
-        <p className="line-clamp-2 min-w-0 break-words text-base font-semibold leading-snug">{line}</p>
+      <div className="fall-ground relative flex min-h-14 flex-none items-center justify-between gap-3 px-4 py-2 bigtext:flex-wrap text-brown-950 dark:text-cream-100">
+        <p className="line-clamp-2 min-w-0 bigtext:line-clamp-none break-words text-base font-semibold leading-snug">{line}</p>
         <Hearts left={hearts} of={of} />
       </div>
       {paused && <Paused onResume={onResume} className="absolute inset-0 z-10" />}

@@ -13,10 +13,10 @@ export function LibraryPage() {
   const audioFirst = preferences.reading_support === 'audio_pictures';
   const { user } = useUser();
   useRememberPlace('/library');
-  // Only what another page already loaded: no request for a link, and nothing moves. Not known means the link stays.
-  const { data: saved } = useUserDecks(user?.id, false);
+  // Only what another page already loaded: no request for a link, and nothing moves. Not known, or not known any more, means the link stays.
+  const { data: saved, isError } = useUserDecks(user?.id, false);
   const kept = [['/flashcards/my-decks', 'Saved decks'], ['/dashboard/quiz-history', 'Quiz history'], ['/dashboard/game-history', 'Game history'], ['/settings', 'Learning settings']]
-    .filter(([to]) => to !== '/flashcards/my-decks' || saved?.decks.length !== 0);
+    .filter(([to]) => to !== '/flashcards/my-decks' || isError || saved?.decks.length !== 0);
   return (
     <LearnerPageShell>
       <LearnerPageHeader title="All the tools" subtitle="Practice a different way, or find what you saved" {...backFromLibrary()} maxWidthClassName={WIDE} />

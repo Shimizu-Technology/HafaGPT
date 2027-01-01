@@ -149,7 +149,7 @@ export function TopicWorkspacePage() {
                 ['Cards viewed', data.progress.flashcards_viewed.toLocaleString()],
                 ['Best quiz', data.progress.best_quiz_score === null ? '—' : `${data.progress.best_quiz_score}%`],
               ].map(([label, value]) => (
-                <div key={label} className="flex flex-col-reverse justify-end rounded-2xl bg-surface-subtle px-3 py-3 max-[359px]:px-2 sm:px-4">
+                <div key={label} className="flex flex-col-reverse justify-end rounded-2xl bg-surface-subtle px-3 py-3 slim:px-2 sm:px-4 bigtext:!flex-row bigtext:flex-wrap bigtext:items-baseline bigtext:!justify-between bigtext:gap-x-3">
                   <dt className="text-base leading-tight text-muted">{label}</dt>
                   <dd className="break-words text-lg font-bold leading-snug">{value}</dd>
                 </div>

@@ -134,15 +134,15 @@ export function WordScramble() {
                   const used = game.picked.includes(at);
                   return (
                     <button key={at} type="button" aria-pressed={used} aria-label={tile === "'" ? "Glottal stop, '" : tile} onClick={() => play({ tap: at })}
-                      className={`h-14 !min-w-0 rounded-xl border-2 text-2xl font-bold short:h-11 lg:h-16 lg:text-3xl ${used ? 'border-dashed border-cream-300 text-muted opacity-50 dark:border-brown-700' : 'border-cream-300 bg-surface dark:border-brown-700'}`}>{tile}</button>
+                      className={`h-14 !min-w-0 rounded-xl border-2 text-2xl font-bold bigtext:text-[min(1.5rem,9vw)] short:h-11 lg:h-16 lg:text-3xl ${used ? 'border-dashed border-cream-300 text-muted opacity-50 dark:border-brown-700' : 'border-cream-300 bg-surface dark:border-brown-700'}`}>{tile}</button>
                   );
                 })}
               </div>
               <Button size="large" aria-disabled={!full} onClick={() => play('check')} className={`mt-3 min-h-14 w-full text-lg ${full ? '' : 'opacity-50'}`}>Check</Button>
               <div className="mt-1 grid grid-cols-3 gap-1">
-                <button type="button" onClick={() => play({ mix: seed() })} className="action-button min-h-11 text-coral-700"><RefreshCw className="h-5 w-5" aria-hidden="true" /> Mix</button>
-                <button type="button" aria-disabled={game.hint} onClick={() => play('hint')} className="action-button min-h-11 text-coral-700"><Lightbulb className="h-5 w-5" aria-hidden="true" /> Hint</button>
-                <button type="button" onClick={() => play('skip')} className="action-button min-h-11 text-coral-700"><SkipForward className="h-5 w-5" aria-hidden="true" /> Skip</button>
+                <button type="button" onClick={() => play({ mix: seed() })} className="action-button min-h-11 text-coral-700 bigtext:!gap-0 bigtext:!px-0 bigtext:[&>svg]:hidden"><RefreshCw className="h-5 w-5" aria-hidden="true" /> Mix</button>
+                <button type="button" aria-disabled={game.hint} onClick={() => play('hint')} className="action-button min-h-11 text-coral-700 bigtext:!gap-0 bigtext:!px-0 bigtext:[&>svg]:hidden"><Lightbulb className="h-5 w-5" aria-hidden="true" /> Hint</button>
+                <button type="button" onClick={() => play('skip')} className="action-button min-h-11 text-coral-700 bigtext:!gap-0 bigtext:!px-0 bigtext:[&>svg]:hidden"><SkipForward className="h-5 w-5" aria-hidden="true" /> Skip</button>
               </div>
             </div>
             {game.result && <WordAnswer line={game.result === 'right' ? 'Bunitu! You got it.' : full ? 'Not quite. The word is' : 'The word is'} word={word.chamorro} onNext={next}>{last ? 'Finish' : 'Next word'}</WordAnswer>}

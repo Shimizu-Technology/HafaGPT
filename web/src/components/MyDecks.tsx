@@ -47,15 +47,15 @@ export function MyDecks() {
               {decks.map(deck => (
                 <li key={deck.id} className="min-w-0 border-b border-cream-300 dark:border-brown-700">
                   <Link to={`/flashcards/my-deck/${deck.id}`} className="group flex min-h-20 items-center gap-4 py-2.5 bigtext:gap-[12px]">
-                    <Spot name={topicSpot(deck.topic)} className="!h-14 !w-14" />
+                    <Spot name={topicSpot(deck.topic)} className="!h-14 !w-14 bigtext:!h-[48px] bigtext:!w-[48px]" />
                     <span className="min-w-0 flex-1">
-                      <span className="block break-words text-lg font-semibold leading-snug [overflow-wrap:anywhere]">{deck.title}</span>{' '}
+                      <span className="block break-words text-lg bigtext:text-[min(1.125rem,8.2vw)] font-semibold leading-snug [overflow-wrap:anywhere]">{deck.title}</span>{' '}
                       <span className="flex flex-wrap gap-x-3 text-base text-muted">
                         <span>{deck.cards_reviewed} of {deck.total_cards} reviewed</span>{' '}
                         {complete && <span className={dueIn(deck.id) ? 'font-semibold text-coral-700' : ''}>{dueIn(deck.id) ? `${dueIn(deck.id)} due` : 'Nothing due'}</span>}
                       </span>
                     </span>
-                    <ArrowRight className="h-5 w-5 flex-none text-coral-700 transition-transform group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden="true" />
+                    <ArrowRight className="h-5 w-5 flex-none text-coral-700 transition-transform bigtext:hidden group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden="true" />
                   </Link>
                 </li>
               ))}

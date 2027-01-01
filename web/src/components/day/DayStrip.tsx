@@ -64,7 +64,7 @@ export function DayStrip() {
     <div>
       <div role="group" aria-label="Parts of the day" className="grid grid-cols-4 px-2 bigtext:grid-cols-2 lg:hidden">
         {DAY_MOMENTS.map((moment, index) => (
-          <button key={moment.id} type="button" aria-current={index === current ? 'true' : undefined} onClick={() => { chosen.current = index; show(index); goTo(index, true); }} className={`min-h-11 border-b-4 px-1 text-base max-[359px]:text-sm bigtext:!text-[min(1rem,7.5vw)] ${index === current ? 'border-action font-bold text-ink' : 'border-transparent font-medium text-muted'}`}>{moment.name}</button>
+          <button key={moment.id} type="button" aria-current={index === current ? 'true' : undefined} onClick={() => { chosen.current = index; show(index); goTo(index, true); }} className={`min-h-11 border-b-4 px-1 text-base slim:text-sm bigtext:!text-[min(1rem,7.5vw)] ${index === current ? 'border-action font-bold text-ink' : 'border-transparent font-medium text-muted'}`}>{moment.name}</button>
         ))}
       </div>
 
@@ -78,7 +78,7 @@ export function DayStrip() {
               </p>
               <div className="flex flex-wrap items-center justify-between gap-2 lg:block">
                 <div className="min-w-0">
-                  <h2 id={`day-${moment.id}`} lang="ch" className="font-chamorro text-[2.5rem] font-semibold leading-[1.15] tracking-tight bigtext:!text-[min(2.5rem,18vw)] sm:max-md:text-[2.125rem] max-[379px]:text-[2.125rem] max-[339px]:text-[1.875rem] lg:mt-1 lg:text-[clamp(2rem,3vw,3.5rem)]">{moment.phrase.chamorro}</h2>
+                  <h2 id={`day-${moment.id}`} lang="ch" className="font-chamorro text-[2.5rem] font-semibold leading-[1.15] tracking-tight bigtext:!text-[min(2.5rem,18vw)] sm:max-md:text-[2.125rem] [@media(max-width:379px)]:text-[2.125rem] [@media(max-width:339px)]:text-[1.875rem] lg:mt-1 lg:text-[clamp(2rem,3vw,3.5rem)]">{moment.phrase.chamorro}</h2>
                   <p className="text-lg">{moment.phrase.english}</p>
                 </div>
                 <div className="day-sound day-sound--round lg:mt-3"><PronunciationButton text={moment.phrase.chamorro} label="Hear it" /></div>

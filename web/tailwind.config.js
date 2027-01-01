@@ -10,6 +10,9 @@ export default {
     hoverOnlyWhenSupported: true,
   },
   theme: {
+    // In rem, so a computer with large text gets the layout of a window that is narrow for its text, instead of
+    // columns too thin for a word. At the usual text size these are 640, 768, 1024, 1280 and 1536 pixels.
+    screens: { sm: '40rem', md: '48rem', lg: '64rem', xl: '80rem', '2xl': '96rem' },
     extend: {
       // Nothing on the site is smaller than 14px. The two small names keep
       // working on every page, at sizes a parent can read on a phone.
@@ -131,15 +134,18 @@ export default {
   plugins: [
     // Text that is large for the width of the screen. Set by src/lib/largeText.ts.
     plugin(({ addVariant }) => addVariant('bigtext', '[data-large-text] &')),
-    // The smallest phones, held upright
     // Text a little too large for this width: labels that also have a sign can go. `bigtext` is always this too.
     plugin(({ addVariant }) => addVariant('snug', '[data-snug-text] &')),
+    // The narrowest phones.
+    plugin(({ addVariant }) => addVariant('slim', '@media (max-width: 359px)')),
     // An upright phone about as short as an iPhone SE.
-    plugin(({ addVariant }) => addVariant('small', '@media (max-width: 639px) and (max-height: 700px)')),
-    plugin(({ addVariant }) => addVariant('tiny', '@media (max-width: 639px) and (max-height: 640px)')),
+    plugin(({ addVariant }) => addVariant('small', '@media (max-width: 499px) and (max-height: 700px)')),
+    plugin(({ addVariant }) => addVariant('tiny', '@media (max-width: 499px) and (max-height: 640px)')),
     // A phone held sideways: no height to spare. Put `!` on these, because sm: and lg: come after them.
     plugin(({ addVariant }) => addVariant('short', '@media (min-width: 500px) and (max-width: 1023px) and (max-height: 500px)')),
-    // The same, when the text also leaves room for a picture beside the words.
+    // A computer whose text is so large that the window is low for it: what is docked joins the page.
+    plugin(({ addVariant }) => addVariant('low', '@media (min-width: 40rem) and (min-height: 501px) and (max-height: 32.5rem)')),
+    // The sideways phone, when the text also leaves room for a picture beside the words.
     plugin(({ addVariant }) => addVariant('beside', '[data-beside] &')),
   ],
 };

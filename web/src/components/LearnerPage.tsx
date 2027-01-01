@@ -94,7 +94,7 @@ export function LearnerPageHeader({
   return (
     // No box of its own, so the bar can stay in view for the whole page.
     <header className="contents" data-area={pageArea(pathname)}>
-      <div className={`page-bar ${sticky ? 'sticky top-0 z-30 bigtext:relative short:!relative' : 'relative z-20'}`}>
+      <div className={`page-bar ${sticky ? 'sticky top-0 z-30 bigtext:relative short:!relative low:!relative' : 'relative z-20'}`}>
         <div className={`mx-auto px-4 pb-2 pt-[max(.5rem,env(safe-area-inset-top))] ${maxWidthClassName}`}>
           <div className={`flex min-h-11 items-center justify-between gap-3 bigtext:gap-[8px] ${compact ? 'bigtext:flex-wrap' : ''}`}>
             {back}
@@ -117,7 +117,7 @@ export function LearnerPageHeader({
                 <Title lang={chamorroTitle ? 'ch' : undefined} style={fitWord(title)} className={titleAs !== 'h1' ? 'break-words text-lg font-bold' : `text-balance break-words leading-tight [overflow-wrap:anywhere] sm:text-5xl short:!text-[min(2.25rem,7vw,var(--fit))] ${chamorroTitle ? 'font-chamorro text-4xl bigtext:!text-[min(2.25rem,var(--fit))] font-semibold' : 'text-3xl bigtext:text-[min(1.875rem,10.7vw,var(--fit))] font-extrabold tracking-tight'}`}>{title}</Title>
                 {subtitle && <p className={`break-words text-base ${titleAs === 'h1' ? 'mt-1.5 sm:text-lg' : ''}`}>{subtitle}</p>}
               </div>
-              {spot && <Spot name={spot} className="!h-16 !w-16 bigtext:!hidden short:!hidden sm:!-mb-24 sm:!h-36 sm:!w-36 lg:!mr-10" />}
+              {spot && <Spot name={spot} className="!h-16 !w-16 bigtext:!hidden short:!hidden sm:!h-24 sm:!w-24 md:!-mb-24 md:!h-36 md:!w-36 lg:!mr-10" />}
             </div>
             {below && <div className="mt-4">{below}</div>}
           </div>

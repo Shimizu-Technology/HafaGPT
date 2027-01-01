@@ -107,16 +107,16 @@ export function ProgressSummary({ isLoading, hasError = false, onRetry, complete
 
   return (
     <section aria-labelledby="progress-heading">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
         <h2 id="progress-heading" className={heading}>Your progress</h2>
         <Link to="/dashboard" className="inline-flex min-h-11 items-center gap-1 rounded-xl text-base font-semibold text-coral-700 underline underline-offset-4">
           Details <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </div>
-      <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
+      <dl className="mt-3 grid grid-cols-3 gap-2 text-center bigtext:grid-cols-1">
         <ProgressNumber label="Lessons done" value={`${completedTopics}/${totalTopics}`} />
-        <ProgressNumber label="Cards due" value={dueCards} />
-        <ProgressNumber label="Day streak" value={streak} />
+        <ProgressNumber label="Cards due" value={dueCards.toLocaleString()} />
+        <ProgressNumber label="Day streak" value={streak.toLocaleString()} />
       </dl>
     </section>
   );
@@ -124,7 +124,7 @@ export function ProgressSummary({ isLoading, hasError = false, onRetry, complete
 
 function ProgressNumber({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="flex flex-col-reverse justify-end rounded-2xl bg-surface-subtle px-2 py-3">
+    <div className="flex flex-col-reverse justify-end rounded-2xl bg-surface-subtle px-2 py-3 bigtext:!flex-row bigtext:flex-wrap bigtext:items-baseline bigtext:!justify-between bigtext:gap-x-3">
       <dt className="text-base leading-tight text-muted">{label}</dt>
       <dd className="text-2xl font-bold tabular-nums text-ink">{value}</dd>
     </div>
@@ -188,7 +188,7 @@ function GuestHome({ onSignUp, onSignIn }: { onSignUp: () => void; onSignIn: () 
     <main className="pb-24 sm:pb-0">
       <div className="px-4 pb-3 pt-1 sm:pt-6 lg:flex lg:items-end lg:justify-between lg:gap-16 lg:px-8 lg:pb-7 lg:pt-8">
         <div>
-          <h1 className="text-balance text-[1.625rem] font-extrabold leading-tight tracking-tight max-[359px]:text-[1.375rem] sm:text-4xl lg:text-5xl">Learn Chamorro at home</h1>
+          <h1 className="text-balance text-[1.625rem] font-extrabold leading-tight tracking-tight slim:text-[1.375rem] sm:text-4xl lg:text-5xl">Learn Chamorro at home</h1>
           <p className="mt-2 hidden text-lg text-muted sm:block">Hear a phrase for each part of your day, tap the picture and play a short game. Free, no account.</p>
         </div>
         <div className="mt-2.5 sm:mt-4 sm:max-w-md lg:mb-1 lg:mt-0 lg:w-[min(20rem,30vw)] lg:flex-none"><LookUp /></div>

@@ -19,8 +19,8 @@ function Meaning({ word }: { word: StoryWord }) {
   return (
     <div className="story-word-popover flex min-w-0 flex-1 items-center gap-3">
       <PronunciationButton text={word.chamorro} className="!rounded-full bg-coral-100 !px-0 !text-coral-800 hover:!bg-coral-200" />
-      <p className="min-w-0 break-words text-lg leading-snug">
-        <span lang="ch" className="mr-2 font-chamorro font-semibold">{word.chamorro}</span>{word.english}
+      <p className="min-w-0 break-words text-lg leading-snug bigtext:text-[min(1.125rem,7.5vw)]">
+        <span lang="ch" className="mr-2 font-chamorro font-semibold bigtext:block">{word.chamorro}</span>{word.english}
         {word.pronunciation && <span className="block text-base text-muted">/{word.pronunciation}/</span>}
       </p>
     </div>

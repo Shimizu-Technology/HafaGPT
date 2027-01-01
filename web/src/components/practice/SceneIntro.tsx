@@ -41,7 +41,7 @@ export function SceneIntro({ scene, saved, onStart, onResume }: { scene: Convers
         <TTSDisclaimer variant="inline" className="mt-4" />
         <ContentTrustNote trust={CONVERSATION_CONTENT_TRUST} className="mt-2" />
       </div>
-      <div className="sticky bottom-0 z-20 order-last -mx-4 mt-auto pt-6 lg:static lg:order-none lg:mx-0 lg:mt-0">
+      <div className="sticky bottom-0 z-20 order-last -mx-4 mt-auto pt-6 low:!static lg:static lg:order-none lg:mx-0 lg:mt-0">
         <div className="border-t border-cream-300 bg-surface px-4 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-3 dark:border-brown-700 lg:border-0 lg:p-0">
           {saved && <p className="mb-2 text-base">{saved.isComplete ? 'Your last conversation here is saved on this device.' : 'You have a conversation here, saved on this device.'}</p>}
           <div className="flex gap-3 bigtext:flex-col bigtext:gap-2 short:flex-row">

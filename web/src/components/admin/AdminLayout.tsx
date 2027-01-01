@@ -64,7 +64,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
   }, [location.pathname]);
 
   useEffect(() => {
-    const desktop = window.matchMedia('(min-width: 1024px)');
+    const desktop = window.matchMedia('(min-width: 64rem)');
     const closeOnDesktop = () => { if (desktop.matches) setSidebarOpen(false); };
     desktop.addEventListener('change', closeOnDesktop);
     return () => desktop.removeEventListener('change', closeOnDesktop);

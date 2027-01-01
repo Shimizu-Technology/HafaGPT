@@ -187,7 +187,7 @@ export function SettingsPage() {
           <div className="mt-3 grid grid-cols-3 gap-2 bigtext:grid-cols-1" role="group" aria-label="Appearance">
             {LOOKS.map(({ value, title, icon: Icon }) => (
               <button key={value} type="button" aria-pressed={preference === value} onClick={() => { void setTheme(value); }}
-                className={`flex min-h-14 items-center justify-center gap-2 rounded-2xl border-2 px-2 max-[359px]:flex-col max-[359px]:gap-0.5 max-[359px]:py-1.5 text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${preference === value ? 'border-coral-600 bg-coral-100' : 'border-cream-300 dark:border-brown-700'}`}>
+                className={`flex min-h-14 items-center justify-center gap-2 rounded-2xl border-2 px-2 slim:flex-col slim:gap-0.5 slim:py-1.5 text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${preference === value ? 'border-coral-600 bg-coral-100' : 'border-cream-300 dark:border-brown-700'}`}>
                 <Icon className="h-5 w-5 flex-none" aria-hidden="true" />{title}
               </button>
             ))}
