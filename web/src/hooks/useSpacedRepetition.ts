@@ -140,6 +140,7 @@ export function useRecordReview() {
       queryClient.invalidateQueries({ queryKey: ['srSummary'] });
       queryClient.invalidateQueries({ queryKey: ['deckProgress'] });
       queryClient.invalidateQueries({ queryKey: ['homepageData'] });
+      queryClient.invalidateQueries({ queryKey: ['streak'] });
     },
   });
 }

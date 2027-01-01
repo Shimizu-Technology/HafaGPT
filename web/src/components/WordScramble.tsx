@@ -3,7 +3,6 @@ import { Lightbulb, RefreshCw, Shuffle, SkipForward } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { useGameRun } from '../hooks/useGameRun';
 import { useGameWords, type PlayWord } from '../hooks/useGameWords';
-import { petalsFor } from '../lib/deckRatings';
 import { typedLetters } from '../lib/gameLetters';
 import { readLearningGameContext } from '../lib/lessonPractice';
 import { shuffle } from '../lib/listenRounds';
@@ -151,7 +150,7 @@ export function WordScramble() {
       )}
 
       {stage === 'complete' && (
-        <GameEnd title={`${game.right} of ${SCRAMBLE_WORDS} right`} detail={`${game.score.toLocaleString()} points, ${minutes(seconds)}`} petals={petalsFor(game.right, SCRAMBLE_WORDS)} words={game.words} run={run} onAgain={() => void start()}>
+        <GameEnd title={`${game.right} of ${SCRAMBLE_WORDS} right`} detail={`${game.score.toLocaleString()} points, ${minutes(seconds)}`} round={{ game_type: 'word_scramble', moves: SCRAMBLE_WORDS, pairs: game.right }} words={game.words} run={run} onAgain={() => void start()}>
           <button type="button" disabled={run.unresolved} onClick={() => { words.release(); setStage('setup'); }} className={secondAction}>Choose other words</button>
         </GameEnd>
       )}

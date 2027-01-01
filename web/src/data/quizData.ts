@@ -1,5 +1,6 @@
 import { normalizeChamorro, similarityScore } from '../utils/fuzzyMatch';
 import guidedAnswers from './guidedAnswers.json';
+import otherWords from './otherWords.json';
 import type { ContentTrust } from './contentTrust';
 
 // Quiz question types
@@ -14,6 +15,7 @@ export interface QuizQuestion {
   correctAnswer: string;
   acceptableAnswers?: string[];  // Alternative correct answers (for type_answer)
   closeAnswers?: string[];  // Dictionary questions only: words that share part of the meaning
+  wrongAnswers?: string[];  // Spelled nearly like the answer, but another word. Chamorro ones are in otherWords.json.
   hint?: string;
   explanation?: string;  // Shown after answering
   trust?: ContentTrust;  // Where this question's word comes from, when it isn't the quiz's own source
@@ -35,7 +37,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'greetings',
     title: 'Greetings & Basics',
-    description: 'Test your knowledge of basic Chamorro greetings',
+    description: 'Say hello, goodbye and thank you',
     icon: '👋',
     difficulty: 'Beginner',
     questions: [
@@ -95,6 +97,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
         question: 'How do you ask "What is your name?" in Chamorro?',
         correctAnswer: 'Håyi na\'ån-mu?',
         acceptableAnswers: ['Håyi na\'ån-mu?', 'Håyi na\'ån-mu', 'hayi naan-mu', 'Hayi naan-mu'],
+        wrongAnswers: ['Håfa na\'ån-mu?'],
         hint: 'It starts with "Håyi"',
         explanation: '"Håyi" means "who" and "na\'ån-mu" means "your name".'
       },
@@ -173,7 +176,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
         correctAnswer: 'Tihu',
         acceptableAnswers: ['Tihu', 'tihu', 'TIHU', 'Tiu', 'tiu', 'TIU'],
         hint: 'The dictionary headword is "Tihu"; "Tiu" is also listed as a variant.',
-        explanation: '"Tihu" means uncle in Chamorro; "Tiu" is a source-backed variant.'
+        explanation: '"Tihu" means uncle in Chamorro; some people say "Tiu".'
       },
       {
         id: id('fam', 8),
@@ -181,7 +184,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
         question: 'What does "Tiha" mean?',
         options: ['Grandmother', 'Mother', 'Aunt', 'Sister'],
         correctAnswer: 'Aunt',
-        explanation: '"Tiha" means aunt in Chamorro; "Tia" is a source-backed variant.'
+        explanation: '"Tiha" means aunt in Chamorro; some people say "Tia".'
       }
     ]
   },
@@ -573,7 +576,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'questions',
     title: 'Question Words',
-    description: 'Test your knowledge of Chamorro question words',
+    description: 'Ask who, what, where and when',
     icon: '❓',
     difficulty: 'Intermediate',
     questions: [
@@ -640,7 +643,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'body-parts',
     title: 'Body Parts',
-    description: 'Test your knowledge of body part vocabulary',
+    description: 'Name the parts of the body',
     icon: '🫀',
     difficulty: 'Intermediate',
     questions: [
@@ -707,7 +710,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'days',
     title: 'Days of the Week',
-    description: 'Test your knowledge of days in Chamorro',
+    description: 'Name the days of the week',
     icon: '📅',
     difficulty: 'Intermediate',
     questions: [
@@ -774,7 +777,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'months',
     title: 'Months of the Year',
-    description: 'Test your knowledge of months in Chamorro',
+    description: 'Name the months of the year',
     icon: '🗓️',
     difficulty: 'Intermediate',
     questions: [
@@ -833,7 +836,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'verbs',
     title: 'Common Verbs',
-    description: 'Test your knowledge of Chamorro action words',
+    description: 'Say what people do',
     icon: '🏃',
     difficulty: 'Intermediate',
     questions: [
@@ -883,7 +886,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'adjectives',
     title: 'Describing Things',
-    description: 'Test your knowledge of Chamorro adjectives',
+    description: 'Say what things are like',
     icon: '✨',
     difficulty: 'Intermediate',
     questions: [
@@ -950,7 +953,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'sentences',
     title: 'Simple Sentences',
-    description: 'Test your knowledge of Chamorro sentence patterns',
+    description: 'Build simple sentences',
     icon: '📝',
     difficulty: 'Intermediate',
     questions: [
@@ -976,6 +979,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
         question: 'What does "Ti siña" mean?',
         correctAnswer: 'Cannot',
         acceptableAnswers: ['Cannot', 'cannot', 'Can not', 'can not', 'Can\'t', 'can\'t'],
+        wrongAnswers: ['can', 'cat'],
         hint: '"Ti" makes it negative',
         explanation: '"Ti siña" means "cannot" or "not possible".'
       },
@@ -1020,7 +1024,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'places',
     title: 'Places & Locations',
-    description: 'Test your knowledge of places and location vocabulary',
+    description: 'Say where things are',
     icon: '🏠',
     difficulty: 'Advanced',
     questions: [
@@ -1079,7 +1083,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'weather',
     title: 'Weather & Nature',
-    description: 'Test your knowledge of weather and nature vocabulary',
+    description: 'Talk about the weather and nature',
     icon: '🌞',
     difficulty: 'Advanced',
     questions: [
@@ -1138,7 +1142,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'household',
     title: 'Home & Household',
-    description: 'Test your knowledge of household vocabulary',
+    description: 'Name things around the house',
     icon: '🛋️',
     difficulty: 'Advanced',
     questions: [
@@ -1197,7 +1201,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'directions',
     title: 'Directions & Travel',
-    description: 'Test your knowledge of directions and travel vocabulary',
+    description: 'Find the way',
     icon: '🧭',
     difficulty: 'Advanced',
     questions: [
@@ -1256,7 +1260,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'shopping',
     title: 'Shopping & Money',
-    description: 'Test your knowledge of shopping and money vocabulary',
+    description: 'Talk about shopping and money',
     icon: '💰',
     difficulty: 'Advanced',
     questions: [
@@ -1315,7 +1319,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'daily-life',
     title: 'Work & Daily Life',
-    description: 'Test your knowledge of work and daily life vocabulary',
+    description: 'Talk about work and daily life',
     icon: '💼',
     difficulty: 'Advanced',
     questions: [
@@ -1374,7 +1378,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'culture',
     title: 'Culture & Celebrations',
-    description: 'Test your knowledge of Chamorro culture and traditions',
+    description: 'Learn about Chamorro culture and traditions',
     icon: '🎉',
     difficulty: 'Advanced',
     questions: [
@@ -1485,6 +1489,18 @@ function typedInBlank(question: QuizQuestion, userAnswer: string): string | unde
 
 export type AnswerVerdict = 'correct' | 'close' | 'incorrect';
 
+const OTHER_WORDS = new Set(otherWords.words);
+const OTHER_IN_SAME_SPELLING = new Set(otherWords.sameSpelling);
+/** O and u, or e and i, are mostly two spellings of one word: the one in Guam and the one in the CNMI. */
+const oneSpelling = (word: string) => word.replace(/u/g, 'o').replace(/i/g, 'e');
+
+/** Whether what was typed is a word of its own, and not a slip in one of these answers. */
+function isOtherWord(typed: string, answers: string[]): boolean {
+  const word = plainForms(typed)[0];
+  return OTHER_WORDS.has(word) && answers.map(answer => plainForms(answer)[0])
+    .every(answer => oneSpelling(answer) !== oneSpelling(word) || OTHER_IN_SAME_SPELLING.has(`${answer} ${word}`));
+}
+
 const GUIDED_ANSWERS: Partial<Record<string, { right: string[]; close: string[] }>> = guidedAnswers;
 
 /**
@@ -1495,9 +1511,10 @@ const GUIDED_ANSWERS: Partial<Record<string, { right: string[]; close: string[] 
  *
  * The word is read as typed first: håga' is blood, so it is close for "daughter" (håga). Missing or
  * wrong marks are forgiven only when what was typed is no other word. In a fill-in question the whole
- * sentence counts the same as the word in the blank. The API lists those words for
- * its dictionary questions. For the questions in this file they come from guidedAnswers.json, which
- * api/scripts/build_guided_answers.py works out with the same rules, beside the answers written here.
+ * sentence counts the same as the word in the blank. Another real word in nearly the same letters is
+ * wrong: bihu is grandfather, so it is no slip in tihu (uncle). The API lists those words for
+ * its dictionary questions. For the questions in this file they come from guidedAnswers.json, beside the
+ * answers written here. api/scripts/build_guided_answers.py works out that file and otherWords.json.
  */
 export function judgeAnswer(question: QuizQuestion, userAnswer: string): AnswerVerdict {
   const written = [question.correctAnswer, ...(question.acceptableAnswers ?? [])];
@@ -1511,13 +1528,15 @@ export function judgeAnswer(question: QuizQuestion, userAnswer: string): AnswerV
   const close = question.closeAnswers ?? guided?.close ?? [];
   const judge = (typed: string): AnswerVerdict => {
     const asWritten = (answer: string) => writtenForm(answer) === writtenForm(typed);
-    const withoutMarks = (answer: string) => plainForms(answer).some((form, index) => form === plainForms(typed)[index]);
+    const plain = plainForms(typed);
+    const withoutMarks = (answer: string) => plainForms(answer).some((form, index) => form === plain[index]);
     if (!writtenForm(typed)) return 'incorrect';
     if (right.some(asWritten)) return 'correct';
     if (close.some(asWritten)) return 'close';
     if (right.some(withoutMarks)) return 'correct';
     const nearSpelling = right.some(answer => similarityScore(answer, typed) >= 0.75);
-    return nearSpelling || close.some(withoutMarks) ? 'close' : 'incorrect';
+    if (close.some(withoutMarks)) return 'close';
+    return nearSpelling && !question.wrongAnswers?.some(withoutMarks) && !isOtherWord(typed, right) ? 'close' : 'incorrect';
   };
   const verdict = judge(userAnswer);
   const blank = verdict === 'correct' ? undefined : typedInBlank(question, userAnswer);

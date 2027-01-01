@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { useAuth } from '@clerk/clerk-react';
 import { failsWhenOffline } from '../lib/readState';
 
@@ -14,6 +14,14 @@ export interface StreakData {
     quizzes: number;
   };
   last_activity_date: string | null;
+  /** Today takes something finished and saved. Before one fixed day, starting a game or a lesson was enough. */
+  saved_work_counts?: boolean;
+}
+
+/** Something that may count for today is done: My day and Progress ask again when they are next on the screen. */
+export function refreshDay(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: ['homepageData'] });
+  void queryClient.invalidateQueries({ queryKey: ['streak'] });
 }
 
 export function useStreak() {

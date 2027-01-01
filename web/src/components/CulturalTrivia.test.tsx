@@ -35,10 +35,12 @@ const play = async (...setup: (string | RegExp)[]) => {
 it('asks ten questions without a time limit, says why, and saves the round once', async () => {
   await play();
   expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+  const missed: { question: string; said: string }[] = [];
   const rights = [true, true, true, false, true, true, true, true, true, false];
   rights.forEach((right, index) => {
     expect(screen.getByText(`${index + 1} of 10`)).toBeInTheDocument();
-    const { options, correctIndex } = asked();
+    const { question, options, correctIndex } = asked();
+    if (!right) missed.push({ question, said: options[(correctIndex + 1) % 4] });
     expect(screen.getByRole('button', { name: 'Check answer' })).toBeDisabled();
     choose(right);
     expect(screen.getByRole('status')).toBeEmptyDOMElement(); // Nothing is told before Check
@@ -54,7 +56,7 @@ it('asks ten questions without a time limit, says why, and saves the round once'
   const saved = mocks.save.mock.calls[0][0];
   // 100 for each right one, and 10 more for each in a row before it: 0+10+20, then 0+10+20+30+40.
   expect(saved).toEqual({
-    client_attempt_id: expect.any(String), game_type: 'cultural_trivia', mode: 'practice', category_id: 'all', category_title: 'All Categories', difficulty: 'medium', score: 930, pairs: 8, stars: 3,
+    client_attempt_id: expect.any(String), game_type: 'cultural_trivia', mode: 'practice', category_id: 'all', category_title: 'All Categories', difficulty: 'medium', score: 930, moves: 10, pairs: 8, stars: 3, missed_questions: missed,
   });
   expect(screen.getByRole('heading', { name: '8 of 10 right' })).toBeInTheDocument();
   expect(screen.getByText(/930 points, 5 in a row at best/)).toBeInTheDocument();

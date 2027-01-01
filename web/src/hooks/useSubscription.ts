@@ -5,6 +5,7 @@ import { useMe } from './useMe';
 import { FREE_TIER_LIMITS } from '../lib/planConfig';
 import { useEffect } from 'react';
 import { forgetPreparingSend, preparingSends, rememberPreparingSend } from '../lib/preparingSends';
+import { refreshDay } from './useStreak';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 // Web and API deploy independently. Remember compatibility in page memory for
@@ -105,6 +106,7 @@ export function useIncrementUsage() {
     ),
     (_, __, owner) => {
       void queryClient.invalidateQueries({ queryKey: ['usage-today', owner.ownerId] });
+      refreshDay(queryClient);
     },
   );
 }
@@ -239,6 +241,7 @@ export function useSubscription({ checkingOut = false } = {}) {
     // For games and quizzes, a legacy API may ignore the key but already charge this
     // approval. Accept it once; never send a second unkeyed increment as a fallback.
     void queryClient.invalidateQueries({ queryKey: ['usage-today', owner.ownerId] });
+    refreshDay(queryClient);
     return keyed ? result : { ...result, dispatch_token: undefined };
   };
 

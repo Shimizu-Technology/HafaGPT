@@ -5,7 +5,6 @@ import type { HeardTopic, HeardWord } from '../../data/listeningWords';
 import { useGameRun } from '../../hooks/useGameRun';
 import { useWordPrompt } from '../../hooks/useWordPrompt';
 import { tabStorage } from '../../lib/browserStorage';
-import { petalsFor } from '../../lib/deckRatings';
 import { askFor, dealRounds, type Round } from '../../lib/listenRounds';
 import { askedTopic } from '../../lib/playAgain';
 import { sentence } from '../../lib/sentence';
@@ -110,7 +109,7 @@ export function ListenGame({ title, game, topics, thing = 'picture', picture = d
     stop();
     setStage('complete');
     if (practicing) { setPractice('done'); return; }
-    run.finish({ game_type: game, score, stars: starsFor(score), difficulty: 'easy', category_id: topic.id, category_title: topic.name });
+    run.finish({ game_type: game, score, moves: ROUNDS, pairs: known, stars: starsFor(score), difficulty: 'easy', category_id: topic.id, category_title: topic.name, missed });
   };
 
   const page = (subtitle: string, content: ReactNode, progress?: number) => (
@@ -161,7 +160,7 @@ export function ListenGame({ title, game, topics, thing = 'picture', picture = d
 
   const one = missed.length === 1;
   return page('Done', (
-    <GameEnd title={`${known} of ${ROUNDS} right`} detail={`${score.toLocaleString()} points`} petals={petalsFor(known, ROUNDS)} words={missed} run={run} onAgain={() => void start()}>
+    <GameEnd title={`${known} of ${ROUNDS} right`} detail={`${score.toLocaleString()} points`} round={{ game_type: game, moves: ROUNDS, pairs: known }} words={missed} run={run} onAgain={() => void start()}>
       {missed.length > 0 && (practice === 'done'
         ? <p className="flex min-h-12 items-center justify-center gap-2 text-base font-semibold"><Check className="h-5 w-5 flex-none text-emerald-700 dark:text-emerald-300" aria-hidden="true" /> You know {one ? 'that word' : 'those words'} now</p>
         : <button type="button" disabled={run.unresolved} onClick={() => { openPlayer(); setPractice('now'); open(missed.map(askAbout)); }} className={secondAction}><Headphones className="h-5 w-5" aria-hidden="true" /> Practice {one ? 'the word you missed' : `the ${missed.length} words you missed`}</button>)}

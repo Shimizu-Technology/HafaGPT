@@ -1,8 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useUser } from '@clerk/clerk-react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
+import { useRecordings } from '../hooks/useSpeech';
 import { useVocabularyCategories, useVocabularySearch } from '../hooks/useVocabularyQuery';
 import { findPhrases, mainWord } from '../data/sayIt';
+import { clearRecentWords, recentWords } from '../lib/recentWords';
 import { appRoutes, currentAppPath } from '../lib/routes';
 import { DictionaryEntryList, DictionaryEntryRow } from './DictionaryEntryRow';
 import { DictionarySearch } from './DictionarySearch';
@@ -46,6 +49,11 @@ export function VocabularyList() {
     ), { replace: true });
   };
 
+  const isRecorded = useRecordings();
+  const { user, isLoaded } = useUser();
+  const owner = user?.id;
+  const [, setCleared] = useState(0);
+  const recent = isLoaded ? recentWords(owner) : [];
   const returnTo = currentAppPath(location.pathname, location.search, location.hash);
 
   return (
@@ -89,16 +97,20 @@ export function VocabularyList() {
                 </h2>
                 {searchUpdating && displayedSearch.query !== searchQuery && <p className="mb-3 text-base text-muted">Showing the last loaded results while this search finishes.</p>}
                 {searchResults.length > 0 ? (
+                  <>
                   <DictionaryEntryList>
                     {searchResults.map((word, index) => (
                       <DictionaryEntryRow
                         key={word.word_id ?? word.source_id ?? `${word.chamorro}-${index}`}
                         word={word}
                         returnTo={returnTo}
-                        showAudio={false}
+                        showAudio={isRecorded(word.chamorro)}
+                        recordedOnly
                       />
                     ))}
                   </DictionaryEntryList>
+                  {searchResults.some(word => isRecorded(word.chamorro)) && !phrases.some(phrase => phrase.soundKey) && <TTSDisclaimer variant="inline" className="mt-3" />}
+                  </>
                 ) : !searchError ? (
                   <div className="min-h-28">
                     {!searchUpdating && phrases.length === 0 && <NothingFound query={searchQuery} />}
@@ -106,6 +118,22 @@ export function VocabularyList() {
                 ) : null}
               </>
             ) : null}
+          </section>
+        )}
+
+        {!isSearching && recent.length > 0 && (
+          <section aria-labelledby="recent-heading" className="mb-8">
+            <div className="flex flex-wrap items-center justify-between gap-x-4">
+              <h2 id="recent-heading" className="text-base font-semibold">Words you looked up</h2>
+              <button type="button" onClick={() => { clearRecentWords(owner); setCleared(times => times + 1); }} className="min-h-11 text-base font-semibold text-coral-700 underline underline-offset-4">Clear</button>
+            </div>
+            <div className="-mx-4 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+              <ul className="flex min-w-max gap-2 bigtext:min-w-0 bigtext:flex-wrap">
+                {recent.map(({ id, chamorro }) => (
+                  <li key={id} className="min-w-0"><Link lang="ch" to={appRoutes.word(id, { returnTo })} className="inline-flex min-h-11 items-center rounded-full border border-brown-300 px-4 font-chamorro text-lg font-semibold [overflow-wrap:anywhere] dark:border-brown-500">{chamorro}</Link></li>
+                ))}
+              </ul>
+            </div>
           </section>
         )}
 

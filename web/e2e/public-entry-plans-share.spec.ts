@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './quiet';
 const fixture = {
   share_id: 'public-test', title: 'A shared school note', created_at: '2026-10-22T00:00:00Z', view_count: 1,
   messages: [
@@ -33,7 +33,7 @@ for (const theme of ['light', 'dark'] as const) {
     for (const text of ['$2.99', '$23.88/year', 'Unlimited']) await expect(premium).toContainText(text);
     await expect(free.getByRole('button')).toHaveCount(1);
     await expect(premium.getByRole('button')).toHaveCount(1);
-    await expect(page.getByText(/cancel anytime/i)).toBeVisible();
+    await expect(page.getByText(/press Manage Subscription under/i)).toBeVisible();
     await expect(page.getByText(/helps cover AI and hosting costs/i)).toBeVisible();
     await expect(page.locator('main')).toContainText('midnight (Guam time)');
   });

@@ -1,5 +1,6 @@
 import { queryOptions, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@clerk/clerk-react';
+import { nowOrNever } from '../lib/nowOrNever';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
@@ -148,39 +149,18 @@ async function adminError(response: Response, fallback: string): Promise<AdminEr
 }
 
 const UNCONFIRMED = 'We couldn’t confirm whether this was saved. Reload this person to check.';
-const LONGEST_WAIT_MS = 30_000;
 
-/**
- * Asks now or not at all: it ends when the connection goes or no answer comes, and what was not sent by then never is.
- * Needs `networkMode: 'always'`, or React Query holds it back and sends it once the connection returns.
- */
+/** Asks now or not at all. A lost, broken or unreadable answer says `lost`. */
 async function askNow<T>(getToken: () => Promise<string | null>, path: string, lost: string, refused: string, init: RequestInit = {}): Promise<T> {
-  const ended = new AbortController();
-  const end = () => ended.abort();
-  const timer = window.setTimeout(end, LONGEST_WAIT_MS);
-  window.addEventListener('offline', end);
-  const ask = async (): Promise<T> => {
-    const token = await getToken();
-    if (ended.signal.aborted) throw new Error(lost);
-    const response = await fetch(`${API_URL}${path}`, { ...init, signal: ended.signal,
-      headers: { 'Authorization': `Bearer ${token}`, ...(init.body ? { 'Content-Type': 'application/json' } : {}) } });
-    if (!response.ok) throw await adminError(response, refused);
-    return response.json();
-  };
   try {
-    if (navigator.onLine === false) end();
-    return await Promise.race([
-      new Promise<never>((_, reject) => {
-        if (ended.signal.aborted) reject(new Error(lost));
-        else ended.signal.addEventListener('abort', () => reject(new Error(lost)));
-      }),
-      ended.signal.aborted ? new Promise<never>(() => {}) : ask(),
-    ]);
+    return await nowOrNever<T>(getToken, async (token, signal) => {
+      const response = await fetch(`${API_URL}${path}`, { ...init, signal,
+        headers: { 'Authorization': `Bearer ${token}`, ...(init.body ? { 'Content-Type': 'application/json' } : {}) } });
+      if (!response.ok) throw await adminError(response, refused);
+      return response.json();
+    }, { lost });
   } catch (error) {
     throw error instanceof AdminError ? error : new Error(lost);
-  } finally {
-    window.clearTimeout(timer);
-    window.removeEventListener('offline', end);
   }
 }
 

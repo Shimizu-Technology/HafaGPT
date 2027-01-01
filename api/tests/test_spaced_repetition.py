@@ -16,7 +16,7 @@ class FakeCursor:
         self.calls = []
         self._last_query = ""
 
-    def execute(self, query, params):
+    def execute(self, query, params=None):
         self._last_query = query
         self.calls.append((query, params))
 

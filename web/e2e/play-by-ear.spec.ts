@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, spoken, test, type Page } from './quiet';
 import { mockLongLists } from './pageHeight';
 
 /** Every line the device voice is asked for. No recording can be reached, so each sound lands here. */
@@ -8,20 +8,22 @@ async function listen(page: Page) {
   await page.route('**/api/audio/manifest', route => route.fulfill({ status: 503, json: {} }));
   await page.route(/amazonaws\.com|\.mp3/, route => route.abort());
   await page.route('**/api/tts', route => { live.push(route.request().url()); return route.fulfill({ status: 401, json: {} }); });
-  await page.addInitScript(() => {
-    const said: string[] = [];
-    Object.assign(window, { said });
-    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: {
-      cancel() {}, getVoices: () => [], addEventListener() {}, removeEventListener() {},
-      speak(line: SpeechSynthesisUtterance) {
-        said.push(line.text);
-        line.onstart?.(new Event('start') as SpeechSynthesisEvent);
-        setTimeout(() => line.onend?.(new Event('end') as SpeechSynthesisEvent), 50);
-      },
-    } });
-  });
-  return { live, said: () => page.evaluate(() => (window as unknown as { said: string[] }).said) };
+  return { live, said: async () => (await spoken(page)).map(({ text }) => text) };
 }
+
+test('no browser test can reach the real voice', async ({ page, context }) => {
+  const native = () => /\[native code\]/.test(window.speechSynthesis.speak.toString());
+  await page.goto('/');
+  expect(await page.evaluate(native)).toBe(false);
+  const other = await context.newPage();
+  await other.goto('/vocabulary');
+  expect(await other.evaluate(native)).toBe(false);
+  await other.evaluate(() => new Promise(done => {
+    const line = Object.assign(new SpeechSynthesisUtterance('Fixture word'), { lang: 'es-ES', onend: done });
+    window.speechSynthesis.speak(line);
+  }));
+  expect(await spoken(other)).toEqual([{ text: 'Fixture word', lang: 'es-ES' }]);
+});
 
 for (const play of ['/day/dinner/play', '/day/school/play']) {
   test(`${play} opened by its address stays quiet`, async ({ page }) => {

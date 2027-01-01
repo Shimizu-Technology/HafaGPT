@@ -9,6 +9,8 @@ from typing import List, Optional
 from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
 
+from api.server_errors import error_label
+
 
 def _load_chat_stream():
     source_path = Path(__file__).resolve().parents[1] / "api" / "main.py"
@@ -51,6 +53,7 @@ def _load_chat_stream():
         "File": lambda default=None: default,
         "UploadFile": object,
         "HTTPException": HTTPException,
+        "error_label": error_label,
         "MAX_UPLOAD_FILES": max_upload_files,
         "MAX_UPLOAD_TOTAL_SIZE_MB": max_upload_total_size_mb,
         "MAX_UPLOAD_TOTAL_BYTES": max_upload_total_size_mb * 1024 * 1024,

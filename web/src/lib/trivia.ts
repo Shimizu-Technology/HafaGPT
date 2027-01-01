@@ -1,5 +1,6 @@
 import type { SpotName } from '../components/SpotArt';
 import { TRIVIA_QUESTIONS } from '../data/triviaQuestions';
+import type { MissedQuestion } from './gameMisses';
 import { shuffle } from './listenRounds';
 
 export const TRIVIA_ROUND = 10;
@@ -22,6 +23,12 @@ export const TRIVIA_TIME: Record<TriviaLevel, number> = { easy: 30, medium: 20, 
 
 export const questionsOf = (topic: string) => (topic === 'all' ? TRIVIA_QUESTIONS : TRIVIA_QUESTIONS.filter(question => question.category === topic));
 export const dealTrivia = (topic: string) => shuffle(questionsOf(topic)).slice(0, TRIVIA_ROUND);
+
+/** Questions missed in an earlier round, with today's answer. One that is no longer asked is left out. */
+export const missedAgain = (missed: MissedQuestion[]) => missed.flatMap(({ question, said }) => {
+  const asked = TRIVIA_QUESTIONS.find(one => one.question === question);
+  return asked ? [{ question, said, timeUp: !said, answer: asked.options[asked.correctIndex], verdict: 'incorrect' as const, explanation: asked.explanation, chamorro: false }] : [];
+});
 
 /** What a right answer gives: more for the seconds that were left, and for each one in a row before it. */
 export const triviaPoints = (secondsLeft: number, streak: number) => 100 + secondsLeft * 5 + streak * 10;

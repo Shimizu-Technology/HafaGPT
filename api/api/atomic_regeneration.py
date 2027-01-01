@@ -5,6 +5,7 @@ from collections.abc import Callable, Iterator
 from typing import Any
 
 from .conversations import RegenerationCancelled, RegenerationConflict, SaveUnknown
+from .server_errors import NOT_UPDATED, report, with_number
 
 logger = logging.getLogger(__name__)
 
@@ -60,9 +61,9 @@ def atomic_regeneration_events(
         logger.error("An edit's save could not be confirmed")
         yield {"type": "error", "code": "save_unknown",
             "content": "We couldn't confirm whether your edit was saved. Reopen this conversation to check."}
-    except Exception:
-        logger.exception("Atomic regeneration failed before commit")
-        yield {"type": "error", "content": "Could not update this message. Your saved conversation is unchanged. Please try again."}
+    except Exception as error:
+        number = report(error, "Atomic regeneration failed before commit")
+        yield {"type": "error", "content": with_number(NOT_UPDATED, number)}
     finally:
         close = getattr(events, "close", None)
         if close:

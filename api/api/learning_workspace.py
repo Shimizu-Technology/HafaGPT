@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import logging
 import os
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any
@@ -11,7 +10,8 @@ from typing import Any
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel
 
-logger = logging.getLogger(__name__)
+from .server_errors import server_error
+
 
 Topic = Mapping[str, Any]
 Progress = dict[str, Any]
@@ -196,12 +196,8 @@ def create_learning_workspace_router(
             progress = await progress_loader(user_id, topic_id)
         except HTTPException:
             raise
-        except Exception:
-            logger.exception("Failed to load learning workspace for topic %s", topic_id)
-            raise HTTPException(
-                status_code=503,
-                detail="Learning workspace is temporarily unavailable",
-            ) from None
+        except Exception as error:
+            raise server_error(error, "Failed to load learning workspace", "Learning workspace is temporarily unavailable.", 503) from None
 
         return build_topic_workspace(topic, progress)
 

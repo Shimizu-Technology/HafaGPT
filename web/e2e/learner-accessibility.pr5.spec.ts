@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './quiet';
 
 // Read-only public flows use stable manifests and no generated speech.
 test.beforeEach(async ({ page }) => {

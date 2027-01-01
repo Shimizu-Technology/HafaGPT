@@ -1,15 +1,18 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useClerk, useUser } from '@clerk/clerk-react';
-import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
+import { useParams, useNavigate, useNavigationType, Link, useLocation } from 'react-router-dom';
 import { AlertCircle, RefreshCw } from 'lucide-react';
-import { useUpdateProgress, useAllProgress } from '../hooks/useLearningPath';
+import { useUpdateProgress, useAllProgress, useSendCardsSeen } from '../hooks/useLearningPath';
+import { useUserPreferences } from '../hooks/useUserPreferences';
 import { useAwardXP } from '../hooks/useXP';
+import { wantsPictures } from '../data/learningPreferences';
 import { getTopic, getNextTopic, getPath } from '../data/learningPath';
 import { LessonIntro } from './LessonIntro';
 import { LessonFlashcards } from './LessonFlashcards';
 import { LessonQuiz } from './LessonQuiz';
 import { useRecordLessonExposure } from '../hooks/useConceptEvidence';
 import { LessonComplete } from './LessonComplete';
+import type { Answered } from './study/AnswerList';
 import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
 import { LearnerProgress } from './LearnerProgress';
 import { ContentTrustNote } from './ContentTrustNote';
@@ -18,10 +21,15 @@ import { getLearningGameReturn, readLearningGameContext } from '../lib/lessonPra
 import { browserStorage } from '../lib/browserStorage';
 
 import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
-import { clearLessonResume, GUEST, loadLessonResume, saveLessonResume, emptyLessonResume, type LessonStep } from '../lib/lessonResume';
+import { cardSet } from '../lib/tapQuestions';
+import { cardsAgain, clearLessonResume, GUEST, loadLessonResume, saveLessonResume, emptyLessonResume, type LessonStep } from '../lib/lessonResume';
 import { useTodaySessionProgress } from '../hooks/useTodaySession';
 
 const STEPS: LessonStep[] = ['intro', 'flashcards', 'quiz', 'complete'];
+
+const NOT_SAVED = 'Your result has not saved yet. Keep this page open and try again.';
+/** The lesson counts already, and the points for it are still to come. */
+const ALMOST_SAVED = 'Your lesson is saved, but not everything about it. Try once more to finish.';
 
 const STEP_LABEL: Record<LessonStep, string> = { intro: 'Intro', flashcards: 'Cards', quiz: 'Quiz', complete: 'Done' };
 
@@ -77,23 +85,31 @@ function LessonPageSession() {
   const location = useLocation();
   const clerk = useClerk();
   const { user } = useUser();
+  const { preferences } = useUserPreferences();
   const updateProgress = useUpdateProgress();
   const startProgress = updateProgress.mutate;
+  const sendCount = useSendCardsSeen();
   const recordLessonExposure = useRecordLessonExposure();
   const awardXP = useAwardXP();
 
+  const pictures = wantsPictures(preferences);
   const cardCount = DEFAULT_FLASHCARD_DECKS[getTopic(topicId ?? '')?.flashcardCategory ?? '']?.cards.length ?? 0;
-  const [resume, setResume] = useState(() => loadLessonResume(user?.id ?? GUEST, topicId ?? '', cardCount));
+  const arrived = useNavigationType();
+  const [resume, setResume] = useState(() => {
+    const kept = loadLessonResume(user?.id ?? GUEST, topicId ?? '', cardCount);
+    // Going on with a lesson that wasn't passed means its cards, not the old result. A reload or Back still shows the result.
+    return arrived !== 'POP' && cardCount && kept.step === 'complete' && kept.saved && !kept.xpPending && (kept.score ?? 0) < 70
+      ? cardsAgain(kept, pictures ? cardSet(cardCount, kept.cardIndex) : { from: 0, to: cardCount }) : kept;
+  });
   const [currentStep, setCurrentStep] = useState<LessonStep>(resume.step);
   const [quizScore, setQuizScore] = useState<number | null>(resume.score);
   const [completionSaved, setCompletionSaved] = useState(resume.saved);
   const [resumeStorageAvailable, setResumeStorageAvailable] = useState(true);
   const [xpPending, setXpPending] = useState(resume.xpPending ?? false);
   const [isSavingCompletion, setIsSavingCompletion] = useState(false);
-  const [progressError, setProgressError] = useState<string | null>(user && resume.step === 'complete' && (!resume.saved || resume.xpPending) ? resume.saved ? 'Your lesson progress is saved, but XP has not synced yet. Retry saving to finish.' : 'Your lesson result has not synced yet. Retry saving to update course progress.' : null);
+  const [progressError, setProgressError] = useState<string | null>(user && resume.step === 'complete' && (!resume.saved || resume.xpPending) ? resume.saved ? ALMOST_SAVED : NOT_SAVED : null);
   const { completeStep } = useTodaySessionProgress();
   const { data: allProgress } = useAllProgress();
-  const [earned, setEarned] = useState<{ xp: number; level?: number } | null>(null);
   /** How much of the cards or the quiz is done, from 0 to 1. */
   const [quizDone, setQuizDone] = useState(0);
   const [pendingLessonExposure, setPendingLessonExposure] = useState<PendingLessonExposure | null>(null);
@@ -151,6 +167,27 @@ function LessonPageSession() {
       ? previous : { ...previous, cardIndex: index, viewed });
   }, []);
 
+  /** The most cards sent from this page. The server keeps the highest number, so it never goes down. */
+  const cardsSent = useRef(0);
+  const sendCardsSeen = () => {
+    const seen = currentStep === 'intro' ? 0 : Math.min(resume.viewed.length, cardCount);
+    if (!topicId || !ownerId || seen <= cardsSent.current) return;
+    cardsSent.current = seen;
+    sendCount(ownerId, topicId, seen)
+      .catch(() => { cardsSent.current = 0; }); // Sent again at the next step, on leaving, or when the lesson is opened again
+  };
+  const latestSend = useRef(sendCardsSeen);
+  useEffect(() => { latestSend.current = sendCardsSeen; });
+  // The cards count however they end: on to the quiz, skipped, or left halfway.
+  useEffect(() => { if (currentStep === 'quiz' || currentStep === 'complete') latestSend.current(); }, [currentStep]);
+  useEffect(() => {
+    const leave = () => { if (document.visibilityState === 'hidden') latestSend.current(); };
+    const send = () => latestSend.current();
+    document.addEventListener('visibilitychange', leave);
+    window.addEventListener('pagehide', send);
+    return () => { document.removeEventListener('visibilitychange', leave); window.removeEventListener('pagehide', send); send(); };
+  }, []);
+
   // Start is a recoverable orientation event, not lesson completion.
   useEffect(() => {
     if (topicId && ownerId) startProgress({ topicId, action: 'start' });
@@ -166,8 +203,11 @@ function LessonPageSession() {
   }
 
   const currentStepIndex = STEPS.indexOf(currentStep);
+  const set = pictures && cardCount ? cardSet(cardCount, resume.cardIndex) : { from: 0, to: cardCount };
+  const cardsDone = cardCount ? resume.viewed.filter(index => index >= set.from && index < set.to).length / (set.to - set.from) : 0;
+  const unseen = Array.from({ length: cardCount }, (_, index) => index).filter(index => !resume.viewed.includes(index));
   // One bar for the whole lesson, and it moves with every card and question.
-  const progress = { intro: 5, flashcards: 10 + (cardCount ? 40 * resume.viewed.length / cardCount : 0), quiz: 50 + 45 * quizDone, complete: 100 }[currentStep];
+  const progress = { intro: 5, flashcards: 10 + 40 * cardsDone, quiz: 50 + 45 * quizDone, complete: 100 }[currentStep];
   const contentTrust = getLessonTrust(topic.flashcardCategory);
 
   const goToStep = (step: LessonStep) => {
@@ -182,6 +222,7 @@ function LessonPageSession() {
     setPendingLessonExposure(payload);
     setLessonExposureSaveFailed(false);
     browserStorage.set(getLessonExposureQueueKey(ownerId, payload.topicId), JSON.stringify(payload));
+    cardsSent.current = Math.max(cardsSent.current, payload.conceptIds.length);
     try {
       await recordLessonExposure.mutateAsync(payload);
       if (lessonExposureScopeRef.current !== requestScope || lessonExposureRequestRef.current !== requestId) return;
@@ -192,6 +233,7 @@ function LessonPageSession() {
       browserStorage.remove(getLessonExposureQueueKey(ownerId, payload.topicId));
       setPendingLessonExposure(null);
     } catch {
+      cardsSent.current = 0;
       if (lessonExposureScopeRef.current === requestScope && lessonExposureRequestRef.current === requestId) setLessonExposureSaveFailed(true);
     }
   };
@@ -207,22 +249,24 @@ function LessonPageSession() {
     setIsSavingCompletion(true);
     setXpPending(true);
     setProgressError(null);
+    let kept = false;
     const requestScope = `${ownerId}:${topicId}`;
     try {
       await updateProgress.mutateAsync({ topicId, action: 'quiz_completed', quizScore: score });
       if (lessonExposureScopeRef.current !== requestScope) return;
       setCompletionSaved(true);
+      kept = true;
       if (score >= 70) completeStep('learn');
-      const data = await awardXP.mutateAsync({ activity_type: 'quiz_complete', activity_id: topicId, quiz_score: score, minutes_spent: 0, deduplicate: true });
+      await awardXP.mutateAsync({ activity_type: 'quiz_complete', activity_id: topicId, quiz_score: score, minutes_spent: 0, deduplicate: true });
       if (lessonExposureScopeRef.current !== requestScope) return;
-      if (data.xp_earned > 0) setEarned({ xp: data.xp_earned, level: data.level_up ? data.new_level || undefined : undefined });
       if (score >= 70) await awardXP.mutateAsync({ activity_type: 'topic_complete', activity_id: topicId, minutes_spent: 0, deduplicate: true });
       if (lessonExposureScopeRef.current === requestScope) setXpPending(false);
     } catch {
-      if (lessonExposureScopeRef.current === requestScope) setProgressError('Some activity has not saved. Retry to sync your lesson progress and XP. Keep this page open until the save succeeds.');
+      if (lessonExposureScopeRef.current === requestScope) setProgressError(kept ? ALMOST_SAVED : NOT_SAVED);
     } finally { if (lessonExposureScopeRef.current === requestScope) setIsSavingCompletion(false); }
   };
-  const handleQuizComplete = (score: number) => {
+  const handleQuizComplete = (score: number, answers: Answered[]) => {
+    setResume(previous => ({ ...previous, answers }));
     setQuizScore(score);
     setCompletionSaved(false);
     goToStep('complete');
@@ -230,7 +274,13 @@ function LessonPageSession() {
   };
   const restartLesson = () => {
     setResume(emptyLessonResume()); setCurrentStep('intro'); setQuizScore(null);
-    setCompletionSaved(false); setXpPending(false); setProgressError(null); setEarned(null); setQuizDone(0);
+    setCompletionSaved(false); setXpPending(false); setProgressError(null); setQuizDone(0);
+  };
+
+  /** On to the cards this lesson hasn't shown yet, and then a quiz about those. */
+  const seeTheRest = () => {
+    setResume(previous => ({ ...previous, cardIndex: unseen[0], viewed: [...previous.viewed, unseen[0]] }));
+    setQuizDone(0); goToStep('flashcards');
   };
 
   const handleNextTopic = () => {
@@ -287,7 +337,7 @@ function LessonPageSession() {
           </div>
         )}
         {currentStep === 'intro' && (
-          <LessonIntro topic={topic} onComplete={handleIntroComplete} />
+          <LessonIntro topic={topic} short={pictures} onComplete={handleIntroComplete} />
         )}
         
         {currentStep === 'flashcards' && (
@@ -295,6 +345,7 @@ function LessonPageSession() {
             topic={topic}
             initialIndex={resume.cardIndex}
             initialViewed={resume.viewed}
+            inSets={pictures}
             onProgress={handleCardProgress}
             onComplete={handleFlashcardsComplete}
             onSkip={() => goToStep('quiz')}
@@ -302,7 +353,7 @@ function LessonPageSession() {
         )}
         
         {currentStep === 'quiz' && (
-          <LessonQuiz topic={topic} onProgress={setQuizDone} onComplete={handleQuizComplete} />
+          <LessonQuiz topic={topic} picturesFirst={pictures} cardIndex={resume.cardIndex} onProgress={setQuizDone} onComplete={handleQuizComplete} />
         )}
         
         {progressError && <div role="alert" className="mb-5 rounded-2xl bg-surface-subtle p-4 text-base">
@@ -315,10 +366,13 @@ function LessonPageSession() {
             completedTopics={allProgress ? getPath(topic.level).filter(candidate => allProgress.topics.some(item => item.topic.id === candidate.id && item.progress.completed_at) || (candidate.id === topic.id && completionSaved && (quizScore ?? 0) >= 70)).length : undefined}
             completionSaved={Boolean(ownerId) && completionSaved}
             isSaving={isSavingCompletion}
-            earned={earned}
             onRestart={restartLesson}
+            pictures={pictures}
+            wordsLeft={pictures ? unseen.length : 0}
+            onWordsLeft={seeTheRest}
             totalTopics={getPath(topic.level).length}
             quizScore={quizScore || 0}
+            answers={resume.answers}
             onNextTopic={handleNextTopic}
             onSignUp={ownerId ? undefined : () => clerk.openSignUp({ forceRedirectUrl: '/learning' })}
           />

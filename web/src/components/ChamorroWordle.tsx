@@ -6,7 +6,6 @@ import { useDictionaryFlashcards } from '../hooks/useFlashcardsQuery';
 import { useGameRun } from '../hooks/useGameRun';
 import { useVocabularyCategories } from '../hooks/useVocabularyQuery';
 import { browserStorage } from '../lib/browserStorage';
-import { petalsFor } from '../lib/deckRatings';
 import { typedLetters, wordleWords } from '../lib/gameLetters';
 import { LEVELS, LEVEL_LETTERS, TRIES, check, isWon, keptRound, letterMarks, shareText, today, wordleScore, wordleStars, type Level, type WordleRound } from '../lib/wordle';
 import { LearnerProgress } from './LearnerProgress';
@@ -193,7 +192,7 @@ function Wordle({ resumeKey }: { resumeKey: string }) {
       )}
 
       {stage === 'complete' && round && (
-        <GameEnd title={won ? `Found in ${guesses.length} ${guesses.length === 1 ? 'try' : 'tries'}` : 'Not found this time'} detail={`${wordleScore(won, guesses.length)} points`} petals={petalsFor(won ? TRIES - guesses.length + 1 : 0, TRIES)}
+        <GameEnd title={won ? `Found in ${guesses.length} ${guesses.length === 1 ? 'try' : 'tries'}` : 'Not found this time'} detail={`${wordleScore(won, guesses.length)} points`} round={{ game_type: 'chamorro_wordle', moves: guesses.length, pairs: won ? 1 : 0 }}
           words={[{ chamorro: target!, english: round.targetWord.meaning }]} run={run} again={playedDaily ? 'Practice another word' : undefined} onAgain={again}>
           <button type="button" onClick={() => void share()} className={secondAction}><Share2 className="h-5 w-5" aria-hidden="true" /> Share your result</button>
           <p role="status" className="min-h-6 text-base text-muted">{shared}</p>

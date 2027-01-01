@@ -171,3 +171,9 @@ def test_every_admin_route_refuses_someone_who_is_not_an_admin(main, site, monke
 def test_an_admin_route_stays_closed_when_clerk_cannot_say(main, site):
     main.clerk.users.get.side_effect = OSError('clerk')
     assert ask(routes(main)['GET /api/admin/stats']) == (503, accounts.CANNOT_CHECK)
+
+
+def test_the_site_can_read_the_answer_when_something_fails(main):
+    """CORS goes around the plain answers. The other way round, the browser would hide them."""
+    order = [layer.cls.__name__ for layer in main.app.user_middleware]
+    assert order.index('CORSMiddleware') < order.index('PlainServerErrors') == len(order) - 1

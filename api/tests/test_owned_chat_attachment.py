@@ -16,6 +16,7 @@ from fastapi.responses import Response
 from fastapi.testclient import TestClient
 from starlette.concurrency import run_in_threadpool
 from api import upload_storage
+from api.server_errors import server_error
 
 ROOT = Path(__file__).resolve().parents[1] / 'api'
 TYPES = {'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/msword', 'text/plain'}
@@ -121,7 +122,7 @@ def client_for(metadata=None, storage=None, authenticated=True):
         return 'learner-a'
     metadata = metadata or Mock(return_value={'url': 's3://approved/a.txt', 'filename': 'a.txt', 'content_type': 'text/plain'})
     storage = storage or Mock(return_value=b'owned bytes')
-    namespace = {'app': app, 'Optional': Optional, 'Header': Header, 'HTTPException': HTTPException, 'Response': Response, 'run_in_threadpool': run_in_threadpool, 'quote': quote, 'os': os, 'MAX_UPLOAD_FILES': 10, 'SUPPORTED_FILE_TYPES': TYPES, 'verify_user': verify, 'conversations': SimpleNamespace(get_conversation_attachment=metadata), 'upload_storage': SimpleNamespace(read_private_upload=storage, PrivateUploadTooLarge=upload_storage.PrivateUploadTooLarge), 'logger': logging.getLogger(__name__)}
+    namespace = {'app': app, 'Optional': Optional, 'Header': Header, 'HTTPException': HTTPException, 'Response': Response, 'run_in_threadpool': run_in_threadpool, 'quote': quote, 'os': os, 'MAX_UPLOAD_FILES': 10, 'SUPPORTED_FILE_TYPES': TYPES, 'verify_user': verify, 'conversations': SimpleNamespace(get_conversation_attachment=metadata), 'upload_storage': SimpleNamespace(read_private_upload=storage, PrivateUploadTooLarge=upload_storage.PrivateUploadTooLarge), 'server_error': server_error, 'logger': logging.getLogger(__name__)}
     isolated('main.py', 'get_conversation_attachment_endpoint', namespace)
     return TestClient(app), metadata, storage
 

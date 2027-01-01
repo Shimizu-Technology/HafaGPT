@@ -1,5 +1,6 @@
 import { browserStorage, tabStorage } from './browserStorage';
 import { guamDay } from './todaySession';
+import type { Answered } from '../components/study/AnswerList';
 import { CURATED_CONCEPT_MANIFEST } from '../data/conceptEvidence';
 export type LessonStep = 'intro' | 'flashcards' | 'quiz' | 'complete';
 export interface LessonResume {
@@ -8,11 +9,16 @@ export interface LessonResume {
   viewed: number[];
   score: number | null;
   saved: boolean;
+  /** What was asked in the quiz, for the result. */
+  answers?: Answered[];
   xpPending?: boolean;
   cardOrderSignature?: string;
   updatedAt: number;
 }
 export const emptyLessonResume = (): LessonResume => ({ step: 'intro', cardIndex: 0, viewed: [0], score: null, saved: false, updatedAt: Date.now() });
+/** The same cards once more, after a quiz about them that wasn't passed. Cards of another set stay seen. */
+export const cardsAgain = ({ viewed }: LessonResume, { from, to }: { from: number; to: number }): LessonResume =>
+  ({ ...emptyLessonResume(), step: 'flashcards', cardIndex: from, viewed: [...viewed.filter(index => index < from || index >= to), from] });
 /** The owner of a lesson done without an account. */
 export const GUEST = 'guest';
 const storeFor = (owner: string) => owner === GUEST ? tabStorage : browserStorage;
@@ -46,6 +52,7 @@ export function loadLessonResume(owner: string, topic: string, cardCount: number
       && Date.now() - value.updatedAt < 30 * 24 * 60 * 60 * 1000
       && (value.step !== 'complete' || value.score !== null)) {
       if (value.step === 'complete' && value.saved && !value.xpPending && guamDay(new Date(value.updatedAt)) !== guamDay()) return emptyLessonResume();
+      if (!Array.isArray(value.answers) || !value.answers.every(one => one && typeof one.question === 'string' && typeof one.said === 'string' && typeof one.answer === 'string' && ['correct', 'close', 'incorrect'].includes(one.verdict))) delete value.answers;
       return value;
     }
   } catch { /* Optional browser state may be malformed. */ }

@@ -2,6 +2,8 @@ import ast
 from contextlib import closing
 from pathlib import Path
 
+from api.server_errors import error_label
+
 
 def _load_conversation_belongs_to_user():
     source_path = Path(__file__).resolve().parents[1] / "api" / "conversations.py"
@@ -83,6 +85,7 @@ def test_conversation_belongs_to_user_closes_resources_on_query_error():
 
     belongs_to_user.__globals__["get_db_connection_with_retry"] = lambda: fake_connection
     belongs_to_user.__globals__["logger"] = fake_logger
+    belongs_to_user.__globals__["error_label"] = error_label
 
     try:
         belongs_to_user("conv-123", "user-123")
@@ -97,3 +100,4 @@ def test_conversation_belongs_to_user_closes_resources_on_query_error():
         "Failed to verify conversation ownership" in message
         for message in fake_logger.error_messages
     )
+    assert "transient disconnect" not in str(fake_logger.error_messages)

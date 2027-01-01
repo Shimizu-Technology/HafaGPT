@@ -3,7 +3,7 @@ import type { ComponentType } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const chunk = vi.hoisted(() => ({ user: null as null | { id: string } }));
+const chunk = vi.hoisted(() => ({ user: null as undefined | null | { id: string } }));
 
 vi.mock('@clerk/clerk-react', () => ({
   useUser: () => ({ user: chunk.user }),
@@ -88,7 +88,7 @@ describe('app bar account slot', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Page content' })).toBeInTheDocument();
   });
 
-  it('reserves the same fixed-width slots while loading, as a guest, after a failure, and when signed in', async () => {
+  it('keeps the same places while loading, as a guest and after a failure, and a smaller one for the picture of an account', async () => {
     const view = await renderBar();
     const loading = slotWidths();
     expect(loading.settings).toContain('w-11');
@@ -103,7 +103,21 @@ describe('app bar account slot', () => {
     chunk.user = { id: 'user_1' };
     view.rerender(<Bar BottomNav={view.BottomNav} />);
     await waitFor(() => expect(screen.getByRole('link', { name: 'Learning settings' })).toBeInTheDocument());
-    expect(slotWidths()).toEqual(loading);
+    expect(slotWidths().settings).toBe(loading.settings);
+    expect(slotWidths().account).not.toContain('w-24');
+    const signedIn = slotWidths();
+    view.unmount();
+    // A returning account has that place before Clerk has answered, and a visitor the one for Sign In.
+    chunk.user = undefined;
+    document.cookie = '__client_uat=1735689600';
+    render(<Bar BottomNav={view.BottomNav} />);
+    expect(slotWidths()).toEqual(signedIn);
+    document.cookie = '__client_uat=; max-age=0';
+  });
+
+  it('puts the Settings link into the place kept for it', async () => {
+    chunk.user = { id: 'user_1' };
+    await renderBar();
     expect(document.querySelector('[data-slot="settings"]')).toContainElement(screen.getByRole('link', { name: 'Learning settings' }));
   });
 

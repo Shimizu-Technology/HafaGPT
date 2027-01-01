@@ -2,7 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { clerk, clerkSetup } from '@clerk/testing/playwright';
-import { expect, test as setup } from '@playwright/test';
+import { expect, test as setup } from './quiet';
 
 setup.describe.configure({ mode: 'serial' });
 

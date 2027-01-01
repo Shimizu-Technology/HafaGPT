@@ -28,11 +28,14 @@ export function useTodaySessionProgress(plan?: TodayPlan | null) {
     }
     const existing = loadTodaySession(userId, day);
     const memorySession = currentState.current.scope === scope ? currentState.current.session : null;
-    const next = memorySession ?? existing ?? (plan && plan.activities.length ? {
+    const kept = memorySession ?? existing;
+    // A setting changed, or today's games ran out, before anything was done: plan the day again. After one step it stays as it is.
+    const replan = Boolean(kept && plan?.activities.length && !kept.completed.length && !existing?.completed.length && (kept.plan.shape ?? 'standard') !== (plan.shape ?? 'standard'));
+    const next = (!replan && kept) || (plan && plan.activities.length ? {
       version: 1 as const, day, plan, completed: [],
     } : null);
     setState({ scope, session: next });
-    if (!existing && next) setStorageAvailable(saveTodaySession(userId, next));
+    if ((!existing || replan) && next) setStorageAvailable(saveTodaySession(userId, next));
   }, [userId, day, scope, plan]);
 
   useEffect(() => {

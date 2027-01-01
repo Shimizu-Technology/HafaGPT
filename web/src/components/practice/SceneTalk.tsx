@@ -10,9 +10,9 @@ import { PronunciationButton } from '../PronunciationButton';
 const hasKeys = () => Boolean(window.matchMedia?.('(hover: hover) and (pointer: fine)').matches);
 
 const GROUNDING = {
-  canonical_support: { Sign: BookOpenCheck, says: 'Source-backed vocabulary matches included' },
-  source_support: { Sign: BookOpenCheck, says: 'Dictionary matches included' },
-  ai_only: { Sign: Sparkles, says: 'AI-generated practice response' },
+  canonical_support: { Sign: BookOpenCheck, says: 'Written by AI with help from our word lists' },
+  source_support: { Sign: BookOpenCheck, says: 'Written by AI with help from the dictionary' },
+  ai_only: { Sign: Sparkles, says: 'Written by AI' },
 };
 
 function Bubble({ message, name, english }: { message: PracticeMessage; name: string; english: boolean }) {

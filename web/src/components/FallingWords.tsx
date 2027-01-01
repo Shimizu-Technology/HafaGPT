@@ -4,7 +4,6 @@ import { useGamePace } from '../hooks/useGamePace';
 import { useGamePause } from '../hooks/useGamePause';
 import { useGameRun } from '../hooks/useGameRun';
 import { useGameWords } from '../hooks/useGameWords';
-import { petalsFor } from '../lib/deckRatings';
 import { CHOICES, FALL_WORDS, HEARTS, NO_FALL, dealWord, fall, fallStars, isOver, levelOf, speedOf } from '../lib/fallingWords';
 import { frameDistance } from '../lib/gameRound';
 import { minutes } from '../lib/picturePairs';
@@ -92,7 +91,7 @@ export function FallingWords() {
     setStage('complete');
     run.finish({
       game_type: 'falling_words', mode: source, category_id: topic.id, category_title: words.title,
-      score, moves: right, pairs: level, time_seconds: seconds.current, stars: fallStars(right),
+      score, moves: right, pairs: level, time_seconds: seconds.current, stars: fallStars(right), missed,
     });
   };
 
@@ -151,7 +150,7 @@ export function FallingWords() {
 
       {stage === 'complete' && (
         <GameEnd title={right >= FALL_WORDS ? `You got all ${FALL_WORDS} words` : said ? `${right} of ${said} right` : 'Round finished'} detail={`${score.toLocaleString()} points, up to level ${level}, ${minutes(seconds.current)}`}
-          petals={petalsFor(right, said)} words={missed} run={run} onAgain={() => void start()}>
+          round={{ game_type: 'falling_words', moves: right }} words={missed} run={run} onAgain={() => void start()}>
           <button type="button" disabled={run.unresolved} onClick={() => { words.release(); setStage('setup'); }} className={secondAction}>Choose other words</button>
         </GameEnd>
       )}

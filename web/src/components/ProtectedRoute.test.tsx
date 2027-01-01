@@ -112,7 +112,7 @@ describe('ProtectedRoute sign-in gate', () => {
       expect(JSON.stringify(init ?? {})).not.toMatch(/authorization/i);
     }
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(screen.getByRole('link', { name: 'Back to all lessons' })).toHaveAttribute('href', '/learning');
+    expect(screen.getByRole('link', { name: 'Back to lessons' })).toHaveAttribute('href', '/learning');
     expect(screen.getByRole('link', { name: 'See all lessons' })).toHaveAttribute('href', '/learning');
     // Both ways in come back to this topic, including the switch between sign-up and sign-in.
     expect(screen.getByTestId('sign-up')).toHaveAttribute('data-return-to', '/learning/family');

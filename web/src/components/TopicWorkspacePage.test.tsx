@@ -202,6 +202,12 @@ describe('TopicWorkspacePage', () => {
     expect(screen.queryByText(/master/i)).not.toBeInTheDocument();
   });
 
+  it('shows a saved quiz with nothing right as 0%, and not as no quiz', () => {
+    mocks.useTopicWorkspace.mockReturnValue({ data: { ...workspace, progress: { ...workspace.progress, best_quiz_score: 0 } }, isLoading: false, error: null, refetch: vi.fn() });
+    renderWorkspace();
+    expect(screen.getByText('Best quiz').nextElementSibling).toHaveTextContent('0%');
+  });
+
   it('rejects an unknown topic before requesting a workspace', () => {
     renderWorkspace('/learning/not-a-topic');
 

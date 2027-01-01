@@ -49,7 +49,9 @@ it('says what a word means after a wrong choice, and saves the round once', asyn
   expect(mocks.save).not.toHaveBeenCalled();
   fireEvent.click(finish);
   expect(mocks.save).toHaveBeenCalledOnce();
-  expect(mocks.save.mock.calls[0][0]).toEqual({
+  const { missed, ...saved } = mocks.save.mock.calls[0][0];
+  expect(missed).toHaveLength(3);
+  expect(saved).toEqual({
     client_attempt_id: expect.any(String), game_type: 'falling_words', mode: 'beginner', category_id: 'greetings', category_title: 'Test topic',
     score: 100, moves: 1, pairs: 1, time_seconds: 3, stars: 1,
   });

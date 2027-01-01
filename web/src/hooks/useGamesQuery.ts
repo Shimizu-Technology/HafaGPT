@@ -1,5 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@clerk/clerk-react';
+import type { HeardWord } from '../data/listeningWords';
+import { keepGameMisses, keepMissedQuestions, type MissedQuestion } from '../lib/gameMisses';
 import { captureLearningActivity, buildLearningActivityProperties } from '../lib/learningAnalytics';
 import { readLearningGameContext } from '../lib/lessonPractice';
 import { useTodaySessionProgress } from './useTodaySession';
@@ -47,6 +49,10 @@ export interface GameResultCreate {
   time_seconds?: number;
   stars?: number;
   concept_ids?: string[];
+  /** Stays in this browser. The server has no place for it. */
+  missed?: HeardWord[];
+  /** These too. */
+  missed_questions?: MissedQuestion[];
   client_attempt_id?: string;
 }
 
@@ -82,6 +88,8 @@ export function useSaveGameResult() {
       if (!token || currentOwner.current !== owner) throw new Error('Learner changed before the result could save');
       const shouldRecordLearning = learningContext?.categoryId === params.category_id;
       const { concept_ids: conceptIds = [], ...resultParams } = params;
+      delete resultParams.missed;
+      delete resultParams.missed_questions;
       
       const response = await fetch(`${API_URL}/api/games/results`, {
         method: 'POST',
@@ -111,7 +119,11 @@ export function useSaveGameResult() {
       }
       return result;
     },
-    onSuccess: (_result, params, launch) => {
+    onSuccess: (result, params, launch) => {
+      if (launch?.owner && typeof result?.id === 'string') {
+        keepGameMisses(launch.owner, result.id, params.missed ?? []);
+        keepMissedQuestions(launch.owner, result.id, params.missed_questions ?? []);
+      }
       if (launch?.owner === userId && launch.category === params.category_id) {
         completeStep('use', launch);
       }
@@ -119,6 +131,9 @@ export function useSaveGameResult() {
       queryClient.invalidateQueries({ queryKey: ['game-stats'] });
       queryClient.invalidateQueries({ queryKey: ['game-history'] });
       queryClient.invalidateQueries({ queryKey: ['activity-results'] });
+      // The days in a row, on My day and on Progress.
+      queryClient.invalidateQueries({ queryKey: ['homepageData'] });
+      queryClient.invalidateQueries({ queryKey: ['streak'] });
     },
   });
 }

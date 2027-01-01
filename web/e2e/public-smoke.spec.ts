@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './quiet';
 import { readFile } from 'node:fs/promises';
 
 const legacyRecoveryModule = readFile(

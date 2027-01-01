@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { 
   Settings, 
   Gift, 
@@ -12,6 +12,7 @@ import {
 import { useAdminSettings, useUpdateAdminSettings } from '../../hooks/useAdminQuery';
 import { validateSeasonalThemeSettings } from '../../lib/siteThemeAdmin';
 import { AdminLayout } from './AdminLayout';
+import { ResultNote, type Note } from './MemberAccess';
 
 export function AdminSettings() {
   const { data, isLoading, error } = useAdminSettings();
@@ -26,6 +27,10 @@ export function AdminSettings() {
   const [themeEndDate, setThemeEndDate] = useState('');
   const [hasChanges, setHasChanges] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [note, setNote] = useState<Note | null>(null);
+  const saving = useRef(false);
+  const successTimer = useRef<number>();
+  useEffect(() => () => window.clearTimeout(successTimer.current), []);
   const themeValidationError = validateSeasonalThemeSettings(theme, themeEnabled, themeEndDate);
   
   // Load settings into form when data arrives
@@ -63,7 +68,12 @@ export function AdminSettings() {
   }, [promoEnabled, promoEndDate, promoTitle, theme, themeEnabled, themeEndDate, data]);
   
   const handleSave = async () => {
-    if (themeValidationError) return;
+    // A second press can come before the button is off.
+    if (themeValidationError || saving.current) return;
+    saving.current = true;
+    setNote(null);
+    window.clearTimeout(successTimer.current);
+    setSaveSuccess(false);
 
     try {
       await updateSettings.mutateAsync({
@@ -76,9 +86,11 @@ export function AdminSettings() {
       });
       setHasChanges(false);
       setSaveSuccess(true);
-      setTimeout(() => setSaveSuccess(false), 3000);
+      successTimer.current = window.setTimeout(() => setSaveSuccess(false), 3000);
     } catch (err) {
-      console.error('Failed to save settings:', err);
+      setNote({ text: (err as Error).message, problem: true });
+    } finally {
+      saving.current = false;
     }
   };
   
@@ -344,6 +356,7 @@ export function AdminSettings() {
             </p>
           </div>
         </div>
+        <ResultNote note={note} onDismiss={() => setNote(null)} />
       </div>
     </AdminLayout>
   );

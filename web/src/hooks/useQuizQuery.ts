@@ -176,6 +176,7 @@ export function useSaveQuizResult() {
       queryClient.invalidateQueries({ queryKey: ['quizHistory'] });
       queryClient.invalidateQueries({ queryKey: ['lastQuizScores'] });
       queryClient.invalidateQueries({ queryKey: ['homepageData'] });
+      queryClient.invalidateQueries({ queryKey: ['streak'] });
       queryClient.invalidateQueries({ queryKey: ['activity-results'] });
     },
   });

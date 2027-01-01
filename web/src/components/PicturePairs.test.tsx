@@ -48,13 +48,17 @@ it('says every card that is turned, and saves the board as before', async () => 
   }
   const finish = screen.getByRole('button', { name: 'Finish' });
   expect(finish).toHaveFocus();
+  expect(mocks.save).toHaveBeenCalledOnce(); // Before Finish, for whoever leaves now
+  const warned = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(warned);
+  expect(warned.defaultPrevented).toBe(false);
   act(() => { finish.click(); finish.click(); });
   expect(screen.getByRole('heading', { name: '4 pairs found' })).toHaveFocus();
   expect(mocks.save).toHaveBeenCalledOnce();
   const saved = mocks.save.mock.calls[0][0];
   expect(saved).toEqual({
     client_attempt_id: expect.any(String), game_type: 'picture_pairs', difficulty: 'easy', category_id: 'animals', category_title: 'Animals',
-    score: 400 - 10 * (saved.moves - 4), stars: expect.any(Number), moves: expect.any(Number), time_seconds: expect.any(Number),
+    score: 400 - 10 * (saved.moves - 4), stars: expect.any(Number), moves: expect.any(Number), pairs: 4, time_seconds: expect.any(Number),
   });
 });
 

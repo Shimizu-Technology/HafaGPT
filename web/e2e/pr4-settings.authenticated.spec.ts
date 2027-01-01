@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './quiet';
 
 test('settings draft survives navigation and browser Back until deliberately discarded', async ({ page }) => {
   await page.goto('/settings');

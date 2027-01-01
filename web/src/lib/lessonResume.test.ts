@@ -15,6 +15,14 @@ describe('lesson resume across revisits', () => {
     expect(loadLessonResume('a', 'greetings', 14).step).toBe('intro');
     vi.useRealTimers();
   });
+  it('keeps the answers of the quiz for its result, and drops them alone when they are damaged', () => {
+    const answers = [{ question: 'What does "Katu" mean?', said: 'Dog', answer: 'Cat', verdict: 'incorrect' as const }];
+    saveLessonResume('a', 'greetings', { ...emptyLessonResume(), step: 'complete', score: 0, answers });
+    expect(loadLessonResume('a', 'greetings', 14).answers).toEqual(answers);
+    saveLessonResume('a', 'greetings', { ...emptyLessonResume(), step: 'complete', score: 0, answers: [{ question: 'What?' }] as unknown as typeof answers });
+    expect(loadLessonResume('a', 'greetings', 14)).toMatchObject({ step: 'complete', score: 0 });
+    expect(loadLessonResume('a', 'greetings', 14).answers).toBeUndefined();
+  });
   it('keeps an unsaved completion available for retry across days', () => {
     vi.useFakeTimers(); vi.setSystemTime(new Date('2026-10-05T01:00:00Z'));
     saveLessonResume('a', 'greetings', { ...emptyLessonResume(), step: 'complete', score: 80, saved: false });

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './quiet';
 import { mockLongLists, useWideFont } from './pageHeight';
 
 test.beforeEach(async ({ page }) => { await mockLongLists(page); await useWideFont(page); });

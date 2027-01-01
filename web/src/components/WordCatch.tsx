@@ -4,7 +4,6 @@ import { useGamePace } from '../hooks/useGamePace';
 import { useGamePause } from '../hooks/useGamePause';
 import { useGameRun } from '../hooks/useGameRun';
 import { useGameWords } from '../hooks/useGameWords';
-import { petalsFor } from '../lib/deckRatings';
 import { frameDistance } from '../lib/gameRound';
 import { minutes } from '../lib/picturePairs';
 import { CATCH_SECONDS, HEARTS, NO_CATCH, catchStars, catchWords, dealPair, isOver, waitAt, type CatchPair } from '../lib/wordCatch';
@@ -120,7 +119,7 @@ export function WordCatch() {
     setStage('complete');
     run.finish({
       game_type: 'word_catch', mode: source, category_id: topic.id, category_title: words.title,
-      score, moves: caught, pairs: best, time_seconds: seconds, stars: catchStars(caught),
+      score, moves: caught, pairs: best, time_seconds: seconds, stars: catchStars(caught), missed,
     });
   };
   // A fast round ends by itself: at the minute, or with the last heart.
@@ -199,7 +198,7 @@ export function WordCatch() {
       )}
 
       {stage === 'complete' && (
-        <GameEnd title={`${caught} ${caught === 1 ? 'word' : 'words'} caught`} detail={`${score.toLocaleString()} points, ${best > 1 ? `${best} in a row at best, ` : ''}${minutes(seconds)}`} petals={petalsFor(caught + refused, seen)} words={missed} run={run} onAgain={() => void start()}>
+        <GameEnd title={`${caught} ${caught === 1 ? 'word' : 'words'} caught`} detail={`${score.toLocaleString()} points, ${best > 1 ? `${best} in a row at best, ` : ''}${minutes(seconds)}`} round={{ game_type: 'word_catch', moves: caught }} words={missed} run={run} onAgain={() => void start()}>
           <button type="button" disabled={run.unresolved} onClick={() => { words.release(); setStage('setup'); }} className={secondAction}>Choose other words</button>
         </GameEnd>
       )}

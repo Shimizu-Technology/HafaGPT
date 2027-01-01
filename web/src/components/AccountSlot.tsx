@@ -35,15 +35,15 @@ class AccountMenuBoundary extends Component<{ children: ReactNode; onRetry: () =
   }
 }
 
-/** The app bar's account control in a fixed-width slot, so the neighbouring controls never move. */
-export function AccountSlot() {
+/** The app bar's account control in a place kept for it. */
+export function AccountSlot({ place }: { place: string }) {
   const [attempt, setAttempt] = useState(0);
   const retry = () => {
     AccountMenu = createAccountMenu();
     setAttempt(value => value + 1);
   };
   return (
-    <div data-slot="account" className="flex h-11 w-24 short:!h-[48px] short:!w-[min(6rem,14.5vw)] flex-none items-center justify-end">
+    <div data-slot="account" className={place}>
       <AccountMenuBoundary key={attempt} onRetry={retry}>
         <Suspense fallback={null}>
           <AccountMenu />

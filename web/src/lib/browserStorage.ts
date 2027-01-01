@@ -45,11 +45,11 @@ export const browserStorage = safeStorage(() => window.localStorage);
  */
 export const tabStorage = safeStorage(() => window.sessionStorage);
 
-/** A visitor's lesson and typed answers go when someone signs in, so they aren't there after that person signs out. */
+/** A visitor's lesson, typed answers and looked-up words go when someone signs in, so they aren't there after that person signs out. */
 export function clearGuestLessons() {
   try {
     Object.keys(window.sessionStorage)
-      .filter(key => /^hafagpt_(lesson_resume_v1_guest|quiz_anonymous)_/.test(key))
+      .filter(key => /^hafagpt_(lesson_resume_v1_guest_|quiz_anonymous_|recent_words_v1_guest$)/.test(key))
       .forEach(key => tabStorage.remove(key));
   } catch { /* No storage, so nothing was kept. */ }
 }

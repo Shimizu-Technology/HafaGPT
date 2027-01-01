@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './quiet';
 
 // Requires an explicitly supplied disposable development admin, never a real account.
 test.skip(!process.env.E2E_ADMIN_USER_ID, 'Set E2E_ADMIN_USER_ID to an isolated Clerk development admin');

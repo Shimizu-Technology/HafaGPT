@@ -2,6 +2,7 @@ import { useCallback, useState, KeyboardEvent, ClipboardEvent, RefObject, ReactN
 import { Send, Mic, Camera, X, FileText, File as FileIcon, Square, Paperclip, Sparkles } from 'lucide-react';
 import { triggerHaptic } from '../hooks/useHaptic';
 import { keepTutorDraft, readTutorDraft } from '../lib/pendingReply';
+import { usePlaceholder } from '../hooks/usePlaceholder';
 
 // Supported file types
 const SUPPORTED_FILE_TYPES = [
@@ -33,6 +34,8 @@ interface MessageInputProps {
   disabled?: boolean;
   inputRef?: RefObject<HTMLTextAreaElement>;
   placeholder?: string;
+  /** For a field too narrow for the whole placeholder. */
+  shortPlaceholder?: string;
   contextLabel?: string;
   /** Interactive task switcher shown in the toolbar instead of the static label. */
   taskControl?: ReactNode;
@@ -59,7 +62,7 @@ interface FileWithPreview {
   id: string; // Unique ID for React keys
 }
 
-export function MessageInput({ draftScope, onSend, completedSend, disabled, inputRef, placeholder, contextLabel, taskControl, scrollControl, showDisclaimer = true, compact = false, inline = false, bodyMaxHeight, sendError, onDisabledClick, requireAccount, prefill, loading, onCancel }: MessageInputProps) {
+export function MessageInput({ draftScope, onSend, completedSend, disabled, inputRef, placeholder, shortPlaceholder = 'Message…', contextLabel, taskControl, scrollControl, showDisclaimer = true, compact = false, inline = false, bodyMaxHeight, sendError, onDisabledClick, requireAccount, prefill, loading, onCancel }: MessageInputProps) {
   const [input, setInput] = useState(() => readTutorDraft(draftScope).text);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
@@ -79,6 +82,8 @@ export function MessageInput({ draftScope, onSend, completedSend, disabled, inpu
   const [fileError, setFileError] = useState<string | null>(null);
   const localRef = useRef<HTMLTextAreaElement>(null);
   const textareaRef = inputRef || localRef;
+  const { ref: watchWidth, placeholder: shownPlaceholder } = usePlaceholder(placeholder || 'Message HåfaGPT…', shortPlaceholder);
+  useEffect(() => { watchWidth(textareaRef.current); return () => watchWidth(null); }, [watchWidth, textareaRef]);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const selectedFilesRef = useRef<FileWithPreview[]>([]);
@@ -483,10 +488,10 @@ export function MessageInput({ draftScope, onSend, completedSend, disabled, inpu
   const canAddMoreFiles = selectedFiles.length < MAX_FILES;
 
   return (
-    <div className={`px-3 ${inline ? 'py-1' : compact ? 'pt-1 pb-[max(16px,env(safe-area-inset-bottom))]' : 'py-2 sm:py-3'} sm:px-4`}>
+    <div className={`px-3 ${inline ? 'py-1' : compact ? 'pt-1 pb-[max(16px,env(safe-area-inset-bottom))]' : 'py-2 short:!py-[4px] sm:py-3'} sm:px-4`}>
       <div className="mx-auto w-full max-w-3xl">
-        <div className={`${inline ? 'flex items-center gap-2' : ''} rounded-3xl border-2 border-brown-300 bg-surface p-2 short:!rounded-[24px] short:!p-[6px] bigtext:p-[6px] focus-within:border-focus-role dark:border-brown-500 dark:focus-within:border-focus-role`}>
-          <div className={`${inline ? 'min-w-0 flex-1' : ''} min-h-0 overflow-y-auto overscroll-contain`} style={{ maxHeight: bodyMaxHeight !== undefined ? bodyMaxHeight : inline ? 'max(40px, calc(var(--chat-viewport-height, 100dvh) - 28px))' : compact ? 'max(40px, calc(var(--chat-viewport-height, 100dvh) - 76px - env(safe-area-inset-bottom, 0px)))' : 'max(44px, min(220px, calc(var(--chat-viewport-height, 100dvh) * .5 - 64px)))' }}>
+        <div className={`${inline ? 'flex items-center gap-2' : 'short:!flex short:!items-end short:!gap-[4px]'} rounded-3xl border-2 border-brown-300 bg-surface p-2 short:!rounded-[24px] short:!p-[6px] bigtext:p-[6px] focus-within:border-focus-role dark:border-brown-500 dark:focus-within:border-focus-role`}>
+          <div className={`${inline ? 'min-w-0 flex-1' : 'short:!min-w-0 short:!flex-1'} min-h-0 overflow-y-auto overscroll-contain`} style={{ maxHeight: bodyMaxHeight !== undefined ? bodyMaxHeight : inline ? 'max(40px, calc(var(--chat-viewport-height, 100dvh) - 28px))' : compact ? 'max(40px, calc(var(--chat-viewport-height, 100dvh) - 76px - env(safe-area-inset-bottom, 0px)))' : 'max(44px, min(220px, calc(var(--chat-viewport-height, 100dvh) * .5 - 64px)))' }}>
           {sendError}
           {fileError && <div role="status" aria-live="polite" className="mb-2 max-h-16 overflow-y-auto rounded-xl bg-red-50 px-3 py-2 text-base text-red-800 dark:bg-red-950/30 dark:text-red-200">{fileError}</div>}
           {selectedFiles.length > 0 && (
@@ -505,7 +510,7 @@ export function MessageInput({ draftScope, onSend, completedSend, disabled, inpu
             ref={textareaRef} value={input}
             onChange={event => { draftRevision.current += 1; setInput(event.target.value); }}
             onKeyDown={handleKeyDown} onPaste={submitting ? undefined : handlePaste}
-            placeholder={placeholder || 'Message HåfaGPT…'} rows={1}
+            placeholder={shownPlaceholder} rows={1}
             readOnly={Boolean(disabled && onDisabledClick)}
             aria-description={disabled && onDisabledClick ? 'Press Enter or Space to sign in and start chatting.' : undefined}
             aria-label="Message input" title={disabled && onDisabledClick ? 'Sign in to start chatting' : 'Message HåfaGPT'}
@@ -514,7 +519,7 @@ export function MessageInput({ draftScope, onSend, completedSend, disabled, inpu
             style={{ height: compact ? '40px' : input.trim() ? undefined : '44px', minHeight: compact ? '40px' : 'max(44px, calc(1.5rem + 12px))', maxHeight: 'min(160px, calc(var(--chat-viewport-height, 100dvh) * .25))' }}
           />
           </div>
-          <div className={`${inline ? 'shrink-0' : 'mt-1 short:!mt-[2px]'} relative flex items-center gap-1 bigtext:gap-0`}>
+          <div className={`${inline ? 'shrink-0' : 'mt-1 short:!mt-0 short:!shrink-0'} relative flex items-center gap-1 bigtext:gap-0`}>
             <button type="button" onClick={() => requireAccount ? requireAccount() : fileInputRef.current?.click()} disabled={disabled || submitting || !canAddMoreFiles} aria-label="Upload files"
               title={requireAccount ? 'Sign in to attach files' : canAddMoreFiles ? `Upload files (${selectedFiles.length}/${MAX_FILES})` : `Maximum ${MAX_FILES} files reached`}
               className="flex h-11 min-w-11 short:!h-[44px] short:!min-w-[44px] bigtext:h-[52px] bigtext:min-w-[min(52px,13.75vw)] items-center justify-center gap-1 rounded-xl px-2 bigtext:px-0 text-muted disabled:opacity-40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700">
@@ -527,9 +532,9 @@ export function MessageInput({ draftScope, onSend, completedSend, disabled, inpu
             {!inline && (taskControl || (contextLabel && <span className="ml-1 flex min-w-0 items-center gap-1 text-base text-muted"><Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{contextLabel}</span></span>))}
             <div className="flex-1" />
             {scrollControl}
-            {loading ? <button type="button" onClick={onCancel} aria-label="Stop generating" title="Stop generating" className="flex h-11 min-w-11 short:!h-[44px] short:!min-w-[44px] bigtext:h-[52px] bigtext:min-w-[min(52px,13.75vw)] shrink-0 items-center justify-center gap-2 rounded-full bg-danger px-3.5 max-sm:bigtext:px-0 text-base font-semibold text-white hover:bg-danger-hover"><Square className="h-4 w-4 fill-current" /><span className="hidden sm:inline">Stop</span></button>
+            {loading ? <button type="button" onClick={onCancel} aria-label="Stop generating" title="Stop generating" className="flex h-11 min-w-11 short:!h-[44px] short:!min-w-[44px] bigtext:h-[52px] bigtext:min-w-[min(52px,13.75vw)] shrink-0 items-center justify-center gap-2 rounded-full bg-danger px-3.5 max-sm:bigtext:px-0 text-base font-semibold text-white hover:bg-danger-hover"><Square className="h-4 w-4 fill-current" /><span className="hidden sm:inline short:bigtext:!hidden">Stop</span></button>
               : <button type="button" onClick={handleSend} disabled={disabled || submitting || (!input.trim() && selectedFiles.length === 0)} aria-label="Send message" title={requireAccount ? 'Sign in to send' : 'Send message'}
-                className="flex h-11 min-w-11 short:!h-[44px] short:!min-w-[44px] bigtext:h-[52px] bigtext:min-w-[min(52px,13.75vw)] shrink-0 items-center justify-center gap-2 rounded-full bg-action px-3 max-sm:bigtext:px-0 text-base font-semibold text-white hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-40 sm:px-4"><Send className="h-5 w-5" /><span className="hidden sm:inline">Send</span></button>}
+                className="flex h-11 min-w-11 short:!h-[44px] short:!min-w-[44px] bigtext:h-[52px] bigtext:min-w-[min(52px,13.75vw)] shrink-0 items-center justify-center gap-2 rounded-full bg-action px-3 max-sm:bigtext:px-0 text-base font-semibold text-white hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-40 sm:px-4"><Send className="h-5 w-5" /><span className="hidden sm:inline short:bigtext:!hidden">Send</span></button>}
           </div>
         </div>
         {!compact && showDisclaimer && <p className="mt-1.5 text-center text-sm leading-snug text-muted bigtext:hidden">HåfaGPT can make mistakes. Check important info.</p>}

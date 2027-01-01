@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/clerk-react";
 import { ArrowLeft, Check, Mic, Pause, Play, Plus, Search, Square, Upload } from "lucide-react";
+import { nowOrNever } from "../../lib/nowOrNever";
 import { AdminLayout } from "./AdminLayout";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
@@ -45,9 +46,30 @@ interface Library {
     elevenlabs_configured?: boolean;
   };
 }
-type RequestAPI = (path: string, init?: RequestInit) => Promise<Response>;
-async function jsonResponse(response: Response) {
-  return response.json();
+/** Reads the answer as well, so a connection that goes halfway through it counts as lost. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type RequestAPI = <T = any>(path: string, init?: RequestInit, read?: (response: Response) => Promise<T>) => Promise<T>;
+
+/** A change that is sent once: a second press before the page has been drawn again does nothing. */
+function useChange<Given = void, Answer = unknown>(options: {
+  mutationFn: (given: Given) => Promise<Answer>;
+  onMutate?: () => void;
+  onSuccess?: (answer: Answer) => void;
+}) {
+  const sending = useRef(false);
+  const { mutate, ...change } = useMutation<Answer, Error, Given>({
+    ...options,
+    networkMode: "always",
+    onSettled: () => {
+      sending.current = false;
+    },
+  });
+  const send = (given: Given) => {
+    if (sending.current) return;
+    sending.current = true;
+    mutate(given);
+  };
+  return { ...change, send };
 }
 
 export function AdminAudioReview() {
@@ -72,60 +94,59 @@ export function AdminAudioReview() {
     return () => window.clearTimeout(timer);
   }, [search]);
   const request = useCallback<RequestAPI>(
-    async (path, init = {}) => {
-      const token = await getToken();
-      if (!token) throw new Error("Your sign-in expired. Sign in again to review audio.");
-      const controller = new AbortController();
-      const timer = window.setTimeout(() => controller.abort(), 90000);
-      try {
-        const response = await fetch(`${API_URL}${path}`, {
-          ...init,
-          signal: controller.signal,
-          headers: { ...init.headers, Authorization: `Bearer ${token}` },
-        });
-        if (!response.ok) {
-          const error = await response.json().catch(() => ({}));
-          throw new Error(
-            typeof error.detail === "string"
-              ? error.detail
-              : typeof error.error === "string"
-                ? error.error
-                : "The request failed. Please try again."
-          );
+    (path, init = {}, read = (response) => response.json()) =>
+      nowOrNever(
+        getToken,
+        async (token, signal) => {
+          if (!token) throw new Error("Your sign-in expired. Sign in again to review audio.");
+          const response = await fetch(`${API_URL}${path}`, {
+            ...init,
+            signal,
+            headers: { ...init.headers, Authorization: `Bearer ${token}` },
+          });
+          if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            throw new Error(
+              typeof error.detail === "string"
+                ? error.detail
+                : typeof error.error === "string"
+                  ? error.error
+                  : "The request failed. Please try again."
+            );
+          }
+          return read(response);
+        },
+        {
+          lost: init.method
+            ? "We couldn’t confirm whether this went through. Reload this page to check."
+            : "Check your connection and try again.",
+          waitMs: 90_000,
         }
-        return response;
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError")
-          throw new Error("This request took too long. Refresh the candidate list before retrying.");
-        throw error;
-      } finally {
-        window.clearTimeout(timer);
-      }
-    },
+      ),
     [getToken]
   );
   const library = useQuery<Library>({
     queryKey: ["admin-audio", debouncedSearch, filter],
     queryFn: async () => {
-      const result = await jsonResponse(
-        await request(`/api/admin/audio?${new URLSearchParams({ search: debouncedSearch, status_filter: filter })}`)
+      const result = await request(
+        `/api/admin/audio?${new URLSearchParams({ search: debouncedSearch, status_filter: filter })}`
       );
       if (!Array.isArray(result.config?.models))
         throw new Error("The pronunciation studio is updating. Try again in a moment.");
       return result;
     },
   });
-  const syncManifest = useMutation({
-    mutationFn: () => request("/api/admin/audio/sync-manifest", { method: "POST" }).then(jsonResponse),
+  const syncManifest = useChange({
+    mutationFn: () => request("/api/admin/audio/sync-manifest", { method: "POST" }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-audio"] }),
   });
-  const addItem = useMutation({
+  const addItem = useChange({
     mutationFn: () =>
       request("/api/admin/audio/pilot-items", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ word: newText, english: newEnglish }),
-      }).then(jsonResponse),
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-audio"] });
       setSearch(newText);
@@ -160,7 +181,7 @@ export function AdminAudioReview() {
             <button
               className={`${button} mt-2 sm:ml-3`}
               disabled={syncManifest.isPending}
-              onClick={() => syncManifest.mutate()}
+              onClick={() => syncManifest.send()}
             >
               {syncManifest.isPending ? "Syncing…" : "Retry library sync"}
             </button>
@@ -221,7 +242,7 @@ export function AdminAudioReview() {
                 className="mt-4 space-y-3"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  addItem.mutate();
+                  addItem.send();
                 }}
               >
                 <label className="block text-sm">
@@ -363,7 +384,7 @@ function AudioComparison({ word, config, request }: { word: Word; config: Librar
     setPlaybackError("");
     const sequence = playbackSequence.current;
     try {
-      const url = privateAudio ? URL.createObjectURL(await (await request(source)).blob()) : source;
+      const url = privateAudio ? URL.createObjectURL(await request(source, {}, (response) => response.blob())) : source;
       if (sequence !== playbackSequence.current) {
         if (privateAudio) URL.revokeObjectURL(url);
         return;
@@ -390,13 +411,13 @@ function AudioComparison({ word, config, request }: { word: Word; config: Librar
   };
   const candidates = useQuery<{ candidates: Candidate[] }>({
     queryKey: ["audio-candidates", word.chamorro],
-    queryFn: () => request(`${path}/candidates`).then(jsonResponse),
+    queryFn: () => request(`${path}/candidates`),
   });
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["audio-candidates", word.chamorro] });
     queryClient.invalidateQueries({ queryKey: ["admin-audio"] });
   };
-  const generate = useMutation({
+  const generate = useChange({
     mutationFn: () =>
       request(`${path}/regenerate`, {
         method: "POST",
@@ -407,14 +428,16 @@ function AudioComparison({ word, config, request }: { word: Word; config: Librar
           input_mode: mode,
           pronunciation: mode === "original" ? undefined : pronunciation,
         }),
-      }).then(jsonResponse),
+      }),
+    onMutate: () => setMessage(""),
     onSuccess: () => {
       refresh();
       setMessage("Candidate ready. Listen and review it before publishing.");
     },
   });
-  const publish = useMutation({
-    mutationFn: (id: string) => request(`${path}/candidates/${id}/publish`, { method: "POST" }).then(jsonResponse),
+  const publish = useChange({
+    mutationFn: (id: string) => request<{ manifest_synced?: boolean }>(`${path}/candidates/${id}/publish`, { method: "POST" }),
+    onMutate: () => setMessage(""),
     onSuccess: (result) => {
       stop();
       refresh();
@@ -458,8 +481,7 @@ function AudioComparison({ word, config, request }: { word: Word; config: Librar
         className="space-y-4 rounded-2xl border border-cream-300 bg-white p-4 sm:p-5 dark:border-brown-700 dark:bg-brown-900"
         onSubmit={(e) => {
           e.preventDefault();
-          setMessage("");
-          generate.mutate();
+          generate.send();
         }}
       >
         <h3 className="text-lg font-semibold">Create a comparison</h3>
@@ -524,6 +546,7 @@ function AudioComparison({ word, config, request }: { word: Word; config: Librar
       <NativeRecording
         path={path}
         request={request}
+        onSending={() => setMessage("")}
         onSaved={() => {
           refresh();
           setMessage("Native recording saved privately. Review it before publishing.");
@@ -617,6 +640,7 @@ function AudioComparison({ word, config, request }: { word: Word; config: Librar
                   candidate={candidate}
                   path={path}
                   request={request}
+                  onSending={() => setMessage("")}
                   onSaved={() => {
                     refresh();
                     setMessage("Review saved. Approved audio is ready for a separate publish step.");
@@ -633,7 +657,7 @@ function AudioComparison({ word, config, request }: { word: Word; config: Librar
                   <button
                     className={primary}
                     disabled={candidate.published || publish.isPending}
-                    onClick={() => publish.mutate(candidate.id)}
+                    onClick={() => publish.send(candidate.id)}
                   >
                     <Check size={16} />
                     {publish.isPending && publish.variables === candidate.id
@@ -656,11 +680,13 @@ function CandidateReview({
   candidate,
   path,
   request,
+  onSending,
   onSaved,
 }: {
   candidate: Candidate;
   path: string;
   request: RequestAPI;
+  onSending: () => void;
   onSaved: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -671,7 +697,7 @@ function CandidateReview({
   const [confirmed, setConfirmed] = useState(false);
   const [pronunciationScore, setPronunciationScore] = useState("");
   const [naturalnessScore, setNaturalnessScore] = useState("");
-  const review = useMutation({
+  const review = useChange({
     mutationFn: (status: string) =>
       request(`${path}/candidates/${candidate.id}/review`, {
         method: "PATCH",
@@ -686,7 +712,8 @@ function CandidateReview({
           pronunciation_score: pronunciationScore ? Number(pronunciationScore) : undefined,
           naturalness_score: naturalnessScore ? Number(naturalnessScore) : undefined,
         }),
-      }).then(jsonResponse),
+      }),
+    onMutate: onSending,
     onSuccess: onSaved,
   });
   return (
@@ -699,7 +726,7 @@ function CandidateReview({
           className="mt-4 space-y-4 border-t border-cream-200 pt-4 dark:border-brown-600"
           onSubmit={(e) => {
             e.preventDefault();
-            review.mutate("approved");
+            review.send("approved");
           }}
         >
           <div className="grid gap-4 sm:grid-cols-2">
@@ -797,7 +824,7 @@ function CandidateReview({
               type="button"
               className={button}
               disabled={review.isPending || !notes.trim() || !name.trim() || !dialect.trim()}
-              onClick={() => review.mutate("rejected")}
+              onClick={() => review.send("rejected")}
             >
               Reject with notes
             </button>
@@ -814,11 +841,13 @@ function CandidateReview({
 function NativeRecording({
   path,
   request,
+  onSending,
   onSaved,
   canRecord,
 }: {
   path: string;
   request: RequestAPI;
+  onSending: () => void;
   onSaved: () => void;
   canRecord: boolean;
 }) {
@@ -908,13 +937,14 @@ function NativeRecording({
       if (mounted.current) setStarting(false);
     }
   };
-  const upload = useMutation({
+  const upload = useChange({
     mutationFn: () => {
       const data = new FormData();
       data.append("audio_file", clip!, clip?.type.includes("mp4") ? "recording.m4a" : "recording.webm");
       data.append("consent_reference", consent);
-      return request(`${path}/upload-recording`, { method: "POST", body: data }).then(jsonResponse);
+      return request(`${path}/upload-recording`, { method: "POST", body: data });
     },
+    onMutate: onSending,
     onSuccess: () => {
       setClip(null);
       setOpen(false);
@@ -985,7 +1015,7 @@ function NativeRecording({
           <button
             className={primary}
             disabled={!clip || recording || !consent.trim() || upload.isPending || !canRecord}
-            onClick={() => upload.mutate()}
+            onClick={() => upload.send()}
           >
             {upload.isPending ? "Saving recording…" : "Save private candidate"}
           </button>

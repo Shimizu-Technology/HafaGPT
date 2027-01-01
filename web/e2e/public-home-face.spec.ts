@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './quiet';
 
 // The signed-out Home is the family's day; today's word lives on the dictionary's front page. No accounts.
 const WORD = {
@@ -142,13 +142,13 @@ test('a long word with an example moves the page below by no more than the accep
   expect(after - before).toBeLessThanOrEqual(240);
 });
 
-test('an unavailable word leaves a retry and the dictionary instead of a blank card', async ({ page }) => {
+test('an unavailable word leaves a retry instead of a blank card, and no link to the same page', async ({ page }) => {
   await mockPublicApis(page, route => route.fulfill({ status: 500, body: 'unavailable' }));
   await page.goto('/vocabulary');
   const card = page.getByRole('region', { name: "Today's word" });
   await expect(card.getByText("Today's word is not loading right now.")).toBeVisible();
   await expect(card.getByRole('button', { name: 'Try again' })).toBeVisible();
-  await expect(card.getByRole('link', { name: /open the dictionary/i })).toHaveAttribute('href', '/vocabulary');
+  await expect(card.getByRole('link')).toHaveCount(0);
 });
 
 test('the dictionary front page does not scroll sideways on a narrow phone', async ({ page }) => {

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_FLASHCARD_DECKS } from './defaultFlashcards';
 import guidedAnswers from './guidedAnswers.json';
+import otherWords from './otherWords.json';
 import { QUIZ_CATEGORIES, judgeAnswer, type QuizQuestion } from './quizData';
 
 const two: QuizQuestion = {
@@ -22,6 +24,14 @@ describe('a typed dictionary answer', () => {
     expect(judgeAnswer(question, typed)).toBe(verdict);
   });
 
+  // Aunt, and grandmother; dinner, and can. Teha is a tile, but hanum is only the other spelling of hånom.
+  it.each([
+    ['tiha', 'aunt', 'biha', 'incorrect'], ['biha', 'grandmother', 'tiha', 'incorrect'], ['tihu', 'uncle', 'bihu', 'incorrect'], ['bihu', 'grandfather', 'tihu', 'incorrect'],
+    ['tiha', 'aunt', 'teha', 'incorrect'], ['sena', 'dinner', 'siña', 'incorrect'], ['hånom', 'water', 'hånum', 'close'], ['tiha', 'aunt', 'tihha', 'close'],
+  ] as const)('%s (%s): %s is %s', (answer, asked, said, verdict) => {
+    expect(judgeAnswer({ ...two, question: `How do you say '${asked}' in Chamorro?`, correctAnswer: answer, acceptableAnswers: [answer] }, said)).toBe(verdict);
+  });
+
   it('is judged the same way when an older API sends no close answers', () => {
     expect(judgeAnswer({ ...two, closeAnswers: undefined }, 'huguas')).toBe('close');
   });
@@ -33,9 +43,13 @@ const table: Record<string, { right: string[]; close: string[] }> = guidedAnswer
 
 describe('a typed answer in the hand-written quizzes', () => {
   it.each([
-    // Daughter and blood are not the turtle, and hugua is the older word for two.
-    ['animal-7', 'haggan', 'correct'], ['animal-7', 'Hagan', 'correct'], ['animal-7', 'håga', 'close'], ['animal-7', "håga'", 'close'],
+    // Daughter and blood are other words than the turtle, and hugua is the older word for two.
+    ['animal-7', 'haggan', 'correct'], ['animal-7', 'Hagan', 'correct'], ['animal-7', 'håga', 'incorrect'], ['animal-7', "håga'", 'incorrect'], ['animal-7', 'haggen', 'close'],
     ['num-2', 'Hugua', 'correct'], ['num-2', 'dos', 'correct'], ['num-2', 'tres', 'incorrect'], ['num-6', 'fiti', 'correct'],
+    // Grandfather, grandmother and uncle are one letter apart.
+    ['fam-7', 'Tihu', 'correct'], ['fam-7', 'Bihu', 'incorrect'], ['fam-7', 'Tiha', 'incorrect'], ['fam-7', 'tihhu', 'close'], ['fam-5', 'tihu', 'incorrect'], ['fam-5', 'biha', 'incorrect'],
+    // "Can" is the opposite of "cannot", not a slip in "can't".
+    ['sent-3', 'can', 'incorrect'], ['sent-3', 'cant', 'correct'], ['sent-3', 'canot', 'close'],
     // In a sequence the older number is the same number, but not the next word.
     ['num-4', 'tres', 'correct'], ['num-4', 'tulu', 'close'],
     // Hulu is thunder, and hulu' is up.
@@ -52,7 +66,7 @@ describe('a typed answer in the hand-written quizzes', () => {
 
   it.each([
     // The whole sentence with the blank filled in is the same answer.
-    ['greet-4', 'Håfa Adai', 'correct'], ['greet-4', 'hafa  adai!', 'correct'], ['greet-4', 'Hafa Ada', 'close'], ['greet-4', 'Håfa Adios', 'incorrect'], ['greet-4', 'Håfa', 'incorrect'],
+    ['greet-4', 'Håfa Adai', 'correct'], ['greet-4', 'hafa  adai!', 'correct'], ['greet-4', 'Hafa Adi', 'close'], ['greet-4', 'Hafa Ada', 'incorrect'], ['greet-4', 'Håfa Adios', 'incorrect'], ['greet-4', 'Håfa', 'incorrect'],
     ['greet-8', 'Buenas dias', 'correct'], ['greet-8', 'Buenas noches', 'incorrect'], ['fam-5', 'bihu yan biha', 'correct'],
     ['num-4', 'Unu, Dos, Tres', 'correct'], ['num-4', 'unu dos tres', 'correct'], ['num-4', 'Unu, Dos, Tulu', 'close'],
     ['food-5', "Kao malago' hao hånom?", 'correct'], ['food-5', 'kao malago hao hanom', 'correct'], ['food-5', 'Kao malago hao ågua?', 'close'], ['food-5', 'malago hao hånom', 'incorrect'],
@@ -79,6 +93,26 @@ describe('a typed answer in the hand-written quizzes', () => {
       const plain = question.correctAnswer.normalize('NFD').replace(/[\u0300-\u036f'?-]/g, '');
       expect([question.id, plain, judgeAnswer(question, plain)]).toEqual([question.id, plain, 'correct']);
     }
+  });
+
+  it('never calls another real word close, unless it shares the meaning or the letters', () => {
+    const letters = (text: string) => text.normalize('NFD').toLowerCase().replace(/[\u0300-\u036f'.,!?]/g, '');
+    const spelling = (text: string) => letters(text).replace(/u/g, 'o').replace(/i/g, 'e');
+    const shared = (word: string, answer: string) => [...word].reduce(({ left, count }, letter) => left.includes(letter)
+      ? { left: left.replace(letter, ''), count: count + 1 } : { left, count }, { left: answer, count: 0 }).count;
+    const decks = Object.values(DEFAULT_FLASHCARD_DECKS).flatMap(deck => deck.cards.map(card => card.front));
+    const options = QUIZ_CATEGORIES.flatMap(category => category.questions).flatMap(question => question.options ?? []);
+    const words = [...new Set([...otherWords.words, ...[...decks, ...options, ...typed.map(question => question.correctAnswer)].map(letters)])];
+    expect(words.length).toBeGreaterThan(2000);
+    const wrong = typed.flatMap(question => {
+      const right = [question.correctAnswer, ...(question.acceptableAnswers ?? []), ...(table[question.id]?.right ?? [])];
+      const near = (table[question.id]?.close ?? []).map(letters);
+      // Quick to count: with more than a quarter of the letters missing (and one to spare), a word can't be close.
+      const sized = words.filter(word => right.some(answer => shared(word, letters(answer)) >= Math.max(answer.length, word.length) * 0.75 - 1));
+      return sized.filter(word => judgeAnswer(question, word) === 'close' && !near.includes(word) && !right.some(answer => spelling(answer) === spelling(word)))
+        .map(word => `${question.id} calls ${word} close`);
+    });
+    expect(wrong).toEqual([]);
   });
 
   it('keeps every answer written by hand', () => {

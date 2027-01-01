@@ -18,7 +18,7 @@ from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 from starlette.concurrency import run_in_threadpool
 
-from api import accounts, chat_requests, conversations, provider_errors
+from api import accounts, chat_requests, conversations, provider_errors, server_errors
 from api.atomic_regeneration import atomic_regeneration_events
 from api.counted_sends import AnswerStream
 from api.sse import queue_sse_events
@@ -213,6 +213,7 @@ def endpoint_namespace(snap: Any = None) -> dict[str, Any]:
         'is_message_cancelled': lambda pending: False, 'cancel_pending_message': Mock(), 'cleanup_cancelled_message': Mock(),
         'AnswerStream': AnswerStream, 'give_back_unused': Mock(), 'CountedSend': Mock(return_value=Mock(**{'begin.return_value': None})), 'reserve_member_use': Mock(),
         'chat_requests': chat_requests, 'logger': logging.getLogger(__name__),
+        **{name: getattr(server_errors, name) for name in ('NOT_UPDATED', 'report', 'server_error', 'with_number')},
     }
 
 
@@ -405,10 +406,10 @@ def test_already_disconnected_client_never_starts_immediately_complete_provider(
 
 def test_unexpected_atomic_failure_is_logged_without_exposing_private_details(caplog: pytest.LogCaptureFixture) -> None:
     replace = Mock(side_effect=RuntimeError('private persistence detail'))
-    with caplog.at_level(logging.ERROR, logger='api.atomic_regeneration'):
+    with caplog.at_level(logging.ERROR, logger='api.server_errors'):
         result = list(atomic_regeneration_events(lambda: iter(COMPLETE), lambda: [], replace, lambda: False))
     assert result[-1]['type'] == 'error' and 'private persistence detail' not in result[-1]['content']
-    assert any(record.message == 'Atomic regeneration failed before commit' and record.exc_info is not None for record in caplog.records)
+    assert 'Atomic regeneration failed before commit: RuntimeError in ' in caplog.text and 'private persistence detail' not in caplog.text
 
 
 @pytest.mark.parametrize('failure', ['length', 'missing_finish', 'interrupted', 'provider'])

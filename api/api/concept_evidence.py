@@ -1,7 +1,6 @@
 """Focused routes for privacy-minimized, exact lesson concept evidence."""
 
 import asyncio
-import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -9,6 +8,7 @@ from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from .database_connections import get_db_connection_with_retry
+from .server_errors import server_error
 from .learning_concepts import (
     LEARNING_TOPIC_CATEGORIES,
     RETIRED_CONCEPT_IDS,
@@ -16,7 +16,6 @@ from .learning_concepts import (
 )
 
 
-logger = logging.getLogger(__name__)
 
 DATABASE_CONNECT_TIMEOUT_SECONDS = 5
 DATABASE_STATEMENT_TIMEOUT_MS = 5000
@@ -153,12 +152,8 @@ def create_concept_evidence_router(
                 concept_ids=concept_ids,
                 review_cards=review_cards,
             )
-        except Exception:
-            logger.exception("Failed to record lesson concept exposure")
-            raise HTTPException(
-                status_code=503,
-                detail="Lesson evidence is temporarily unavailable",
-            ) from None
+        except Exception as error:
+            raise server_error(error, "Failed to record lesson concept exposure", "Lesson evidence is temporarily unavailable.", 503) from None
 
         return LessonExposureResponse(
             topic_id=topic_id,

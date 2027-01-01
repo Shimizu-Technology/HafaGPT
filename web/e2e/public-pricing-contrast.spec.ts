@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator } from './quiet';
 async function ratio(locator: Locator) {
   return locator.evaluate((el) => {
     const rgb = (value: string) => value.match(/[\d.]+/g)!.map(Number);

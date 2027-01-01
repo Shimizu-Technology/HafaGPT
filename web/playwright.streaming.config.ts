@@ -8,7 +8,7 @@ export default defineConfig({
   workers: process.env.CI ? 2 : undefined,
   testMatch: 'streaming.spec.ts',
   outputDir: 'test-results/streaming',
-  use: { baseURL, serviceWorkers: 'block', screenshot: 'only-on-failure', trace: 'retain-on-failure' },
+  use: { baseURL, serviceWorkers: 'block', launchOptions: { args: ['--mute-audio'] }, screenshot: 'only-on-failure', trace: 'retain-on-failure' },
   projects: [
     { name: 'streaming-desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'streaming-mobile', use: { ...devices['Pixel 7'] } },

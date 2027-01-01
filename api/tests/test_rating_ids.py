@@ -22,6 +22,7 @@ from fastapi.testclient import TestClient
 
 from api.learning_concepts import RETIRED_CONCEPT_IDS
 from api.models import ReviewCardRequest, ReviewCardResponse, SpacedRepetitionReviewRequest
+from api.server_errors import server_error
 from api.spaced_repetition import RatingIdReused, quality_from_confidence, rate_once, upsert_spaced_repetition_review
 
 SIGNED_IN = {'Authorization': 'Bearer fixture'}
@@ -71,7 +72,7 @@ def client(user_id='nobody', **changed):
     nodes = [node for node in ast.parse(source.read_text()).body if getattr(node, 'name', None) in names]
     assert len(nodes) == len(names)
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(source), 'exec'), dict(
-        app=app, Optional=Optional, Header=Header, HTTPException=HTTPException, os=os, logger=logging.getLogger(__name__),
+        app=app, Optional=Optional, Header=Header, HTTPException=HTTPException, os=os, server_error=server_error, logger=logging.getLogger(__name__),
         verify_user=verify_user, RETIRED_CONCEPT_IDS=RETIRED_CONCEPT_IDS, ReviewCardRequest=ReviewCardRequest,
         ReviewCardResponse=ReviewCardResponse, SpacedRepetitionReviewRequest=SpacedRepetitionReviewRequest,
         RatingIdReused=RatingIdReused, rate_once=rate_once, quality_from_confidence=quality_from_confidence,
@@ -147,7 +148,7 @@ def member(monkeypatch):
         try:
             yield member
         finally:
-            for table in ('card_ratings', 'user_flashcard_progress', 'spaced_repetition'):
+            for table in ('card_ratings', 'user_flashcard_progress', 'spaced_repetition', 'practice_days'):
                 connection.execute(f'DELETE FROM {table} WHERE user_id = %s', (member.id,))
             connection.execute('DELETE FROM flashcards WHERE id::text = ANY(%s)', (member.cards,))
             connection.execute('DELETE FROM flashcard_decks WHERE user_id = %s', (member.id,))

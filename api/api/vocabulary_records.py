@@ -1,14 +1,13 @@
 """Focused routes for stable, learner-facing vocabulary records."""
 
-import logging
 from collections.abc import Callable
 
 from fastapi import APIRouter, HTTPException
 
 from .dictionary_service import DictionaryService, DictionaryUnavailable, get_dictionary_service
+from .server_errors import server_error
 
 
-logger = logging.getLogger(__name__)
 
 
 def _unavailable() -> HTTPException:
@@ -46,10 +45,6 @@ def create_vocabulary_records_router(
         except DictionaryUnavailable:
             raise _unavailable() from None
         except Exception as error:
-            logger.error("Stable word lookup failed: %s", error)
-            raise HTTPException(
-                status_code=500,
-                detail="Dictionary lookup failed",
-            ) from None
+            raise server_error(error, "Stable word lookup failed") from None
 
     return router

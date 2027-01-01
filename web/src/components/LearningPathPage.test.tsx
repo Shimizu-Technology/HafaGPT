@@ -33,7 +33,7 @@ describe('LearningPathPage', () => {
     expect(screen.queryByText(/% done|of \d+ done/)).not.toBeInTheDocument();
   });
 
-  it('sends a member back to the lesson they were last in, and shows their stars', () => {
+  it('sends a member back to the lesson they were last in, and shows their petals', () => {
     mocks.user = { id: 'learner' };
     const topics = ALL_TOPICS.map(topic => ({ topic, progress: { ...blank, topic_id: topic.id } as Record<string, unknown> }));
     Object.assign(topics[0].progress, { started_at: '2026-01-01', completed_at: '2026-01-02', best_quiz_score: 80 });
@@ -41,7 +41,7 @@ describe('LearningPathPage', () => {
     mocks.progress = { ...mocks.progress, data: { completed_topics: 1, total_topics: 21, topics } };
     show();
     expect(screen.getByRole('link', { name: `Continue ${ALL_TOPICS[3].title}` })).toHaveAttribute('href', `/learn/${ALL_TOPICS[3].id}`);
-    expect(within(row(ALL_TOPICS[0].title)).getByText('2 of 3 stars')).toBeInTheDocument();
+    expect(within(row(ALL_TOPICS[0].title)).getByRole('img', { name: '4 of 5 petals open' })).toBeInTheDocument();
     expect(row(ALL_TOPICS[0].title)).toHaveTextContent('80%');
     expect(row(ALL_TOPICS[3].title)).toHaveTextContent('Started');
     expect(screen.queryByText('Free account')).not.toBeInTheDocument();
@@ -71,10 +71,9 @@ describe('LearningPathPage', () => {
     }
   });
 
-  it('promises stars only for scores the server counts as finished', () => {
+  it('says what opens the petals', () => {
     mocks.user = { id: 'learner' };
     show();
-    expect(screen.getByText('Two stars for a quiz score of 70% or more, three for 90% or more.')).toBeInTheDocument();
-    expect(screen.queryByText(/one star/i)).not.toBeInTheDocument();
+    expect(screen.getByText('Every 20% of a lesson’s quiz opens a petal.')).toBeInTheDocument();
   });
 });

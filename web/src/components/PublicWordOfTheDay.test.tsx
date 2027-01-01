@@ -59,7 +59,7 @@ describe('public word of the day', () => {
     expect(screen.getByText('Nine')).not.toHaveAttribute('lang');
     expect(screen.getByText('Wed, Nov 4')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /from a published source/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /see the full entry/i })).toHaveAttribute('href', '/words/word-1');
+    expect(screen.getByRole('link', { name: 'See this word' })).toHaveAttribute('href', '/words/word-1');
     expect(String(fetchMock.mock.calls[0][0])).toContain('/api/vocabulary/word-of-the-day');
   });
 
@@ -73,22 +73,22 @@ describe('public word of the day', () => {
     await waitFor(() => expect(speak).toHaveBeenCalledWith('Nuebi'));
   });
 
-  it('links to the dictionary when the word has no entry page, and shows an example only when one exists', async () => {
+  it('finds the word in the dictionary when it has no page of its own, and shows an example only when one exists', async () => {
     respondWith(Response.json({ ...WORD, word_id: undefined, example: { chamorro: 'Nuebi na patgon.', english: 'Nine children.' } }));
     renderCard();
 
     expect(await screen.findByText('Nuebi na patgon.')).toHaveAttribute('lang', 'ch');
     expect(screen.getByText('Nine children.')).not.toHaveAttribute('lang');
-    expect(screen.getByRole('link', { name: /open the dictionary/i })).toHaveAttribute('href', '/vocabulary');
+    expect(screen.getByRole('link', { name: 'See this word' })).toHaveAttribute('href', '/vocabulary?q=Nuebi');
   });
 
-  it('keeps a calm retry and a dictionary link when the word cannot load', async () => {
+  it('keeps a calm retry, and no link to the page it is on, when the word cannot load', async () => {
     const fetchMock = respondWith(new Response('nope', { status: 500 }));
     renderCard();
 
     // A server error is retried once, after the default delay, before the unavailable state shows.
     expect(await screen.findByRole('status', {}, { timeout: 3000 })).toHaveTextContent('Today\'s word is not loading right now.');
-    expect(screen.getByRole('link', { name: /open the dictionary/i })).toHaveAttribute('href', '/vocabulary');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
     fetchMock.mockResolvedValue(Response.json(WORD));
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Nuebi')).toBeInTheDocument();
@@ -131,19 +131,19 @@ describe('public word of the day', () => {
     expect(screen.queryByText("Today's word is not loading right now.")).not.toBeInTheDocument();
   });
 
-  it('a card that fails to render leaves the dictionary link instead of taking Home down', () => {
+  it('a card that fails to render leaves a note instead of taking the page down', () => {
     const Broken = () => { throw new Error('chunk failed'); };
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     render(
       <MemoryRouter>
-        <p>Rest of Home</p>
+        <p>Rest of the page</p>
         <PublicWordCardBoundary><Broken /></PublicWordCardBoundary>
       </MemoryRouter>,
     );
     consoleError.mockRestore();
-    expect(screen.getByText('Rest of Home')).toBeInTheDocument();
+    expect(screen.getByText('Rest of the page')).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent("Today's word is not loading right now.");
-    expect(screen.getByRole('link', { name: /open the dictionary/i })).toHaveAttribute('href', '/vocabulary');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });
 
