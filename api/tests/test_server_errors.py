@@ -53,7 +53,8 @@ def site(*names, **more):
     scope = {**{name: getattr(models, name) for name in dir(models) if name[0].isupper()},
         'app': app, 'Optional': Optional, 'Any': Any, 'Header': Header, 'HTTPException': HTTPException, 'Depends': Depends,
         'BackgroundTasks': BackgroundTasks, 'os': os, 'logger': logging.getLogger('site'), 'verify_user': verify_user,
-        'server_error': server_error, 'plain_answer': plain_answer, 'error_label': error_label, **more}
+        'server_error': server_error, 'plain_answer': plain_answer, 'error_label': error_label,
+        'ReplyCutOff': server_errors.ReplyCutOff, **more}
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(MAIN), 'exec'), scope)
     return app
 
@@ -141,7 +142,10 @@ def test_a_route_that_catches_nothing(caplog):
     check(answer.json()['error'], caplog, 'GET /api/things/{thing_id}')
 
 
-def test_a_reply_cut_off_half_way_is_not_passed_off_as_whole(caplog):
+def test_a_reply_cut_off_half_way_is_not_passed_off_as_whole(caplog, monkeypatch):
+    sent = Mock()
+    monkeypatch.setattr(server_errors.sentry_sdk, 'capture_exception', sent)
+
     def half():
         yield 'first half'
         fail()
@@ -151,6 +155,8 @@ def test_a_reply_cut_off_half_way_is_not_passed_off_as_whole(caplog):
         TestClient(app).get('/api/things')
     assert cut.value.__suppress_context__
     check(str(cut.value), caplog, 'GET /api/things')
+    assert len(caplog.records) == 1  # One crash, one line, one number
+    sent.assert_called_once()
 
 
 def test_work_after_the_reply_does_not_change_it(caplog):
@@ -179,9 +185,14 @@ SAFE = {'server_error', 'report', 'error_label', 'safe_error_label', 'type', 'is
     '_is_context_length_error', '_is_retryable_llm_error', '_unreachable'}
 # Raised with sentences we wrote for the person. Only these may be answered with as they are.
 OURS = {'ValueError', 'TurnFailed', 'ReviewConflict'}
-# Looked at one by one. Two retries read the error to decide whether to connect again, and
+# Looked at one by one. The retries read the error to decide whether to connect again, and
 # audio_review answers with a SpeechGenerationError's sentence, which we wrote.
-LOOKED_AT = Counter({'database_connections.py uses error': 2, 'chatbot_service.py uses e': 2, 'audio_review.py uses error': 1})
+LOOKED_AT = Counter({'database_connections.py uses error': 2, 'chatbot_service.py uses e': 2, 'chamorro_rag.py uses e': 7,
+    'audio_review.py uses error': 1})
+# Tools somebody runs by hand, in their own terminal. The site never loads them.
+BY_HAND = ('crawlers', 'importers', 'manage_rag_db.py', 'improved_chunker.py', 'inspect_rag_db.py', 'sync_metadata.py',
+    'find_max_id.py', 'update_metadata_from_db.py')
+SERVED = [file for folder in (API, API.parent / 'src') for file in sorted(folder.rglob('*.py')) if not {*BY_HAND} & {*file.parts}]
 
 
 def raw_errors(source, name=''):
@@ -212,9 +223,19 @@ def raw_errors(source, name=''):
 
 
 def test_no_route_answers_with_the_raw_error():
-    found = [place for file in sorted(API.rglob('*.py')) for place in raw_errors(file.read_text(), file.name)]
+    found = [place for file in SERVED for place in raw_errors(file.read_text(), file.name)]
     unexpected = Counter(re.sub(r':\d+', '', place) for place in found) - LOOKED_AT
     assert not unexpected, found
+
+
+def test_the_site_loads_none_of_the_tools_left_out():
+    tools = {name.removesuffix('.py') for name in BY_HAND}
+    for file in SERVED:
+        for node in ast.walk(ast.parse(file.read_text())):
+            names = [alias.name for alias in node.names] if isinstance(node, (ast.Import, ast.ImportFrom)) else []
+            if isinstance(node, ast.ImportFrom):
+                names.append(node.module or '')
+            assert not tools & {part for name in names for part in name.split('.')}, file.name
 
 
 @pytest.mark.parametrize('body', [

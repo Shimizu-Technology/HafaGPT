@@ -41,8 +41,8 @@ from .auth_policy import (
 from .upload_storage import make_private_upload_reference
 from . import upload_storage
 from .sse import queue_sse_events
-from .server_errors import (NO_ANSWER, NOT_UPDATED, PlainServerErrors, error_label, plain_answer, report,
-    server_error, with_number)
+from .server_errors import (NO_ANSWER, NOT_UPDATED, PlainServerErrors, ReplyCutOff, error_label, plain_answer,
+    report, server_error, with_number)
 
 from .models import (
     ChatRequest,
@@ -7677,7 +7677,9 @@ async def http_exception_handler(request, exc):
 @app.exception_handler(Exception)
 async def general_exception_handler(request, exc):
     """Only what fails outside the routes, such as in the rate limit"""
-    return plain_answer(server_error(exc, "Failed before reaching a route"))
+    # A cut-off reply already has its line and its number, and nobody can receive this answer.
+    failure = HTTPException(500, str(exc)) if isinstance(exc, ReplyCutOff) else server_error(exc, "Failed before reaching a route")
+    return plain_answer(failure)
 
 
 if __name__ == "__main__":

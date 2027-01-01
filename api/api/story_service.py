@@ -96,7 +96,7 @@ def _load_stories():
         logger.info("Loaded %s licensed pre-extracted stories", len(_stories_by_id))
         
     except FileNotFoundError:
-        logger.warning(f"Stories file not found: {stories_path}")
+        logger.warning("Stories file not found")
         _stories_data = {'stories': []}
     except Exception as e:
         logger.error(f"Error loading stories: {error_label(e)}")

@@ -72,7 +72,7 @@ def get_tokenizer(model: str = "gpt-4o"):
         # This is a reasonable approximation for most modern LLMs
         return tiktoken.get_encoding("cl100k_base")
     except Exception as e:
-        logger.warning(f"Could not get tokenizer for {model}, using cl100k_base: {e}")
+        logger.warning(f"Could not get tokenizer for {model}, using cl100k_base: {type(e).__name__}")
         return tiktoken.get_encoding("cl100k_base")
 
 
@@ -95,7 +95,7 @@ def count_tokens(text: str, model: str = "gpt-4o") -> int:
         return len(tokenizer.encode(text))
     except Exception as e:
         # Fallback: estimate ~4 chars per token
-        logger.warning(f"Token counting failed, using estimate: {e}")
+        logger.warning(f"Token counting failed, using estimate: {type(e).__name__}")
         return len(text) // 4
 
 
@@ -180,7 +180,7 @@ def truncate_text(text: str, max_tokens: int, model: str = "gpt-4o") -> str:
         
         return truncated_text + truncation_indicator
     except Exception as e:
-        logger.warning(f"Token-based truncation failed, using char estimate: {e}")
+        logger.warning(f"Token-based truncation failed, using char estimate: {type(e).__name__}")
         # Fallback: ~4 chars per token
         max_chars = max_tokens * 4
         return text[:max_chars]
