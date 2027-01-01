@@ -21,7 +21,7 @@ export const WORDLE_WORDS: Record<4 | 5 | 6, WordleWord[]> = {
     { word: 'LÅHI', meaning: 'male/son' },
     { word: 'HÅGA', meaning: 'daughter' },
     { word: 'LÅGU', meaning: 'north (on Guam)' },
-    { word: 'TASI', meaning: 'sea/ocean' },
+    { word: 'TÅSI', meaning: 'sea/ocean' },
   ],
   // 5-letter words (Medium)
   5: [
@@ -36,7 +36,7 @@ export const WORDLE_WORDS: Record<4 | 5 | 6, WordleWord[]> = {
     { word: 'GIMEN', meaning: 'drink' },
     { word: 'MAIGO', spelled: "Maigo'", meaning: 'sleep' },
     { word: 'HÅNAO', meaning: 'go' },
-    { word: 'FATTO', meaning: 'come' },
+    { word: 'FÅTTO', meaning: 'come' },
     { word: 'TUNGO', spelled: "Tungo'", meaning: 'know' },
     { word: 'TÅTTE', meaning: 'back/behind' },
   ],
@@ -50,11 +50,11 @@ export const WORDLE_WORDS: Record<4 | 5 | 6, WordleWord[]> = {
     { word: 'GOLLAI', meaning: 'vegetables' },
     { word: 'CHOCHO', meaning: 'eat' },
     { word: 'LEMMAI', meaning: 'breadfruit' },
-    { word: 'NÅLANG', meaning: 'hungry' },
+    { word: 'ÑÅLANG', meaning: 'hungry' },
     { word: "CHE'LU", meaning: 'sibling' },
     { word: 'MAOLEK', meaning: 'good/well' },
     { word: 'ASAINA', meaning: 'owner/lord' },
     { word: 'GUÅHAN', meaning: 'Guam' },
-    { word: 'TÅOTAO', meaning: 'person' },
+    { word: 'TAOTAO', meaning: 'person' },
   ],
 };
