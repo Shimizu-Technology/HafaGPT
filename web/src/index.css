@@ -175,6 +175,9 @@
   [data-large-text] :is(.px-3, .px-4, .px-5, .px-6) { padding-inline: 14px; }
   [data-large-text] :is(.p-4, .p-5, .p-6) { padding: 14px; }
   [data-large-text] .-mx-4 { margin-inline: -14px; }
+  /* How tall the tab bar of a phone is, for the tutor, which ends right above it. */
+  :root { --tab-bar: 64px; }
+  [data-large-text] { --tab-bar: 97px; }
 }
 
 @layer components {

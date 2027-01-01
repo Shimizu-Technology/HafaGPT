@@ -1,11 +1,11 @@
-import { PageLoading } from './PageState';
+import { PageLoading, PageNotice } from './PageState';
 import { useEffect, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { BookOpen, Calendar, ExternalLink, Eye, FileText, File, MessageSquare, RefreshCw, Search, X } from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import type { SourceInfo } from '../types/source';
+import { Button } from './Button';
 import { PublicPage } from './PublicPage';
+import { ReplyText } from './tutor/ReplyText';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
@@ -127,17 +127,14 @@ export function SharedConversation() {
   if (error) {
     return (
       <PublicPage title="Shared conversation" subtitle="A read-only conversation from HåfaGPT" icon={MessageSquare}>
-        <div className="mx-auto max-w-lg rounded-3xl border border-cream-200 bg-white p-6 text-center dark:border-brown-700 dark:bg-brown-900 sm:p-8">
-          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300"><MessageSquare className="h-7 w-7" aria-hidden="true" /></span>
-          <h2 className="mt-4 text-xl font-bold text-brown-950 dark:text-cream-100">{error.kind === 'unavailable' ? 'This share link is unavailable' : 'Unable to load conversation'}</h2>
-          <p role="alert" className="mt-2 text-base leading-relaxed text-brown-600 dark:text-brown-100">{error.message}</p>
-          <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
-            {error.kind === 'transient' && <button type="button" onClick={() => setRetryCount((count) => count + 1)} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-action px-5 font-semibold text-white [@media(hover:hover)_and_(pointer:fine)]:hover:bg-action-hover">
-              <RefreshCw className="h-4 w-4" aria-hidden="true" /> Try again
-            </button>}
-            <Link to="/" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-cream-300 px-5 font-semibold text-brown-700 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-50 dark:border-brown-600 dark:text-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700">Go to HåfaGPT</Link>
-          </div>
-        </div>
+        <PageNotice alert title={error.kind === 'unavailable' ? 'This share link is unavailable' : 'Unable to load conversation'} action={(
+          <>
+            {error.kind === 'transient' && <Button size="large" onClick={() => setRetryCount((count) => count + 1)}><RefreshCw className="h-5 w-5" aria-hidden="true" /> Try again</Button>}
+            <Link to="/" className="action-button action-secondary min-h-12">Go to HåfaGPT</Link>
+          </>
+        )}>
+          <p>{error.message}</p>
+        </PageNotice>
       </PublicPage>
     );
   }
@@ -154,50 +151,30 @@ export function SharedConversation() {
 
   return (
     <>
-    <PublicPage title="Shared conversation" subtitle={data.title} icon={MessageSquare} maxWidthClassName="max-w-4xl">
-      <section className="mb-5 rounded-2xl border border-cream-200 bg-white p-4 dark:border-brown-700 dark:bg-brown-900">
-        <h2 className="break-words text-xl font-bold text-brown-950 dark:text-cream-100">{data.title}</h2>
-        <div className="mt-2 flex flex-wrap gap-4 text-xs text-brown-500 dark:text-brown-300">
-          <span>Shared conversation · read only</span>
-          <span className="flex items-center gap-1.5"><Calendar className="h-3.5 w-3.5" aria-hidden="true" />{formatDate(data.created_at)}</span>
-          <span className="flex items-center gap-1.5"><Eye className="h-3.5 w-3.5" aria-hidden="true" />{data.view_count} {data.view_count === 1 ? 'view' : 'views'}</span>
-        </div>
-      </section>
+    <PublicPage title="Shared conversation" subtitle={data.title} icon={MessageSquare} maxWidthClassName="max-w-3xl">
+      <p className="mb-6 flex flex-wrap gap-x-4 gap-y-1 text-base text-muted">
+        <span>Read only</span>
+        <span className="flex items-center gap-1.5"><Calendar className="h-4 w-4" aria-hidden="true" />{formatDate(data.created_at)}</span>
+        <span className="flex items-center gap-1.5"><Eye className="h-4 w-4" aria-hidden="true" />{data.view_count} {data.view_count === 1 ? 'view' : 'views'}</span>
+      </p>
       <section aria-label="Conversation messages">
-        <div className="space-y-3 sm:space-y-4">
+        <div className="space-y-6">
           {data.messages.map((message, index) => (
             <div
               key={`${message.id}-${index}`}
               className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
             >
               <div
-                className={`max-w-[90%] sm:max-w-[75%] rounded-2xl px-3 sm:px-4 py-2.5 sm:py-3 ${
-                  message.role === 'user'
-                    ? 'bg-action text-white'
-                    : message.role === 'system'
-                    ? 'bg-cream-200 dark:bg-brown-900 text-brown-600 dark:text-brown-300 text-base italic text-center mx-auto'
-                    : 'bg-cream-50 dark:bg-brown-900 text-brown-800 dark:text-cream-100 border border-cream-300 dark:border-brown-700 '
-                }`}
+                className={message.role === 'user' ? 'max-w-[85%] rounded-2xl rounded-br-md bg-action px-4 py-2.5 text-white md:max-w-[75%]'
+                  : message.role === 'system' ? 'mx-auto rounded-2xl bg-surface-subtle px-4 py-3 text-center text-base text-muted'
+                  : 'w-full min-w-0 max-w-[68ch]'}
               >
                 {message.role === 'assistant' && (
-                  <div className="flex flex-wrap items-center gap-2 mb-2 pb-2 border-b border-cream-200 dark:border-brown-700">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-coral-100 text-coral-700">
-                      <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                    </span>
-                    <span className="text-xs sm:text-sm font-medium text-coral-700">
-                      HåfaGPT
-                    </span>
-                    {message.used_rag && (
-                      <span className="flex items-center gap-1 rounded-full bg-teal-100 px-2 py-0.5 text-xs text-teal-700 dark:bg-teal-900/30 dark:text-teal-300">
-                        <BookOpen className="h-3 w-3" aria-hidden="true" /> Knowledge base
-                      </span>
-                    )}
-                    {message.used_web_search && (
-                      <span className="flex items-center gap-1 rounded-full bg-orange-100 px-2 py-0.5 text-xs text-orange-700 dark:bg-orange-900/30 dark:text-orange-300">
-                        <Search className="w-3 h-3" /> <span className="hidden sm:inline">Web Search</span>
-                      </span>
-                    )}
-                  </div>
+                  <p className="mb-1.5 flex flex-wrap items-center gap-x-4 text-base text-muted">
+                    <span className="font-semibold text-ink">HåfaGPT</span>
+                    {message.used_rag && <span className="flex items-center gap-1.5"><BookOpen className="h-4 w-4" aria-hidden="true" /> Knowledge base</span>}
+                    {message.used_web_search && <span className="flex items-center gap-1.5"><Search className="h-4 w-4" aria-hidden="true" /> Web Search</span>}
+                  </p>
                 )}
                 {/* Render files/images for user messages */}
                 {message.role === 'user' && message.file_urls && message.file_urls.length > 0 && (
@@ -222,14 +199,14 @@ export function SharedConversation() {
                             href={file.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex items-center gap-2 bg-white/20 dark:bg-black/20 rounded-lg px-3 py-2 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/30 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-black/30 transition-colors duration-150 motion-reduce:transition-none"
+                            className="flex min-h-11 items-center gap-2 rounded-xl bg-black/15 px-3 py-2"
                           >
                             {file.content_type?.includes('pdf') ? (
                               <FileText className="w-4 h-4" />
                             ) : (
                               <File className="w-4 h-4" />
                             )}
-                            <span className="text-xs truncate max-w-[100px]">{file.filename}</span>
+                            <span className="max-w-[9rem] truncate text-base">{file.filename}</span>
                             <ExternalLink className="w-3 h-3 opacity-60" />
                           </a>
                         )}
@@ -258,190 +235,39 @@ export function SharedConversation() {
 
                 {/* Render text content */}
                 {message.role === 'user' ? (
-                  <div className="whitespace-pre-wrap break-words text-base">{message.content}</div>
+                  <div className="whitespace-pre-wrap break-words text-base leading-relaxed lg:text-[1.0625rem]">{message.content}</div>
                 ) : (
-                  <div className="prose prose-base min-w-0 break-words dark:prose-invert max-w-none">
-                    <ReactMarkdown
-                      remarkPlugins={[remarkGfm]}
-                      components={{
-                        // Paragraphs
-                        p: ({ children }) => (
-                          <p className="text-base leading-relaxed my-2 first:mt-0 last:mb-0 text-brown-800 dark:text-cream-100">
-                            {children}
-                          </p>
-                        ),
-                        // Headers
-                        h1: ({ children }) => (
-                          <h1 className="text-lg sm:text-xl font-bold text-brown-800 dark:text-cream-100 mt-4 mb-2 first:mt-0 pb-2 border-b border-cream-300 dark:border-brown-600">
-                            {children}
-                          </h1>
-                        ),
-                        h2: ({ children }) => (
-                          <h2 className="text-base sm:text-lg font-bold text-brown-800 dark:text-cream-100 mt-4 mb-2 first:mt-0">
-                            {children}
-                          </h2>
-                        ),
-                        h3: ({ children }) => (
-                          <h3 className="text-base font-semibold text-brown-800 dark:text-cream-100 mt-3 mb-1.5 first:mt-0">
-                            {children}
-                          </h3>
-                        ),
-                        // Text formatting
-                        strong: ({ children }) => (
-                          <strong className="font-bold text-brown-900 dark:text-cream-100">
-                            {children}
-                          </strong>
-                        ),
-                        em: ({ children }) => <em className="italic">{children}</em>,
-                        a: ({ href, children }) => (
-                          <a href={href} target="_blank" rel="noopener noreferrer" className="font-medium text-coral-700 underline underline-offset-2">
-                            {children}
-                          </a>
-                        ),
-                        // Lists
-                        ul: ({ children }) => (
-                          <ul className="list-disc ml-4 my-2 space-y-1 text-base">
-                            {children}
-                          </ul>
-                        ),
-                        ol: ({ children }) => (
-                          <ol className="list-decimal ml-4 my-2 space-y-1 text-base">
-                            {children}
-                          </ol>
-                        ),
-                        li: ({ children }) => (
-                          <li className="leading-relaxed">{children}</li>
-                        ),
-                        // Code blocks
-                        pre: ({ children }) => (
-                          <pre className="my-3 max-w-full overflow-x-auto rounded-lg bg-cream-200 p-3 dark:bg-brown-700 sm:p-4">
-                            {children}
-                          </pre>
-                        ),
-                        code: ({ className, children }) => {
-                          const isInline = !className;
-                          if (isInline) {
-                            return (
-                              <code className="bg-cream-200 dark:bg-brown-700 px-1.5 py-0.5 rounded text-base font-mono break-words">
-                                {children}
-                              </code>
-                            );
-                          }
-                          return (
-                            <code className="text-base font-mono block whitespace-pre-wrap break-words text-brown-800 dark:text-cream-100">
-                              {children}
-                            </code>
-                          );
-                        },
-                        // Blockquotes
-                        blockquote: ({ children }) => (
-                          <blockquote className="border-l-4 border-teal-400 dark:border-ocean-500 pl-4 my-2 italic text-brown-700 dark:text-brown-100">
-                            {children}
-                          </blockquote>
-                        ),
-                        // Horizontal rule
-                        hr: () => (
-                          <hr className="my-4 border-cream-300 dark:border-brown-600" />
-                        ),
-                        // Tables
-                        table: ({ children }) => (
-                          <div className="my-3 overflow-x-auto rounded-lg border border-cream-200 dark:border-brown-700">
-                            <table className="min-w-full text-base">
-                              {children}
-                            </table>
-                          </div>
-                        ),
-                        thead: ({ children }) => (
-                          <thead className="bg-cream-100 dark:bg-brown-700 border-b border-cream-200 dark:border-brown-600">
-                            {children}
-                          </thead>
-                        ),
-                        tbody: ({ children }) => (
-                          <tbody className="divide-y divide-cream-200 dark:divide-brown-700">
-                            {children}
-                          </tbody>
-                        ),
-                        tr: ({ children }) => (
-                          <tr className="[@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-50 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700/50 transition-colors duration-150 motion-reduce:transition-none">
-                            {children}
-                          </tr>
-                        ),
-                        th: ({ children }) => (
-                          <th className="px-3 py-2 text-left font-semibold text-brown-800 dark:text-cream-100 text-base">
-                            {children}
-                          </th>
-                        ),
-                        td: ({ children }) => (
-                          <td className="px-3 py-2 text-brown-700 dark:text-brown-100 text-base">
-                            {children}
-                          </td>
-                        ),
-                      }}
-                    >
-                      {message.content}
-                    </ReactMarkdown>
-                  </div>
+                  <div className="min-w-0 break-words text-base leading-relaxed lg:text-[1.0625rem]"><ReplyText>{message.content}</ReplyText></div>
                 )}
                 {message.sources && message.sources.length > 0 && (
-                  <div className="mt-2 sm:mt-3 pt-2 border-t border-cream-200 dark:border-brown-700">
-                    <p className="mb-1 text-xs text-brown-500 dark:text-brown-300">Sources:</p>
-                    <div className="flex flex-wrap gap-1">
+                  <div className="mt-3 text-base text-muted">
+                    <p className="font-semibold">Sources:</p>
+                    <ul>
                       {message.sources.map((source, i) => {
-                        const className = "rounded bg-cream-100 px-2 py-1 text-xs text-brown-600 dark:bg-brown-700 dark:text-brown-100";
                         const label = `${source.name}${typeof source.page === 'number' ? ` (p.${source.page})` : ''}`;
-                        return source.url ? (
-                          <a
-                            key={`${source.source_id || source.name}-${i}`}
-                            href={source.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={`${className} underline underline-offset-2`}
-                          >
-                            {label}
-                          </a>
-                        ) : (
-                          <span key={`${source.source_id || source.name}-${i}`} className={className}>
-                            {label}
-                          </span>
+                        return (
+                          <li key={`${source.source_id || source.name}-${i}`} className="break-words">
+                            {source.url ? <a href={source.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-coral-700 underline underline-offset-4">{label}</a> : label}
+                          </li>
                         );
                       })}
-                    </div>
+                    </ul>
                   </div>
                 )}
               </div>
             </div>
           ))}
           {data.messages.length === 0 && (
-            <div className="rounded-2xl border border-dashed border-cream-300 bg-white p-8 text-center dark:border-brown-700 dark:bg-brown-900">
-              <MessageSquare className="mx-auto h-7 w-7 text-brown-500 dark:text-brown-300" aria-hidden="true" />
-              <h2 className="mt-3 font-bold text-brown-950 dark:text-cream-100">No messages were shared</h2>
-              <p className="mt-1 text-base text-brown-600 dark:text-brown-100">This link is active, but the shared conversation is empty.</p>
-            </div>
+            <PageNotice title="No messages were shared"><p>This link is active, but the shared conversation is empty.</p></PageNotice>
           )}
         </div>
 
-        <div className="mt-6 rounded-3xl border border-coral-200 bg-coral-50 p-5 text-center sm:mt-8 sm:p-7">
-          <h2 className="text-lg sm:text-xl font-bold text-brown-800 dark:text-cream-100 mb-2">
-            Learn Chamorro with AI
-          </h2>
-          <p className="text-base text-brown-600 dark:text-brown-100 mb-4">
-            HåfaGPT is your AI-powered guide to the Chamorro language and Guam culture.
-          </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-3">
-            <Link
-              to="/chat"
-              className="pressable flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-action px-6 font-semibold text-white [@media(hover:hover)_and_(pointer:fine)]:hover:bg-action-hover sm:w-auto"
-            >
-              <MessageSquare className="w-4 h-4 sm:w-5 sm:h-5" />
-              Start Chatting
-            </Link>
-            <Link
-              to="/"
-              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-cream-300 bg-white px-6 font-semibold text-brown-700 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-50 dark:border-brown-600 dark:bg-brown-900 dark:text-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700 sm:w-auto"
-            >
-              <ExternalLink className="w-4 h-4 sm:w-5 sm:h-5" />
-              Explore Features
-            </Link>
+        <div className="mt-10 rounded-3xl bg-surface-subtle p-5 sm:p-6">
+          <h2 className="text-2xl font-bold tracking-tight">Learn Chamorro with AI</h2>
+          <p className="mt-1 text-base text-muted">HåfaGPT is your AI-powered guide to the Chamorro language and Guam culture.</p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Link to="/chat" className="action-button action-primary min-h-12"><MessageSquare className="h-5 w-5" aria-hidden="true" /> Start Chatting</Link>
+            <Link to="/" className="action-button action-secondary min-h-12">Explore Features</Link>
           </div>
         </div>
       </section>
