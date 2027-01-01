@@ -7625,7 +7625,7 @@ async def update_topic_progress(
                         ELSE user_topic_progress.completed_at 
                     END,
                     best_quiz_score = CASE 
-                        WHEN EXCLUDED.best_quiz_score > COALESCE(user_topic_progress.best_quiz_score, 0) 
+                        WHEN EXCLUDED.best_quiz_score > COALESCE(user_topic_progress.best_quiz_score, -1) 
                         THEN EXCLUDED.best_quiz_score 
                         ELSE user_topic_progress.best_quiz_score 
                     END,
