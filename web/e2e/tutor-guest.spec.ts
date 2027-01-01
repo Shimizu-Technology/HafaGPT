@@ -30,7 +30,7 @@ test('a guest switches tasks without a sign-in dialog, and a starter fills the c
   await expect(composer).toHaveAttribute('placeholder', 'Ask about a word, grammar, or Guam…');
   await tasks.getByRole('button', { name: 'Translate', exact: true }).click();
   await expect(page).toHaveURL(/\/chat\?intent=translate$/);
-  await expect(tasks.getByRole('button', { name: 'Translate', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(tasks.getByRole('button', { name: 'Translate', exact: true })).toHaveAttribute('aria-expanded', 'true');
   await expect(composer).toHaveAttribute('placeholder', 'Paste a phrase, message, or notice…');
   await expect(page.getByText('Paste a phrase or notice, or try a short translation.')).toBeVisible();
   await tasks.getByRole('button', { name: 'Practice', exact: true }).click();
@@ -51,5 +51,5 @@ test('a typed guest draft is kept for sign-in, including across the reload that 
   // Clerk finishes sign-in with a full page load back to this URL.
   await page.reload();
   await expect(page.getByLabel('Message input')).toHaveValue('Please translate our school closure notice.');
-  await expect(page.getByRole('group', { name: 'Tutor task' }).getByRole('button', { name: 'Translate', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('group', { name: 'Tutor task' }).getByRole('button', { name: 'Translate', exact: true })).toHaveAttribute('aria-expanded', 'true');
 });

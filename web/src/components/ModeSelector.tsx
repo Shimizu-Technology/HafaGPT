@@ -10,7 +10,7 @@ const TASKS = [
 
 interface ModeSelectorProps {
   intent: ChatIntent;
-  onIntentChange: (intent: ChatIntent) => void;
+  onIntentChange: (intent: ChatIntent, fromKeyboard?: boolean) => void;
   disabled?: boolean;
 }
 
@@ -23,7 +23,7 @@ export function ModeSelector({ intent, onIntentChange, disabled, children }: Mod
         const chosen = intent === task;
         return (
           <div key={task} className="border-b border-cream-300 last:border-b-0 dark:border-brown-700">
-            <button type="button" disabled={disabled} onClick={() => onIntentChange(task)} aria-pressed={chosen} aria-labelledby={`${id}-${task}`} aria-describedby={chosen ? undefined : `${id}-${task}-detail`}
+            <button type="button" disabled={disabled} onClick={event => onIntentChange(task, event.detail === 0)} aria-expanded={chosen} aria-controls={chosen && children ? `${id}-questions` : undefined} aria-labelledby={`${id}-${task}`} aria-describedby={chosen ? undefined : `${id}-${task}-detail`}
               className="flex min-h-[4.25rem] w-full items-center gap-3 rounded-xl py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role disabled:opacity-50">
               <span className={`flex h-11 w-11 flex-none items-center justify-center rounded-full bigtext:hidden ${chosen ? 'bg-action text-white' : 'bg-coral-100 text-coral-700'}`}><Icon className="h-6 w-6" aria-hidden="true" /></span>
               <span className="min-w-0 flex-1 break-words">
@@ -32,7 +32,7 @@ export function ModeSelector({ intent, onIntentChange, disabled, children }: Mod
               </span>
               {!chosen && <ChevronDown className="h-5 w-5 flex-none text-muted" aria-hidden="true" />}
             </button>
-            {chosen && children && <div className="-mt-3 pb-2 pl-14 bigtext:mt-0 bigtext:pl-0">{children}</div>}
+            {chosen && children && <div id={`${id}-questions`} className="-mt-3 pb-2 pl-14 bigtext:mt-0 bigtext:pl-0">{children}</div>}
           </div>
         );
       })}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { SourceInfo } from '../types/source';
-import { useAuth } from '@clerk/clerk-react';
+import { useSession } from '@clerk/clerk-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
@@ -18,8 +18,18 @@ function buildShareUrl(shareId: string): string {
   return `${origin}/share/${shareId}`;
 }
 
+// A chat whose link is being removed: a new link for it waits for the answer, or it would
+// be handed the one that is about to go.
+const stopping = new Map<string, Promise<boolean>>();
+
 export function useShareConversation() {
-  const { getToken } = useAuth();
+  // Ask for tokens from the sign-in this was opened with, not from whoever is signed in by the
+  // time a button is tapped. The server answers another account's "stop" with the same
+  // "not found" as for a link that is already gone. Not `useAccountRequest`: that cancels its
+  // requests on unmount, and closing the window must not cancel a stop.
+  const { session } = useSession();
+  const [openedWith] = useState(session);
+  const getToken = async () => openedWith?.getToken() ?? null;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,6 +38,7 @@ export function useShareConversation() {
     setError(null);
     
     try {
+      await stopping.get(conversationId);
       const token = await getToken();
       if (!token) {
         throw new Error('Not authenticated');
@@ -92,7 +103,7 @@ export function useShareConversation() {
     }
   };
 
-  const revokeShare = async (conversationId: string): Promise<boolean> => {
+  const removeLink = async (conversationId: string): Promise<boolean> => {
     setLoading(true);
     setError(null);
     
@@ -111,7 +122,8 @@ export function useShareConversation() {
 
       if (!response.ok) {
         const data = await response.json();
-        // Already gone, for example stopped in another tab or deleted with its chat.
+        // Already gone, for example stopped in another tab or deleted with its chat. The request
+        // is always the owner's, so this can't mean "not yours".
         if (response.status === 404 && typeof data.detail === 'string' && data.detail.startsWith('Share not found')) return true;
         throw new Error(data.detail || 'Failed to revoke share link');
       }
@@ -123,6 +135,16 @@ export function useShareConversation() {
       return false;
     } finally {
       setLoading(false);
+    }
+  };
+
+  const revokeShare = async (conversationId: string): Promise<boolean> => {
+    const answer = removeLink(conversationId);
+    stopping.set(conversationId, answer);
+    try {
+      return await answer;
+    } finally {
+      if (stopping.get(conversationId) === answer) stopping.delete(conversationId);
     }
   };
 

@@ -8,9 +8,16 @@ it('shows the three tasks and leaves answer language to tutor options', async ()
   render(<ModeSelector intent="translate" onIntentChange={onIntentChange} />);
   expect(screen.getAllByRole('button')).toHaveLength(3);
   expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Translate' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'Translate' })).toHaveAttribute('aria-expanded', 'true');
   await userEvent.click(screen.getByRole('button', { name: 'Practice' }));
-  expect(onIntentChange).toHaveBeenCalledWith('practice');
+  expect(onIntentChange).toHaveBeenCalledWith('practice', false);
+});
+it.each(['{Enter}', ' '])('says when a row was opened from the keyboard (%s)', async key => {
+  const onIntentChange = vi.fn();
+  render(<ModeSelector intent="translate" onIntentChange={onIntentChange} />);
+  screen.getByRole('button', { name: 'Practice' }).focus();
+  await userEvent.keyboard(key);
+  expect(onIntentChange).toHaveBeenCalledWith('practice', true);
 });
 it('opens the questions under the chosen task only', () => {
   render(<ModeSelector intent="explain" onIntentChange={vi.fn()}><p>Its questions</p></ModeSelector>);
@@ -20,7 +27,10 @@ it('opens the questions under the chosen task only', () => {
   expect(group).toContainElement(questions);
   expect(explain.compareDocumentPosition(questions)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   expect(practice.compareDocumentPosition(questions)).toBe(Node.DOCUMENT_POSITION_PRECEDING);
-  expect(translate).toHaveAttribute('aria-pressed', 'false');
+  expect(translate).toHaveAttribute('aria-expanded', 'false');
+  expect(translate).not.toHaveAttribute('aria-controls');
+  expect(explain).toHaveAttribute('aria-expanded', 'true');
+  expect(document.getElementById(explain.getAttribute('aria-controls')!)).toContainElement(questions);
 });
 describe('disabled tasks', () => {
   it('prevents task changes during a request', () => {

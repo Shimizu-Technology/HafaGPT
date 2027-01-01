@@ -184,7 +184,7 @@ export function useChatbot() {
     }
     const token = await getToken();
     assertCurrent(request);
-    if (!token) throw new Error('Sign in again before sending a message.');
+    if (!token) throw new HttpStatusError(401, 'Sign in again before sending a message.');
     request.token = token;
     return token;
   };

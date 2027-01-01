@@ -10,7 +10,13 @@ const guestDraftLifetimeMs = 30 * 60 * 1000;
 const guestClockSkewMs = 5_000;
 // Room for a long pasted school notice; anything longer stays on screen only.
 const guestDraftMaxChars = 20_000;
-export interface GuestRecord { text: string; at: number; owner?: string }
+export interface GuestRecord {
+  text: string; at: number; owner?: string;
+  /** Typed by `owner`, whose sign-in ran out before it could be sent. Waits for them only. */
+  unsent?: boolean;
+  /** The saved chat it was typed in; a new chat without one. */
+  conversationId?: string;
+}
 
 // Set when a draft had to be discarded but storage refused. Until a delete or a fresh
 // guest write succeeds, the stored record is treated as gone for the rest of this page,
@@ -37,7 +43,11 @@ export function readGuestRecord(): GuestRecord | null {
     const saved = JSON.parse(window.sessionStorage.getItem(guestDraftKey) || 'null') as Partial<GuestRecord> | null;
     if (saved && typeof saved.text === 'string' && typeof saved.at === 'number'
       && saved.at - Date.now() <= guestClockSkewMs && Date.now() - saved.at < guestDraftLifetimeMs) {
-      return { text: saved.text, at: saved.at, ...(typeof saved.owner === 'string' && { owner: saved.owner }) };
+      return {
+        text: saved.text, at: saved.at, ...(typeof saved.owner === 'string' && { owner: saved.owner }),
+        ...(typeof saved.owner === 'string' && saved.unsent === true && { unsent: true }),
+        ...(typeof saved.conversationId === 'string' && { conversationId: saved.conversationId }),
+      };
     }
     removeGuestRecord();
   } catch { /* Storage can be unavailable; the draft then lives only on screen. */ }
@@ -67,6 +77,14 @@ export function writeGuestText(text: string): void {
   writeGuestRecord(previous && !previous.owner && previous.text === text ? previous : { text, at: Date.now() });
 }
 
+/** The sign-in ran out as this account sent a message. Signing in again can take a full page
+ *  load, so keep the text in this tab, bound to them: never shown to a guest, and gone as soon
+ *  as another account signs in or the time is up. */
+export function keepUnsentText(owner: string, text: string, conversationId: string | null): void {
+  writeGuestRecord({ text, at: Date.now(), owner, unsent: true, ...(conversationId && { conversationId }) });
+}
+export const hasUnsentText = () => Boolean(readGuestRecord()?.unsent);
+
 let knownAccount: string | null | undefined;
 const accountChangeListeners = new Set<() => void>();
 /** Lets the tutor's in-memory draft store clear itself when the account changes. */
@@ -74,28 +92,29 @@ export function onDraftAccountChange(listener: () => void): void { accountChange
 
 /** Called synchronously on every route and before any adoption. A guest's draft belongs
  *  to the first account that signs in after it; any other account change or sign-out
- *  discards it, whether or not the tutor was ever opened in between. */
+ *  discards it, whether or not the tutor was ever opened in between. Only a message whose
+ *  sign-in ran out as it was sent outlives being signed out, for the same account. */
 export function reconcileDraftAccount(userId: string | null): void {
   if (knownAccount && knownAccount !== userId) {
     accountChangeListeners.forEach(listener => listener());
-    removeGuestRecord();
+    if (userId || !hasUnsentText()) removeGuestRecord();
   }
   knownAccount = userId;
   const record = readGuestRecord();
   if (!record) return;
   if (!userId) {
-    if (record.owner) removeGuestRecord();
+    if (record.owner && !record.unsent) removeGuestRecord();
   } else if (!record.owner) writeGuestRecord({ ...record, owner: userId });
   else if (record.owner !== userId) removeGuestRecord();
 }
 
 /** Takes the draft for this account, if it is theirs. */
-export function takeGuestDraftFor(ownerId: string): string | null {
+export function takeGuestDraftFor(ownerId: string): GuestRecord | null {
   reconcileDraftAccount(ownerId);
   const record = readGuestRecord();
   if (!record) return null;
   removeGuestRecord();
-  return record.owner === ownerId ? record.text : null;
+  return record.owner === ownerId ? record : null;
 }
 
 export function resetGuestDraft(): void { knownAccount = undefined; staleRecordPending = false; removeGuestRecord(); }

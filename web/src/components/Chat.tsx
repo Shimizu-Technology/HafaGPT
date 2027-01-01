@@ -1,10 +1,10 @@
-import { useCallback, useState, useRef, useEffect, type CSSProperties } from 'react';
+import { useCallback, useState, useRef, useEffect, type CSSProperties, type MouseEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { RefreshCw, Moon, Sun, Download, ArrowDown, ArrowLeft, Share2, X, FileText, Braces, MoreHorizontal, Menu, Settings, Plus, ChevronDown } from 'lucide-react';
 import { useChatbot, ChatMessage, CancelledError } from '../hooks/useChatbot';
-import { ConnectionLostError, describeSendFailure, EditUnconfirmedError, isConnectionFailure } from '../lib/sendErrors';
+import { ConnectionLostError, describeSendFailure, EditUnconfirmedError, isConnectionFailure, isSignInExpired } from '../lib/sendErrors';
 import { waitForReplyOutcome, waitOrWake, type RecoveryOutcome } from '../lib/replyRecovery';
-import { adoptGuestDraft, captureDispatchedDraft, confirmDispatchedDraft, forgetPreparingSend, keepTutorDraft, readTutorDraft, moveTutorDraft, tutorDraftKey, GUEST_DRAFT_SCOPE, forgetPendingReply, hasSavedPendingReply, rememberPendingReply, type PendingReply } from '../lib/pendingReply';
+import { adoptGuestDraft, captureDispatchedDraft, confirmDispatchedDraft, forgetPreparingSend, forgetUnsentText, hasUnsentText, keepUnsentText, keepTutorDraft, readTutorDraft, moveTutorDraft, tutorDraftKey, GUEST_DRAFT_SCOPE, forgetPendingReply, hasSavedPendingReply, rememberPendingReply, type PendingReply } from '../lib/pendingReply';
 import { useResumedReply } from '../hooks/useResumedReply';
 import { prepareFilesForUpload } from '../lib/imageUpload';
 import { useAccountRequest } from '../hooks/useAccountRequest';
@@ -59,6 +59,8 @@ interface SendAttempt {
   logicalSendId: string;
   dispatchToken?: string;
   reservationPending?: boolean;
+  /** Not sent because nobody is signed in any more. */
+  signInExpired?: boolean;
   draftScope?: string;
   draftDestination?: string;
   draftMoved?: boolean;
@@ -133,10 +135,14 @@ function toChatMessages(conversationMessages: ConversationMessage[]): ChatMessag
 
 export function Chat() {
   const { user } = useUser();
-  return <ChatSession key={user?.id || 'guest'} />;
+  // Lives here because losing the sign-in starts a new session below, as a guest.
+  const [signInExpired, setSignInExpired] = useState(hasUnsentText);
+  const userId = user?.id;
+  useEffect(() => { if (userId) setSignInExpired(false); }, [userId]);
+  return <ChatSession key={userId || 'guest'} signInExpired={signInExpired} onSignInExpired={() => setSignInExpired(true)} />;
 }
 
-function ChatSession() {
+function ChatSession({ signInExpired, onSignInExpired }: { signInExpired: boolean; onSignInExpired: () => void }) {
   const navigate = useNavigate();
   const { conversationId: routeConversationId } = useParams<{ conversationId: string }>();
   const { isSignedIn, user, isLoaded } = useUser();
@@ -156,7 +162,10 @@ function ChatSession() {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [showUpgradePrompt, setShowUpgradePrompt] = useState(false);
   // The chat being shared, which need not be the open one.
-  const [sharingId, setSharingId] = useState<string | null>(null);
+  // A new object each time the share window opens, so an answer can tell which window asked.
+  const [sharing, setSharing] = useState<{ id: string } | null>(null);
+  const sharingNow = useRef(sharing);
+  sharingNow.current = sharing;
   
   // Sidebar closed by default for cleaner UX
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -522,6 +531,15 @@ function ChatSession() {
   }, [activeConversationId, resetScrollTracking]);
 
   const canScrollDown = messages.length > 0 && showScrollButton;
+  const handleScrollDown = (event: MouseEvent<HTMLButtonElement>) => {
+    // The button goes away once it has done its work; don't let the focus go with it.
+    const held = document.activeElement === event.currentTarget;
+    resumeFollowing();
+    if (!held) return;
+    // The field on a computer. On a phone that would open the keyboard, and while a reply runs the field is off.
+    if (window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) messageInputRef.current?.focus();
+    if (document.activeElement === event.currentTarget) messagesContainerRef.current?.focus({ preventScroll: true });
+  };
   const isCurrentlyStreaming = messages.some(message => message.isStreaming);
 
   const largeText = useLargeText();
@@ -536,12 +554,13 @@ function ChatSession() {
   };
 
   // Guests can explore every task; an account is needed only to send.
-  const handleStarterSelect = (intent: ChatIntent) => {
+  const handleStarterSelect = (intent: ChatIntent, fromKeyboard = false) => {
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set('intent', intent);
     setSearchParams(nextParams, { replace: true });
     // On a phone its keyboard would cover the questions that just opened, and a guest is still looking around.
-    if (isSignedIn && window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) requestAnimationFrame(() => messageInputRef.current?.focus());
+    // Someone on the keyboard goes on from the row, to its questions.
+    if (!fromKeyboard && isSignedIn && window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) requestAnimationFrame(() => messageInputRef.current?.focus());
   };
   // A guest's starter goes into the composer to edit or send after signing in.
   const [composerPrefill, setComposerPrefill] = useState<{ text: string; id: number }>();
@@ -583,6 +602,16 @@ function ChatSession() {
       setFailureTitle(title);
       setError(reason);
     };
+    const failFrom = (error: unknown, reason: string) => {
+      // Clerk may notice first and sign the page out, which ends this session before we get here.
+      const expired = isSignInExpired(error) || (error instanceof DOMException && error.name === 'AbortError' && !clerk.session);
+      if (!expired) return fail(reason);
+      attempt.signInExpired = true;
+      if (user?.id && !attempt.edit) { keepUnsentText(user.id, message, attempt.conversationId); onSignInExpired(); }
+      fail(attempt.edit ? 'Sign in again, then retry.' : attempt.files?.length ? 'Sign in again, then add your files once more.' : 'Sign in again and your message will be here.', 'Your sign-in expired');
+    };
+    attempt.signInExpired = false;
+    forgetUnsentText();
     setError(null);
     setUnsavedReply(false);
     setFailedAttempt(null);
@@ -683,7 +712,7 @@ function ChatSession() {
         } catch (usageError) {
           console.error('Failed to verify chat usage:', usageError);
           removeOptimisticMessages();
-          fail(isConnectionFailure(usageError) ? describeSendFailure(usageError) : 'We couldn’t send this. Please try again.');
+          failFrom(usageError, isConnectionFailure(usageError) ? describeSendFailure(usageError) : 'We couldn’t send this. Please try again.');
           return false;
         }
         if (!isCurrent()) return false;
@@ -725,7 +754,7 @@ function ChatSession() {
         } catch (err) {
           console.error('Failed to create conversation:', err);
           removeOptimisticMessages();
-          fail('Could not start the conversation. Your draft is still here.');
+          failFrom(err, 'Could not start the conversation. Your draft is still here.');
           return false;
         }
       }
@@ -1089,7 +1118,7 @@ function ChatSession() {
         if (attempt.edit) { fail('Editing stopped. Your edit is still here.'); return false; }
         return isCurrent();
       }
-      fail(describeSendFailure(err));
+      failFrom(err, describeSendFailure(err));
       return false;
     } finally {
       if (reserved && !dispatchedPendingId && !attempt.edit) {
@@ -1210,7 +1239,7 @@ function ChatSession() {
       await deleteConversationMutation.mutateAsync(conversationId);
       if (user?.id) forgetConversationIntent(user.id, conversationId);
       // Its link went with it.
-      setSharingId(current => current === conversationId ? null : current);
+      setSharing(current => current?.id === conversationId ? null : current);
       if (!mountedRef.current || navigation !== navigationGeneration.current) return;
       if (conversationId === scopeConversation.current) {
         setMessages([]);
@@ -1229,8 +1258,11 @@ function ChatSession() {
 
   const handleShareConversation = (conversationId: string) => {
     if (sidebarModalOpen) setSidebarOpen(false);
-    setSharingId(conversationId);
+    setSharing(current => current?.id === conversationId ? current : { id: conversationId });
   };
+
+  /** The same chat's window was opened again since: it shows how sharing stands now, so an older answer stays quiet. */
+  const reopened = (asked: { id: string }) => sharingNow.current !== asked && sharingNow.current?.id === asked.id;
 
   const showNotice = (icon: string, message: string, description: string, duration?: number) => {
     setToastData({ icon, message, description, duration });
@@ -1452,8 +1484,24 @@ End of Export
   };
 
   const dismissFailure = () => {
+    forgetUnsentText();
     setError(null);
     setFailedAttempt(null);
+  };
+
+  const handleSignInAgain = async () => {
+    const here = window.location.href;
+    // What is in the field now, if it was changed since.
+    const typed = readTutorDraft(composerScope).text;
+    if (user?.id && typed.trim() && !failedAttempt?.edit) keepUnsentText(user.id, typed, activeConversationId);
+    try {
+      // Clerk won't open its window while it still holds the old sign-in.
+      if (clerk.session) await clerk.signOut(() => undefined);
+      clerk.openSignIn({ forceRedirectUrl: here, signUpForceRedirectUrl: here });
+    } catch (signInError) {
+      console.error('Failed to start signing in again:', signInError);
+      setError(describeSendFailure(signInError));
+    }
   };
 
   const handleRetry = () => {
@@ -1500,7 +1548,12 @@ End of Export
     }} />
   );
 
-  const accountLine = (
+  const accountLine = signInExpired ? (
+    <p role="status" className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-x-2 pt-1 text-center bigtext:justify-start bigtext:text-left text-base text-muted">
+      <span>Your sign-in expired. {hasUnsentText() ? 'Sign in again and your message will be here.' : 'Sign in again to go on.'}</span>
+      <button type="button" onClick={() => void handleSignInAgain()} className="-mx-2 inline-flex min-h-11 items-center rounded-lg px-2 font-semibold text-coral-700 underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500">Sign in</button>
+    </p>
+  ) : (
     <p className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-x-2 pt-1 text-center bigtext:justify-start bigtext:text-left text-base text-muted">
       <span>You need a free account to send a message.</span>
       <span className="-mx-2 flex flex-wrap justify-center bigtext:mx-[-14px] bigtext:justify-start">
@@ -1599,12 +1652,13 @@ End of Export
             <PageLoading label="Loading conversation…" />
           ) : messages.length === 0 && !loading && !resumedReply.pending ? (
             <div className="pb-4">
+              {signInExpired && !isSignedIn && largeText && <div className="mb-3">{accountLine}</div>}
               {/* A new chat shows all three tasks, and the chosen one opens with its questions. Once chatting, the composer's task menu takes over. */}
               {showTaskTabs
                 ? <ModeSelector intent={chatIntent} onIntentChange={handleStarterSelect} disabled={loading || preparingSend}>{welcome}</ModeSelector>
                 : welcome}
               {/* With large text there is no room for these at the field. */}
-              {!isSignedIn && largeText && <div className="mt-3">{accountLine}</div>}
+              {!isSignedIn && !signInExpired && largeText && <div className="mt-3">{accountLine}</div>}
               <p className="mt-3 hidden text-base text-muted bigtext:block">HåfaGPT can make mistakes. Check important info.</p>
             </div>
           ) : (
@@ -1688,12 +1742,15 @@ End of Export
           <div role="alert" className={`mb-2 flex items-start gap-x-3 gap-y-1 overflow-y-auto ${viewport.keyboardOpen ? 'max-h-24' : 'max-h-[168px] flex-wrap sm:flex-nowrap sm:items-center'} rounded-2xl bg-red-50 px-3 py-2 text-base text-red-900 dark:bg-red-950/40 dark:text-red-200`}>
             <div className={`min-w-0 flex-1 ${viewport.keyboardOpen ? '' : 'basis-full sm:basis-0'}`}>
               <p className="font-semibold">{failureTitle}</p>
-              <p className="truncate" title={failedAttempt.message}>{failedAttempt.message}{failedAttempt.files?.length ? ` · ${failedAttempt.files.length} file${failedAttempt.files.length === 1 ? '' : 's'}` : ''}</p>
-              <p>{error}</p>
+              <p className={`truncate ${failedAttempt.signInExpired ? 'bigtext:hidden' : ''}`} title={failedAttempt.message}>{failedAttempt.message}{failedAttempt.files?.length ? ` · ${failedAttempt.files.length} file${failedAttempt.files.length === 1 ? '' : 's'}` : ''}</p>
+              {/* With large text the button comes first: there is room for little else. */}
+              <p className={failedAttempt.signInExpired ? 'bigtext:hidden' : ''}>{error}</p>
             </div>
-            <button type="button" onClick={handleRetry} disabled={preparingSend || loading || replyPending} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-danger sm:flex-none px-3 font-semibold text-white hover:bg-danger-hover disabled:opacity-50">
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />{failedAttempt.edit ? 'Retry' : 'Send again'}
-            </button>
+            {failedAttempt.signInExpired
+              ? <button type="button" onClick={() => void handleSignInAgain()} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-danger sm:flex-none px-3 font-semibold text-white hover:bg-danger-hover">Sign in</button>
+              : <button type="button" onClick={handleRetry} disabled={preparingSend || loading || replyPending} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-danger sm:flex-none px-3 font-semibold text-white hover:bg-danger-hover disabled:opacity-50">
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />{failedAttempt.edit ? 'Retry' : 'Send again'}
+              </button>}
             <button type="button" onClick={dismissFailure} aria-label="Dismiss" className="-mr-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-red-800 hover:bg-red-100 dark:text-red-200 dark:hover:bg-red-900/40">
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -1717,7 +1774,7 @@ End of Export
             : undefined}
           scrollControl={canScrollDown && (
             // In the composer's own row, so it never covers a message or its buttons.
-            <button type="button" onClick={() => resumeFollowing()} aria-label="Scroll to bottom" title="Scroll to bottom"
+            <button type="button" onClick={handleScrollDown} aria-label="Scroll to bottom" title="Scroll to bottom"
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-brown-300 text-ink touch-manipulation bigtext:h-[52px] bigtext:w-[min(52px,13.75vw)] dark:border-brown-500 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700">
               <ArrowDown className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -1787,17 +1844,17 @@ End of Export
         </div>
       )}
 
-      {sharingId && (
+      {sharing && (
         <ShareWindow
-          key={sharingId}
-          conversationId={sharingId}
+          key={sharing.id}
+          conversationId={sharing.id}
           viewport={viewport}
-          onClose={() => setSharingId(null)}
+          onClose={() => setSharing(null)}
           onStopped={() => {
-            setSharingId(current => current === sharingId ? null : current);
-            showNotice('🗑️', 'Stopped sharing', 'The link no longer works.');
+            setSharing(current => current === sharing ? null : current);
+            if (!reopened(sharing)) showNotice('🗑️', 'Stopped sharing', 'The link no longer works.');
           }}
-          onStopFailed={() => showNotice('⚠️', 'This chat may still be shared', 'We couldn’t confirm that sharing stopped. Open Share and try again.', 8000)}
+          onStopFailed={() => !reopened(sharing) && showNotice('⚠️', 'This chat may still be shared', 'We couldn’t confirm that sharing stopped. Open Share and try again.', 8000)}
         />
       )}
 

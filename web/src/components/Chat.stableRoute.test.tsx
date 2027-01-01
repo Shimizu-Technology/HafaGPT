@@ -1,16 +1,21 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { useReducer } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Chat } from './Chat';
 import { CancelledError } from '../hooks/useChatbot';
 import { ConnectionLostError, EditUnconfirmedError, HttpStatusError } from '../lib/sendErrors';
-import { clearTutorDrafts, readPendingReply, readTutorDraft, rememberPendingReply } from '../lib/pendingReply';
+import { clearTutorDrafts, readPendingReply, readTutorDraft, reconcileDraftAccount, rememberPendingReply } from '../lib/pendingReply';
 
 const state = vi.hoisted(() => ({
   userId: 'user-1',
   realMessages: false,
   realTaskMenu: false,
+  realRows: false,
+  field: false,
+  session: null as null | object,
+  signOut: vi.fn(),
   realTransport: false,
   dispatchToken: 'test-dispatch-token' as string | undefined,
   reservationPending: false,
@@ -57,7 +62,7 @@ vi.mock('@clerk/clerk-react', () => ({
     isSignedIn: state.isSignedIn,
     user: state.isSignedIn ? { id: state.userId, unsafeMetadata: { preferred_mode: state.preferredMode } } : null,
   }),
-  useClerk: () => ({ openSignIn: state.openSignIn, openSignUp: state.openSignUp, session: null }),
+  useClerk: () => ({ openSignIn: state.openSignIn, openSignUp: state.openSignUp, signOut: state.signOut, session: state.session }),
   useAuth: () => ({ userId: state.isSignedIn ? state.userId : null, getToken: vi.fn(async () => 'token') }),
 }));
 
@@ -117,7 +122,7 @@ vi.mock('./ModeSelector', async importOriginal => {
   const original = await importOriginal<typeof import('./ModeSelector')>();
   return {
     ...original,
-    ModeSelector: (props: import('react').ComponentProps<typeof original.ModeSelector>) => <div data-testid="task-strip">Tutor tasks
+    ModeSelector: (props: import('react').ComponentProps<typeof original.ModeSelector>) => state.realRows ? <original.ModeSelector {...props} /> : <div data-testid="task-strip">Tutor tasks
       <button type="button" onClick={() => props.onIntentChange('translate')}>Translate</button>{props.children}</div>,
     TaskMenu: (props: import('react').ComponentProps<typeof original.TaskMenu>) => state.realTaskMenu
       ? <original.TaskMenu {...props} /> : <div data-testid="task-menu">{props.intent}</div>,
@@ -143,7 +148,9 @@ vi.mock('./MessageInput', () => ({
     prefill,
     requireAccount,
     draftScope,
+    inputRef,
   }: {
+    inputRef?: React.RefObject<HTMLTextAreaElement>;
     disabled: boolean;
     placeholder?: string;
     prefill?: { text: string; id: number };
@@ -159,7 +166,7 @@ vi.mock('./MessageInput', () => ({
   }) => {
     state.composerReceipt = completedSend;
     const send = () => requireAccount ? requireAccount() : void onSend('Test message').then(result => { state.sendResult = result; });
-    return <>{sendError}<button type="button" disabled={disabled} onClick={send} data-placeholder={placeholder} data-prefill={prefill?.text}
+    return <>{sendError}{state.field && <textarea ref={inputRef} disabled={disabled} aria-label="Field" />}<button type="button" disabled={disabled} onClick={send} data-placeholder={placeholder} data-prefill={prefill?.text}
       data-draft={readTutorDraft(draftScope).text}>Chat input</button>{loading && <button type="button" onClick={onCancel}>Stop reply</button>}{taskControl}{scrollControl}</>;
   },
 }));
@@ -179,6 +186,7 @@ vi.mock('./UpgradePrompt', () => ({ UpgradePrompt: () => null }));
 function ChatRouteHarness() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [, renderAgain] = useReducer((count: number) => count + 1, 0);
 
   return (
     <>
@@ -186,6 +194,7 @@ function ChatRouteHarness() {
       <button type="button" onClick={() => navigate('/chat')}>Leave saved chat</button>
       <button type="button" onClick={() => navigate('/chat/conv-b?intent=practice')}>Open B practice</button>
       <button type="button" onClick={() => navigate(-1)}>Browser back</button>
+      <button type="button" onClick={renderAgain}>Render again</button>
       <div data-testid="chat-path">{location.pathname}{location.search}</div>
     </>
   );
@@ -1386,6 +1395,22 @@ describe('the share window', () => {
     expect(screen.getByTestId('toast')).toHaveTextContent('This chat may still be shared');
   });
 
+  it.each([true, false])('leaves a window opened again for the same chat alone when the earlier stop answers (stopped: %s)', async stopped => {
+    let answer!: (stopped: boolean) => void;
+    state.revokeShare.mockReturnValue(new Promise<boolean>(resolve => { answer = resolve; }));
+    renderChat('/chat/conv-a');
+    fireEvent.click(screen.getByRole('button', { name: 'Share conv-a' }));
+    await screen.findByText('https://example.com/share/conv-a');
+    stop();
+    fireEvent.click(screen.getByRole('button', { name: 'Close share conversation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Share conv-a' }));
+    await screen.findByText('https://example.com/share/conv-a');
+    await act(async () => answer(stopped));
+    expect(shareWindow()).toBeInTheDocument();
+    expect(screen.getByText('https://example.com/share/conv-a')).toBeInTheDocument();
+    expect(screen.queryByTestId('toast')).not.toBeInTheDocument();
+  });
+
   it('never shows one chat’s late link in another chat’s window', async () => {
     let late!: () => void;
     state.createShare.mockImplementationOnce(() => new Promise(resolve => { late = () => resolve(link('conv-a')); }));
@@ -1397,5 +1422,128 @@ describe('the share window', () => {
     await act(async () => late());
     expect(screen.queryByText('https://example.com/share/conv-a')).not.toBeInTheDocument();
     expect(screen.getByText('https://example.com/share/conv-b')).toBeInTheDocument();
+  });
+});
+
+describe('a sign-in that ran out', () => {
+  const expired = () => Object.assign(new Error('The request failed. Please try again.'), { status: 401 });
+  const signedIn = (userId: string | null) => {
+    state.isSignedIn = userId !== null;
+    if (userId) state.userId = userId;
+    state.session = userId ? {} : null;
+    // App does this on every page when the account changes.
+    reconcileDraftAccount(userId);
+    fireEvent.click(screen.getByRole('button', { name: 'Render again' }));
+  };
+  const draft = () => screen.getByRole('button', { name: 'Chat input' }).getAttribute('data-draft');
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    clearTutorDrafts();
+    Object.assign(state, { userId: 'user-1', isSignedIn: true, isLoaded: true, session: {}, error: null, messages: [], messagesError: false,
+      conversation: { data: undefined, isLoading: false, isError: false }, viewport: { isMobile: true, top: 0, height: 844, keyboardOpen: false } });
+    state.openSignIn.mockReset();
+    state.signOut.mockReset().mockImplementation(async () => signedIn(null));
+    state.setError.mockReset().mockImplementation(message => { state.error = message; });
+    state.tryUse.mockReset().mockRejectedValue(expired());
+    state.createConversation.mockReset();
+    reconcileDraftAccount('user-1');
+  });
+
+  it.each(['/chat', '/chat/conv-a'])('says so, offers Sign in and gives the message back after it (%s)', async path => {
+    renderChat(path);
+    fireEvent.click(screen.getByRole('button', { name: 'Chat input' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Your sign-in expired');
+    expect(alert).toHaveTextContent('Sign in again and your message will be here.');
+    expect(alert).toHaveTextContent('Test message');
+    expect(screen.queryByRole('button', { name: 'Send again' })).not.toBeInTheDocument();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Sign in' })); });
+    // Clerk refuses to open its window while it holds a sign-in, so that goes first.
+    expect(state.signOut.mock.invocationCallOrder[0]).toBeLessThan(state.openSignIn.mock.invocationCallOrder[0]);
+    expect(state.openSignIn).toHaveBeenCalledWith({ forceRedirectUrl: window.location.href, signUpForceRedirectUrl: window.location.href });
+    expect(draft()).toBe('');
+    signedIn('user-1');
+    expect(draft()).toBe('Test message');
+    expect(screen.queryByText(/Your sign-in expired/)).not.toBeInTheDocument();
+    expect(state.tryUse).toHaveBeenCalledOnce();
+  });
+
+  it('does the same when Clerk notices first and signs the page out', async () => {
+    state.tryUse.mockImplementation(async () => { signedIn(null); throw expired(); });
+    renderChat('/chat');
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Chat input' })); });
+    expect(await screen.findByText(/Your sign-in expired. Sign in again and your message will be here./)).toBeInTheDocument();
+    expect(screen.queryByText('You need a free account to send a message.')).not.toBeInTheDocument();
+    expect(draft()).toBe('');
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Sign in' })); });
+    expect(state.signOut).not.toHaveBeenCalled();
+    expect(state.openSignIn).toHaveBeenCalledOnce();
+    signedIn('user-1');
+    expect(draft()).toBe('Test message');
+  });
+
+  it('never gives the message to another account', async () => {
+    renderChat('/chat');
+    fireEvent.click(screen.getByRole('button', { name: 'Chat input' }));
+    await screen.findByRole('alert');
+    signedIn(null);
+    signedIn('user-2');
+    expect(draft()).toBe('');
+    signedIn(null);
+    expect(screen.getByText('You need a free account to send a message.')).toBeInTheDocument();
+  });
+
+  it('keeps nothing once the message was sent or its notice was closed', async () => {
+    renderChat('/chat');
+    fireEvent.click(screen.getByRole('button', { name: 'Chat input' }));
+    await screen.findByRole('alert');
+    expect(window.sessionStorage.getItem('tutor_guest_draft')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(window.sessionStorage.getItem('tutor_guest_draft')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Chat input' }));
+    await screen.findByRole('alert');
+    state.tryUse.mockResolvedValue(false);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Chat input' })); });
+    expect(window.sessionStorage.getItem('tutor_guest_draft')).toBeNull();
+  });
+});
+
+describe('where the keyboard goes on from', () => {
+  const computer = (fine: boolean) => vi.stubGlobal('matchMedia', (query: string) => ({ matches: fine && query.includes('hover: hover'), media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  const frames = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    Object.assign(state, { userId: 'user-1', isSignedIn: true, isLoaded: true, session: null, error: null, messages: [], messagesError: false, realRows: true, field: true,
+      conversation: { data: undefined, isLoading: false, isError: false }, viewport: { isMobile: false, top: 0, height: 844, keyboardOpen: false } });
+    return () => { state.realRows = false; state.field = false; vi.unstubAllGlobals(); };
+  });
+
+  it.each([['the keyboard', 0, 'Translate'], ['the mouse', 1, 'Field']])('stays on a row opened with %s or moves to the field', async (_how, detail, expected) => {
+    computer(true);
+    renderChat('/chat');
+    const row = screen.getByRole('button', { name: 'Translate' });
+    row.focus();
+    fireEvent.click(row, { detail });
+    await frames();
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+    expect(document.activeElement).toHaveAccessibleName(expected);
+  });
+
+  it.each([['the field on a computer', true, 'Field'], ['the messages on a phone', false, 'Conversation messages']])('moves from the down button to %s', async (_where, fine, expected) => {
+    computer(fine);
+    state.messages = [{ id: 1, role: 'user', content: 'Question', timestamp: '2026-10-06T00:00:00Z' }, { id: 2, role: 'assistant', content: 'Answer', timestamp: '2026-10-06T00:00:01Z' }];
+    renderChat('/chat/conv-a');
+    const messages = screen.getByTestId('chat-messages');
+    Object.defineProperties(messages, { scrollHeight: { value: 2000 }, clientHeight: { value: 400 }, scrollTo: { value: (to: ScrollToOptions) => { messages.scrollTop = to.top ?? 0; } } });
+    fireEvent.wheel(messages);
+    messages.scrollTop = 0;
+    fireEvent.scroll(messages);
+    const down = await screen.findByRole('button', { name: 'Scroll to bottom' });
+    down.focus();
+    fireEvent.click(down);
+    expect(screen.queryByRole('button', { name: 'Scroll to bottom' })).not.toBeInTheDocument();
+    expect(document.activeElement).toHaveAccessibleName(expected);
   });
 });

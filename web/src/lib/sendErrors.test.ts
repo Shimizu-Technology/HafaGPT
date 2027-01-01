@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ConnectionLostError, HttpStatusError, describeSendFailure, isConnectionFailure } from './sendErrors';
+import { HttpError } from '../hooks/useAccountRequest';
+import { ConnectionLostError, HttpStatusError, describeSendFailure, isConnectionFailure, isSignInExpired } from './sendErrors';
 
 describe('send failure wording', () => {
   it.each(['Load failed', 'Failed to fetch', 'NetworkError when attempting to fetch resource.', 'The network connection was lost.'])(
@@ -15,6 +16,17 @@ describe('send failure wording', () => {
     expect(describeSendFailure(new HttpStatusError(413))).toMatch(/too large/);
     expect(describeSendFailure(new HttpStatusError(401))).toMatch(/sign-in expired/);
     expect(describeSendFailure(new HttpStatusError(429))).toMatch(/Wait a moment/);
+  });
+
+  it('knows a lost sign-in from our API, from Clerk and from a missing token', () => {
+    const clerk = (status: number) => Object.assign(new Error('Clerk'), { clerkError: true, status });
+    for (const error of [new HttpStatusError(401), new HttpError(401), clerk(401), clerk(404)]) {
+      expect(isSignInExpired(error)).toBe(true);
+      expect(describeSendFailure(error)).toMatch(/sign-in expired/);
+    }
+    for (const error of [new HttpError(403), new HttpError(404), new HttpStatusError(503), clerk(429), new TypeError('Failed to fetch'), null]) {
+      expect(isSignInExpired(error)).toBe(false);
+    }
   });
 
   it('keeps specific validation guidance from the API', () => {

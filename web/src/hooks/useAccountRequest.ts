@@ -52,7 +52,7 @@ export function useAccountRequest() {
       assertCurrent();
       const token = await getToken();
       assertCurrent();
-      if (!token) throw new Error('Sign in again to continue.');
+      if (!token) throw new HttpError(401, 'Sign in again to continue.');
       const response = await fetch(url, {
         ...init,
         signal: controller.signal,
