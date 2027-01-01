@@ -185,6 +185,52 @@ describe('a practice conversation', () => {
     expect(localStorage.getItem(KEY)).toBeNull();
   });
 
+  it('keeps the earlier conversation until the new one has an answer', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('offline')).mockResolvedValue(reply());
+    keep(Date.now());
+    const first = practice();
+    fireEvent.click(await screen.findByRole('button', { name: 'Start new' }));
+    expect(screen.getByText('Your earlier conversation stays saved until you answer here.')).toBeInTheDocument();
+    say('Håfa Adai!');
+    await screen.findByRole('alert'); // An answer that didn't arrive replaces nothing either
+    expect(localStorage.getItem(KEY)).toContain('A suggestion');
+    first.unmount();
+
+    practice();
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+    expect(talk().getByText('A suggestion')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    press('Practice this goal: Introduce yourself (name)');
+    expect(localStorage.getItem(KEY)).toContain('A suggestion');
+    say('Håfa Adai!');
+    await waitFor(() => expect(localStorage.getItem(KEY)).not.toContain('A suggestion'));
+    expect(screen.getByText('Saved on this device for 7 days.')).toBeInTheDocument();
+  });
+
+  it('sends once for two submits in the same moment', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => reply());
+    practice();
+    await start();
+    fireEvent.change(field(), { target: { value: 'Håfa Adai!' } });
+    const form = field().closest('form')!;
+    await act(async () => { for (let i = 0; i < 2; i++) form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Finish' })).toBeEnabled());
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    say('Buenas'); // And the next answer goes out as always
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+
+  it('says when the one goal that is practiced was noticed', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(reply({ objective_evidence: [{ objective: 'Introduce yourself (name)', quote: 'Si Maria yu’', assisted: false }] }));
+    keep(Date.now(), { isComplete: true });
+    practice();
+    fireEvent.click(await screen.findByRole('button', { name: 'See it again' }));
+    press('Practice this goal: Introduce yourself (name)');
+    say('Si Maria yu’');
+    expect(await screen.findByText('Goal noticed. Finish when you like.')).toBeInTheDocument();
+    expect(screen.queryByText(/Next goal/)).not.toBeInTheDocument();
+  });
+
   it('says when this device cannot keep the conversation', async () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full'); });
     practice();

@@ -56,6 +56,7 @@ export function Hangman() {
 
   const start = async () => {
     if (words.waiting || !(await run.begin())) return;
+    words.hold();
     play({ words: shuffle(source === 'challenge' ? words.words.slice(0, DICTIONARY_WORDS) : words.words) });
     setStage('playing');
   };
@@ -132,7 +133,7 @@ export function Hangman() {
 
       {stage === 'complete' && (
         <GameEnd title={`${game.right} ${game.right === 1 ? 'word' : 'words'} found`} detail={`${game.score} points`} petals={petalsFor(game.right, game.words.length)} words={game.words.slice(0, game.at + 1).reverse()} run={run} onAgain={() => void start()}>
-          <button type="button" disabled={run.unresolved} onClick={() => setStage('setup')} className={secondAction}>Choose other words</button>
+          <button type="button" disabled={run.unresolved} onClick={() => { words.release(); setStage('setup'); }} className={secondAction}>Choose other words</button>
         </GameEnd>
       )}
       {run.limitReached && <UpgradePrompt feature="game" onClose={run.closeLimit} />}

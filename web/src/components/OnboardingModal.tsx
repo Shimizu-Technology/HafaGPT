@@ -1,26 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { LucideIcon } from 'lucide-react';
-import {
-  ArrowLeft,
-  ArrowRight,
-  AudioLines,
-  BookOpen,
-  Check,
-  Clock3,
-  HandHeart,
-  Headphones,
-  HeartHandshake,
-  Landmark,
-  Leaf,
-  MapPin,
-  MessageCircle,
-  Sparkles,
-  Sprout,
-  TreePine,
-  UserRound,
-  UsersRound,
-  X,
-} from 'lucide-react';
+import { ArrowLeft, X } from 'lucide-react';
 import {
   CONFIDENCE_OPTIONS,
   DAILY_SESSION_OPTIONS,
@@ -40,38 +19,15 @@ import {
   useUserPreferences,
 } from '../hooks/useUserPreferences';
 import { useUpdateDailyGoal } from '../hooks/useXP';
+import { Button } from './Button';
+import { CONFIDENCE_ICONS, GOAL_ICONS, MODE_ICONS, READING_ICONS, SESSION_ICON } from './preferences/icons';
+import { PreferenceChoice } from './preferences/PreferenceChoice';
 
 interface OnboardingModalProps {
   isOpen: boolean;
   onClose: () => void;
   accountKey?: string;
 }
-
-const MODE_ICONS: Record<LearnerMode, LucideIcon> = {
-  self: UserRound,
-  with_child: UsersRound,
-  helping_family: HandHeart,
-};
-
-const READING_ICONS: Record<ReadingSupport, LucideIcon> = {
-  audio_pictures: Headphones,
-  short_text_audio: AudioLines,
-  independent: BookOpen,
-};
-
-const CONFIDENCE_ICONS: Record<SkillLevel, LucideIcon> = {
-  beginner: Sprout,
-  intermediate: Leaf,
-  advanced: TreePine,
-};
-
-const GOAL_ICONS: Record<LearningGoal, LucideIcon> = {
-  conversation: MessageCircle,
-  culture: Landmark,
-  family: HeartHandshake,
-  travel: MapPin,
-  all: Sparkles,
-};
 
 const STEP_COPY = [
   {
@@ -95,52 +51,6 @@ const STEP_COPY = [
     subtitle: 'A small routine is enough. You can always do more.',
   },
 ] as const;
-
-interface ChoiceCardProps<T extends string | number> {
-  id: T;
-  title: string;
-  description: string;
-  selected: boolean;
-  icon: LucideIcon;
-  onSelect: (id: T) => void;
-}
-
-function ChoiceCard<T extends string | number>({
-  id,
-  title,
-  description,
-  selected,
-  icon: Icon,
-  onSelect,
-}: ChoiceCardProps<T>) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={() => onSelect(id)}
-      className={`flex min-h-16 w-full items-center gap-3 rounded-2xl border-2 p-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-brown-950 ${
-        selected
-          ? 'border-coral-500 bg-coral-50'
-          : 'border-cream-200 bg-white hover:border-coral-300 dark:border-brown-700 dark:bg-brown-900'
-      }`}
-    >
-      <span className={`flex h-11 w-11 flex-none items-center justify-center rounded-xl ${
-        selected
-          ? 'bg-coral-100 text-coral-700'
-          : 'bg-cream-100 text-brown-600 dark:bg-brown-700 dark:text-brown-100'
-      }`}>
-        <Icon className="h-5 w-5" aria-hidden="true" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-semibold text-brown-900 dark:text-cream-100">{title}</span>
-        <span className="mt-0.5 block text-sm leading-snug text-brown-600 dark:text-brown-100">
-          {description}
-        </span>
-      </span>
-      {selected && <Check className="h-5 w-5 flex-none text-coral-700" aria-hidden="true" />}
-    </button>
-  );
-}
 
 export function OnboardingModal({ isOpen, onClose, accountKey }: OnboardingModalProps) {
   const [step, setStep] = useState(0);
@@ -272,7 +182,8 @@ export function OnboardingModal({ isOpen, onClose, accountKey }: OnboardingModal
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-brown-950/55 p-3 backdrop-blur-sm sm:p-5">
+    // The whole screen of a phone, and a window on anything larger.
+    <div className="fixed inset-0 z-50 flex justify-center bg-surface sm:items-center sm:bg-brown-950/55 sm:p-5">
       <section
         ref={dialogRef}
         role="dialog"
@@ -280,93 +191,49 @@ export function OnboardingModal({ isOpen, onClose, accountKey }: OnboardingModal
         aria-labelledby="onboarding-title"
         aria-describedby="onboarding-subtitle"
         onKeyDown={keepFocusInDialog}
-        className="flex max-h-[94dvh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-cream-200 bg-cream-50 shadow-2xl dark:border-brown-700 dark:bg-brown-950"
+        className="flex h-[100dvh] w-full flex-col overflow-y-auto bg-surface text-ink sm:h-auto sm:max-h-[94dvh] sm:max-w-xl sm:rounded-3xl"
       >
-        <header className="border-b border-cream-200 bg-white px-5 py-5 dark:border-brown-700 dark:bg-brown-900 sm:px-7">
-          <div className="mb-4 flex items-start justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="hidden h-10 w-10 flex-none items-center justify-center rounded-2xl bg-coral-100 sm:flex text-coral-700">
-                <Sparkles className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <div>
-                <p className="text-sm font-semibold text-coral-700">Make HåfaGPT yours</p>
-                <p className="text-xs text-brown-500 dark:text-brown-300">No name, age, or school information needed</p>
-              </div>
-            </div>
-            <div className="flex flex-none items-center gap-2">
-              <span className="text-sm font-medium text-brown-500 dark:text-brown-300">{step + 1} of {STEP_COPY.length}</span>
-              <button type="button" onClick={handleSkip} aria-label="Close setup" className="flex h-11 w-11 items-center justify-center rounded-xl text-brown-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 dark:text-brown-100"><X className="h-5 w-5" aria-hidden="true" /></button>
+        <div data-area="setup" className="page-bar flex-none px-4 pb-4 pt-[max(.5rem,env(safe-area-inset-top))] sm:px-6">
+          <div className="flex min-h-11 items-center justify-between gap-2">
+            <p className="min-w-0 break-words text-base font-semibold">Make HåfaGPT yours</p>
+            <div className="flex flex-none items-center gap-3">
+              <span className="text-base">{step + 1} of {STEP_COPY.length}</span>
+              <button type="button" onClick={handleSkip} aria-label="Close setup" className="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role"><X className="h-5 w-5" aria-hidden="true" /></button>
             </div>
           </div>
-          <div className="flex gap-1.5" aria-hidden="true">
-            {STEP_COPY.map((_, index) => (
-              <span
-                key={index}
-                className={`h-1.5 flex-1 rounded-full ${index <= step ? 'bg-coral-500' : 'bg-cream-200 dark:bg-brown-700'}`}
-              />
-            ))}
+          <div className="mt-3 flex gap-1.5" aria-hidden="true">
+            {STEP_COPY.map((_, index) => <span key={index} className={`h-2 flex-1 rounded-full ${index <= step ? 'bg-coral-600' : 'bg-surface'}`} />)}
           </div>
-          <h2 id="onboarding-title" className="mt-5 text-xl font-bold text-brown-950 dark:text-cream-100 sm:text-2xl">
-            {copy.title}
-          </h2>
-          <p id="onboarding-subtitle" className="mt-1 text-sm text-brown-600 dark:text-brown-100">
-            {copy.subtitle}
-          </p>
-        </header>
-
-        <div ref={contentRef} className="flex-1 overflow-y-auto overscroll-y-contain p-4 sm:p-6">
-          <div className="space-y-2.5">
-            {step === 0 && LEARNER_MODE_OPTIONS.map((option) => (
-              <ChoiceCard key={option.id} {...option} icon={MODE_ICONS[option.id]} selected={learnerMode === option.id} onSelect={setLearnerMode} />
-            ))}
-            {step === 1 && READING_SUPPORT_OPTIONS.map((option) => (
-              <ChoiceCard key={option.id} {...option} icon={READING_ICONS[option.id]} selected={readingSupport === option.id} onSelect={setReadingSupport} />
-            ))}
-            {step === 2 && CONFIDENCE_OPTIONS.map((option) => (
-              <ChoiceCard key={option.id} {...option} icon={CONFIDENCE_ICONS[option.id]} selected={skillLevel === option.id} onSelect={setSkillLevel} />
-            ))}
-            {step === 3 && LEARNING_GOAL_OPTIONS.map((option) => (
-              <ChoiceCard key={option.id} {...option} icon={GOAL_ICONS[option.id]} selected={learningGoal === option.id} onSelect={setLearningGoal} />
-            ))}
-            {step === 4 && DAILY_SESSION_OPTIONS.map((option) => (
-              <ChoiceCard key={option.id} {...option} icon={Clock3} selected={sessionMinutes === option.id} onSelect={setSessionMinutes} />
-            ))}
-          </div>
-          {saveError && (
-            <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">
-              {saveError}
-            </p>
-          )}
+          <h2 id="onboarding-title" className="mt-4 text-balance text-2xl font-extrabold leading-tight tracking-tight sm:text-3xl">{copy.title}</h2>
+          <p id="onboarding-subtitle" className="mt-1 text-base leading-snug">{copy.subtitle}</p>
         </div>
 
-        <footer className="flex min-h-18 flex-wrap items-center gap-2 border-t border-cream-200 bg-white px-4 py-3 dark:border-brown-700 dark:bg-brown-900 sm:px-6">
-          {step > 0 ? (
-            <button
-              type="button"
-              onClick={() => setStep((current) => current - 1)}
-              disabled={isSaving}
-              aria-label="Go back"
-              className="flex min-h-11 min-w-11 items-center justify-center rounded-xl text-brown-600 hover:bg-cream-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 disabled:opacity-50 dark:text-brown-100 dark:hover:bg-brown-700"
-            >
-              <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-            </button>
-          ) : <span className="min-w-11" />}
-          <button
-            type="button"
-            onClick={handleSkip}
-            className="min-h-11 px-2 text-sm font-medium text-brown-600 hover:text-brown-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 disabled:opacity-50 dark:text-brown-100 dark:hover:text-cream-100"
-          >
-            Skip for now
-          </button>
-          <button
-            type="button"
-            onClick={handleContinue}
-            disabled={isSaving}
-            className="ml-auto flex min-h-11 items-center justify-center gap-2 rounded-xl bg-action px-4 py-2.5 font-semibold text-white hover:bg-action-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 focus-visible:ring-offset-2 disabled:opacity-50 dark:focus-visible:ring-offset-brown-950"
-          >
-            {isSaving ? 'Saving…' : step === STEP_COPY.length - 1 ? 'Start learning' : 'Continue'}
-            {!isSaving && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
-          </button>
+        <div ref={contentRef} className="min-h-[12rem] flex-1 overflow-y-auto overscroll-y-contain px-4 py-4 bigtext:flex-none bigtext:overflow-visible short:flex-none short:overflow-visible sm:px-6">
+          <div className="space-y-2">
+            {step === 0 && LEARNER_MODE_OPTIONS.map((option) => (
+              <PreferenceChoice key={option.id} {...option} icon={MODE_ICONS[option.id]} selected={learnerMode === option.id} onSelect={setLearnerMode} />
+            ))}
+            {step === 1 && READING_SUPPORT_OPTIONS.map((option) => (
+              <PreferenceChoice key={option.id} {...option} icon={READING_ICONS[option.id]} selected={readingSupport === option.id} onSelect={setReadingSupport} />
+            ))}
+            {step === 2 && CONFIDENCE_OPTIONS.map((option) => (
+              <PreferenceChoice key={option.id} {...option} icon={CONFIDENCE_ICONS[option.id]} selected={skillLevel === option.id} onSelect={setSkillLevel} />
+            ))}
+            {step === 3 && LEARNING_GOAL_OPTIONS.map((option) => (
+              <PreferenceChoice key={option.id} {...option} icon={GOAL_ICONS[option.id]} selected={learningGoal === option.id} onSelect={setLearningGoal} />
+            ))}
+            {step === 4 && DAILY_SESSION_OPTIONS.map((option) => (
+              <PreferenceChoice key={option.id} {...option} icon={SESSION_ICON} selected={sessionMinutes === option.id} onSelect={setSessionMinutes} />
+            ))}
+          </div>
+          {saveError && <p role="alert" className="mt-4 text-base font-semibold text-red-700 dark:text-red-300">{saveError}</p>}
+          <p className="mt-4 text-base text-muted">No name, age, or school information needed</p>
+        </div>
+
+        <footer className="sticky bottom-0 flex flex-none items-center gap-2 border-t border-cream-300 bg-surface px-4 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-3 bigtext:static bigtext:flex-wrap dark:border-brown-700 sm:px-6">
+          {step > 0 && <Button variant="quiet" size="large" onClick={() => setStep((current) => current - 1)} disabled={isSaving} aria-label="Go back" className="!px-3"><ArrowLeft className="h-5 w-5" aria-hidden="true" /></Button>}
+          <Button variant="quiet" size="large" onClick={handleSkip} className="!px-3">Skip for now</Button>
+          <Button size="large" onClick={handleContinue} disabled={isSaving} className="ml-auto min-w-[9rem] flex-1 sm:flex-none">{isSaving ? 'Saving…' : step === STEP_COPY.length - 1 ? 'Start learning' : 'Continue'}</Button>
         </footer>
       </section>
     </div>

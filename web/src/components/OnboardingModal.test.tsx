@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OnboardingModal } from './OnboardingModal';
 
@@ -115,6 +115,31 @@ describe('capability onboarding', () => {
     screen.getByRole('button', { name: /close setup/i }).focus();
     fireEvent.keyDown(screen.getByRole('button', { name: /close setup/i }), { key: 'Tab', shiftKey: true });
     expect(screen.getByRole('button', { name: /continue/i })).toHaveFocus();
+  });
+
+  it('goes round from the last button to the first and back, at every question', () => {
+    render(<OnboardingModal isOpen onClose={vi.fn()} />);
+    for (let step = 1; step <= 5; step++) {
+      expect(screen.getByText(`${step} of 5`)).toBeInTheDocument();
+      const dialog = screen.getByRole('dialog');
+      const buttons = within(dialog).getAllByRole('button'), last = buttons[buttons.length - 1];
+      expect(dialog).toContainElement(document.activeElement as HTMLElement);
+      last.focus();
+      fireEvent.keyDown(last, { key: 'Tab' });
+      expect(buttons[0]).toHaveFocus();
+      fireEvent.keyDown(buttons[0], { key: 'Tab', shiftKey: true });
+      expect(last).toHaveFocus();
+      if (step < 5) fireEvent.click(last);
+    }
+  });
+
+  it('goes back to an earlier question with its answer', () => {
+    render(<OnboardingModal isOpen onClose={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Go back' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /helping family/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
+    expect(screen.getByRole('button', { name: /helping family/i })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('clears selections before a fresh opening so preferences cannot cross accounts', async () => {

@@ -28,9 +28,12 @@ export function ConversationPractice() {
   const [readyDraftKey, setReadyDraftKey] = useState<string | null>(null);
   const [savedDraft, setSavedDraft] = useState<ConversationState | null>(null);
   const [storageAvailable, setStorageAvailable] = useState(true);
+  const [earlierKept, setEarlierKept] = useState(false);
   const [hintUsed, setHintUsed] = useState(false);
   const [reviewTranscript, setReviewTranscript] = useState(false);
   const requestController = useRef<AbortController | null>(null);
+  /** Two taps in the same moment both come before the next render, so the state alone lets both through. */
+  const sending = useRef(false);
   const [userInput, setUserInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -46,6 +49,7 @@ export function ConversationPractice() {
 
   useEffect(() => {
     requestController.current?.abort();
+    sending.current = false;
     setConversation(emptyPracticeDraft());
     setShowIntro(true);
     setReviewTranscript(false);
@@ -59,6 +63,10 @@ export function ConversationPractice() {
 
   useEffect(() => {
     if (!draftKey || readyDraftKey !== draftKey || showIntro || !conversation.messages.length || isLoading) return;
+    // A new talk takes the place of the saved one with its first answer, not with a tap on Start new.
+    const keepsEarlier = !conversation.messages.some(message => message.role === 'user') && Boolean(parsePracticeDraft(browserStorage.get(draftKey)));
+    setEarlierKept(keepsEarlier);
+    if (keepsEarlier) return;
     setStorageAvailable(browserStorage.set(draftKey, JSON.stringify({ version: 1, savedAt: Date.now(), draft: conversation })));
   }, [conversation, draftKey, readyDraftKey, showIntro, isLoading]);
 
@@ -100,7 +108,8 @@ export function ConversationPractice() {
 
   // Send message to AI
   const sendMessage = async () => {
-    if (!userInput.trim() || !scenario || isLoading) return;
+    if (!userInput.trim() || !scenario || isLoading || sending.current) return;
+    sending.current = true;
 
     const userMessage: Message = {
       id: Date.now().toString(),
@@ -194,7 +203,10 @@ export function ConversationPractice() {
       setConversation(prev => ({ ...prev, messages: prev.messages.filter(message => message.id !== userMessage.id) }));
       setFailed(true);
     } finally {
-      if (!controller.signal.aborted) setIsLoading(false);
+      if (!controller.signal.aborted) {
+        sending.current = false;
+        setIsLoading(false);
+      }
     }
   };
 
@@ -244,7 +256,7 @@ export function ConversationPractice() {
     );
   }
 
-  const nextGoal = conversation.focusObjective || scenario.objectives.find(goal => !conversation.objectivesCompleted.includes(goal));
+  const nextGoal = (conversation.focusObjective ? [conversation.focusObjective] : scenario.objectives).find(goal => !conversation.objectivesCompleted.includes(goal));
   const answered = conversation.messages.some(message => message.role === 'user');
   const small = viewport.isMobile || viewport.keyboardOpen || viewport.height < 500;
   return (
@@ -264,10 +276,10 @@ export function ConversationPractice() {
             {!conversation.isComplete && <button type="button" disabled={!answered || isLoading} onClick={() => { setConversation(prev => ({ ...prev, isComplete: true })); setReviewTranscript(false); }} className="min-h-11 rounded-full bg-surface px-4 text-base font-semibold disabled:opacity-60">Finish</button>}
           </>
         )}
-        below={!conversation.isComplete && <p className="break-words text-base leading-snug">{nextGoal ? <>Next goal: <span className="font-semibold">{nextGoal}</span></> : 'All goals noticed. Finish when you like.'}</p>}
+        below={!conversation.isComplete && <p className="break-words text-base leading-snug">{nextGoal ? <>Next goal: <span className="font-semibold">{nextGoal}</span></> : `${conversation.focusObjective ? 'Goal' : 'All goals'} noticed. Finish when you like.`}</p>}
       />
       </div>
-      <SceneTalk scene={scenario} talk={conversation} waiting={isLoading} failed={failed} english={showTranslations} saved={storageAvailable} keyboard={viewport.keyboardOpen}
+      <SceneTalk scene={scenario} talk={conversation} waiting={isLoading} failed={failed} english={showTranslations} saved={storageAvailable} earlierKept={earlierKept} keyboard={viewport.keyboardOpen}
         text={userInput} onText={setUserInput} onPhrase={phrase => { setUserInput(prev => prev + (prev ? ' ' : '') + phrase); setHintUsed(true); }}
         onSend={() => void sendMessage()} onRecap={() => setReviewTranscript(false)} />
     </div>

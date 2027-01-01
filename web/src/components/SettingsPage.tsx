@@ -1,32 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import type { LucideIcon } from 'lucide-react';
-import {
-  AudioLines,
-  BookOpen,
-  Check,
-  Clock3,
-  HandHeart,
-  Headphones,
-  HeartHandshake,
-  HelpCircle,
-  Landmark,
-  Leaf,
-  MapPin,
-  MessageCircle,
-  Moon,
-  Monitor,
-  RotateCcw,
-  Save,
-  Shield,
-  SlidersHorizontal,
-  Sparkles,
-  Sprout,
-  Sun,
-  TreePine,
-  UserRound,
-  UsersRound,
-  Zap,
-} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, HelpCircle, Monitor, Moon, Shield, Sun, Zap } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
   CONFIDENCE_OPTIONS,
@@ -35,109 +8,30 @@ import {
   LEARNER_MODE_OPTIONS,
   LEARNING_GOAL_OPTIONS,
   READING_SUPPORT_OPTIONS,
-  type LearnerMode,
-  type LearningGoal,
-  type ReadingSupport,
-  type SkillLevel,
-  normalizeDailyGoalMinutes,
+  type DailyGoalMinutes,
 } from '../data/learningPreferences';
 import { useTheme } from '../hooks/useTheme';
 import { isSettingsSavePending, useSettingsDraft } from '../hooks/useSettingsDraft';
 import { useUserPreferences } from '../hooks/useUserPreferences';
 import { getLevelInfo, useUpdateDailyGoal, useXP } from '../hooks/useXP';
 import { AuthButton } from './AuthButton';
+import { Button } from './Button';
 import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
+import { CONFIDENCE_ICONS, GOAL_ICONS, MODE_ICONS, READING_ICONS, SESSION_ICON } from './preferences/icons';
+import { PreferenceRow } from './preferences/PreferenceRow';
 
-const MODE_ICONS: Record<LearnerMode, LucideIcon> = {
-  self: UserRound,
-  with_child: UsersRound,
-  helping_family: HandHeart,
-};
-const READING_ICONS: Record<ReadingSupport, LucideIcon> = {
-  audio_pictures: Headphones,
-  short_text_audio: AudioLines,
-  independent: BookOpen,
-};
-const CONFIDENCE_ICONS: Record<SkillLevel, LucideIcon> = {
-  beginner: Sprout,
-  intermediate: Leaf,
-  advanced: TreePine,
-};
-const GOAL_ICONS: Record<LearningGoal, LucideIcon> = {
-  conversation: MessageCircle,
-  culture: Landmark,
-  family: HeartHandshake,
-  travel: MapPin,
-  all: Sparkles,
-};
-
-interface SettingsChoiceProps<T extends string | number> {
-  id: T;
-  title: string;
-  description: string;
-  selected: boolean;
-  icon: LucideIcon;
-  onSelect: (id: T) => void;
-  disabled?: boolean;
-}
-
-function SettingsChoice<T extends string | number>({
-  id,
-  title,
-  description,
-  selected,
-  icon: Icon,
-  onSelect,
-  disabled = false,
-}: SettingsChoiceProps<T>) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={() => onSelect(id)}
-      disabled={disabled}
-      className={`flex min-h-16 w-full items-center gap-3 rounded-xl border-2 p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 dark:focus-visible:ring-offset-brown-950 ${
-        selected
-          ? 'border-coral-500 bg-coral-50'
-          : 'border-cream-200 bg-white hover:border-coral-300 dark:border-brown-700 dark:bg-brown-900'
-      }`}
-    >
-      <span className={`flex h-10 w-10 flex-none items-center justify-center rounded-lg ${
-        selected
-          ? 'bg-coral-100 text-coral-700'
-          : 'bg-cream-100 text-brown-600 dark:bg-brown-700 dark:text-brown-100'
-      }`}>
-        <Icon className="h-5 w-5" aria-hidden="true" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-bold text-brown-950 dark:text-cream-100">{title}</span>
-        <span className="mt-0.5 block text-xs leading-snug text-brown-600 dark:text-brown-100">{description}</span>
-      </span>
-      {selected && <Check className="h-5 w-5 flex-none text-coral-700" aria-hidden="true" />}
-    </button>
-  );
-}
-
-function SettingsSection({
-  eyebrow,
-  title,
-  description,
-  children,
-}: {
-  eyebrow: string;
-  title: string;
-  description: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="rounded-3xl border border-cream-200 bg-white p-4 dark:border-brown-700 dark:bg-brown-900 sm:p-6">
-      <p className="text-sm font-semibold text-coral-700">{eyebrow}</p>
-      <h2 className="mt-1 text-xl font-bold text-brown-950 dark:text-cream-100">{title}</h2>
-      <p className="mt-1 text-sm leading-relaxed text-brown-600 dark:text-brown-300">{description}</p>
-      <div className="mt-5 space-y-6">{children}</div>
-    </section>
-  );
-}
+const LOOKS = [
+  { value: 'system', title: 'System', icon: Monitor },
+  { value: 'light', title: 'Light', icon: Sun },
+  { value: 'dark', title: 'Dark', icon: Moon },
+] as const;
+const HELP = [
+  { to: '/support', title: 'Help & support', icon: HelpCircle },
+  { to: '/privacy', title: 'Privacy policy', icon: Shield },
+];
+const heading = 'text-xl font-bold';
+const linkRow = 'flex min-h-14 items-center gap-3 rounded-xl py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role';
+const round = 'flex h-11 w-11 flex-none items-center justify-center rounded-full bg-coral-100 text-coral-700';
 
 export function SettingsPage() {
   const { preference, setTheme } = useTheme();
@@ -145,9 +39,8 @@ export function SettingsPage() {
   const { draft, updateDraft, clearDraft, isCurrent } = useSettingsDraft(accountKey);
   const { data: xpData, isLoading: isLoadingXP, isError: isXPError } = useXP();
   const updateDailyGoal = useUpdateDailyGoal();
-  const savedSessionMinutes = xpData
-    ? normalizeDailyGoalMinutes(xpData.daily_goal_minutes)
-    : DEFAULT_DAILY_SESSION_MINUTES;
+  // As it is saved, also when it's an older length that can't be chosen any more.
+  const savedSessionMinutes = xpData?.daily_goal_minutes ?? DEFAULT_DAILY_SESSION_MINUTES;
 
   // Only edited fields override newly loaded server values. A goal refetch must
   // never reset unrelated choices during a save/rollback transaction.
@@ -157,6 +50,14 @@ export function SettingsPage() {
   const readingSupport = draft?.reading_support ?? preferences.reading_support;
   const sessionMinutes = draft?.sessionMinutes ?? savedSessionMinutes;
   const [saved, setSaved] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const lastRow = useRef('mode');
+  const row = (id: string) => ({ id: `setting-${id}`, open: open === id, onOpen: (shown: boolean) => { lastRow.current = id; setOpen(shown ? id : null); }, disabled: isSaving });
+  const bar = useRef<HTMLDivElement>(null);
+  /** The bar with Save and Discard goes away, so someone at a keyboard goes on from the setting they changed. */
+  const leaveBar = () => {
+    if (document.activeElement === document.body || bar.current?.contains(document.activeElement)) document.getElementById(`setting-${lastRow.current}`)?.focus({ preventScroll: true });
+  };
   const saveError = draft?.saveError ?? '';
   const isSaving = isUpdating || updateDailyGoal.isPending || Boolean(draft?.savePending);
 
@@ -213,230 +114,112 @@ export function SettingsPage() {
         updateDraft({ saveError: 'We could not save or confirm your changes. Reload this page to check your saved settings before trying again.' });
       }
     } finally {
-      if (succeeded) clearDraft();
+      if (succeeded) { leaveBar(); clearDraft(); }
       else updateDraft({ savePending: false });
     }
   };
 
-  const handleReset = () => { clearDraft(); setSaved(false); };
+  const handleReset = () => { leaveBar(); clearDraft(); setSaved(false); };
 
   return (
-    <LearnerPageShell className={hasChanges || draft ? 'pb-40 sm:pb-28' : ''}>
+    <LearnerPageShell className={hasChanges || draft ? 'pb-56 sm:pb-36' : ''}>
       <LearnerPageHeader
         title="Settings"
         subtitle="Choose how HåfaGPT supports your learning."
-        icon={SlidersHorizontal}
         backTo="/"
         backLabel="Back to My day"
         maxWidthClassName="max-w-3xl"
-        trailing={<AuthButton />}
+        trailing={<div className="sm:hidden"><AuthButton /></div>}
         showThemeToggle={false}
       />
 
-      <main className="mx-auto max-w-3xl space-y-5 px-4 py-5 sm:py-8">
+      <main className="mx-auto max-w-3xl space-y-8 px-4 pb-6 pt-4 sm:pt-6">
         {showOnboardingReminder && (
-          <section aria-labelledby="setup-reminder-title" className="rounded-2xl border border-cream-200 bg-white p-4 dark:border-brown-700 dark:bg-brown-900">
-            <h2 id="setup-reminder-title" className="font-bold text-brown-950 dark:text-cream-100">Make learning fit you</h2>
-            <p className="mt-2 text-base text-brown-600 dark:text-brown-100">Setup is optional. Choose your learning settings below, or save the current choices when you are ready.</p>
+          <section aria-labelledby="setup-reminder-title" className="rounded-2xl bg-cream-100 p-4 dark:bg-brown-900">
+            <h2 id="setup-reminder-title" className={heading}>Make learning fit you</h2>
+            <p className="mt-1 text-base">Setup is optional. Choose your learning settings below, or save the current choices when you are ready.</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" onClick={() => void handleSave()} disabled={isSaving || isLoadingXP || hasUnloadedGoalDraft} className="min-h-11 rounded-xl px-4 font-semibold text-coral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500">Save these settings</button>
-              <button type="button" onClick={dismissOnboardingReminder} className="min-h-11 rounded-xl px-4 font-semibold text-brown-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 dark:text-cream-200">Dismiss setup reminder</button>
+              <Button variant="secondary" onClick={() => void handleSave()} disabled={isSaving || isLoadingXP || hasUnloadedGoalDraft}>Save these settings</Button>
+              <Button variant="quiet" onClick={dismissOnboardingReminder}>Dismiss setup reminder</Button>
             </div>
           </section>
         )}
-        <SettingsSection
-          eyebrow="Learning style"
-          title="Make practice feel right"
-          description="Choose who is learning and how much reading support to show. HåfaGPT does not need a child’s name, age, or school."
-        >
-          <fieldset>
-            <legend className="mb-2 text-sm font-bold text-brown-800 dark:text-cream-100">How you are learning</legend>
-            <div className="grid gap-2 md:grid-cols-3">
-              {LEARNER_MODE_OPTIONS.map((option) => (
-                <SettingsChoice
-                  key={option.id}
-                  {...option}
-                  icon={MODE_ICONS[option.id]}
-                  selected={learnerMode === option.id}
-                  onSelect={(learner_mode) => updateDraft({ learner_mode })}
-                  disabled={isSaving}
-                />
-              ))}
-            </div>
-          </fieldset>
 
-          <fieldset>
-            <legend className="mb-2 text-sm font-bold text-brown-800 dark:text-cream-100">Reading support</legend>
-            <div className="grid gap-2 md:grid-cols-3">
-              {READING_SUPPORT_OPTIONS.map((option) => (
-                <SettingsChoice
-                  key={option.id}
-                  {...option}
-                  icon={READING_ICONS[option.id]}
-                  selected={readingSupport === option.id}
-                  onSelect={(reading_support) => updateDraft({ reading_support })}
-                  disabled={isSaving}
-                />
-              ))}
-            </div>
-          </fieldset>
-        </SettingsSection>
+        <section aria-labelledby="settings-style">
+          <h2 id="settings-style" className={heading}>Make practice feel right</h2>
+          <p className="text-base text-muted">HåfaGPT does not need a child’s name, age, or school.</p>
+          <ul className="mt-1">
+            <PreferenceRow {...row('mode')} label="How you are learning" options={LEARNER_MODE_OPTIONS} icons={MODE_ICONS} chosen={learnerMode} onChoose={learner_mode => updateDraft({ learner_mode })} />
+            <PreferenceRow {...row('reading')} label="Reading support" options={READING_SUPPORT_OPTIONS} icons={READING_ICONS} chosen={readingSupport} onChoose={reading_support => updateDraft({ reading_support })} />
+          </ul>
+        </section>
 
-        <SettingsSection
-          eyebrow="Learning plan"
-          title="Set your pace and focus"
-          description="These choices shape recommendations while keeping every lesson, story, game, and tool available."
-        >
-          <fieldset>
-            <legend className="mb-2 text-sm font-bold text-brown-800 dark:text-cream-100">Chamorro confidence</legend>
-            <div className="grid gap-2 md:grid-cols-3">
-              {CONFIDENCE_OPTIONS.map((option) => (
-                <SettingsChoice
-                  key={option.id}
-                  {...option}
-                  icon={CONFIDENCE_ICONS[option.id]}
-                  selected={skillLevel === option.id}
-                  onSelect={(skill_level) => updateDraft({ skill_level })}
-                  disabled={isSaving}
-                />
-              ))}
-            </div>
-          </fieldset>
+        <section aria-labelledby="settings-plan">
+          <h2 id="settings-plan" className={heading}>Set your pace and focus</h2>
+          <p className="text-base text-muted">These choices shape recommendations while keeping every lesson, story, game, and tool available.</p>
+          <ul className="mt-1">
+            <PreferenceRow {...row('confidence')} label="Chamorro confidence" options={CONFIDENCE_OPTIONS} icons={CONFIDENCE_ICONS} chosen={skillLevel} onChoose={skill_level => updateDraft({ skill_level })} />
+            <PreferenceRow {...row('goal')} label="Primary goal" options={LEARNING_GOAL_OPTIONS} icons={GOAL_ICONS} chosen={learningGoal} onChoose={learning_goal => updateDraft({ learning_goal })} />
+            <PreferenceRow {...row('session')} label="Preferred daily session" options={DAILY_GOAL_OPTIONS} icons={SESSION_ICON} chosen={sessionMinutes as DailyGoalMinutes} other={`${sessionMinutes} minutes`} onChoose={sessionMinutes => updateDraft({ sessionMinutes })}
+              unknown={dailyGoalIsAvailable || hasUnloadedGoalDraft ? undefined : isLoadingXP ? 'Loading…' : 'Not loaded'} disabled={isSaving || !dailyGoalIsAvailable}>
+              {hasUnloadedGoalDraft && <p role="status" className="pb-3 text-base text-amber-800 dark:text-amber-200">Your unsaved daily session is kept. Save changes once your saved daily session can load.</p>}
+              {isXPError && !xpData && <p role="alert" className="pb-3 text-base font-medium text-amber-800 dark:text-amber-200">Your saved daily session could not load, so it will not be changed. Reload this page to try again.</p>}
+            </PreferenceRow>
+            {xpData ? (
+              <li>
+                <Link to="/dashboard" aria-label={`View learning progress, level ${xpData.level}, ${xpData.total_xp} total XP`} className={`${linkRow} min-h-[4.5rem] bigtext:flex-wrap`}>
+                  <span className={round}><Zap className="h-6 w-6" aria-hidden="true" /></span>
+                  <span className="min-w-0 flex-1 break-words bigtext:order-last bigtext:basis-full">
+                    <span className="block text-base leading-snug text-muted">Learning progress</span>
+                    <span className="block text-lg font-bold leading-snug">Level {xpData.level} · {getLevelInfo(xpData.level).title}</span>
+                    <span className="block text-base leading-snug text-muted">{xpData.total_xp.toLocaleString()} total XP</span>
+                  </span>
+                  <span className="flex-none text-base font-semibold text-coral-700 bigtext:ml-auto">View</span>
+                </Link>
+              </li>
+            ) : isLoadingXP ? <li className="min-h-[4.5rem] py-5 text-base text-muted"><span role="status">Loading learning progress…</span></li> : null}
+          </ul>
+        </section>
 
-          <fieldset>
-            <legend className="mb-2 text-sm font-bold text-brown-800 dark:text-cream-100">Primary goal</legend>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {LEARNING_GOAL_OPTIONS.map((option) => (
-                <SettingsChoice
-                  key={option.id}
-                  {...option}
-                  icon={GOAL_ICONS[option.id]}
-                  selected={learningGoal === option.id}
-                  onSelect={(learning_goal) => updateDraft({ learning_goal })}
-                  disabled={isSaving}
-                />
-              ))}
-            </div>
-          </fieldset>
-
-          <fieldset>
-            <legend className="mb-2 text-sm font-bold text-brown-800 dark:text-cream-100">Preferred daily session</legend>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {DAILY_GOAL_OPTIONS.map((option) => (
-                <SettingsChoice
-                  key={option.id}
-                  {...option}
-                  icon={Clock3}
-                  selected={sessionMinutes === option.id}
-                  onSelect={(sessionMinutes) => updateDraft({ sessionMinutes })}
-                  disabled={isSaving || !dailyGoalIsAvailable}
-                />
-              ))}
-            </div>
-            {hasUnloadedGoalDraft && <p role="status" className="mt-3 text-base text-amber-800 dark:text-amber-200">Your unsaved daily session is kept. Save changes once your saved daily session can load.</p>}
-            {isXPError && !xpData && (
-              <p role="alert" className="mt-3 text-sm font-medium text-amber-800 dark:text-amber-200">
-                Your saved daily session could not load, so it will not be changed. Reload this page to try again.
-              </p>
-            )}
-          </fieldset>
-        </SettingsSection>
-
-        {xpData ? (
-          <Link
-            to="/dashboard"
-            aria-label={`View learning progress, level ${xpData.level}, ${xpData.total_xp} total XP`}
-            className="group flex items-center gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 hover:border-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:border-amber-900 dark:bg-amber-950/20"
-          >
-            <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-200">
-              <Zap className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-amber-700 dark:text-amber-300">Learning progress</span>
-              <span className="block font-bold text-brown-950 dark:text-cream-100">
-                Level {xpData.level} · {getLevelInfo(xpData.level).title}
-              </span>
-              <span className="block text-xs text-brown-600 dark:text-brown-300">{xpData.total_xp.toLocaleString()} total XP</span>
-            </span>
-            <span className="text-sm font-semibold text-amber-800 group-hover:underline dark:text-amber-200">View</span>
-          </Link>
-        ) : isLoadingXP ? (
-          <div className="h-24 animate-pulse rounded-2xl bg-cream-200 motion-reduce:animate-none dark:bg-brown-900" role="status" aria-label="Loading learning progress" />
-        ) : null}
-
-        <section className="rounded-3xl border border-cream-200 bg-white p-4 dark:border-brown-700 dark:bg-brown-900 sm:p-6">
-          <h2 className="text-xl font-bold text-brown-950 dark:text-cream-100">Appearance</h2>
-          <p className="mt-2 text-base text-brown-600 dark:text-brown-100">Follow your device or choose an appearance. Changes save automatically.</p>
-          <div className="mt-4 grid gap-2 md:grid-cols-3" role="group" aria-label="Appearance">
-            {([
-              { value: 'system', title: 'System', icon: Monitor },
-              { value: 'light', title: 'Light', icon: Sun },
-              { value: 'dark', title: 'Dark', icon: Moon },
-            ] as const).map(({ value, title, icon: Icon }) => (
-              <button key={value} type="button" aria-pressed={preference === value}
-                onClick={() => { void setTheme(value); }}
-                className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 px-4 text-base font-semibold ${preference === value ? 'border-coral-600 bg-coral-50 text-coral-800' : 'border-cream-200 text-brown-800 dark:border-brown-600 dark:text-cream-200'}`}>
-                <Icon className="h-5 w-5" aria-hidden="true" />{title}
+        <section aria-labelledby="settings-look">
+          <h2 id="settings-look" className={heading}>Appearance</h2>
+          <p className="text-base text-muted">Follow your device or choose an appearance. Changes save automatically.</p>
+          <div className="mt-3 grid grid-cols-3 gap-2 bigtext:grid-cols-1" role="group" aria-label="Appearance">
+            {LOOKS.map(({ value, title, icon: Icon }) => (
+              <button key={value} type="button" aria-pressed={preference === value} onClick={() => { void setTheme(value); }}
+                className={`flex min-h-14 items-center justify-center gap-2 rounded-2xl border-2 px-2 text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${preference === value ? 'border-coral-600 bg-coral-100' : 'border-cream-300 dark:border-brown-700'}`}>
+                <Icon className="h-5 w-5 flex-none" aria-hidden="true" />{title}
               </button>
             ))}
           </div>
         </section>
 
-        <section className="overflow-hidden rounded-3xl border border-cream-200 bg-white dark:border-brown-700 dark:bg-brown-900">
-          <h2 className="px-4 pt-4 text-lg font-bold text-brown-950 dark:text-cream-100 sm:px-6 sm:pt-5">Help and privacy</h2>
-          <div className="mt-2 divide-y divide-cream-100 dark:divide-brown-700">
-            <Link
-              to="/support"
-              className="flex min-h-14 items-center gap-3 px-4 hover:bg-cream-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-coral-500 dark:hover:bg-brown-700/50 sm:px-6"
-            >
-              <HelpCircle className="h-5 w-5 text-coral-700" aria-hidden="true" />
-              <span className="font-semibold text-brown-800 dark:text-cream-200">Help & support</span>
-            </Link>
-            <Link
-              to="/privacy"
-              className="flex min-h-14 items-center gap-3 px-4 hover:bg-cream-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-coral-500 dark:hover:bg-brown-700/50 sm:px-6"
-            >
-              <Shield className="h-5 w-5 text-coral-700" aria-hidden="true" />
-              <span className="font-semibold text-brown-800 dark:text-cream-200">Privacy policy</span>
-            </Link>
-          </div>
+        <section aria-labelledby="settings-help">
+          <h2 id="settings-help" className={heading}>Help and privacy</h2>
+          <ul className="mt-1 divide-y divide-cream-300 dark:divide-brown-700">
+            {HELP.map(({ to, title, icon: Icon }) => (
+              <li key={to}><Link to={to} className={linkRow}><span className={round}><Icon className="h-6 w-6" aria-hidden="true" /></span><span className="min-w-0 break-words text-lg font-semibold">{title}</span></Link></li>
+            ))}
+          </ul>
         </section>
       </main>
 
       {(hasChanges || draft) && (
-        <div className="fixed above-bottom-nav left-0 right-0 z-40 border-t border-cream-200 bg-surface p-3 sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-brown-700">
-          <div className="mx-auto max-w-3xl">
-            <p role="status" className="mb-2 text-sm text-brown-700 dark:text-cream-200">Unsaved choices stay here as you move around the app. Save before closing or reloading.</p>
-            {saveError && <p role="alert" className="mb-2 text-sm font-semibold text-red-700 dark:text-red-300">{saveError}</p>}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={handleReset}
-                disabled={isSaving}
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl px-4 font-semibold text-brown-600 hover:bg-cream-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 disabled:opacity-50 dark:text-brown-100 dark:hover:bg-brown-900"
-              >
-                <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                Discard changes
-              </button>
-              <button
-                type="button"
-                onClick={handleSave}
-                disabled={isSaving || isLoadingXP || hasUnloadedGoalDraft}
-                className="inline-flex min-h-12 min-w-0 flex-1 sm:flex-none items-center justify-center gap-2 rounded-xl bg-action px-5 font-semibold text-white hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-50"
-              >
-                <Save className="h-4 w-4" aria-hidden="true" />
-                {isSaving ? 'Saving…' : 'Save changes'}
-              </button>
+        <div ref={bar} className="above-bottom-nav fixed left-0 right-0 z-40 max-h-[60dvh] overflow-y-auto border-t bigtext:!bottom-[calc(100px+env(safe-area-inset-bottom))] bigtext:max-h-[45dvh] sm:bigtext:!bottom-0 short:bigtext:!bottom-0 border-cream-300 bg-surface px-4 pb-3 pt-3 dark:border-brown-700 sm:pb-[max(.75rem,env(safe-area-inset-bottom))]">
+          {/* With large text the buttons come first, so Save is in sight without scrolling. Only what went wrong comes before them. */}
+          <div className="mx-auto flex max-w-3xl flex-col">
+            {saveError && <p role="alert" className="mb-2 text-base font-semibold text-red-700 bigtext:-order-2 dark:text-red-300">{saveError}</p>}
+            <p role="status" className="mb-2 text-base leading-snug">Unsaved choices stay here as you move around the app. Save before closing or reloading.</p>
+            <div className="flex gap-2 bigtext:-order-1 bigtext:mb-3 bigtext:flex-col-reverse">
+              <Button variant="secondary" size="large" onClick={handleReset} disabled={isSaving} className="flex-1 sm:flex-none">Discard changes</Button>
+              <Button size="large" onClick={handleSave} disabled={isSaving || isLoadingXP || hasUnloadedGoalDraft} className="flex-1">{isSaving ? 'Saving…' : 'Save changes'}</Button>
             </div>
           </div>
         </div>
       )}
 
       {saved && !hasChanges && (
-        <div
-          role="status"
-          className="fixed learner-toast-offset left-4 right-4 z-40 mx-auto flex max-w-sm items-center gap-2 rounded-xl bg-green-700 px-4 py-3 text-white shadow-lg"
-        >
+        <div role="status" className="learner-toast-offset fixed left-4 right-4 z-40 mx-auto flex max-w-sm items-center gap-2 rounded-xl bg-green-700 px-4 py-3 text-white shadow-lg">
           <Check className="h-5 w-5" aria-hidden="true" />
           <span className="font-semibold">Preferences saved</span>
         </div>

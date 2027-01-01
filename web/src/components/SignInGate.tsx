@@ -45,7 +45,7 @@ function getFeatureInfo(pathname: string): FeatureInfo {
     return { title: 'Flashcards', description: 'Study vocabulary with flashcards' };
   }
   if (pathname.startsWith('/practice')) {
-    return { title: 'Conversation practice', description: 'Practice real Chamorro conversations' };
+    return { title: 'Conversation practice', description: 'Pick a scene and type what you would say. AI plays the other person.' };
   }
   if (pathname.startsWith('/games/results')) {
     return { title: 'Game results', description: 'Game results are saved to your account' };
