@@ -20,7 +20,7 @@ export const LOW_WINDOW = '(min-height: 577px) and (max-height: 36rem), (min-wid
  * Lower still, on a computer. Again only with larger text, since 19rem is 304 pixels at the usual size, and 25rem is
  * 400. Here nothing at all is docked (`lowdesk:`).
  */
-export const LOW_COMPUTER = '(min-width: 1024px) and (min-height: 305px) and (max-height: 19rem), (min-width: 1024px) and (min-height: 401px) and (max-height: 25rem)';
+export const LOW_COMPUTER = '(min-width: 1024px) and (min-height: 305px) and (max-height: 19rem), (min-width: 1024px) and (min-height: 401px) and (max-height: 500px) and (max-height: 25rem)';
 
 /** The same on a phone held sideways. The smallest one is 320 pixels high. */
 export const LOW_SIDEWAYS = '(min-width: 500px) and (max-width: 1023px) and (max-height: 19rem)';

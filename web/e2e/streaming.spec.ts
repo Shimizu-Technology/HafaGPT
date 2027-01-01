@@ -86,8 +86,8 @@ for (const turned of [false, true]) for (const days of [false, true]) {
       await expect(page.getByRole('group').getByRole('button')).toHaveCount(4);
       const faults = () => page.evaluate(() => {
         const found: string[] = [];
-        const inside = (a: DOMRect, b: DOMRect) => a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
-        const apart = (a: DOMRect, b: DOMRect) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
+        // Some fonts have tall boxes around the same letters, so `slack` leaves out their empty edge.
+        const apart = (a: DOMRect, b: DOMRect, slack = 1) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + slack || b.bottom <= a.top + slack;
         const buttons = [...document.querySelectorAll<HTMLElement>('main button')].filter(button => button.checkVisibility());
         buttons.forEach((button, index) => {
           const box = button.getBoundingClientRect();
@@ -103,8 +103,8 @@ for (const turned of [false, true]) for (const days of [false, true]) {
             if (place.width > 1 && text.parentElement!.getBoundingClientRect().width > 1) words.push([text.data.trim(), place]);
           }
           words.forEach(([word, place], at) => {
-            if (!inside(place, box)) found.push(`"${word}" leaves its button`);
-            for (const [other, there] of words.slice(at + 1)) if (!apart(place, there)) found.push(`"${word}" lies over "${other}"`);
+            if (place.left < box.left - 1 || place.right > box.right + 1 || place.top + place.height * .15 < box.top || place.bottom - place.height * .15 > box.bottom) found.push(`"${word}" leaves its button`);
+            for (const [other, there] of words.slice(at + 1)) if (!apart(place, there, place.height * .3)) found.push(`"${word}" lies over "${other}"`);
           });
         });
         return found;

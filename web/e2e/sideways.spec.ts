@@ -123,7 +123,7 @@ for (const [width, height, text] of [[568, 320, 16], [568, 320, 32], [750, 342, 
     for (const part of [page.getByLabel('Message input'), page.getByRole('button', { name: 'Send message' })]) {
       // A low computer window scrolls to its box.
       await expect.poll(async () => {
-        if (width > 1024) await part.scrollIntoViewIfNeeded();
+        if (width > 1024) await part.evaluate(element => element.scrollIntoView({ block: 'nearest' }));
         const box = (await part.boundingBox())!;
         return box.y >= 0 && box.y + box.height <= height;
       }).toBe(true);
