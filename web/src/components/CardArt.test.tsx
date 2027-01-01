@@ -39,6 +39,7 @@ describe('the pictures in a child\'s quiz', () => {
     const greetings = DEFAULT_FLASHCARD_DECKS.greetings.cards;
     const adios = greetings.find(card => card.front === 'Adios')!;
     expect(drawing(meaningArt('Goodbye', greetings, false))).toBe(drawing(cardArt(adios)));
+    expect(answerArt(['Goodbye', 'Hello / Hi', 'Thank you', 'Good night'], greetings, false)).toHaveLength(4);
     const counts: Record<string, number> = {};
     for (const topic of ALL_TOPICS) {
       const deck = DEFAULT_FLASHCARD_DECKS[topic.flashcardCategory].cards;

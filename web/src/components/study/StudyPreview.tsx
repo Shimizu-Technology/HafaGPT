@@ -45,7 +45,7 @@ export function QuizSample({ id }: { id: string }) {
   if (!shown.length) return null;
   return (
     <section aria-labelledby="sample-title">
-      <h2 id="sample-title" className="text-2xl font-bold tracking-tight">{shown.length === 1 ? 'One' : 'Two'} of its {questions.length} questions</h2>
+      <h2 id="sample-title" className="text-2xl font-bold leading-tight tracking-tight">{shown.length === 1 ? 'One' : 'Two'} of its {questions.length} questions</h2>
       <ol className="mt-4 grid items-start gap-8 sm:grid-cols-2">
         {shown.map(({ id, question, options, correctAnswer, explanation }) => {
           const chamorro = answersInChamorro(question);
@@ -79,7 +79,7 @@ export function DeckSample({ id }: { id: string }) {
   const art = shown.map(card => cardArt({ ...card, colors: id === 'colors' }, '!h-14 !w-14 flex-none'));
   return (
     <section aria-labelledby="sample-title">
-      <h2 id="sample-title" className="text-2xl font-bold tracking-tight">{shown.length} of its {cards.length} cards</h2>
+      <h2 id="sample-title" className="text-2xl font-bold leading-tight tracking-tight">{shown.length} of its {cards.length} cards</h2>
       <ul className="mt-2 grid gap-x-10 sm:grid-cols-2">
         {shown.map(({ front, back }, index) => (
           <li key={front} className="flex min-h-20 items-center gap-4 border-b border-cream-300 py-2.5 dark:border-brown-700 bigtext:flex-wrap">

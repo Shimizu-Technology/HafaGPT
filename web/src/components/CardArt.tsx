@@ -310,7 +310,12 @@ interface Pictured { front: string; back: string; /** From a deck about colors, 
 const own = <T,>(record: Record<string, T>, key: string): T | undefined => (Object.prototype.hasOwnProperty.call(record, key) ? record[key] : undefined);
 
 /** What a meaning says, without its notes: "A dessert" and "Dessert" are one, and so are "Goodbye" and "Bye / Goodbye". */
-const meant = (english: string) => english.toLowerCase().replace(/\(.*?\)/g, '').split('/').map(word => word.trim().replace(/^an? |[.?!]+$|s$/g, ''));
+const meant = (english: string) => {
+  const words = english.toLowerCase().replace(/\(.*?\)/g, '').split('/').map(word => word.trim().replace(/^an? |[.?!]+$|s$/g, ''));
+  // "Good evening/night" says "good night" too.
+  const [first, last] = words[0].split(' ');
+  return last && words.length === 2 && !words[1].includes(' ') ? [...words, `${first} ${words[1]}`] : words;
+};
 const BY_MEANING = new Map(Object.keys(MEANINGS).flatMap(key => meant(key).map(word => [word, key] as const)));
 
 /** The card of the same lesson that an English answer is about. */
