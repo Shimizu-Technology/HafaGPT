@@ -199,11 +199,11 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
     category: "food"
   },
   {
-    // https://iucn.org/news/species/201912/species-recoveries-bring-hope-amidst-biodiversity-crisis-iucn-red-list
-    question: "What is Guam's official territorial bird?",
+    // 1 GCA § 1023: https://statecodesfiles.justia.com/guam/2024/title-1/chapter-10/chapter-10.pdf and https://iucn.org/news/species/201912/species-recoveries-bring-hope-amidst-biodiversity-crisis-iucn-red-list
+    question: "What is Guam's official bird?",
     options: ["Ko'ko' (Guam Rail)", "Fruit Bat", "Coconut Crab", "Sea Eagle"],
     correctIndex: 0,
-    explanation: "The Ko'ko' (Guam Rail) is Guam's territorial bird. It was gone from the wild by 1987, and came back through breeding in captivity.",
+    explanation: "The Ko'ko' (Guam Rail) is Guam's official bird. It was gone from the wild by 1987, and came back through breeding in captivity.",
     category: "nature"
   },
   {
