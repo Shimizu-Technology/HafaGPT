@@ -28,7 +28,7 @@ export function UpgradePrompt({ feature, onClose, usageLimit }: { feature: keyof
           <X className="h-5 w-5" aria-hidden="true" />
         </button>
         <Spot name={spot} className="mx-auto !h-24 !w-24 bigtext:!h-16 bigtext:!w-16 short:!h-14 short:!w-14" />
-        <h2 id="limit-title" className="mt-2 text-balance text-2xl font-extrabold tracking-tight bigtext:text-[min(1.5rem,10vw)]">That’s all for today</h2>
+        <h2 id="limit-title" className="mt-2 text-balance text-2xl font-extrabold leading-tight tracking-tight bigtext:text-[min(1.5rem,10vw)]">That’s all for today</h2>
         <p className="mt-1 text-lg">You have used today’s {limit} free {many}. You get {limit} more at midnight, Guam time.</p>
         <div className="mt-5 space-y-3">
           <Link to="/stories" onClick={onClose} className={mainAction}>Read a free story <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>

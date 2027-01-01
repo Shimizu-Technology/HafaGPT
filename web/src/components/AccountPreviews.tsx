@@ -14,7 +14,7 @@ import { QuizRow } from './study/QuizRow';
 
 const heading = 'text-xl font-bold tracking-tight';
 const DECKS = [['greetings', .8], ['numbers', .5], ['family', .3], ['food', .1]] as const;
-const QUIZZES = [['greetings', 8], ['numbers', 6], ['family', 5]] as const;
+const QUIZZES = [['greetings', 7], ['numbers', 6], ['family', 5]] as const;
 
 export function ProgressPreview() {
   return (
@@ -26,7 +26,7 @@ export function ProgressPreview() {
       </div>
       <section>
         <h2 className={heading}>Cards you remember</h2>
-        <ul className="mt-3 grid grid-cols-2 gap-3 bigtext:grid-cols-1 sm:gap-5 md:grid-cols-4">
+        <ul className="mt-3 grid grid-cols-2 gap-3 bigtext:grid-cols-1 sm:gap-5 lg:grid-cols-4">
           {DECKS.map(([topic, known]) => {
             const deck = GUIDED_DECKS.find(one => one.topic === topic);
             return deck && <GuidedDeckTile key={topic} deck={deck} remembered={Math.round(known * DEFAULT_FLASHCARD_DECKS[topic].cards.length)} />;
@@ -35,7 +35,7 @@ export function ProgressPreview() {
       </section>
       <section>
         <h2 className={heading}>Last quizzes</h2>
-        <ul className="mt-1">
+        <ul className="mt-1 max-w-3xl">
           {QUIZZES.map(([id, right]) => {
             const quiz = QUIZ_CATEGORIES.find(one => one.id === id);
             return quiz && <QuizRow key={id} quiz={id} to={`/quiz/${id}`} title={quiz.title} end={<span className="text-lg font-bold">{right} of {quiz.questions.length}</span>}>What you missed stays here to look at again</QuizRow>;

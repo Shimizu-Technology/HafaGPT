@@ -40,7 +40,8 @@ export function useGameRun({ playing, complete }: { playing: boolean; complete: 
 
   const limit = usage ? getLimit('game') ?? -1 : -1; // Nothing until the server has said how many are used
   const left = Math.max(0, limit - getCount('game'));
-  const noneLeft = limit >= 0 && !left;
+  // A start whose answer was lost may have used the last one, and it can still be tried again.
+  const noneLeft = limit >= 0 && !left && !startStatus.error;
   return {
     begin, finish, attemptId: getRoundAttemptId, guard, startStatus, unresolved,
     save: isSignedIn ? save : null,

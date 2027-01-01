@@ -21,7 +21,7 @@ const PREVIEWS: Record<string, { List: ReturnType<typeof lazyNamed>; subtitle: s
   '/flashcards': { List: lazyNamed(() => import('./study/StudyPreview'), 'DecksPreview'), subtitle: 'Look around. Studying a deck needs a free account' },
   '/quiz': { List: lazyNamed(() => import('./study/StudyPreview'), 'QuizzesPreview'), subtitle: 'Look around. Taking one needs a free account' },
   '/practice': { List: lazyNamed(() => import('./ConversationList'), 'Scenes'), subtitle: 'Look around. Talking needs a free account', wide: true },
-  '/dashboard': { List: lazyNamed(() => import('./AccountPreviews'), 'ProgressPreview'), subtitle: 'What you remember, kept in a free account' },
+  '/dashboard': { List: lazyNamed(() => import('./AccountPreviews'), 'ProgressPreview'), subtitle: 'What you remember, kept in a free account', wide: true },
   '/settings': { List: lazyNamed(() => import('./AccountPreviews'), 'SettingsPreview'), subtitle: 'Make practice fit you' },
 };
 
