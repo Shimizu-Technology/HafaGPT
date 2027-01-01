@@ -5,13 +5,16 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/promo/status', route => route.fulfill({ json: { active: false, theme: 'default', theme_active: false } }));
 });
 
-test('wide guest tutor starts near the top and its only heading is the page h1', async ({ page }) => {
+test('wide guest tutor shows all tasks and the first questions at once, and its only heading is the page h1', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/chat');
   const firstStarter = page.getByRole('group', { name: 'Example prompts' }).getByRole('button').first();
   await expect(firstStarter).toBeVisible();
-  const top = await firstStarter.evaluate(el => el.getBoundingClientRect().top);
-  expect(top).toBeLessThanOrEqual(180);
+  // The tasks are rows on the page, so they start near the top and the questions stand under the open one.
+  const tasks = page.getByRole('group', { name: 'Tutor task' });
+  expect(await tasks.evaluate(el => el.getBoundingClientRect().top)).toBeLessThanOrEqual(180);
+  const composerTop = await page.getByTestId('chat-composer').evaluate(el => el.getBoundingClientRect().top);
+  expect(await tasks.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(composerTop);
   // No welcome heading outranks or competes with the page title.
   const headings = await page.locator('h1:visible, h2:visible, h3:visible').evaluateAll(nodes => nodes.map(node => ({
     tag: node.tagName, text: node.textContent?.trim(), size: Number.parseFloat(getComputedStyle(node).fontSize),

@@ -90,7 +90,7 @@ test('Sign In keeps its size and place whatever font loads', async ({ page }) =>
 
 // Covers the chrome only (app bar plus one contextual row) and control reachability.
 // Starter position and the tutor heading hierarchy belong to PR C (WelcomeMessage).
-test('wide tutor chrome is the app bar plus one contextual row, with every control reachable', async ({ page }) => {
+test('wide tutor chrome is the app bar plus one contextual row, with the tasks on the page below it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/chat');
   await expect(page.getByText('Learn Chamorro for Free!')).toHaveCount(0);
@@ -103,9 +103,8 @@ test('wide tutor chrome is the app bar plus one contextual row, with every contr
   // Both at the same moment, because the page may still be sliding in.
   const [taskBox, headerBox] = await page.evaluate(() => ['[role="group"][aria-label="Tutor task"]', '[data-testid="chat-header"]']
     .map(selector => document.querySelector(selector)!.getBoundingClientRect().toJSON()));
-  expect(taskBox.top).toBeGreaterThanOrEqual(headerBox.top);
-  expect(taskBox.bottom).toBeLessThanOrEqual(headerBox.bottom);
-  await expect(page.getByText(/Free account needed to send/)).toBeVisible();
+  expect(taskBox.top).toBeGreaterThanOrEqual(headerBox.bottom);
+  await expect(page.getByText('You need a free account to send a message.')).toBeVisible();
   for (const control of [
     page.locator('[data-app-bar]').getByRole('button', { name: 'Toggle theme' }),
     page.locator('[data-app-bar]').getByRole('button', { name: 'Sign In', exact: true }),
