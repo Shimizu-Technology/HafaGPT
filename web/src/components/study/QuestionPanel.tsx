@@ -134,9 +134,9 @@ export function QuestionPanel({ id, question, wording = question.question, answe
           // One row: the answer, and its sound beside it, inside the same frame. English needs no sound.
           <div key={index} className={`flex items-stretch rounded-2xl border-2 transition-colors ${chamorro ? 'bigtext:flex-col' : ''} ${look}`}>
             <button type="button" aria-pressed={option === answer} disabled={Boolean(verdict)} onClick={() => onAnswer(option)}
-              className={`selectable flex min-h-14 min-w-0 flex-1 items-center justify-between gap-3 px-4 py-2 text-left font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-role disabled:cursor-default ${chamorro ? 'rounded-l-2xl text-xl' : 'rounded-2xl text-lg'}`}>
+              className={`selectable flex min-h-14 min-w-0 flex-1 items-center justify-between gap-3 px-4 py-2 text-left font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-role disabled:cursor-default ${chamorro ? 'rounded-l-2xl text-xl' : 'rounded-2xl text-lg'} ${pictures ? 'bigtext:flex-wrap' : ''}`}>
               {pictures?.[index]}
-              <span lang={chamorro ? 'ch' : undefined} className={`min-w-0 break-words ${pictures ? 'flex-1' : ''} ${chamorro ? 'font-chamorro' : ''}`}>{options[index]}</span>
+              <span lang={chamorro ? 'ch' : undefined} className={`min-w-0 break-words ${pictures ? 'flex-1 bigtext:order-last bigtext:basis-full' : ''} ${chamorro ? 'font-chamorro' : ''}`}>{options[index]}</span>
               <span className="flex h-6 w-6 flex-none items-center justify-center" aria-hidden="true">
                 {isRight && <Check className="h-6 w-6 text-emerald-700 dark:text-emerald-300" strokeWidth={3} />}
                 {isWrong && <X className="h-6 w-6 text-red-700 dark:text-red-300" strokeWidth={3} />}

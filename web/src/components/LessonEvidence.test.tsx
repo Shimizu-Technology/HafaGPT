@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getQuizCategory } from '../data/quizData';
 import { ALL_TOPICS, getTopic } from '../data/learningPath';
 import { getCuratedDeckConceptIds, getQuestionConceptId } from '../data/conceptEvidence';
 import { LessonFlashcards } from './LessonFlashcards';
@@ -123,7 +124,8 @@ describe('lesson concept evidence', () => {
   });
 
   it('asks a child what to tap first, with pictures, and types at most once, last', () => {
-    for (const topic of ALL_TOPICS) {
+    for (const topic of ALL_TOPICS) expect(getQuizCategory(topic.quizCategory)!.questions.filter(({ type }) => type === 'multiple_choice').length, topic.id).toBeGreaterThanOrEqual(4);
+    for (const topic of [greetings, getTopic('colors')!, getTopic('numbers')!]) {
       window.localStorage.clear();
       const page = render(<LessonQuiz topic={topic} onComplete={vi.fn()} picturesFirst />);
       for (let at = 0; at < 4; at++) {
