@@ -7,8 +7,8 @@ import { getFreeLimitLabel, PREMIUM_PRICING } from '../lib/planConfig';
 import { WIDE } from './LearnerPage';
 import { PublicPage } from './PublicPage';
 
-const primaryAction = 'action-button action-primary min-h-[3.25rem] w-full px-3';
-const secondaryAction = 'action-button action-secondary min-h-[3.25rem] w-full px-3';
+const primaryAction = 'action-button action-primary min-h-[3.25rem] w-full px-3 motion-reduce:transition-none';
+const secondaryAction = 'action-button action-secondary min-h-[3.25rem] w-full px-3 motion-reduce:transition-none';
 const plan = 'flex min-w-0 flex-col rounded-3xl p-4 sm:p-6';
 const heading = 'text-2xl font-bold tracking-tight';
 

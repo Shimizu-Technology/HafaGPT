@@ -11,7 +11,7 @@ const publicRoutes: Array<[string, string]> = [
   ['/library', 'All the tools'],
   ['/pricing', 'Plans and prices'],
   ['/about', 'Why I built HåfaGPT'],
-  ['/support', 'How can we help?'],
+  ['/support', 'Support'],
   ['/privacy', 'Privacy policy'],
   ['/chat', 'Tutor'],
   ['/no-such-page', "We couldn't find that page."],

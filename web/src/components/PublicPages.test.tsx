@@ -90,7 +90,8 @@ describe('public information pages', () => {
     expect(screen.queryByRole('heading', { name: 'Our story' })).not.toBeInTheDocument();
 
     rerender(<MemoryRouter><SupportPage /></MemoryRouter>);
-    only(/how can we help/i);
+    only(/^support$/i);
+    expect(screen.getByRole('heading', { level: 2, name: 'How can we help?' })).toBeInTheDocument();
     rerender(<MemoryRouter><PrivacyPolicy /></MemoryRouter>);
     only(/privacy policy/i);
     rerender(<MemoryRouter><PricingPage /></MemoryRouter>);

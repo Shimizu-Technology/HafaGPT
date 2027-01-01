@@ -8,6 +8,7 @@ import { AdminSettings } from './AdminSettings';
 
 const mocks = vi.hoisted(() => ({ user: {
   user_id: 'user/fixture', first_name: null as string | null, last_name: null as string | null,
+  total_messages: 3, total_quizzes: 2, total_games: 1,
   email: 'fixture@example.com' as string | null,
 }, settings: { settings: { promo_enabled: { value: 'true' }, promo_title: { value: 'Test banner' }, promo_end_date: { value: '2099-12-31' } } }, mutate: vi.fn() }));
 vi.mock('../../hooks/useAdminQuery', () => ({

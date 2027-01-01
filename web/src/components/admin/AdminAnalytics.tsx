@@ -417,7 +417,7 @@ export function AdminAnalytics() {
                     {/* Hour labels */}
                     <div className="flex mb-1 ml-12">
                       {[0, 3, 6, 9, 12, 15, 18, 21].map((hour) => (
-                        <div key={hour} className="flex-1 whitespace-nowrap text-xs max-[359px]:even:invisible text-brown-600 dark:text-brown-100">
+                        <div key={hour} className="flex-1 whitespace-nowrap text-xs max-sm:even:invisible text-brown-600 dark:text-brown-100">
                           {hour === 0 ? '12am' : hour === 12 ? '12pm' : hour > 12 ? `${hour-12}pm` : `${hour}am`}
                         </div>
                       ))}

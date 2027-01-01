@@ -655,3 +655,29 @@ test('shared navigation and reduced-motion behavior follow accessibility prefere
 
   expect(errors).toEqual([]);
 });
+
+test('Back from a list names the page it was opened from, and My day after a reload', async ({ page }) => {
+  await page.goto('/learning');
+  await page.getByRole('main').getByRole('link', { name: /^Stories/ }).click();
+  const toLessons = page.getByRole('link', { name: 'Back to lessons', exact: true });
+  await expect(toLessons).toBeVisible();
+  await toLessons.click();
+  await expect(page).toHaveURL(/\/learning$/);
+  // The browser's own Back doesn't return to the list we left.
+  await page.getByRole('main').getByRole('link', { name: 'All the tools', exact: true }).click();
+  await page.getByRole('main').getByRole('link', { name: /^Stories/ }).click();
+  await page.getByRole('link', { name: 'Back to all the tools', exact: true }).click();
+  await expect(page).toHaveURL(/\/library$/);
+  await expect(toLessons).toBeVisible();
+  await toLessons.click();
+  await expect(page).toHaveURL(/\/learning$/);
+  for (let step = 0; step < 3; step += 1) {
+    await page.goBack();
+    await expect(page).not.toHaveURL(/\/stories$/);
+  }
+  await page.goto('/learning');
+  await page.getByRole('main').getByRole('link', { name: /^Stories/ }).click();
+  await expect(toLessons).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'Back to My day', exact: true })).toBeVisible();
+});
