@@ -75,7 +75,7 @@ def route(user_id, *names, **more):
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(source), 'exec'), dict(
         app=app, Optional=Optional, Header=Header, Query=Query, HTTPException=HTTPException, os=os, datetime=datetime,
         logger=logging.getLogger(__name__), verify_user=verify_user, read_streak=streaks.read_streak,
-        record_practice_day=streaks.record_practice_day) | more)
+        record_practice_day=streaks.record_practice_day, LESSON_STEPS_THAT_COUNT=streaks.LESSON_STEPS_THAT_COUNT) | more)
     return TestClient(app)
 
 
@@ -237,6 +237,61 @@ def test_a_lesson_step_is_a_day_each_time_and_opening_it_is_not(member):
     assert member.streak()['current_streak'] == 3
     assert member.step('dance').status_code == 400 and member.step('quiz_completed').status_code == 400
     assert len(member.days()) == 3
+
+
+def test_cards_seen_are_counted_and_make_no_day(member):
+    """Skipped after one card, left halfway, or an old quiz opened again and closed."""
+    member.today(START)
+    for seen, most in ((1, 1), (6, 6), (4, 6)):
+        assert member.step('cards_seen', flashcards_count=seen).json()['progress']['flashcards_viewed'] == most
+    assert member.step('cards_seen').status_code == 400 and member.step('cards_seen', flashcards_count=0).status_code == 400
+    assert member.days() == [] and member.streak()['is_today_active'] is False
+    assert member.step('flashcard_viewed', flashcards_count=12).json()['progress']['flashcards_viewed'] == 12
+    member.step('cards_seen', flashcards_count=12)
+    assert member.days() == [START] and member.streak()['current_streak'] == 1
+
+
+WEB = Path(__file__).resolve().parents[2] / 'web' / 'src'
+#: What the site may send for a lesson, and whether it makes a day. A new one is decided here first.
+LESSON_STEPS = {'start': False, 'cards_seen': False, 'flashcard_viewed': True, 'quiz_completed': True}
+
+
+def lesson_steps():
+    """The steps of a lesson that the site sends."""
+    sources = [path.read_text() for path in [*WEB.rglob('*.ts'), *WEB.rglob('*.tsx')] if '.test.' not in path.name]
+    return {step for source in sources if '/api/learning/progress/' in source or 'useUpdateProgress' in source
+            for step in re.findall(r"\baction: '(\w+)'", source)}
+
+
+def test_the_site_and_the_server_agree_on_what_a_step_of_a_lesson_is():
+    """The two are released apart, so this is the place where they meet."""
+    sent = lesson_steps()
+    assert {'start', 'flashcard_viewed', 'quiz_completed'} <= sent <= set(LESSON_STEPS), 'Say in LESSON_STEPS whether it makes a day'
+    assert set(streaks.LESSON_STEPS_THAT_COUNT) == {step for step, makes_a_day in LESSON_STEPS.items() if makes_a_day}
+
+
+def test_the_server_knows_every_step_the_site_sends(monkeypatch):
+    """Without a database, so that it also runs where there is none."""
+    import psycopg2
+    connection = MagicMock()
+    connection.cursor.return_value.fetchone.return_value = ('greetings', None, None, 0, 3, None)
+    monkeypatch.setattr(psycopg2, 'connect', lambda _url: connection)
+    for step in sorted(LESSON_STEPS):
+        days = []
+        answer = route('member', 'update_topic_progress', ALL_TOPICS=[{'id': 'greetings'}], BEGINNER_PATH=[], INTERMEDIATE_PATH=[],
+            ADVANCED_PATH=[], record_practice_day=lambda _cursor, member: days.append(member)).post(
+            '/api/learning/progress/greetings', params={'action': step, 'flashcards_count': 3, 'quiz_score': 80})
+        assert answer.status_code == 200, step
+        assert days == (['member'] if LESSON_STEPS[step] else []), step
+
+
+def test_what_a_closing_page_sends_makes_no_day():
+    """It goes out however the cards end, so it says nothing about a finished deck."""
+    for path in [*WEB.rglob('*.ts'), *WEB.rglob('*.tsx')]:
+        for call in re.split(r'(?=new URLSearchParams\()', path.read_text())[1:]:
+            step = re.match(r"new URLSearchParams\(\{ action: '(\w+)'", call)
+            if step and 'keepalive' in call and '.test.' not in path.name:
+                assert LESSON_STEPS[step[1]] is False, f'{path.name}: {step[1]}'
 
 
 def test_two_saves_at_once_leave_one_row_and_both_are_kept(member):
