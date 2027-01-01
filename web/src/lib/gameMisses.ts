@@ -1,23 +1,33 @@
 import type { HeardWord } from '../data/listeningWords';
 import { browserStorage } from './browserStorage';
 
-/** The server keeps a game's score, not its words. So the missed ones stay in this browser, by account and result. */
-const key = (owner: string) => `hafagpt_game_misses_v1_${owner}`;
+/** A trivia question and what they said to it. Nothing said means that the time ran out. */
+export interface MissedQuestion { question: string; said: string }
+
 const KEPT = 60;
-type Kept = [id: string, words: HeardWord[]][];
 
-function read(owner: string): Kept {
-  try {
-    const all: unknown = JSON.parse(browserStorage.get(key(owner)) ?? '[]');
-    return Array.isArray(all) ? all.filter((one): one is Kept[number] => Array.isArray(one) && typeof one[0] === 'string' && Array.isArray(one[1])
-      && one[1].every(word => typeof word?.chamorro === 'string' && typeof word?.english === 'string')) : [];
-  } catch { return []; }
+/** The server keeps a game's score, not what was in it. So what was missed stays in this browser, by account and result. */
+function kept<T>(name: string, isOne: (one: T) => boolean) {
+  const key = (owner: string) => `hafagpt_${name}_v1_${owner}`;
+  const read = (owner: string): [id: string, missed: T[]][] => {
+    try {
+      const all: unknown = JSON.parse(browserStorage.get(key(owner)) ?? '[]');
+      return Array.isArray(all) ? all.filter(one => Array.isArray(one) && typeof one[0] === 'string' && Array.isArray(one[1]) && one[1].every(isOne)) : [];
+    } catch { return []; }
+  };
+  return {
+    keep(owner: string, id: string, missed: T[]) {
+      if (missed.length) browserStorage.set(key(owner), JSON.stringify([[id, missed], ...read(owner).filter(([other]) => other !== id)].slice(0, KEPT)));
+    },
+    of: (owner: string | null | undefined, id: string): T[] => (owner ? read(owner).find(([one]) => one === id)?.[1] ?? [] : []),
+  };
 }
 
-export function keepGameMisses(owner: string, id: string, words: HeardWord[]) {
-  if (!words.length) return;
-  const mine = words.map(({ chamorro, english, card }) => ({ chamorro, english, ...(card && { card }) }));
-  browserStorage.set(key(owner), JSON.stringify([[id, mine], ...read(owner).filter(([other]) => other !== id)].slice(0, KEPT)));
-}
+const words = kept<HeardWord>('game_misses', word => typeof word?.chamorro === 'string' && typeof word?.english === 'string');
+const questions = kept<MissedQuestion>('trivia_misses', one => typeof one?.question === 'string' && typeof one?.said === 'string');
 
-export const gameMisses = (owner: string | null | undefined, id: string): HeardWord[] => (owner ? read(owner).find(([one]) => one === id)?.[1] ?? [] : []);
+export const keepGameMisses = (owner: string, id: string, missed: HeardWord[]) =>
+  words.keep(owner, id, missed.map(({ chamorro, english, card }) => ({ chamorro, english, ...(card && { card }) })));
+export const gameMisses = words.of;
+export const keepMissedQuestions = questions.keep;
+export const missedQuestions = questions.of;

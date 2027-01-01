@@ -7,13 +7,14 @@ import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
 import { getTopic } from '../data/learningPath';
 import { useGameResultRecord } from '../hooks/useActivityResults';
 import { withGameConceptReview } from '../lib/conceptReview';
-import { gameMisses } from '../lib/gameMisses';
+import { gameMisses, missedQuestions } from '../lib/gameMisses';
 import { gamePetals, petalRule } from '../lib/gamePetals';
 import { roundInWords, roundLevel, savedGame } from '../lib/gameRecords';
 import { playAgainPath } from '../lib/playAgain';
 import { quizMinutes, quizWhen } from '../lib/quizWhen';
 import { NotFoundError } from '../lib/readState';
 import { appRoutes, safeInternalReturnPath } from '../lib/routes';
+import { missedAgain } from '../lib/trivia';
 import { Button } from './Button';
 import { ContentTrustNote } from './ContentTrustNote';
 import { Bloom } from './day/DayScenes';
@@ -23,6 +24,7 @@ import { WordsToHear } from './games/WordsToHear';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
 import { PageLoading, PageNotice } from './PageState';
 import { RecordsError } from './RecordsError';
+import { AnswerList } from './study/AnswerList';
 import { mainAction, secondAction, thirdAction } from './study/DeckFinished';
 
 /** One finished game from the history: how it went, and the words that were in it when they were saved. */
@@ -61,7 +63,10 @@ export function GameResultDetail() {
     return at === null || !cards[at] ? [] : [{ id, card: cards[at], to: withGameConceptReview(result.category_id, id, result.id) }];
   });
   const missed = gameMisses(userId, result.id);
-  const withWords = words.length > 0 || missed.length > 0;
+  const questions = missedAgain(missedQuestions(userId, result.id));
+  const withWords = words.length > 0 || missed.length > 0 || questions.length > 0;
+  const allRight = result.pairs != null && result.pairs === result.moves;
+  const notKept = result.game_type !== 'cultural_trivia' ? ' The words of this round were not saved here.' : allRight ? '' : ' The questions of this round were not saved here.';
   const round = [roundInWords(result), roundLevel(result)].filter(Boolean).join(' · ');
   return (
     <LearnerPageShell>
@@ -84,6 +89,11 @@ export function GameResultDetail() {
           </div>
           {withWords && <div className="min-w-0 space-y-8 lg:row-span-2">
             {missed.length > 0 && <WordsToHear title={missed.length === 1 ? 'The word you missed' : 'Words you missed'} words={missed}><p className="mt-2 text-base text-muted">{missed.length === 1 ? 'It is' : 'They are'} kept in this browser only.</p></WordsToHear>}
+            {questions.length > 0 && <section aria-labelledby="missed-questions" className="min-w-0">
+              <h2 id="missed-questions" className="sr-only">{questions.length === 1 ? 'The question you missed' : 'Questions you missed'}</h2>
+              <AnswerList answers={questions} />
+              <p className="mt-2 text-base text-muted">{questions.length === 1 ? 'It is' : 'They are'} kept in this browser only.</p>
+            </section>}
             {words.length > 0 && <section aria-labelledby="round-words" className="min-w-0">
               <h2 id="round-words" className="text-xl font-bold">Words in this round</h2>
               <ul className="mt-2 divide-y divide-cream-300 dark:divide-brown-700">
@@ -99,7 +109,7 @@ export function GameResultDetail() {
             </section>}
           </div>}
           <div className="min-w-0 text-base text-muted">
-            <p className="max-w-prose">The points are for this one round. They don't say how much Chamorro you know.{!withWords && ' The words of this round were not saved here.'}</p>
+            <p className="max-w-prose">The points are for this one round. They don't say how much Chamorro you know.{!withWords && notKept}</p>
             <ContentTrustNote trust={GAME_CONTENT_TRUST} className="mt-2" />
           </div>
         </div>

@@ -85,6 +85,7 @@ export function CulturalTrivia() {
     run.finish({
       game_type: 'cultural_trivia', mode: level ? 'challenge' : 'practice', category_id: topic.id, category_title: topic.name, difficulty: level ?? 'medium',
       score, moves: questions.length, pairs: right, stars: triviaStars(right, questions.length),
+      missed_questions: questions.flatMap((item, index) => said[index] === item.correctAnswer ? [] : [{ question: item.question, said: said[index] }]),
     });
   };
 
