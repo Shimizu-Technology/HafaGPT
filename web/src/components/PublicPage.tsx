@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
-import type { SpotName } from './SpotArt';
 
 interface PublicPageProps {
   title: string;
@@ -11,8 +10,6 @@ interface PublicPageProps {
   icon?: LucideIcon;
   /** Use `p` when the page body supplies its own `<h1>`, so the route has one. */
   titleAs?: 'h1' | 'p';
-  /** A drawing of what the page is about, standing on the shore. */
-  spot?: SpotName;
   children: ReactNode;
   maxWidthClassName?: string;
   trailing?: ReactNode;
@@ -39,7 +36,6 @@ export function PublicPage({
   title,
   subtitle,
   titleAs,
-  spot,
   children,
   maxWidthClassName = 'max-w-4xl',
   trailing,
@@ -53,7 +49,6 @@ export function PublicPage({
         title={title}
         subtitle={subtitle}
         titleAs={titleAs}
-        spot={spot}
         backTo="/"
         backLabel="Back to My day"
         maxWidthClassName={maxWidthClassName}

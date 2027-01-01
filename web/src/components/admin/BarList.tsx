@@ -1,10 +1,9 @@
 /** How many, as a list: each name with its number in words, and a bar under it. Every bar is the same measure, so one colour. */
 export function BarList({ rows, of }: {
   rows: { name: string; value: number; note?: string }[];
-  /** What a full bar stands for. Without it, the largest row. */
-  of?: number;
+  /** What a full bar stands for, so "46%" fills 46% of it. */
+  of: number;
 }) {
-  const full = of || Math.max(1, ...rows.map(row => row.value));
   return (
     <ul className="space-y-3">
       {rows.map(({ name, value, note }) => (
@@ -14,7 +13,7 @@ export function BarList({ rows, of }: {
             <span className="text-base text-muted"><strong className="font-bold tabular-nums text-ink">{value.toLocaleString()}</strong>{note && ` · ${note}`}</span>
           </div>
           <div className="mt-1 h-2 overflow-hidden rounded-full bg-cream-200 dark:bg-brown-700" aria-hidden="true">
-            <div className="h-full rounded-full bg-teal-600" style={{ width: `${Math.min(100, (value / full) * 100)}%` }} />
+            <div className="h-full rounded-full bg-teal-600" style={{ width: `${Math.min(100, (value / (of || 1)) * 100)}%` }} />
           </div>
         </li>
       ))}

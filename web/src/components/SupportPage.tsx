@@ -29,11 +29,11 @@ const arrow = 'h-5 w-5 flex-none text-coral-700';
 
 export default function SupportPage() {
   return (
-    <PublicPage title="Support" titleAs="p" subtitle="Answers, account help, and a direct way to reach us" maxWidthClassName={WIDE}>
+    <PublicPage title="Support" subtitle="Answers, account help, and a direct way to reach us" maxWidthClassName={WIDE}>
       <div className="grid gap-10 lg:grid-cols-[1fr_1.35fr] lg:gap-16">
         <section>
-          <h1 className="text-balance text-3xl font-extrabold tracking-tight sm:text-4xl">How can we help?</h1>
-          <p className="mt-3 max-w-prose text-lg leading-relaxed">
+          <h2 className={heading}>How can we help?</h2>
+          <p className="mt-2 max-w-prose text-lg leading-relaxed">
             A real person reads every message. Ask about a school message, report something that did not work, suggest a feature, or request help with your account.
           </p>
           <a href="mailto:support@shimizu-technology.com" className="action-button action-primary mt-5 min-h-[3.25rem] px-6 text-[1.0625rem]">

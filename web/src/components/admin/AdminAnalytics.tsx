@@ -30,7 +30,7 @@ const quizName = (id: string) => getQuizCategory(id)?.title
 const shares = (counts: Record<string, number> | undefined, nameOf: (id: string) => string) => {
   const rows = Object.entries(counts ?? {}).map(([id, value]) => ({ name: nameOf(id), value })).sort((a, b) => b.value - a.value);
   const total = rows.reduce((sum, row) => sum + row.value, 0);
-  return rows.map(row => ({ ...row, note: `${total ? Math.round((row.value / total) * 100) : 0}%` }));
+  return { of: total, rows: rows.map(row => ({ ...row, note: `${total ? Math.round((row.value / total) * 100) : 0}%` })) };
 };
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -93,8 +93,8 @@ export function AdminAnalytics() {
     return 'bg-teal-700 dark:bg-teal-500';
   };
   
-  const gameRows = shares(featureData?.game_breakdown, type => savedGame(type).title);
-  const quizRows = shares(featureData?.quiz_breakdown, quizName);
+  const gameShares = shares(featureData?.game_breakdown, type => savedGame(type).title);
+  const quizShares = shares(featureData?.quiz_breakdown, quizName);
   const lines = LINES[theme];
   
   return (
@@ -268,7 +268,7 @@ export function AdminAnalytics() {
                   <Gamepad2 className="w-5 h-5 text-teal-500" />
                   Games, all time
                 </h2>
-                {gameRows.length > 0 ? <BarList rows={gameRows} /> : (
+                {gameShares.rows.length > 0 ? <BarList {...gameShares} /> : (
                   <p className="text-base text-brown-600 dark:text-brown-100">No game data yet</p>
                 )}
               </div>
@@ -278,7 +278,7 @@ export function AdminAnalytics() {
                   <GraduationCap className="w-5 h-5 text-teal-500" />
                   Quizzes, all time
                 </h2>
-                {quizRows.length > 0 ? <BarList rows={quizRows} /> : (
+                {quizShares.rows.length > 0 ? <BarList {...quizShares} /> : (
                   <p className="text-base text-brown-600 dark:text-brown-100">No quiz data yet</p>
                 )}
               </div>
@@ -324,17 +324,18 @@ export function AdminAnalytics() {
                 <Target className="w-5 h-5 text-teal-500" />
                 Quiz pass rates
               </h2>
+              <p className="mb-4 text-sm text-brown-600 dark:text-brown-100">Each bar shows the average score.</p>
               {advancedData?.quiz_pass_rates && advancedData.quiz_pass_rates.length > 0 ? (
                 <div className="space-y-3">
                   {advancedData.quiz_pass_rates.map((quiz) => (
                     <div key={quiz.category} className="flex items-center gap-4">
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-sm font-medium text-brown-700 dark:text-brown-100 break-words">
+                        <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4">
+                          <span className="min-w-0 text-sm font-medium text-brown-700 dark:text-brown-100 break-words">
                             {quizName(quiz.category)}
                           </span>
-                          <span className="text-sm font-bold text-brown-800 dark:text-cream-100">
-                            {quiz.avg_score}%
+                          <span className="text-sm text-brown-600 dark:text-brown-100">
+                            Average score <strong className="text-brown-800 dark:text-cream-100">{quiz.avg_score}%</strong>
                           </span>
                         </div>
                         <div className="h-2 bg-cream-200 dark:bg-brown-700 rounded-full overflow-hidden">
@@ -347,7 +348,7 @@ export function AdminAnalytics() {
                           />
                         </div>
                         <p className="text-xs text-brown-600 dark:text-brown-100 mt-0.5">
-                          {quiz.attempts.toLocaleString()} attempts · {quiz.pass_rate}% pass rate
+                          {quiz.attempts.toLocaleString()} attempts · {quiz.pass_rate}% passed
                         </p>
                       </div>
                     </div>
@@ -410,12 +411,13 @@ export function AdminAnalytics() {
                 </span>
               </h2>
               {advancedData?.peak_hours ? (
-                <div className="overflow-x-auto">
-                  <div className="min-w-[600px]">
+                <div tabIndex={0} role="group" aria-label="Peak activity hours" className="overflow-x-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role">
+                  {/* All 24 hours fit on a phone. Only at a large text size is there something to scroll to. */}
+                  <div className="min-w-[15.5rem]">
                     {/* Hour labels */}
                     <div className="flex mb-1 ml-12">
                       {[0, 3, 6, 9, 12, 15, 18, 21].map((hour) => (
-                        <div key={hour} className="flex-1 text-xs text-brown-600 dark:text-brown-100">
+                        <div key={hour} className="flex-1 whitespace-nowrap text-xs max-[359px]:even:invisible text-brown-600 dark:text-brown-100">
                           {hour === 0 ? '12am' : hour === 12 ? '12pm' : hour > 12 ? `${hour-12}pm` : `${hour}am`}
                         </div>
                       ))}
@@ -426,7 +428,7 @@ export function AdminAnalytics() {
                         <span className="w-10 text-xs text-brown-600 dark:text-brown-100 text-right pr-2">
                           {DAYS[dayIndex]}
                         </span>
-                        <div className="flex-1 flex gap-0.5">
+                        <div className="flex flex-1 gap-px sm:gap-0.5">
                           {dayData.map((count, hourIndex) => (
                             <div
                               key={hourIndex}
