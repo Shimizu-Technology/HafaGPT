@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeAnswerEvidence, getChatEvidenceStatus, groupAnswerReferences } from './chatEvidence';
+import { answerOrigin, describeAnswerEvidence, getChatEvidenceStatus, groupAnswerReferences } from './chatEvidence';
 
 describe('chat evidence status', () => {
   it('prioritizes attached citations over retrieval flags', () => {
@@ -31,6 +31,8 @@ describe('answer references', () => {
 
   it('calls references a dictionary only when every one is lexical', () => {
     const dictionary = { name: 'x', source_id: 'chamoru_info_dictionary', page: null };
+    expect(answerOrigin([dictionary])).toBe('From the dictionary');
+    expect(answerOrigin([dictionary, { name: 'Grammar', page: null }])).toBe('From references');
     expect(describeAnswerEvidence([dictionary])).toBe('From the dictionary: Chamoru.info dictionary');
     expect(describeAnswerEvidence([dictionary, { name: 'Grammar', page: null }])).toBe('From references: Chamoru.info dictionary and Grammar');
     expect(describeAnswerEvidence([dictionary, { name: 'A', page: null }, { name: 'B', page: null }, { name: 'C', page: null }]))

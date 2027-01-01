@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Check, ChevronDown, GraduationCap, Languages, MessageCircle } from 'lucide-react';
 import type { ChatIntent } from '../lib/chatIntent';
 
@@ -10,33 +10,41 @@ const TASKS = [
 
 interface ModeSelectorProps {
   intent: ChatIntent;
-  onIntentChange: (intent: ChatIntent) => void;
+  onIntentChange: (intent: ChatIntent, fromKeyboard?: boolean) => void;
   disabled?: boolean;
 }
 
-/** Full task choice for a new chat, where there is room to compare all three.
- *  `compact` drops the surrounding border and padding so a parent can place the
- *  tabs inline (the wide tutor header row). */
-export function ModeSelector({ intent, onIntentChange, disabled, layout = 'default' }: ModeSelectorProps & { layout?: 'default' | 'compact' }) {
-  const compact = layout === 'compact';
+/** The three tasks of a new chat, one under another. The chosen one opens with `children`, its questions. */
+export function ModeSelector({ intent, onIntentChange, disabled, children }: ModeSelectorProps & { children?: ReactNode }) {
+  const id = useId();
   return (
-    <div className={compact ? '' : 'border-t border-cream-200/80 px-3 py-2 dark:border-brown-900 sm:px-6'}>
-      <div className={compact ? 'w-full' : 'mx-auto w-full max-w-3xl'}>
-        <div className="grid w-full min-w-0 grid-cols-3 gap-1 rounded-xl bg-cream-200/70 p-1 dark:bg-brown-900" role="group" aria-label="Tutor task">
-          {TASKS.map(({ id, label, icon: Icon }) => (
-            <button key={id} type="button" disabled={disabled} onClick={() => onIntentChange(id)} aria-pressed={intent === id}
-              className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition-colors sm:text-sm ${intent === id ? 'bg-action text-white' : 'text-brown-600 hover:bg-white/60 dark:text-brown-300 dark:hover:bg-brown-700/60'} disabled:opacity-50`}>
-              <Icon className="h-4 w-4" aria-hidden="true" />{label}
+    <div role="group" aria-label="Tutor task">
+      {TASKS.map(({ id: task, label, detail, icon: Icon }) => {
+        const chosen = intent === task;
+        return (
+          <div key={task} className="border-b border-cream-300 last:border-b-0 dark:border-brown-700">
+            <button type="button" disabled={disabled} onClick={event => onIntentChange(task, event.detail === 0)} aria-expanded={chosen} aria-controls={chosen && children ? `${id}-questions` : undefined} aria-labelledby={`${id}-${task}`} aria-describedby={chosen ? undefined : `${id}-${task}-detail`}
+              className="flex min-h-[4.25rem] w-full items-center gap-3 rounded-xl py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role disabled:opacity-50">
+              <span className={`flex h-11 w-11 flex-none items-center justify-center rounded-full bigtext:hidden ${chosen ? 'bg-action text-white' : 'bg-coral-100 text-coral-700'}`}><Icon className="h-6 w-6" aria-hidden="true" /></span>
+              <span className="min-w-0 flex-1 break-words">
+                <span id={`${id}-${task}`} className="block text-lg font-bold leading-snug">{label}</span>
+                {!chosen && <span id={`${id}-${task}-detail`} className="block text-base leading-snug text-muted">{detail}</span>}
+              </span>
+              {!chosen && <ChevronDown className="h-5 w-5 flex-none text-muted" aria-hidden="true" />}
             </button>
-          ))}
-        </div>
-      </div>
+            {chosen && children && <div id={`${id}-questions`} className="-mt-3 pb-2 pl-14 bigtext:mt-0 bigtext:pl-0">{children}</div>}
+          </div>
+        );
+      })}
     </div>
   );
 }
 
 /** Compact task switcher for the composer once a conversation has started. */
-export function TaskMenu({ intent, onIntentChange, disabled }: ModeSelectorProps) {
+export function TaskMenu({ intent, onIntentChange, disabled, brief = false }: ModeSelectorProps & {
+  /** Only the icon on a narrow phone, while another button needs the room. */
+  brief?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -81,24 +89,24 @@ export function TaskMenu({ intent, onIntentChange, disabled }: ModeSelectorProps
       <button ref={buttonRef} type="button" disabled={disabled} onClick={() => setOpen(value => !value)}
         aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
         aria-label={`Task: ${current.label}. Change task`}
-        className="flex h-11 min-w-0 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-brown-700 hover:bg-cream-100 disabled:opacity-40 dark:text-cream-200 dark:hover:bg-brown-900">
-        <CurrentIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span className="truncate">{current.label}</span>
-        <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+        className="flex h-11 min-w-0 bigtext:h-[52px] items-center gap-1.5 bigtext:gap-[2px] rounded-xl px-[10px] max-[339px]:gap-1 max-[339px]:px-[6px] text-base font-semibold text-ink disabled:opacity-40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700">
+        <CurrentIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
+        <span className={`truncate bigtext:hidden ${brief ? 'max-[389px]:hidden' : ''}`}>{current.label}</span>
+        <ChevronDown className={`h-4 w-4 bigtext:h-[16px] bigtext:w-[16px] shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
       {open && (
         <div id={menuId} role="menu" aria-label="Tutor task" onKeyDown={onMenuKeyDown}
-          className="absolute bottom-full left-0 z-50 mb-2 w-64 max-w-[calc(100vw-3rem)] rounded-xl border border-cream-300 bg-white p-1 shadow-lg dark:border-brown-700 dark:bg-brown-950">
+          className="absolute bottom-full left-0 z-50 mb-2 w-80 max-w-[calc(100vw-3rem)] rounded-2xl border border-cream-300 bg-surface p-1.5 shadow-lg dark:border-brown-700">
           {TASKS.map(({ id, label, detail, icon: Icon }, index) => (
             <button key={id} ref={element => { itemRefs.current[index] = element; }} type="button" role="menuitemradio"
               aria-checked={intent === id} onClick={() => choose(id)}
-              className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-cream-100 focus:bg-cream-100 focus:outline-none dark:hover:bg-brown-900 dark:focus:bg-brown-900">
-              <Icon className="h-4 w-4 shrink-0 text-brown-600 dark:text-brown-100" aria-hidden="true" />
+              className="flex min-h-14 w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-cream-200 focus:bg-cream-200 focus:outline-none dark:hover:bg-brown-700 dark:focus:bg-brown-700">
+              <Icon className="h-5 w-5 shrink-0 text-coral-700" aria-hidden="true" />
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-brown-900 dark:text-cream-100">{label}</span>
-                <span className="block text-xs text-brown-600 dark:text-brown-300">{detail}</span>
+                <span className="block text-base font-bold leading-snug">{label}</span>
+                <span className="block text-base leading-snug text-muted">{detail}</span>
               </span>
-              {intent === id && <Check className="h-4 w-4 shrink-0 text-coral-700" aria-hidden="true" />}
+              {intent === id && <Check className="h-5 w-5 shrink-0 text-coral-700" strokeWidth={3} aria-hidden="true" />}
             </button>
           ))}
         </div>

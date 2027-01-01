@@ -44,12 +44,12 @@ export function BottomNav() {
           <BrandMark className="h-8 w-8 short:!h-[32px] short:!w-[32px]" seasonal={seasonal} />
           <span aria-hidden="true" className="max-md:hidden">HåfaGPT</span>
         </Link>
-        <nav aria-label="Primary" className="grid min-h-16 grid-cols-4 items-stretch bigtext:min-h-0 bigtext:grid-cols-2 sm:flex sm:min-h-14 sm:gap-1 short:!min-h-[56px]">
+        <nav aria-label="Primary" className="grid min-h-16 grid-cols-4 items-stretch bigtext:min-h-0 bigtext:grid-cols-2 max-sm:bigtext:gap-x-[4px] max-sm:bigtext:px-[4px] sm:flex sm:min-h-14 sm:gap-1 short:!min-h-[56px]">
           {/* With large text there are two rows, and a line above the lower one would look like it's under the upper one. So the whole place gets a frame. */}
           {destinations.map(({ to, label, icon: Icon, areas }) => {
             const active = areas.includes(area);
             return (
-              <Link key={to} to={to} aria-current={active ? 'page' : undefined} className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 border-t-[3px] bigtext:min-h-[48px] bigtext:flex-row bigtext:gap-[6px] bigtext:pb-0 bigtext:text-[min(.875rem,6.4vw)] px-[2px] pb-1 text-center text-xs [overflow-wrap:anywhere] sm:whitespace-nowrap short:!min-h-[56px] short:!px-[8px] short:!text-[min(1rem,2.8vw)] focus-visible:ring-inset focus-visible:ring-offset-0 sm:border-b-[3px] sm:border-t-0 sm:px-2 sm:pb-0 sm:pt-[3px] sm:text-base md:px-4 ${active ? 'border-action font-bold text-ink max-sm:bigtext:rounded-xl max-sm:bigtext:border-[3px]' : 'border-transparent font-medium text-muted hover:text-ink'}`}>
+              <Link key={to} to={to} aria-current={active ? 'page' : undefined} className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 border-t-[3px] bigtext:min-h-[48px] bigtext:flex-row bigtext:gap-[6px] bigtext:pb-0 bigtext:text-[min(.875rem,6vw)] px-[2px] pb-1 text-center text-xs [overflow-wrap:anywhere] sm:whitespace-nowrap short:!min-h-[56px] short:!px-[8px] short:!text-[min(1rem,2.8vw)] focus-visible:ring-inset focus-visible:ring-offset-0 sm:border-b-[3px] sm:border-t-0 sm:px-2 sm:pb-0 sm:pt-[3px] sm:text-base md:px-4 ${active ? 'border-action font-bold text-ink max-sm:bigtext:rounded-xl max-sm:bigtext:border-[3px]' : 'border-transparent font-medium text-muted hover:text-ink'}`}>
                 <Icon className={`h-6 w-6 flex-none bigtext:h-[24px] bigtext:w-[24px] sm:hidden ${active ? 'text-coral-700' : ''}`} aria-hidden="true" />{label}
               </Link>
             );

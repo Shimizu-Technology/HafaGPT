@@ -5,13 +5,16 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/promo/status', route => route.fulfill({ json: { active: false, theme: 'default', theme_active: false } }));
 });
 
-test('wide guest tutor starts near the top and its only heading is the page h1', async ({ page }) => {
+test('wide guest tutor shows all tasks and the first questions at once, and its only heading is the page h1', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/chat');
   const firstStarter = page.getByRole('group', { name: 'Example prompts' }).getByRole('button').first();
   await expect(firstStarter).toBeVisible();
-  const top = await firstStarter.evaluate(el => el.getBoundingClientRect().top);
-  expect(top).toBeLessThanOrEqual(180);
+  // The tasks are rows on the page, so they start near the top and the questions stand under the open one.
+  const tasks = page.getByRole('group', { name: 'Tutor task' });
+  expect(await tasks.evaluate(el => el.getBoundingClientRect().top)).toBeLessThanOrEqual(180);
+  const composerTop = await page.getByTestId('chat-composer').evaluate(el => el.getBoundingClientRect().top);
+  expect(await tasks.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(composerTop);
   // No welcome heading outranks or competes with the page title.
   const headings = await page.locator('h1:visible, h2:visible, h3:visible').evaluateAll(nodes => nodes.map(node => ({
     tag: node.tagName, text: node.textContent?.trim(), size: Number.parseFloat(getComputedStyle(node).fontSize),
@@ -27,7 +30,7 @@ test('a guest switches tasks without a sign-in dialog, and a starter fills the c
   await expect(composer).toHaveAttribute('placeholder', 'Ask about a word, grammar, or Guam…');
   await tasks.getByRole('button', { name: 'Translate', exact: true }).click();
   await expect(page).toHaveURL(/\/chat\?intent=translate$/);
-  await expect(tasks.getByRole('button', { name: 'Translate', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(tasks.getByRole('button', { name: 'Translate', exact: true })).toHaveAttribute('aria-expanded', 'true');
   await expect(composer).toHaveAttribute('placeholder', 'Paste a phrase, message, or notice…');
   await expect(page.getByText('Paste a phrase or notice, or try a short translation.')).toBeVisible();
   await tasks.getByRole('button', { name: 'Practice', exact: true }).click();
@@ -48,5 +51,5 @@ test('a typed guest draft is kept for sign-in, including across the reload that 
   // Clerk finishes sign-in with a full page load back to this URL.
   await page.reload();
   await expect(page.getByLabel('Message input')).toHaveValue('Please translate our school closure notice.');
-  await expect(page.getByRole('group', { name: 'Tutor task' }).getByRole('button', { name: 'Translate', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('group', { name: 'Tutor task' }).getByRole('button', { name: 'Translate', exact: true })).toHaveAttribute('aria-expanded', 'true');
 });

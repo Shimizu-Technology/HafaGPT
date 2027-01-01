@@ -12,7 +12,10 @@ const descriptions: Record<string, string> = {
   Guam_and_CNMI_source_lineage: 'Sources from Guam and the Northern Mariana Islands',
   modern: 'Modern usage', historical: 'Historical usage',
   guam: 'Guam', cnmi: 'Northern Mariana Islands',
-  dictionary: 'Dictionary', grammar: 'Grammar reference',
+  dictionary: 'Dictionary', lexical_reference: 'Dictionary', historical_lexicon: 'Older dictionary',
+  grammar: 'Grammar reference', reviewed_grammar: 'Grammar reference',
+  normative_orthography: 'Spelling reference', orthography_comparison: 'Spelling reference',
+  authentic_usage: 'Examples of real use', parallel_examples: 'Translated sentences', pedagogy: 'Teaching material',
   unreviewed: 'Not yet reviewed', reviewed: 'Reviewed',
 };
 const OWN_LIST_NAME = /^(?:HåfaGPT )?canonical (?:vocabulary|evaluation)(?: (?:ledger|index|list))?$/i;

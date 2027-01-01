@@ -457,7 +457,7 @@ test('translation shortcut selects translation intent without sending a message'
   await expect(page).toHaveURL(/\/chat\?intent=translate$/);
   const translateTask = page.getByRole('group', { name: 'Tutor task' }).getByRole('button', { name: 'Translate', exact: true });
   await expect(translateTask).toBeVisible();
-  await expect(translateTask).toHaveAttribute('aria-pressed', 'true');
+  await expect(translateTask).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByPlaceholder('Paste a phrase, message, or notice…')).toBeVisible();
   // Nothing to send yet; a guest is asked to sign in only when sending.
   await expect(page.getByRole('button', { name: /Send message/i })).toBeDisabled();
@@ -471,7 +471,7 @@ test('chat empty state and composer remain readable on a narrow phone', async ({
   await expect(page.getByText('Paste a phrase or notice, or try a short translation.')).toBeVisible();
   const translateTask = page.getByRole('group', { name: 'Tutor task' }).getByRole('button', { name: 'Translate', exact: true });
   await expect(translateTask).toBeVisible();
-  await expect(translateTask).toHaveAttribute('aria-pressed', 'true');
+  await expect(translateTask).toHaveAttribute('aria-expanded', 'true');
 
   const composer = page.getByLabel('Message input');
   await expect(composer).toHaveAttribute('placeholder', 'Paste a phrase, message, or notice…');

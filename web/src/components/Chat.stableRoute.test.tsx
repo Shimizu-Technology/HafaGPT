@@ -1,16 +1,22 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useReducer } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Chat } from './Chat';
 import { CancelledError } from '../hooks/useChatbot';
 import { ConnectionLostError, EditUnconfirmedError, HttpStatusError } from '../lib/sendErrors';
-import { clearTutorDrafts, readPendingReply, readTutorDraft, rememberPendingReply } from '../lib/pendingReply';
+import { offlineTokenError } from '../lib/offline';
+import { clearTutorDrafts, keepTutorDraft, readPendingReply, readTutorDraft, reconcileDraftAccount, rememberPendingReply, tutorDraftKey } from '../lib/pendingReply';
 
 const state = vi.hoisted(() => ({
   userId: 'user-1',
   realMessages: false,
   realTaskMenu: false,
+  realRows: false,
+  field: false,
+  session: null as null | object,
+  signOut: vi.fn(),
   realTransport: false,
   dispatchToken: 'test-dispatch-token' as string | undefined,
   reservationPending: false,
@@ -42,6 +48,9 @@ const state = vi.hoisted(() => ({
   cancelMessage: vi.fn(async () => undefined),
   setError: vi.fn(),
   openSignIn: vi.fn(),
+  openSignUp: vi.fn(),
+  createShare: vi.fn(),
+  revokeShare: vi.fn(),
   sendMessageStream: vi.fn(),
   checkReplyStatus: vi.fn(),
   cancelPendingReply: vi.fn<(pendingId: string) => Promise<boolean>>(async () => true),
@@ -54,7 +63,7 @@ vi.mock('@clerk/clerk-react', () => ({
     isSignedIn: state.isSignedIn,
     user: state.isSignedIn ? { id: state.userId, unsafeMetadata: { preferred_mode: state.preferredMode } } : null,
   }),
-  useClerk: () => ({ openSignIn: state.openSignIn, session: null }),
+  useClerk: () => ({ openSignIn: state.openSignIn, openSignUp: state.openSignUp, signOut: state.signOut, session: state.session }),
   useAuth: () => ({ userId: state.isSignedIn ? state.userId : null, getToken: vi.fn(async () => 'token') }),
 }));
 
@@ -93,7 +102,7 @@ vi.mock('../hooks/useUserPreferences', () => ({
   useUserPreferences: () => ({ preferences: { skill_level: 'beginner' } }),
 }));
 vi.mock('../hooks/useShareConversation', () => ({
-  useShareConversation: () => ({ createShare: vi.fn(), revokeShare: vi.fn() }),
+  useShareConversation: () => ({ createShare: state.createShare, revokeShare: state.revokeShare }),
 }));
 vi.mock('../hooks/useConversationsQuery', () => ({
   useInitUserData: () => ({ data: state.initData, isLoading: false }),
@@ -114,13 +123,14 @@ vi.mock('./ModeSelector', async importOriginal => {
   const original = await importOriginal<typeof import('./ModeSelector')>();
   return {
     ...original,
-    ModeSelector: (props: import('react').ComponentProps<typeof original.ModeSelector>) => <div data-testid="task-strip">Tutor tasks
-      <button type="button" onClick={() => props.onIntentChange('translate')}>Translate</button></div>,
+    ModeSelector: (props: import('react').ComponentProps<typeof original.ModeSelector>) => state.realRows ? <original.ModeSelector {...props} /> : <div data-testid="task-strip">Tutor tasks
+      <button type="button" onClick={() => props.onIntentChange('translate')}>Translate</button>{props.children}</div>,
     TaskMenu: (props: import('react').ComponentProps<typeof original.TaskMenu>) => state.realTaskMenu
       ? <original.TaskMenu {...props} /> : <div data-testid="task-menu">{props.intent}</div>,
   };
 });
-vi.mock('./ConversationSidebar', () => ({ ConversationSidebar: ({ onSelectConversation, onDeleteConversation }: { onSelectConversation: (id: string) => void; onDeleteConversation: (id: string) => void }) => <>
+vi.mock('./ConversationSidebar', () => ({ ConversationSidebar: ({ onSelectConversation, onDeleteConversation, onShareConversation }: { onSelectConversation: (id: string) => void; onDeleteConversation: (id: string) => void; onShareConversation: (id: string) => void }) => <>
+  {['conv-a', 'conv-b', 'conv-old'].map(id => <button key={id} onClick={() => onShareConversation(id)}>Share {id}</button>)}
   <button onClick={() => onSelectConversation('conv-a')}>Select A</button>
   <button onClick={() => onSelectConversation('conv-b')}>Select B</button>
   <button onClick={() => onDeleteConversation('conv-old')}>Delete old</button>
@@ -134,17 +144,21 @@ vi.mock('./MessageInput', () => ({
     loading,
     onCancel,
     taskControl,
+    scrollControl,
     placeholder,
     prefill,
     requireAccount,
     draftScope,
+    inputRef,
   }: {
+    inputRef?: React.RefObject<HTMLTextAreaElement>;
     disabled: boolean;
     placeholder?: string;
     prefill?: { text: string; id: number };
     requireAccount?: () => void;
     draftScope?: string;
     taskControl?: React.ReactNode;
+    scrollControl?: React.ReactNode;
     loading?: boolean;
     onCancel?: () => void;
     sendError?: React.ReactNode;
@@ -153,8 +167,8 @@ vi.mock('./MessageInput', () => ({
   }) => {
     state.composerReceipt = completedSend;
     const send = () => requireAccount ? requireAccount() : void onSend('Test message').then(result => { state.sendResult = result; });
-    return <>{sendError}<button type="button" disabled={disabled} onClick={send} data-placeholder={placeholder} data-prefill={prefill?.text}
-      data-draft={readTutorDraft(draftScope).text}>Chat input</button>{loading && <button type="button" onClick={onCancel}>Stop reply</button>}{taskControl}</>;
+    return <>{sendError}{state.field && <textarea ref={inputRef} disabled={disabled} aria-label="Field" />}<button type="button" disabled={disabled} onClick={send} data-placeholder={placeholder} data-prefill={prefill?.text}
+      data-draft={readTutorDraft(draftScope).text}>Chat input</button>{loading && <button type="button" onClick={onCancel}>Stop reply</button>}{taskControl}{scrollControl}</>;
   },
 }));
 vi.mock('./WelcomeMessage', () => ({ WelcomeMessage: ({ onPrompt, onStartPractice }: { onPrompt: (prompt: string) => void; onStartPractice: () => void }) => <><h2>Start chatting</h2><button onClick={() => onPrompt('A useful example')}>Example prompt</button><button onClick={onStartPractice}>Start guided practice</button></> }));
@@ -166,13 +180,14 @@ vi.mock('./Message', async importOriginal => {
     ? <actual.Message {...props} />
     : <div>{props.content || 'Thinking'}{props.content === 'Original message' && <><button onClick={() => props.onEdit?.('Updated message', props.messageIndex)}>Edit original</button><button onClick={() => props.onEdit?.('Updated message', props.messageIndex, true)}>Skip unavailable</button></>}</div> };
 });
-vi.mock('./Toast', () => ({ Toast: () => null }));
+vi.mock('./Toast', () => ({ Toast: ({ message }: { message: string }) => <div data-testid="toast">{message}</div> }));
 vi.mock('./ImageModal', () => ({ ImageModal: () => null }));
 vi.mock('./UpgradePrompt', () => ({ UpgradePrompt: () => null }));
 
 function ChatRouteHarness() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [, renderAgain] = useReducer((count: number) => count + 1, 0);
 
   return (
     <>
@@ -180,6 +195,7 @@ function ChatRouteHarness() {
       <button type="button" onClick={() => navigate('/chat')}>Leave saved chat</button>
       <button type="button" onClick={() => navigate('/chat/conv-b?intent=practice')}>Open B practice</button>
       <button type="button" onClick={() => navigate(-1)}>Browser back</button>
+      <button type="button" onClick={renderAgain}>Render again</button>
       <div data-testid="chat-path">{location.pathname}{location.search}</div>
     </>
   );
@@ -227,6 +243,9 @@ describe('Chat stable conversation route', () => {
     state.messages = [];
     state.editRequest.mockReset();
     state.openSignIn.mockClear();
+    state.openSignUp.mockClear();
+    state.createShare.mockReset();
+    state.revokeShare.mockReset();
     state.tryUse.mockReset();
     state.tryUse.mockResolvedValue(true);
     state.createConversation.mockReset();
@@ -279,15 +298,32 @@ describe('Chat stable conversation route', () => {
     expect(screen.queryByText('Message not sent')).not.toBeInTheDocument();
   });
 
-  it('names the page Tutor and gives a guest one quiet sign-in line above the composer', () => {
+  it('names the page Tutor and gives a guest one line above the composer with both ways in', () => {
     state.isSignedIn = false;
     renderChat('/chat');
 
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 1, name: 'Tutor' })).toBeInTheDocument();
     expect(screen.queryByText('Learn Chamorro for Free!')).not.toBeInTheDocument();
-    const note = screen.getByText(/Free account needed to send/);
-    expect(within(note).getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
+    expect(screen.getByText('You need a free account to send a message.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Create a free account' }));
+    expect(state.openSignUp).toHaveBeenCalledWith({ forceRedirectUrl: window.location.href, signInForceRedirectUrl: window.location.href });
+    expect(state.openSignIn).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(state.openSignIn).toHaveBeenCalledOnce();
+  });
+
+  it('moves the account line from the composer into the page with large text, where it leaves room for the field', () => {
+    state.isSignedIn = false;
+    renderChat('/chat');
+    const create = () => screen.getByRole('button', { name: 'Create a free account' });
+    expect(screen.getByTestId('chat-composer')).toContainElement(create());
+    cleanup();
+    document.documentElement.toggleAttribute('data-large-text', true);
+    try {
+      renderChat('/chat');
+      expect(screen.getByTestId('chat-messages')).toContainElement(create());
+    } finally { document.documentElement.removeAttribute('data-large-text'); }
   });
 
   it('requires owner authentication without hiding the public tutor shell', () => {
@@ -296,7 +332,7 @@ describe('Chat stable conversation route', () => {
 
     expect(screen.getByRole('heading', { name: 'Sign in to open this saved chat' }))
       .toBeInTheDocument();
-    expect(screen.getByText(/Free account needed to send/)).toBeInTheDocument();
+    expect(screen.getByText('You need a free account to send a message.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Chat input' })).toBeDisabled();
   });
 
@@ -341,13 +377,20 @@ describe('Chat stable conversation route', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Chat input' }));
 
     await waitFor(() => expect(state.setError).toHaveBeenCalledWith(
-      'Unable to verify chat usage. Please try again.',
+      'We couldn’t send this. Please try again.',
     ));
     expect(screen.getByTestId('chat-messages')).not.toHaveTextContent('Test message');
     expect(screen.queryByText('Thinking')).not.toBeInTheDocument();
     expect(state.createConversation).not.toHaveBeenCalled();
   });
 
+  it('still says so when the connection is the reason a message was not sent', async () => {
+    state.tryUse.mockRejectedValue(new TypeError('Failed to fetch'));
+    renderChat('/chat');
+    fireEvent.click(screen.getByRole('button', { name: 'Chat input' }));
+    await waitFor(() => expect(state.setError).toHaveBeenCalledWith('Couldn’t reach HåfaGPT. Check your connection, then try again.'));
+    expect(state.createConversation).not.toHaveBeenCalled();
+  });
 
   it('keeps the optimistic user and assistant DOM mounted when streaming finishes', async () => {
     state.createConversation.mockResolvedValue({ id: 'conv-created' });
@@ -1017,7 +1060,7 @@ describe('Chat stable conversation route', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Edit message' }));
     const editor = screen.getByRole('textbox');
     fireEvent.change(editor, { target: { value: 'Keep this edited question' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save & Regenerate' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save & regenerate' }));
     await waitFor(() => expect(state.sendMessageStream).toHaveBeenCalledOnce());
     expect(screen.getByRole('textbox')).toBe(editor);
     expect(editor).toHaveValue('Keep this edited question');
@@ -1038,7 +1081,7 @@ describe('Chat stable conversation route', () => {
     expect(screen.queryByText('Could not update this message. Your edit is still here.')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^(Retry|Send again)$/ })).not.toBeInTheDocument();
     if (newerDraft) expect(screen.getByRole('textbox')).toHaveValue('A newer edited question');
-    else expect(screen.queryByRole('button', { name: 'Save & Regenerate' })).not.toBeInTheDocument();
+    else expect(screen.queryByRole('button', { name: 'Save & regenerate' })).not.toBeInTheDocument();
   });
 
   it.each([true, false])('says an edit could not be confirmed and offers no retry (conversation reloads: %s)', async reloads => {
@@ -1056,7 +1099,7 @@ describe('Chat stable conversation route', () => {
     renderChat('/chat/conv-old');
     fireEvent.click(await screen.findByRole('button', { name: 'Edit message' }));
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'My edited question' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save & Regenerate' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save & regenerate' }));
     const notice = await screen.findByText(/couldn’t confirm whether your edit was saved/);
     expect(notice).toHaveTextContent(reloads ? 'This is the conversation as it is saved now.' : 'Reopen this conversation in a moment to check.');
     expect(screen.queryByRole('button', { name: /^(Retry|Send again)$/ })).not.toBeInTheDocument();
@@ -1084,7 +1127,7 @@ describe('Chat stable conversation route', () => {
     await screen.findByRole('button', { name: /^(Retry|Send again)$/ });
     fireEvent.click(screen.getByRole('button', { name: 'Edit message' }));
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Test message' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save & Regenerate' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save & regenerate' }));
     await screen.findByText('Successful edit');
     expect(state.composerReceipt).toBeUndefined();
   });
@@ -1255,4 +1298,271 @@ describe('Tutor shell and continuity', () => {
     expect(screen.getByRole('combobox', { name: 'Answer language' })).toHaveValue('english');
   });
 
+});
+
+describe('the share window', () => {
+  const link = (id: string) => ({ share_id: id, share_url: `https://example.com/share/${id}`, expires_at: null, created_at: '2026-10-06T00:00:00Z' });
+  const shareWindow = () => screen.queryByRole('dialog', { name: 'Share conversation' });
+  const stop = () => fireEvent.click(screen.getByRole('button', { name: 'Stop sharing' }));
+  // What the server holds: the chats that anyone with the link can read.
+  let shared: Set<string>;
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    state.isSignedIn = true;
+    state.isLoaded = true;
+    state.messages = [];
+    state.messagesError = false;
+    state.conversation = { data: undefined, isLoading: false, isError: false };
+    state.viewport = { isMobile: true, top: 0, height: 844, keyboardOpen: false };
+    shared = new Set();
+    state.deleteConversation.mockReset();
+    state.createShare.mockReset().mockImplementation(async (id: string) => { shared.add(id); return link(id); });
+    state.revokeShare.mockReset().mockImplementation(async (id: string) => shared.delete(id));
+  });
+
+  it.each([false, true])('stops the chat it was opened for while another is open (open one shared too: %s)', async openOneShared => {
+    if (openOneShared) shared.add('conv-a');
+    renderChat('/chat/conv-a');
+    fireEvent.click(screen.getByRole('button', { name: 'Share conv-b' }));
+    expect(await screen.findByText('https://example.com/share/conv-b')).toBeInTheDocument();
+    stop();
+    expect(await screen.findByTestId('toast')).toHaveTextContent('Stopped sharing');
+    expect(state.revokeShare.mock.calls).toEqual([['conv-b']]);
+    expect([...shared]).toEqual(openOneShared ? ['conv-a'] : []);
+    expect(shareWindow()).not.toBeInTheDocument();
+  });
+
+  it('tries again for the chat it was opened for when making the link fails', async () => {
+    state.createShare.mockResolvedValueOnce(null);
+    renderChat('/chat/conv-a');
+    fireEvent.click(screen.getByRole('button', { name: 'Share conv-b' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('https://example.com/share/conv-b')).toBeInTheDocument();
+    expect(state.createShare.mock.calls.map(([id]) => id)).toEqual(['conv-b', 'conv-b']);
+  });
+
+  it('keeps its own chat when the page behind it changes to another', async () => {
+    shared.add('conv-b');
+    renderChat('/chat/conv-a');
+    fireEvent.click(screen.getByRole('button', { name: 'Share conv-a' }));
+    await screen.findByText('https://example.com/share/conv-a');
+    fireEvent.click(screen.getByRole('button', { name: 'Open B practice' }));
+    expect(screen.getByTestId('chat-path')).toHaveTextContent('/chat/conv-b');
+    stop();
+    await screen.findByTestId('toast');
+    expect([...shared]).toEqual(['conv-b']);
+  });
+
+  it.each(['conv-old', 'conv-b'])('closes only when its own chat is deleted (window for %s)', async id => {
+    let deleted!: () => void;
+    state.deleteConversation.mockReturnValue(new Promise<void>(resolve => { deleted = resolve; }));
+    renderChat('/chat/conv-a');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete old' }));
+    fireEvent.click(screen.getByRole('button', { name: `Share ${id}` }));
+    await screen.findByText(`https://example.com/share/${id}`);
+    await act(async () => deleted());
+    if (id === 'conv-old') expect(shareWindow()).not.toBeInTheDocument();
+    else expect(shareWindow()).toBeInTheDocument();
+  });
+
+  it('says it stopped only after the server confirms, and keeps the link when it fails', async () => {
+    let answer!: (stopped: boolean) => void;
+    state.revokeShare.mockReturnValue(new Promise<boolean>(resolve => { answer = resolve; }));
+    renderChat('/chat/conv-a');
+    fireEvent.click(screen.getByRole('button', { name: 'Share conv-a' }));
+    await screen.findByText('https://example.com/share/conv-a');
+    stop();
+    expect(screen.getByRole('button', { name: 'Stopping…' })).toBeDisabled();
+    expect(screen.queryByTestId('toast')).not.toBeInTheDocument();
+    await act(async () => answer(false));
+    expect(screen.getByRole('alert')).toHaveTextContent('this link may still work');
+    expect(screen.getByText('https://example.com/share/conv-a')).toBeInTheDocument();
+    expect(screen.queryByTestId('toast')).not.toBeInTheDocument();
+    state.revokeShare.mockResolvedValue(true);
+    stop();
+    expect(await screen.findByTestId('toast')).toHaveTextContent('Stopped sharing');
+  });
+
+  it('says so when stopping fails after the window was closed', async () => {
+    let answer!: (stopped: boolean) => void;
+    state.revokeShare.mockReturnValue(new Promise<boolean>(resolve => { answer = resolve; }));
+    renderChat('/chat/conv-a');
+    fireEvent.click(screen.getByRole('button', { name: 'Share conv-b' }));
+    await screen.findByText('https://example.com/share/conv-b');
+    stop();
+    fireEvent.click(screen.getByRole('button', { name: 'Close share conversation' }));
+    await act(async () => answer(false));
+    expect(screen.getByTestId('toast')).toHaveTextContent('This chat may still be shared');
+  });
+
+  it.each([true, false])('leaves a window opened again for the same chat alone when the earlier stop answers (stopped: %s)', async stopped => {
+    let answer!: (stopped: boolean) => void;
+    state.revokeShare.mockReturnValue(new Promise<boolean>(resolve => { answer = resolve; }));
+    renderChat('/chat/conv-a');
+    fireEvent.click(screen.getByRole('button', { name: 'Share conv-a' }));
+    await screen.findByText('https://example.com/share/conv-a');
+    stop();
+    fireEvent.click(screen.getByRole('button', { name: 'Close share conversation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Share conv-a' }));
+    await screen.findByText('https://example.com/share/conv-a');
+    await act(async () => answer(stopped));
+    expect(shareWindow()).toBeInTheDocument();
+    expect(screen.getByText('https://example.com/share/conv-a')).toBeInTheDocument();
+    expect(screen.queryByTestId('toast')).not.toBeInTheDocument();
+  });
+
+  it('asks for no link once the window was closed', async () => {
+    renderChat('/chat/conv-a');
+    fireEvent.click(screen.getByRole('button', { name: 'Share conv-a' }));
+    await screen.findByText('https://example.com/share/conv-a');
+    const wanted = state.createShare.mock.calls[0][1] as () => boolean;
+    expect(wanted()).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Close share conversation' }));
+    expect(wanted()).toBe(false);
+  });
+
+  it('never shows one chat’s late link in another chat’s window', async () => {
+    let late!: () => void;
+    state.createShare.mockImplementationOnce(() => new Promise(resolve => { late = () => resolve(link('conv-a')); }));
+    renderChat('/chat/conv-a');
+    fireEvent.click(screen.getByRole('button', { name: 'Share conv-a' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close share conversation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Share conv-b' }));
+    await screen.findByText('https://example.com/share/conv-b');
+    await act(async () => late());
+    expect(screen.queryByText('https://example.com/share/conv-a')).not.toBeInTheDocument();
+    expect(screen.getByText('https://example.com/share/conv-b')).toBeInTheDocument();
+  });
+});
+
+describe('a sign-in that ran out', () => {
+  const expired = () => Object.assign(new Error('The request failed. Please try again.'), { status: 401 });
+  const signedIn = (userId: string | null) => {
+    state.isSignedIn = userId !== null;
+    if (userId) state.userId = userId;
+    state.session = userId ? {} : null;
+    // App does this on every page when the account changes.
+    reconcileDraftAccount(userId);
+    fireEvent.click(screen.getByRole('button', { name: 'Render again' }));
+  };
+  const draft = () => screen.getByRole('button', { name: 'Chat input' }).getAttribute('data-draft');
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    clearTutorDrafts();
+    Object.assign(state, { userId: 'user-1', isSignedIn: true, isLoaded: true, session: {}, error: null, messages: [], messagesError: false,
+      conversation: { data: undefined, isLoading: false, isError: false }, viewport: { isMobile: true, top: 0, height: 844, keyboardOpen: false } });
+    state.openSignIn.mockReset();
+    state.signOut.mockReset().mockImplementation(async () => signedIn(null));
+    state.setError.mockReset().mockImplementation(message => { state.error = message; });
+    state.tryUse.mockReset().mockRejectedValue(expired());
+    state.createConversation.mockReset();
+    reconcileDraftAccount('user-1');
+  });
+
+  const stored = () => JSON.stringify([{ ...window.sessionStorage }, { ...window.localStorage }]);
+  const copy = (writeText: () => Promise<void>) => vi.stubGlobal('navigator', Object.assign(Object.create(window.navigator), { clipboard: { writeText: vi.fn(writeText) } }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each(['/chat', '/chat/conv-a'])('says so, keeps the message in the field to copy, and offers Sign in (%s)', async path => {
+    copy(async () => undefined);
+    renderChat(path);
+    const scope = tutorDraftKey('user-1', path === '/chat' ? null : 'conv-a');
+    keepTutorDraft(scope, { text: 'Test message', files: [] });
+    fireEvent.click(screen.getByRole('button', { name: 'Chat input' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Your sign-in expired');
+    expect(alert).toHaveTextContent('Copy your message, then sign in again.');
+    expect(screen.queryByRole('button', { name: 'Send again' })).not.toBeInTheDocument();
+    expect(draft()).toBe('Test message');
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Copy message' })); });
+    expect(navigator.clipboard.writeText).toHaveBeenLastCalledWith('Test message');
+    expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument();
+    // What was changed in the field since is what they want back.
+    keepTutorDraft(scope, { text: 'Test message, longer', files: [] });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Copied' })); });
+    expect(navigator.clipboard.writeText).toHaveBeenLastCalledWith('Test message, longer');
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Sign in' })); });
+    // Clerk refuses to open its window while it holds a sign-in, so that goes first.
+    expect(state.signOut.mock.invocationCallOrder[0]).toBeLessThan(state.openSignIn.mock.invocationCallOrder[0]);
+    expect(state.openSignIn).toHaveBeenCalledWith({ forceRedirectUrl: window.location.href, signUpForceRedirectUrl: window.location.href });
+    expect(draft()).toBe('');
+    expect(stored()).not.toContain('Test message');
+    signedIn('user-1');
+    expect(draft()).toBe('');
+  });
+
+  it('says so when the message can’t be copied', async () => {
+    copy(async () => { throw new Error('denied'); });
+    renderChat('/chat');
+    fireEvent.click(screen.getByRole('button', { name: 'Chat input' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy message' }));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('We couldn’t copy it. Select your message and copy it, then sign in again.'));
+    expect(screen.getByRole('button', { name: 'Copy message' })).toBeInTheDocument();
+  });
+
+  it.each(['before it was sent', 'while it was being sent', 'after it was refused'])('leaves nothing typed in storage after signing out %s', async when => {
+    renderChat('/chat');
+    keepTutorDraft(tutorDraftKey('user-1', null), { text: 'Test message', files: [] });
+    if (when === 'while it was being sent') state.tryUse.mockImplementation(async () => { signedIn(null); throw new DOMException('The signed-in account changed.', 'AbortError'); });
+    if (when !== 'before it was sent') await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Chat input' })); });
+    if (when === 'after it was refused') await screen.findByRole('alert');
+    if (when !== 'while it was being sent') signedIn(null);
+    expect(screen.getByText('You need a free account to send a message.')).toBeInTheDocument();
+    expect(draft()).toBe('');
+    expect(stored()).not.toContain('Test message');
+    signedIn('user-1');
+    expect(draft()).toBe('');
+  });
+
+  it('shows the connection message, not Sign in, while there is no connection', async () => {
+    state.tryUse.mockRejectedValue(offlineTokenError());
+    renderChat('/chat');
+    fireEvent.click(screen.getByRole('button', { name: 'Chat input' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Check your connection');
+    expect(alert).not.toHaveTextContent('sign-in expired');
+    expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send again' })).toBeInTheDocument();
+  });
+});
+
+describe('where the keyboard goes on from', () => {
+  const computer = (fine: boolean) => vi.stubGlobal('matchMedia', (query: string) => ({ matches: fine && query.includes('hover: hover'), media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  const frames = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    Object.assign(state, { userId: 'user-1', isSignedIn: true, isLoaded: true, session: null, error: null, messages: [], messagesError: false, realRows: true, field: true,
+      conversation: { data: undefined, isLoading: false, isError: false }, viewport: { isMobile: false, top: 0, height: 844, keyboardOpen: false } });
+    return () => { state.realRows = false; state.field = false; vi.unstubAllGlobals(); };
+  });
+
+  it.each([['the keyboard', 0, 'Translate'], ['the mouse', 1, 'Field']])('stays on a row opened with %s or moves to the field', async (_how, detail, expected) => {
+    computer(true);
+    renderChat('/chat');
+    const row = screen.getByRole('button', { name: 'Translate' });
+    row.focus();
+    fireEvent.click(row, { detail });
+    await frames();
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+    expect(document.activeElement).toHaveAccessibleName(expected);
+  });
+
+  it.each([['the field on a computer', true, 'Field'], ['the messages on a phone', false, 'Conversation messages']])('moves from the down button to %s', async (_where, fine, expected) => {
+    computer(fine);
+    state.messages = [{ id: 1, role: 'user', content: 'Question', timestamp: '2026-10-06T00:00:00Z' }, { id: 2, role: 'assistant', content: 'Answer', timestamp: '2026-10-06T00:00:01Z' }];
+    renderChat('/chat/conv-a');
+    const messages = screen.getByTestId('chat-messages');
+    Object.defineProperties(messages, { scrollHeight: { value: 2000 }, clientHeight: { value: 400 }, scrollTo: { value: (to: ScrollToOptions) => { messages.scrollTop = to.top ?? 0; } } });
+    fireEvent.wheel(messages);
+    messages.scrollTop = 0;
+    fireEvent.scroll(messages);
+    const down = await screen.findByRole('button', { name: 'Scroll to bottom' });
+    down.focus();
+    fireEvent.click(down);
+    expect(screen.queryByRole('button', { name: 'Scroll to bottom' })).not.toBeInTheDocument();
+    expect(document.activeElement).toHaveAccessibleName(expected);
+  });
 });

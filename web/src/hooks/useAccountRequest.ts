@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { useMutation, type MutateOptions } from '@tanstack/react-query';
 import { useAuth } from '@clerk/clerk-react';
+import { isOffline, offlineTokenError } from '../lib/offline';
 
 /** Preserve status so callers can offer the right recovery without exposing bodies. */
 export class HttpError extends Error {
@@ -52,7 +53,7 @@ export function useAccountRequest() {
       assertCurrent();
       const token = await getToken();
       assertCurrent();
-      if (!token) throw new Error('Sign in again to continue.');
+      if (!token) throw isOffline() ? offlineTokenError() : new HttpError(401, 'Sign in again to continue.');
       const response = await fetch(url, {
         ...init,
         signal: controller.signal,

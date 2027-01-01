@@ -83,6 +83,8 @@ describe('Message evidence disclosure', () => {
     fireEvent.click(line);
     expect(screen.getAllByText(/^Revised Chamorro dictionary/)).toHaveLength(1);
     expect(screen.getByText('Revised Chamorro dictionary (pp. 12, 40)')).toBeVisible();
+    expect(screen.getByText('Dictionary')).toBeVisible();
+    expect(screen.queryByText(/lexical/i)).not.toBeInTheDocument();
   });
 
   it('collapses repeated passages of one book into a single source entry', () => {
@@ -157,10 +159,10 @@ describe('edit acceptance', () => {
     render(<Message role="user" content="Original question" canEdit onEdit={onEdit} messageIndex={2} />);
     fireEvent.click(screen.getByRole('button', { name: 'Edit message' }));
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Keep this edited question' } });
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save & Regenerate' })));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save & regenerate' })));
     expect(screen.getByRole('textbox')).toHaveValue('Keep this edited question');
     expect(screen.getByRole('alert')).toHaveTextContent('Your edit is still here.');
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save & Regenerate' })));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save & regenerate' })));
     expect(onEdit.mock.calls).toEqual([['Keep this edited question', 2], ['Keep this edited question', 2]]);
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
@@ -243,7 +245,7 @@ describe('edit failure while a dialog is open', () => {
       render(<Harness />);
       fireEvent.click(screen.getByRole('button', { name: 'Edit message' }));
       fireEvent.change(screen.getByRole('textbox', { name: 'Edit message text' }), { target: { value: 'Retain this edited question' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Save & Regenerate' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save & regenerate' }));
       const close = screen.getByRole('button', { name: 'Close preview' });
       expect(close).toHaveFocus();
       await act(async () => {

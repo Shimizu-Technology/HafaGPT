@@ -61,6 +61,12 @@ describe('MessageInput', () => {
     expect(screen.getByPlaceholderText('Paste a message…')).toBeInTheDocument();
   });
 
+  it('puts the way to the newest message in its own row, just before Send', () => {
+    render(<MessageInput onSend={vi.fn()} scrollControl={<button type="button">Scroll to bottom</button>} />);
+    expect(screen.getByRole('button', { name: 'Send message' }).previousElementSibling)
+      .toBe(screen.getByRole('button', { name: 'Scroll to bottom' }));
+  });
+
   it('accepts six homework photos in one message', async () => {
     const onSend = vi.fn();
     URL.createObjectURL = vi.fn(() => 'blob:photo');

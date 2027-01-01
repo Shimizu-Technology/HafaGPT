@@ -60,6 +60,28 @@ describe('ConversationSidebar', () => {
     expect(screen.queryByRole('textbox', { name: /Rename/ })).not.toBeInTheDocument();
   });
 
+  it('shares, renames and deletes the chat that was picked, not the open one', async () => {
+    viewport(true);
+    const other = { ...conversation, id: 'conv-2', title: 'Another chat' };
+    const value = { ...props(), conversations: [conversation, other] };
+    show(value);
+    const act2 = (name: string) => {
+      fireEvent.click(screen.getByRole('button', { name: 'Actions for Another chat' }));
+      fireEvent.click(screen.getByRole('button', { name }));
+    };
+    act2('Share');
+    expect(value.onShareConversation.mock.calls).toEqual([['conv-2']]);
+    act2('Rename');
+    const input = screen.getByRole('textbox', { name: 'Rename Another chat' });
+    fireEvent.change(input, { target: { value: 'New title' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(value.onRenameConversation.mock.calls).toEqual([['conv-2', 'New title']]));
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: /Rename/ })).not.toBeInTheDocument());
+    act2('Delete');
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(value.onDeleteConversation.mock.calls).toEqual([['conv-2']]));
+  });
+
   it('closes actions with Escape and confirms deletion only once explicitly requested', async () => {
     viewport(true);
     const value = props();

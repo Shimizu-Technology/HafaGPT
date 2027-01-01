@@ -134,7 +134,9 @@ describe('shared conversations', () => {
   it('renders shared messages, citations, and safe external markdown links', async () => {
     renderSharedConversation();
 
-    expect(await screen.findByRole('heading', { name: 'A family school message' })).toBeInTheDocument();
+    expect(await screen.findByText('A family school message')).toBeInTheDocument();
+    expect(screen.getByText('From references')).toBeInTheDocument();
+    expect(screen.queryByText('Knowledge base')).not.toBeInTheDocument();
     expect(screen.getByText(/good morning/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /school guide/i })).toHaveAttribute('href', 'https://example.com/guide');
     expect(screen.getByRole('link', { name: /learn more/i })).toHaveAttribute('rel', 'noopener noreferrer');
@@ -150,7 +152,7 @@ describe('shared conversations', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/offline/i);
     fireEvent.click(screen.getByRole('button', { name: /try again/i }));
 
-    expect(await screen.findByRole('heading', { name: 'A family school message' })).toBeInTheDocument();
+    expect(await screen.findByText('A family school message')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 

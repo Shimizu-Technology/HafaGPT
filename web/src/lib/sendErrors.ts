@@ -43,6 +43,13 @@ export function isConnectionFailure(error: unknown): boolean {
   return error.name === 'TypeError' || NETWORK_FAILURE.test(error.message);
 }
 
+/** Nobody is signed in any more. Our API and a missing token say 401; Clerk says 401, or 404 when it no longer knows the session. */
+export function isSignInExpired(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const { status, clerkError } = error as { status?: unknown; clerkError?: unknown };
+  return status === 401 || (clerkError === true && status === 404);
+}
+
 export async function readErrorDetail(response: Response): Promise<string | undefined> {
   try {
     const body = await response.json();
@@ -55,9 +62,10 @@ export async function readErrorDetail(response: Response): Promise<string | unde
 /** Plain-language reason for the composer banner; never a raw browser error. */
 export function describeSendFailure(error: unknown): string {
   if (isConnectionFailure(error)) return 'Couldn’t reach HåfaGPT. Check your connection, then try again.';
+  if (isSignInExpired(error)) return 'Your sign-in expired. Sign in again, then retry.';
   if (error instanceof HttpStatusError) {
     if (error.status === 413) return 'These files are too large to send. Try fewer or smaller files.';
-    if (error.status === 401 || error.status === 403) return 'Your sign-in expired. Sign in again, then retry.';
+    if (error.status === 403) return 'Your sign-in expired. Sign in again, then retry.';
     if (error.status === 429) return 'Too many messages at once. Wait a moment, then retry.';
     if (error.status >= 500) return 'HåfaGPT had a problem answering. Please try again.';
     if (error.detail) return error.detail;

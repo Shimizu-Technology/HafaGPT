@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react';
+
 import type { CSSProperties } from 'react';
 
 /**
@@ -49,3 +51,12 @@ export const longestPart = (text: string) => Math.max(1, ...text.split(/[\s-]+/)
 export function fitWord(text: string) {
   return { '--fit': `${Math.round(1200 / longestPart(text)) / 10}vw` } as CSSProperties;
 }
+
+const isLarge = () => document.documentElement.hasAttribute('data-large-text');
+const onChange = (notify: () => void) => {
+  const observer = new MutationObserver(notify);
+  observer.observe(document.documentElement, { attributeFilter: ['data-large-text'] });
+  return () => observer.disconnect();
+};
+/** For what has to stand somewhere else on the page with large text. Use `bigtext:` for everything else. */
+export const useLargeText = () => useSyncExternalStore(onChange, isLarge);

@@ -3,7 +3,7 @@ const fixture = {
   share_id: 'public-test', title: 'A shared school note', created_at: '2026-10-22T00:00:00Z', view_count: 1,
   messages: [
     { id: 1, role: 'user', content: 'Please help me understand this school note.', sources: [], file_urls: [{ url: '/test-note.svg', filename: 'note.svg', content_type: 'image/svg+xml' }] },
-    { id: 2, role: 'assistant', content: 'This is a safe English reading fixture.\n\n- Bring a notebook.\n- Ask the teacher for help.\n\n> Keep this note for tomorrow.\n\nUse `notebook` as a reminder.\n\n| Item | Day |\n| --- | --- |\n| Notebook | Monday |', sources: [], used_rag: false, used_web_search: false },
+    { id: 2, role: 'assistant', content: 'This is a safe English reading fixture.\n\n- Bring a notebook.\n- Ask the teacher for help.\n\n> Keep this note for tomorrow.\n\nUse `notebook` as a reminder.\n\n| Item | Day |\n| --- | --- |\n| Notebook | Monday |\n\n```\nA long line between three backticks with no language named, which has to wrap to stay readable on any screen, however wide that screen may be, because nobody can scroll it.\n```', sources: [], used_rag: false, used_web_search: false },
   ],
 };
 async function mockApi(page: Page) {
@@ -44,7 +44,9 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByText(/retrieves from governed Chamorro references/)).toHaveCSS('font-size', '16px');
     await page.goto('/share/public-test');
     const messages = page.getByRole('region', { name: 'Conversation messages' });
-    await expect(messages.getByText('Please help me understand this school note.')).toHaveCSS('font-size', '16px');
+    // The same size as in the tutor: a little larger on a computer.
+    await expect(messages.getByText('Please help me understand this school note.')).toHaveCSS('font-size', page.viewportSize()!.width >= 1024 ? '17px' : '16px');
+    expect(await messages.locator('pre').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
     for (const selector of ['p', 'li', 'code', 'th', 'td']) for (const el of await messages.locator(selector).all()) expect(await el.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
   });
 }
@@ -71,7 +73,7 @@ for (const failure of ['500', 'offline']) {
     await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
     recovering = true;
     await page.getByRole('button', { name: 'Try again' }).click();
-    await expect(page.getByRole('heading', { name: fixture.title })).toBeVisible();
+    await expect(page.getByText(fixture.title, { exact: true })).toBeVisible();
     expect(requests).toBeGreaterThanOrEqual(2);
   });
 }

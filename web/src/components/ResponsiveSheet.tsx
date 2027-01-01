@@ -132,9 +132,9 @@ export function ResponsiveSheet({ open, onClose, title, titleId, closeLabel, vie
   const sheet = variant === 'sheet';
   const heading = (
     <div className="flex items-center justify-between">
-      <h2 id={titleId} className="min-w-0 text-lg font-semibold text-brown-900 [overflow-wrap:anywhere] dark:text-cream-100">{title}</h2>
+      <h2 id={titleId} className="min-w-0 text-[min(1.5rem,8vw)] font-bold leading-tight tracking-tight [overflow-wrap:anywhere]">{title}</h2>
       <button ref={closeRef} type="button" onClick={onClose} aria-label={closeLabel}
-        className="flex h-11 w-11 flex-none items-center justify-center rounded-xl text-brown-600 hover:bg-cream-200 dark:text-brown-100 dark:hover:bg-brown-900"><X className="h-5 w-5" /></button>
+        className="flex h-11 w-11 bigtext:h-[52px] bigtext:w-[52px] flex-none items-center justify-center rounded-full text-muted hover:bg-cream-200 dark:hover:bg-brown-700"><X className="h-5 w-5" /></button>
     </div>
   );
 
@@ -147,8 +147,8 @@ export function ResponsiveSheet({ open, onClose, title, titleId, closeLabel, vie
       <div ref={panelRef} role="dialog" aria-modal={open ? 'true' : undefined} aria-labelledby={titleId} tabIndex={-1}
         data-state={state} data-variant={variant}
         style={{ maxHeight: Math.max(0, viewport.height - (sheet ? 8 : 32)) }}
-        className={`overlay-panel relative flex w-full flex-col border border-cream-300 bg-cream-50 shadow-xl dark:border-brown-700 dark:bg-brown-950 ${
-          sheet ? 'rounded-t-3xl border-b-0 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]' : 'max-w-sm rounded-2xl p-4'}`}>
+        className={`overlay-panel relative flex w-full flex-col border border-cream-300 bg-surface text-ink shadow-xl dark:border-brown-700 ${
+          sheet ? 'rounded-t-3xl border-b-0 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]' : 'max-w-sm rounded-3xl p-5'}`}>
         {sheet ? (
           // The handle and title row are the swipe surface; the list below keeps native scrolling.
           <div className="shrink-0 touch-none px-4 pb-3" onPointerDown={handlePointerDown} onPointerMove={handlePointerMove}
