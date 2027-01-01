@@ -173,7 +173,7 @@ const beginnerStories: Story[] = [
           { chamorro: 'Guaha', english: 'there is/I have', pronunciation: 'GWAH-hah' },
           { chamorro: 'un', english: 'one/a', pronunciation: 'oon' },
           { chamorro: 'che\'lu-hu', english: 'my sibling', pronunciation: 'cheh-LOO-hoo' },
-          { chamorro: 'palao\'an', english: 'woman/female', pronunciation: 'pah-LOW-ahn' },
+          { chamorro: 'palao\'an', english: 'woman/female', pronunciation: 'pah-LAO-ahn' },
           { chamorro: 'yan', english: 'and', pronunciation: 'dzahn' },
           { chamorro: 'låhi', english: 'man/male', pronunciation: 'LAH-hee' },
         ]
