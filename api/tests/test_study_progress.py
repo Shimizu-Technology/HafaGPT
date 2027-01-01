@@ -89,7 +89,10 @@ class Database:
         self.member, self.other = f'progress-{uuid4()}', f'progress-{uuid4()}'
 
     def rate(self, member, card, quality, deck='greetings', **more):
-        return upsert_spaced_repetition_review(self.cursor, user_id=member, card_id=card, deck_id=deck, quality=quality, **more)
+        self.cursor.execute('BEGIN')  # One transaction, as a request has
+        answer = upsert_spaced_repetition_review(self.cursor, user_id=member, card_id=card, deck_id=deck, quality=quality, **more)
+        self.cursor.execute('COMMIT')
+        return answer
 
     def quiz(self, member, category, score, minutes_ago=0):
         self.cursor.execute(
