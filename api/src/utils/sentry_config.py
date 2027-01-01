@@ -58,7 +58,7 @@ def init_sentry():
             "SENTRY_DSN is invalid (%s) - Sentry error tracking disabled. "
             "Expected https://<public_key>@<host>/<project_id> from Sentry > "
             "Project Settings > Client Keys (DSN).",
-            type(error).__name__,
+            error,
         )
         return False
 

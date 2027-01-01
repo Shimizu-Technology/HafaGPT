@@ -187,8 +187,9 @@ SAFE = {'server_error', 'report', 'error_label', 'safe_error_label', 'type', 'is
 OURS = {'ValueError', 'TurnFailed', 'ReviewConflict'}
 # Looked at one by one. The retries read the error to decide whether to connect again, and
 # audio_review answers with a SpeechGenerationError's sentence, which we wrote.
+# sentry_config says at the start what is wrong with its own address, never the address.
 LOOKED_AT = Counter({'database_connections.py uses error': 2, 'chatbot_service.py uses e': 2, 'chamorro_rag.py uses e': 7,
-    'audio_review.py uses error': 1})
+    'audio_review.py uses error': 1, 'sentry_config.py uses error': 1})
 # Tools somebody runs by hand, in their own terminal. The site never loads them.
 BY_HAND = ('crawlers', 'importers', 'manage_rag_db.py', 'improved_chunker.py', 'inspect_rag_db.py', 'sync_metadata.py',
     'find_max_id.py', 'update_metadata_from_db.py')
