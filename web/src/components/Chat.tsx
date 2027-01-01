@@ -1635,7 +1635,7 @@ End of Export
           data-testid="chat-messages"
           tabIndex={0}
           aria-label="Conversation messages"
-          className="h-full min-h-0 overflow-y-auto overscroll-y-contain overflow-x-hidden px-4 pb-3 sm:pb-5 custom-scrollbar"
+          className="h-full min-h-0 overflow-y-auto overscroll-y-contain overflow-x-hidden px-4 pb-3 sm:pb-5 short:!pb-[4px] custom-scrollbar"
         >
           <div className="mx-auto w-full max-w-3xl">
           {/* Loading skeleton while initializing */}

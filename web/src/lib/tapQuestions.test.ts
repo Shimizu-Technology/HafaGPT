@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
 import { ALL_TOPICS, getTopic } from '../data/learningPath';
 import { judgeAnswer, QUIZ_CATEGORIES } from '../data/quizData';
+import { answersInChamorro } from './quizWords';
 import { asTap, cardQuestion, cardSet, tapQuiz } from './tapQuestions';
 
 const cards = (category: string) => DEFAULT_FLASHCARD_DECKS[category].cards;
@@ -47,6 +48,8 @@ describe('a lesson to hear and tap', () => {
         const tap = asTap(question, topic);
         const label = `${question.question} ${tap.options!.join(' | ')}`;
         expect(tap.options, label).toHaveLength(4);
+        expect(tap.question, label).not.toMatch(/type/i);
+        expect(answersInChamorro(tap.question), label).toBe(answersInChamorro(question.question));
         for (const option of tap.options!) {
           expect(judgeAnswer(question, option), label).toBe(option === tap.correctAnswer ? 'correct' : 'incorrect');
           if (option !== tap.correctAnswer) expect(sides, label).toContain(option);

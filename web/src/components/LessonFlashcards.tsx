@@ -94,14 +94,14 @@ export function LessonFlashcards({ topic, onComplete, onSkip, initialIndex = 0, 
 
       <LessonDock>
         <div className="flex gap-3">
-          <Button size="large" variant="secondary" aria-label="Previous card" onClick={handlePrev} disabled={currentIndex === from} className="min-h-[3.25rem] w-16 flex-none">
+          <Button size="large" variant="secondary" aria-label="Previous card" onClick={handlePrev} disabled={currentIndex === from} className="min-h-[3.25rem] w-16 flex-none bigtext:!w-[56px] bigtext:!px-0">
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </Button>
           {!atEnd ? (
-            <Button size="large" onClick={handleNext} className="min-h-[3.25rem] flex-1 text-[1.0625rem]">Next card <ArrowRight className="h-5 w-5" aria-hidden="true" /></Button>
+            <Button size="large" onClick={handleNext} className="min-h-[3.25rem] min-w-0 flex-1 text-[1.0625rem] bigtext:!px-[8px]">Next card <ArrowRight className="h-5 w-5 flex-none bigtext:hidden" aria-hidden="true" /></Button>
           ) : (
-            <Button size="large" onClick={() => onComplete(viewedCards.size, inSets ? concepts.filter((_, index) => viewedCards.has(index)) : concepts)} disabled={!allViewed} className="min-h-[3.25rem] flex-1 text-[1.0625rem]">
-              {allViewed ? <>Continue to quiz <ArrowRight className="h-5 w-5" aria-hidden="true" /></> : 'View all cards first'}
+            <Button size="large" onClick={() => onComplete(viewedCards.size, inSets ? concepts.filter((_, index) => viewedCards.has(index)) : concepts)} disabled={!allViewed} className="min-h-[3.25rem] min-w-0 flex-1 text-[1.0625rem] bigtext:!px-[8px]">
+              {allViewed ? <>Continue to quiz <ArrowRight className="h-5 w-5 flex-none bigtext:hidden" aria-hidden="true" /></> : 'View all cards first'}
             </Button>
           )}
         </div>

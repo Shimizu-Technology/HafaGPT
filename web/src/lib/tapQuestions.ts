@@ -47,7 +47,7 @@ export function asTap(question: QuizQuestion, topic: LearningTopic): QuizQuestio
   const meaning = own?.english ?? (chamorro ? '' : right);
   // Nothing that is right too, or nearly right.
   const wrong = sides.filter(({ side, english }) => judgeAnswer(question, side) === 'incorrect' && !sameMeaning(english, meaning)).map(({ side }) => side);
-  return { ...question, type: 'multiple_choice', correctAnswer: right, acceptableAnswers: undefined, options: choices(question.id, right, wrong) };
+  return { ...question, type: 'multiple_choice', question: question.question.replace(/^Type (the Chamorro word for .+)$/, 'What is $1?'), correctAnswer: right, acceptableAnswers: undefined, options: choices(question.id, right, wrong) };
 }
 
 const CARD = /^card:([a-z-]+):(\d+)$/;

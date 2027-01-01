@@ -65,7 +65,7 @@ function Greeting() {
   return (
     <>
       <rect width="400" height="200" fill="#BFE6E8" />
-      <circle cx="206" cy="44" r="17" fill={YELLOW} /><Cloud x={232} y={58} /><Cloud x={128} y={38} size={1.2} />
+      <circle cx="126" cy="46" r="17" fill={YELLOW} /><Cloud x={232} y={58} /><Cloud x={176} y={38} size={1.2} />
       <path d="M0 118 Q90 92 190 110 T400 100 V200 H0 Z" fill={LEAF} />
       <rect y="142" width="400" height="58" fill="#F0DDBE" />
       {/* Two neighbors' houses, with the road between them. */}
@@ -237,7 +237,7 @@ const all = (low: number, out?: string): View => ({ at: [0, 0, 400], low, out })
 
 const SCENES: Record<string, Scene> = {
   'hafa-adai-maria': {
-    art: () => <Greeting />, keep: 'xMid', pages: [{ at: [10, 8, 220] }, { at: [176, 8, 220] }, all(54)],
+    art: () => <Greeting />, keep: 'xMid', pages: [{ at: [2, 22, 207] }, { at: [190, 22, 207] }, all(54)],
     text: 'Two friends wave to each other on a village road, with houses, a palm and hibiscus around them.',
   },
   'i-familia-hu': {

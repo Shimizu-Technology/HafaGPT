@@ -1,6 +1,7 @@
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import type { LearningTopic } from '../data/learningPath';
 import { Button } from './Button';
+import { cardArt } from './CardArt';
 import { KeyPhrases } from './KeyPhrases';
 import { LessonDock } from './LessonDock';
 import { PronunciationButton } from './PronunciationButton';
@@ -37,7 +38,7 @@ export function LessonIntro({ topic, onComplete, short = false }: LessonIntroPro
   return (
     <>
       {!short && about}
-      <div className={short ? '' : 'mt-4'}><KeyPhrases topic={topic} /></div>
+      <div className={short ? '' : 'mt-4'}><KeyPhrases topic={topic} picture={short ? (front, back) => cardArt({ front, back, colors: topic.flashcardCategory === 'colors' }, '!h-14 !w-14 flex-none') : undefined} /></div>
       <TTSDisclaimer variant="inline" className="mt-3" />
       {short ? (
         <details className="group mt-4">
