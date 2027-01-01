@@ -11,13 +11,14 @@ import { browserStorage, tabStorage } from '../lib/browserStorage';
 import { createClientAttemptId } from '../lib/clientAttemptId';
 import { Button } from './Button';
 import { LessonDock } from './LessonDock';
+import type { Answered } from './study/AnswerList';
 import { QuestionPanel } from './study/QuestionPanel';
 import { inSeconds, useOpenTime } from '../hooks/useOpenTime';
 import { useSaveQuizResult } from '../hooks/useQuizQuery';
 
 interface LessonQuizProps {
   topic: LearningTopic;
-  onComplete: (score: number) => void;
+  onComplete: (score: number, answers: Answered[]) => void;
   /** Answers to tap before answers to type, and drawings on them. */
   picturesFirst?: boolean;
   /** How much of the quiz is answered, from 0 to 1. */
@@ -341,7 +342,7 @@ function LessonQuizSession({
     return (
       <>
         <p className="py-8 text-lg">No quiz questions available for this topic.</p>
-        <LessonDock><Button size="large" onClick={() => onComplete(100)} className="w-full">Continue anyway</Button></LessonDock>
+        <LessonDock><Button size="large" onClick={() => onComplete(100, [])} className="w-full">Continue anyway</Button></LessonDock>
       </>
     );
   }
@@ -443,7 +444,10 @@ function LessonQuizSession({
       if (!active.current) return;
       clearQuizState(topic.id, ownerId);
       setIsSavingResult(false);
-      onComplete(score);
+      onComplete(score, allQuestions.flatMap(question => {
+        const answer = answeredQuestions[question.id];
+        return answer ? [{ question: question.question, said: answer.userAnswer, answer: question.correctAnswer, verdict: verdictOf(answer) }] : [];
+      }));
     } else {
       setCurrentIndex(currentIndex + 1);
       setSelectedAnswer(null);

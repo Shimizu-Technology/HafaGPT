@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { Bloom } from './day/DayScenes';
 import './day/day.css';
 import { petalsFor } from '../lib/deckRatings';
+import { AnswerList, type Answered } from './study/AnswerList';
 import { LearningTopic, getNextTopic } from '../data/learningPath';
 import { getLessonPractice, readLearningGameContext } from '../lib/lessonPractice';
 import { withTodayStep } from '../lib/todaySession';
@@ -13,6 +14,7 @@ interface LessonCompleteProps {
   totalTopics: number;
   completedTopics?: number;
   quizScore: number;
+  answers?: Answered[];
   completionSaved?: boolean;
   isSaving?: boolean;
   /** Experience points for this quiz, once the server has given them. */
@@ -23,7 +25,7 @@ interface LessonCompleteProps {
   onNextTopic: () => void;
 }
 
-export function LessonComplete({ topic, totalTopics, completedTopics, quizScore, completionSaved = false, isSaving = false, earned, onSignUp, onRestart, onNextTopic }: LessonCompleteProps) {
+export function LessonComplete({ topic, totalTopics, completedTopics, quizScore, answers = [], completionSaved = false, isSaving = false, earned, onSignUp, onRestart, onNextTopic }: LessonCompleteProps) {
   const location = useLocation();
   const isPassing = quizScore >= 70;
   const nextTopic = getNextTopic(topic.id);
@@ -41,7 +43,8 @@ export function LessonComplete({ topic, totalTopics, completedTopics, quizScore,
   const main = 'action-button action-primary min-h-[3.25rem] w-full text-[1.0625rem]';
   const second = 'action-button action-secondary min-h-12 w-full';
   return (
-    <div className="mx-auto max-w-xl space-y-3 text-center">
+    <div className="mx-auto w-full max-w-xl">
+    <div className="space-y-3 text-center">
       <Bloom petals={petalsFor(quizScore, 100)} className="mx-auto h-32 w-32" />
       <h2 className="text-3xl bigtext:text-[min(1.875rem,10.7vw)] font-extrabold tracking-tight">{isPassing ? completionSaved ? 'Lesson complete' : 'Quiz finished' : 'Keep practicing'}</h2>
       <p className="text-lg">{topic.title} · {quizScore}% quiz score</p>
@@ -74,6 +77,8 @@ export function LessonComplete({ topic, totalTopics, completedTopics, quizScore,
         {isPassing && onRestart && <button type="button" onClick={onRestart} disabled={isSaving} className={second}>Review this lesson again</button>}
         <Link to={lessonReturn.to} replace className="action-button min-h-12 w-full text-coral-700">{lessonReturn.label}</Link>
       </div>
+    </div>
+    {answers.length > 0 && <section aria-label="Your answers" className="mt-8"><AnswerList answers={answers} /></section>}
     </div>
   );
 }

@@ -54,7 +54,7 @@ it('says every card that is turned, and saves the board as before', async () => 
   const saved = mocks.save.mock.calls[0][0];
   expect(saved).toEqual({
     client_attempt_id: expect.any(String), game_type: 'picture_pairs', difficulty: 'easy', category_id: 'animals', category_title: 'Animals',
-    score: 400 - 10 * (saved.moves - 4), stars: expect.any(Number), moves: expect.any(Number), time_seconds: expect.any(Number),
+    score: 400 - 10 * (saved.moves - 4), stars: expect.any(Number), moves: expect.any(Number), pairs: 4, time_seconds: expect.any(Number),
   });
 });
 

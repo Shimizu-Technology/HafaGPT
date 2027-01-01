@@ -282,11 +282,11 @@ it.each([
 ])('keeps %s closed after a no, once the offer is closed', async (_, path) => {
   start = usedUp;
   const page = openQuiz(path);
-  fireEvent.click(await screen.findByRole('button', { name: 'Close upgrade offer' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
   expect(await screen.findByText('All quizzes')).toBeInTheDocument();
   page.unmount();
   openQuiz(path);
-  expect(await screen.findByRole('button', { name: 'Close upgrade offer' })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Close' })).toBeInTheDocument();
   expect(screen.queryByText('Resumed your quiz on this browser.')).not.toBeInTheDocument();
   expect(starts).toBe(2);
 });

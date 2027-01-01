@@ -40,10 +40,13 @@ export function useGameRun({ playing, complete }: { playing: boolean; complete: 
 
   const limit = usage ? getLimit('game') ?? -1 : -1; // Nothing until the server has said how many are used
   const left = Math.max(0, limit - getCount('game'));
+  const noneLeft = limit >= 0 && !left;
   return {
     begin, finish, attemptId: getRoundAttemptId, guard, startStatus, unresolved,
     save: isSignedIn ? save : null,
-    allowance: limit < 0 ? '' : left ? `You have ${left} free ${left === 1 ? 'game' : 'games'} left today.` : `You have used today’s ${limit} free games.`,
+    allowance: limit < 0 ? '' : left ? `You have ${left} free ${left === 1 ? 'game' : 'games'} left today.` : `You have used today’s ${limit} free games. You get ${limit} more at midnight, Guam time.`,
+    /** Nothing can be started before tomorrow. */
+    noneLeft,
     limitReached: refused && !startStatus.error && !startStatus.pending,
     closeLimit: () => setRefused(false),
   };

@@ -74,6 +74,7 @@ export const conversationScenarios: ConversationScenario[] = [
       'Say thank you'
     ],
     usefulPhrases: [
+      { chamorro: 'Håfa Adai!', english: 'Hello!', pronunciation: 'HAH-fah ah-DYE' },
       { chamorro: 'Kao guaha?', english: 'Is there? / Do you have?' },
       { chamorro: 'Malago\' yu\'...', english: 'I want...', pronunciation: 'mah-LAH-go dzoo' },
       { chamorro: 'kelaguen', english: 'kelaguen (meat dish)', pronunciation: 'KEH-lah-gwen' },

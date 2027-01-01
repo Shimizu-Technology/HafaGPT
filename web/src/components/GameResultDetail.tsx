@@ -1,4 +1,4 @@
-import { ArrowRight, Star } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { useAuth } from '@clerk/clerk-react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { findCuratedConceptIndex } from '../data/conceptEvidence';
@@ -8,6 +8,7 @@ import { getTopic } from '../data/learningPath';
 import { useGameResultRecord } from '../hooks/useActivityResults';
 import { withGameConceptReview } from '../lib/conceptReview';
 import { gameMisses } from '../lib/gameMisses';
+import { gamePetals, petalRule } from '../lib/gamePetals';
 import { roundInWords, roundLevel, savedGame } from '../lib/gameRecords';
 import { playAgainPath } from '../lib/playAgain';
 import { quizMinutes, quizWhen } from '../lib/quizWhen';
@@ -15,6 +16,8 @@ import { NotFoundError } from '../lib/readState';
 import { appRoutes, safeInternalReturnPath } from '../lib/routes';
 import { Button } from './Button';
 import { ContentTrustNote } from './ContentTrustNote';
+import { Bloom } from './day/DayScenes';
+import './day/day.css';
 import { GameSpot } from './games/GameSpot';
 import { WordsToHear } from './games/WordsToHear';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
@@ -50,6 +53,7 @@ export function GameResultDetail() {
   }
 
   const game = savedGame(result.game_type);
+  const petals = gamePetals(result);
   const topic = getTopic(result.learning_topic_id || '');
   const cards = DEFAULT_FLASHCARD_DECKS[result.category_id]?.cards;
   const words = !topic || !cards ? [] : result.concept_ids.flatMap(id => {
@@ -68,8 +72,9 @@ export function GameResultDetail() {
           <div className="min-w-0 text-center">
             <GameSpot to={game.to} className="mx-auto !h-32 !w-32 bigtext:!h-24 bigtext:!w-24 short:!h-20 short:!w-20 lg:!h-40 lg:!w-40" />
             <h2 className="mt-2 text-balance text-3xl font-extrabold tracking-tight bigtext:text-[min(1.875rem,10.7vw)]">{result.score.toLocaleString()} points</h2>
-            {result.stars != null && <p className="mt-1 flex items-center justify-center gap-1.5 text-lg font-bold">{result.stars} of 3 <Star className="h-5 w-5 flex-none fill-amber-400 text-amber-700" aria-hidden="true" /><span className="sr-only">stars</span></p>}
+            {petals != null && <p className="mt-1 flex items-center justify-center gap-1.5 text-lg font-bold">{petals} of 5 <span aria-hidden="true"><Bloom petals={petals} className="h-8 w-8" /></span><span className="sr-only">petals</span></p>}
             {round && <p className="mt-1 text-lg">{round}</p>}
+            <p className="text-base text-muted">{petalRule(result)}</p>
             <p className="text-base text-muted"><time dateTime={result.created_at}>{quizWhen(result.created_at)}</time>{result.time_seconds ? ` · ${quizMinutes(result.time_seconds)}` : ''}</p>
             <div className="mx-auto mt-5 max-w-xl space-y-3">
               <Link to={playAgainPath(result)} className={mainAction}>{game.to === appRoutes.games ? 'Play a game' : 'Play again'} <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>

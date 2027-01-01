@@ -5,7 +5,6 @@ import { useGameRun } from '../hooks/useGameRun';
 import { useGameWords, type PlayWord } from '../hooks/useGameWords';
 import { useWordPrompt } from '../hooks/useWordPrompt';
 import { withoutClashes } from '../lib/cardMeanings';
-import { petalsFor } from '../lib/deckRatings';
 import { readLearningGameContext } from '../lib/lessonPractice';
 import { shuffle } from '../lib/listenRounds';
 import { NEW_BOARD, minutes, secondsSince, pairsScore, pairsStars, turnCard } from '../lib/picturePairs';
@@ -162,7 +161,7 @@ export function MemoryMatch() {
       )}
 
       {stage === 'complete' && (
-        <GameEnd title={`${pairs} pairs found`} detail={<>{score.toLocaleString()} points<span className="block text-base text-muted">{turns} turns in {minutes(seconds)}</span></>} petals={petalsFor(pairs, turns)}
+        <GameEnd title={`${pairs} pairs found`} detail={<>{score.toLocaleString()} points<span className="block text-base text-muted">{turns} turns in {minutes(seconds)}</span></>} round={{ game_type: 'memory_match', moves: turns, pairs }}
           words={found} run={run} onAgain={() => void start()}>
           <button type="button" disabled={run.unresolved} onClick={() => { words.release(); setStage('setup'); }} className={secondAction}>Choose other words</button>
         </GameEnd>

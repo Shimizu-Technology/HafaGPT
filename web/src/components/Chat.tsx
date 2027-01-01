@@ -194,7 +194,7 @@ function ChatSession() {
   const clerk = useClerk();
   const editOwner = useAccountRequest();
   const queryClient = useQueryClient();
-  const { canUse, tryUse, reserveUse, getCount, getLimit } = useSubscription();
+  const { canUse, tryUse, reserveUse, getLimit } = useSubscription();
   const { preferences } = useUserPreferences();
   const requestedTopic = getTopic(searchParams.get('topic') || '');
   const requestedReturnPath = safeInternalReturnPath(
@@ -1891,7 +1891,6 @@ End of Export
         <UpgradePrompt
           feature="chat"
           onClose={() => setShowUpgradePrompt(false)}
-          usageCount={getCount('chat')}
           usageLimit={getLimit('chat')}
         />
       )}

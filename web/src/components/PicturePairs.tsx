@@ -4,7 +4,6 @@ import { useLocation } from 'react-router-dom';
 import { PICTURE_PAIRS_TOPICS, type HeardWord } from '../data/listeningWords';
 import { useGameRun } from '../hooks/useGameRun';
 import { useWordPrompt } from '../hooks/useWordPrompt';
-import { petalsFor } from '../lib/deckRatings';
 import { shuffle } from '../lib/listenRounds';
 import { NEW_BOARD, minutes, pairsScore, pairsStars, secondsSince, turnCard } from '../lib/picturePairs';
 import { askedTopic } from '../lib/playAgain';
@@ -72,7 +71,7 @@ export function PicturePairs() {
     setStage('complete');
     run.finish({
       game_type: 'picture_pairs', score, stars: pairsStars(turns, pairs), difficulty: level,
-      category_id: topic.id, category_title: topic.name, moves: turns, time_seconds: seconds,
+      category_id: topic.id, category_title: topic.name, moves: turns, pairs, time_seconds: seconds,
     });
   };
 
@@ -127,7 +126,7 @@ export function PicturePairs() {
       )}
 
       {stage === 'complete' && (
-        <GameEnd title={`${pairs} pairs found`} detail={<>{score.toLocaleString()} points<span className="block text-base text-muted">{turns} turns in {minutes(seconds)}</span></>} petals={petalsFor(pairs, turns)}
+        <GameEnd title={`${pairs} pairs found`} detail={<>{score.toLocaleString()} points<span className="block text-base text-muted">{turns} turns in {minutes(seconds)}</span></>} round={{ game_type: 'picture_pairs', moves: turns, pairs }}
           words={found} run={run} onAgain={() => void start()} />
       )}
       {run.limitReached && <UpgradePrompt feature="game" onClose={run.closeLimit} />}

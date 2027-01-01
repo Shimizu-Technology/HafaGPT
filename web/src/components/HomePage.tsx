@@ -340,7 +340,7 @@ export function HomePage() {
                 )}
               </div>
               <div className="mt-4">
-                {todayUnavailable ? <TodayDataError onRetry={() => void refetchHomepage()} /> : <TodayPlanCard plan={todayPlan} isLoading={planning} gamesLeft={gamesLeft} sound={sound} />}
+                {todayUnavailable ? <TodayDataError onRetry={() => void refetchHomepage()} /> : <TodayPlanCard plan={todayPlan} isLoading={planning} gamesLeft={gamesLeft} sound={sound} due={srSummary?.due_today} />}
               </div>
             </div>
           </div>

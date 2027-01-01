@@ -78,3 +78,12 @@ it('plays only a recording for a word nobody asked to hear, and asks for a clip 
   await act(async () => { await view.result.current.speak('gapotulu'); });
   expect(asked).toEqual(['gapotulu']);
 });
+
+it('tells which words have a recording once the list is here, and asks for no clip', async () => {
+  const { useRecordings } = await import('./useSpeech');
+  const { result } = renderHook(() => useRecordings());
+  expect(result.current('katu')).toBe(false);
+  await act(async () => { sendList(Response.json({ words: { katu: { file: 'katu.mp3' } } })); });
+  expect([result.current('Katu'), result.current('gapotulu')]).toEqual([true, false]);
+  expect(asked).toEqual([]);
+});

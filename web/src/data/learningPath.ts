@@ -161,7 +161,7 @@ export const INTERMEDIATE_PATH: LearningTopic[] = [
     intro: {
       culturalContext: 'Asking questions is essential for conversation. Chamorro question words often introduce the information being requested, but sentence structure and agreement do not simply follow English patterns.',
       keyPhrases: ['Håfa — What', 'Hayi — Who', 'Manu — Where'],
-      tip: 'Notice how "Håfa" appears in "Håfa Adai" — the full phrase is the source-backed everyday greeting for hello/hi.',
+      tip: 'Notice how "Håfa" appears in "Håfa Adai" — the full phrase is the everyday greeting, like hello or hi.',
     },
     suggestedGames: ['scramble', 'hangman'],
   },

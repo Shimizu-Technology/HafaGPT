@@ -70,6 +70,7 @@ vi.mock('../hooks/useGamesQuery', () => ({
           difficulty: 'easy',
           created_at: '2026-08-18T08:00:00Z',
           moves: 8,
+          pairs: 4,
           stars: 3,
           score: 375,
         },
@@ -189,9 +190,9 @@ describe('progress pages', () => {
   it('gives each quiz and game its name, its score in words and the way back here', () => {
     open();
     expect(screen.getByRole('link', { name: /Greetings & Basics.*9 of 10.*90%/ })).toHaveAttribute('href', '/quiz/review/quiz-1?return_to=%2Fdashboard');
-    expect(screen.getByRole('link', { name: /Memory Match.*Greetings & Basics.*Aug 18.*3 of 3\s*stars.*375 points/ })).toHaveAttribute('href', '/games/results/018f6a6e-9c3d-7b2a-a1c4-8e9f87654321?return_to=%2Fdashboard');
+    expect(screen.getByRole('link', { name: /Memory Match.*Greetings & Basics.*Aug 18.*4 of 5\s*petals.*375 points/ })).toHaveAttribute('href', '/games/results/018f6a6e-9c3d-7b2a-a1c4-8e9f87654321?return_to=%2Fdashboard');
     expect(screen.getByText(/3 quizzes so far, 82% right on average.*Best topic: Greetings & Basics, 90%/)).toBeInTheDocument();
-    expect(screen.getByText('4 games so far, 2.5 of 3 stars on average.')).toBeInTheDocument();
+    expect(screen.getByText('4 games so far.')).toBeInTheDocument();
   });
 
   it('puts due cards first', () => {

@@ -96,4 +96,13 @@ describe('LessonComplete level copy', () => {
       expect.stringContaining('/games/memory?topic=greetings&category=greetings&source=today&return_to=%2F&today_step=use&today_day='),
     );
   });
+
+  it('lists the answers to look at again before the ones they knew', () => {
+    render(<MemoryRouter><LessonComplete topic={BEGINNER_PATH[0]} topicIndex={1} totalTopics={7} quizScore={50} onNextTopic={vi.fn()} answers={[
+      { question: 'What does "Maolek" mean?', said: 'Good', answer: 'Good', verdict: 'correct' },
+      { question: 'What does "Adios" mean?', said: 'Hello', answer: 'Goodbye', verdict: 'incorrect' },
+    ]} /></MemoryRouter>);
+    expect(screen.getAllByRole('heading', { level: 3 }).map(heading => heading.textContent)).toEqual(['Look at these again', 'You knew these']);
+    expect(screen.getByText('You said: Hello')).toBeInTheDocument();
+  });
 });

@@ -16,10 +16,13 @@ import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
 import { topicSpot } from './SpotArt';
 import { TTSDisclaimer } from './TTSDisclaimer';
 
-/** With the decks and questions in it, so only the two pages that show them load it. */
-const PREVIEWS: Record<string, { List: ReturnType<typeof lazyNamed>; subtitle: string }> = {
+/** What a page would show, loaded only by the page that shows it. */
+const PREVIEWS: Record<string, { List: ReturnType<typeof lazyNamed>; subtitle: string; wide?: boolean }> = {
   '/flashcards': { List: lazyNamed(() => import('./study/StudyPreview'), 'DecksPreview'), subtitle: 'Look around. Studying a deck needs a free account' },
   '/quiz': { List: lazyNamed(() => import('./study/StudyPreview'), 'QuizzesPreview'), subtitle: 'Look around. Taking one needs a free account' },
+  '/practice': { List: lazyNamed(() => import('./ConversationList'), 'Scenes'), subtitle: 'Look around. Talking needs a free account', wide: true },
+  '/dashboard': { List: lazyNamed(() => import('./AccountPreviews'), 'ProgressPreview'), subtitle: 'What you remember, kept in a free account' },
+  '/settings': { List: lazyNamed(() => import('./AccountPreviews'), 'SettingsPreview'), subtitle: 'Make practice fit you' },
 };
 
 interface FeatureInfo {
@@ -41,7 +44,7 @@ function getFeatureInfo(pathname: string): FeatureInfo {
     };
   }
   if (pathname.startsWith('/quiz')) {
-    return { title: 'Quizzes', description: 'Test your Chamorro knowledge' };
+    return { title: 'Quizzes', description: 'See which words you know and which to look at again' };
   }
   if (pathname.startsWith('/flashcards')) {
     return { title: 'Flashcards', description: 'Study vocabulary with flashcards' };
@@ -60,10 +63,10 @@ function getFeatureInfo(pathname: string): FeatureInfo {
     };
   }
   if (pathname.startsWith('/dashboard')) {
-    return { title: 'Your progress', description: 'Track your learning journey' };
+    return { title: 'Your progress', description: 'See the days you practiced, the words you remember and what to look at again' };
   }
   if (pathname.startsWith('/settings')) {
-    return { title: 'Settings', description: 'Personalize your HåfaGPT learning experience' };
+    return { title: 'Settings', description: 'Choose how you learn, how much you read and how long a day takes' };
   }
   return { title: 'Your account', description: 'Sign in to save your progress and preferences' };
 }
@@ -86,9 +89,9 @@ export function SignInGate() {
   const choice = gateChoiceFor(pathname);
   const path = pathname.replace(/\/$/, '');
   const catalogue = !choice && path === '/games';
-  const width = catalogue ? WIDE : 'max-w-3xl';
   const place = backToPlace();
   const preview = Object.prototype.hasOwnProperty.call(PREVIEWS, path) ? PREVIEWS[path] : null;
+  const width = catalogue || preview?.wide ? WIDE : 'max-w-3xl';
   const topic = getTopic(/^\/learn(?:ing)?\/([^/]+)$/.exec(path)?.[1] ?? '');
   const returnTo = `${pathname}${search}${hash}`;
 
@@ -99,7 +102,7 @@ export function SignInGate() {
         subtitle={choice?.meta ?? preview?.subtitle ?? info.subtitle}
         backTo={choice?.backTo ?? place.backTo}
         backLabel={choice?.backLabel ?? place.backLabel}
-        spot={topic ? topicSpot(topic.id) : path.startsWith('/quiz') ? 'quiz' : path.startsWith('/flashcards') ? 'cards' : catalogue ? 'games' : undefined}
+        spot={topic ? topicSpot(topic.id) : path.startsWith('/quiz') ? 'quiz' : path.startsWith('/flashcards') ? 'cards' : catalogue ? 'games' : path === '/practice' ? 'speech' : path === '/dashboard' ? 'calendar' : undefined}
         maxWidthClassName={width}
       />
 
@@ -111,7 +114,7 @@ export function SignInGate() {
         )}
         <section
           aria-label="Create a free account"
-          className={`rounded-3xl bg-surface-subtle p-5 sm:p-6 ${catalogue ? 'max-w-3xl' : ''}`}
+          className={`rounded-3xl bg-surface-subtle p-5 sm:p-6 ${width === WIDE ? 'max-w-3xl' : ''}`}
         >
           <div className="flex items-start gap-4">
             <BrandMark className="h-10 w-10 flex-none max-sm:hidden" seasonal={seasonal} />

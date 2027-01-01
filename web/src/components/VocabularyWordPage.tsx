@@ -1,9 +1,11 @@
+import { useEffect } from 'react';
 import { PageLoading } from './PageState';
 import { ArrowRight, ExternalLink } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { DICTIONARY_CONTENT_TRUST } from '../data/contentTrust';
 import { useCategoryWordPages, useVocabularyWordById } from '../hooks/useVocabularyQuery';
 import { NotFoundError } from '../lib/readState';
+import { keepRecentWord } from '../lib/recentWords';
 import { appRoutes, safeInternalReturnPath } from '../lib/routes';
 import { ContentTrustNote } from './ContentTrustNote';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
@@ -18,6 +20,8 @@ export function VocabularyWordPage() {
   const { wordId } = useParams<{ wordId: string }>();
   const [searchParams] = useSearchParams();
   const { data: word, isLoading, isFetching, error, refetch } = useVocabularyWordById(wordId);
+  const opened = word?.word_id ?? wordId, chamorro = word?.chamorro;
+  useEffect(() => { if (opened && chamorro) keepRecentWord({ id: opened, chamorro }); }, [opened, chamorro]);
   const requestedReturnTo = searchParams.get('return_to');
   const safeRequestedReturnTo = safeInternalReturnPath(requestedReturnTo, '');
   const returnTo = safeRequestedReturnTo || appRoutes.vocabulary;

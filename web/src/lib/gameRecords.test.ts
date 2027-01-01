@@ -10,7 +10,7 @@ describe('saved games', () => {
   });
 
   it.each([
-    ['memory_match', 8, 6, '6 pairs in 8 turns'], ['picture_pairs', 5, null, 'Done in 5 turns'],
+    ['memory_match', 8, 6, '6 pairs in 8 turns'], ['picture_pairs', 5, null, 'Done in 5 turns'], ['picture_pairs', 5, 4, '4 pairs in 5 turns'], ['sound_match', 10, 8, '8 of 10 right'],
     ['chamorro_wordle', 1, 1, 'Found in 1 try'], ['chamorro_wordle', 6, 0, 'Not found this time'],
     ['word_scramble', 10, 7, '7 words right'], ['hangman', null, 1, '1 word right'],
     ['falling_words', 12, 3, '12 words right, up to level 3'], ['word_catch', 9, 4, '9 words caught, 4 in a row at best'], ['word_catch', 0, 0, '0 words caught'],

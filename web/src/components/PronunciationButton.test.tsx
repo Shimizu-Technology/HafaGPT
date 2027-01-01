@@ -5,6 +5,7 @@ import { PronunciationButton } from './PronunciationButton';
 
 const speech = vi.hoisted(() => ({
   speak: vi.fn(),
+  speakRecorded: vi.fn(),
   stop: vi.fn(),
   isSpeaking: false,
   isSupported: true,
@@ -31,6 +32,13 @@ describe('PronunciationButton', () => {
     expect(button).toHaveClass('min-h-11', 'min-w-11');
     await user.click(button);
     expect(speech.speak).toHaveBeenCalledWith('Håfa Adai');
+  });
+
+  it('asks for the recording alone where only that may play', async () => {
+    render(<PronunciationButton text="Katu" recordedOnly />);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Listen: Katu' }));
+    expect(speech.speakRecorded).toHaveBeenCalledWith('Katu');
+    expect(speech.speak).not.toHaveBeenCalled();
   });
 
   it.each(['recording', 'generated', 'device'] as const)('never says a speaker checked a %s', source => {

@@ -54,7 +54,7 @@ it('asks ten questions without a time limit, says why, and saves the round once'
   const saved = mocks.save.mock.calls[0][0];
   // 100 for each right one, and 10 more for each in a row before it: 0+10+20, then 0+10+20+30+40.
   expect(saved).toEqual({
-    client_attempt_id: expect.any(String), game_type: 'cultural_trivia', mode: 'practice', category_id: 'all', category_title: 'All Categories', difficulty: 'medium', score: 930, pairs: 8, stars: 3,
+    client_attempt_id: expect.any(String), game_type: 'cultural_trivia', mode: 'practice', category_id: 'all', category_title: 'All Categories', difficulty: 'medium', score: 930, moves: 10, pairs: 8, stars: 3,
   });
   expect(screen.getByRole('heading', { name: '8 of 10 right' })).toBeInTheDocument();
   expect(screen.getByText(/930 points, 5 in a row at best/)).toBeInTheDocument();

@@ -5,7 +5,6 @@ import type { QuizQuestion } from '../data/quizData';
 import type { TriviaQuestion } from '../data/triviaQuestions';
 import { useGamePause } from '../hooks/useGamePause';
 import { useGameRun } from '../hooks/useGameRun';
-import { petalsFor } from '../lib/deckRatings';
 import { askedTopic } from '../lib/playAgain';
 import { TRIVIA_ROUND, TRIVIA_TIME, TRIVIA_TOPICS, dealTrivia, questionsOf, triviaPoints, triviaStars, type TriviaLevel } from '../lib/trivia';
 import { LearnerProgress } from './LearnerProgress';
@@ -85,7 +84,7 @@ export function CulturalTrivia() {
     setStage('complete');
     run.finish({
       game_type: 'cultural_trivia', mode: level ? 'challenge' : 'practice', category_id: topic.id, category_title: topic.name, difficulty: level ?? 'medium',
-      score, pairs: right, stars: triviaStars(right, questions.length),
+      score, moves: questions.length, pairs: right, stars: triviaStars(right, questions.length),
     });
   };
 
@@ -114,7 +113,7 @@ export function CulturalTrivia() {
       )}
 
       {stage === 'complete' && (
-        <GameEnd title={`${right} of ${questions.length} right`} detail={`${score.toLocaleString()} points${best > 1 ? `, ${best} in a row at best` : ''}`} petals={petalsFor(right, questions.length)} run={run} onAgain={() => void start()}
+        <GameEnd title={`${right} of ${questions.length} right`} detail={`${score.toLocaleString()} points${best > 1 ? `, ${best} in a row at best` : ''}`} round={{ game_type: 'cultural_trivia', moves: questions.length, pairs: right }} run={run} onAgain={() => void start()}
           aside={<><h2 className="sr-only">Your answers</h2><AnswerList answers={questions.map((item, index) => ({ question: item.question, said: said[index], timeUp: !said[index], answer: item.correctAnswer, verdict: said[index] === item.correctAnswer ? 'correct' : 'incorrect', explanation: item.explanation, chamorro: false }))} /></>}>
           <button type="button" disabled={run.unresolved} onClick={() => setStage('setup')} className={secondAction}>Choose another topic</button>
         </GameEnd>

@@ -15,7 +15,7 @@ vi.mock('../TTSDisclaimer', () => ({
 }));
 
 const end = (onAgain = vi.fn(), unresolved = false) => (
-  <GameEnd title="8 of 10 right" detail="850 points" petals={4} words={[]} onAgain={onAgain} run={{ save: null, unresolved, startStatus: { pending: false }, allowance: '' } as unknown as GameRun} />
+  <GameEnd title="8 of 10 right" detail="850 points" round={{ game_type: 'sound_match', moves: 10, pairs: 8 }} words={[]} onAgain={onAgain} run={{ save: null, unresolved, startStatus: { pending: false }, allowance: '' } as unknown as GameRun} />
 );
 
 describe('shared game page UI', () => {
@@ -41,6 +41,14 @@ describe('shared game page UI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Play again' }));
     expect(onReplay).toHaveBeenCalledOnce();
     expect(screen.getByRole('link', { name: 'More games' })).toHaveAttribute('href', '/games');
+  });
+
+  it('offers a free story, not another game, once today’s games are used up', () => {
+    render(<MemoryRouter><GameEnd title="3 of 10 right" detail="300 points" round={{ game_type: 'sound_match', moves: 10, pairs: 3 }} onAgain={vi.fn()}
+      run={{ save: null, unresolved: false, startStatus: { pending: false }, noneLeft: true, allowance: 'You have used today’s 10 free games. You get 10 more at midnight, Guam time.' } as unknown as GameRun} /></MemoryRouter>);
+    expect(screen.queryByRole('button', { name: 'Play again' })).not.toBeInTheDocument();
+    expect(screen.getByText(/You get 10 more at midnight, Guam time/)).toBeInTheDocument();
+    expect(screen.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/stories', '/games', '/pricing']);
   });
 
   it('keeps replay disabled while an attempt has not saved', () => {

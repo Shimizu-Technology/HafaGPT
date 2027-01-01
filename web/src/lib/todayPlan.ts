@@ -55,6 +55,11 @@ export interface TodayPlanInput {
   canListen?: boolean;
 }
 
+/** The step for the cards that are due. */
+export const DUE_REVIEW = 'due-review';
+/** With the count of now, or without one where it isn't known. */
+export const dueTitle = (due?: number) => due ? `Review ${due} due card${due === 1 ? '' : 's'}` : due === 0 ? 'No cards to review now' : 'Review due cards';
+
 /** The plan's listening game. */
 export const SOUND_MATCH = '/games/sound-match';
 
@@ -109,7 +114,7 @@ export function buildTodayPlan({
   }
   if (dueCount > 0) {
     activities.push({
-      id: 'due-review', kind: 'review', title: `Review ${dueCount} due card${dueCount === 1 ? '' : 's'}`,
+      id: DUE_REVIEW, kind: 'review', title: dueTitle(dueCount),
       description: 'Refresh what you learned before adding more.',
       minutes: Math.min(4, Math.max(2, Math.ceil(dueCount / 5))), to: '/flashcards/review',
     });

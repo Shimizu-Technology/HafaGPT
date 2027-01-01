@@ -12,7 +12,10 @@ const mocks = vi.hoisted(() => ({
   byQuery: {} as Record<string, unknown>,
   searchUpdating: false,
   wordById: null as unknown,
+  recorded: [] as string[],
 }));
+
+vi.mock('../hooks/useSpeech', () => ({ useRecordings: () => (text: string) => mocks.recorded.includes(text) }));
 
 vi.mock('../hooks/useVocabularyQuery', () => ({
   useVocabularyCategories: () => ({
@@ -34,8 +37,8 @@ vi.mock('../hooks/useVocabularyQuery', () => ({
 }));
 
 vi.mock('./PronunciationButton', () => ({
-  PronunciationButton: ({ text }: { text: string }) => (
-    <button type="button">Listen: {text}</button>
+  PronunciationButton: ({ text, recordedOnly }: { text: string; recordedOnly?: boolean }) => (
+    <button type="button" data-recorded-only={recordedOnly}>Listen: {text}</button>
   ),
 }));
 
@@ -95,6 +98,34 @@ describe('stable vocabulary records', () => {
         'href',
         '/words/revised-word-v1-stable?return_to=%2Fvocabulary%3Fq%3Dwater',
       );
+  });
+
+  it('has a sound button in the results only for a word with a recording, which plays nothing else', () => {
+    mocks.searchResults = { results: [word, { ...word, word_id: 'other', chamorro: 'hanom' }], query: 'water', total: 2 };
+    const show = () => render(<MemoryRouter initialEntries={['/vocabulary?q=water']}><VocabularyList /></MemoryRouter>);
+    const { unmount } = show();
+    expect(screen.queryByRole('button', { name: /^Listen/ })).toBeNull();
+    unmount();
+    mocks.recorded = ['hånum'];
+    show();
+    expect(screen.getAllByRole('button', { name: /^Listen/ })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Listen: hånum' })).toHaveAttribute('data-recorded-only', 'true');
+    expect(screen.getByText(/The voice is made by AI/)).toBeInTheDocument();
+    mocks.recorded = [];
+  });
+
+  it('keeps the words that were opened under the search field, until they are cleared', () => {
+    localStorage.clear();
+    const list = () => render(<MemoryRouter initialEntries={['/vocabulary']}><VocabularyList /></MemoryRouter>);
+    const { unmount } = list();
+    expect(screen.queryByText('Words you looked up')).toBeNull();
+    unmount();
+    render(<MemoryRouter initialEntries={['/words/revised-word-v1-stable']}><Routes><Route path="/words/:wordId" element={<VocabularyWordPage />} /></Routes></MemoryRouter>).unmount();
+    list();
+    const recent = screen.getByRole('region', { name: 'Words you looked up' });
+    expect(within(recent).getByRole('link', { name: 'hånum' })).toHaveAttribute('href', '/words/revised-word-v1-stable?return_to=%2Fvocabulary');
+    fireEvent.click(within(recent).getByRole('button', { name: 'Clear' }));
+    expect(screen.queryByText('Words you looked up')).toBeNull();
   });
 
   it('does not announce a new query as empty while its results are still pending', () => {

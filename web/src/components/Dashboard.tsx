@@ -155,7 +155,7 @@ export function Dashboard() {
           </Section>
 
           <Section id="games" lineClass={beside} title="Last games" to={gameStats?.total_games === 0 ? appRoutes.games : appRoutes.gameHistory} more={gameStats?.total_games === 0 ? 'Play a game' : 'Game history'}
-            line={gameStats && (gameStats.total_games === 0 ? 'No games yet.' : `${gameCount(gameStats.total_games)} so far, ${gameStats.average_stars.toFixed(1)} of 3 stars on average.`)}>
+            line={gameStats && (gameStats.total_games === 0 ? 'No games yet.' : `${gameCount(gameStats.total_games)} so far.`)}>
             {games.isError && <div className="mt-3"><RecordsError title="Game progress is unavailable" hasData={Boolean(gameStats)} retrying={games.isFetching} onRetry={() => void games.refetch()} /></div>}
             {games.isLoading && <PageLoading label="Loading your games…" className="min-h-80" />}
             <ul className="mt-1">{gameStats?.recent_results.slice(0, 4).map(result => <GameRow key={result.id} game={result} when={dayWhen(result.created_at)} returnTo="/dashboard" />)}</ul>

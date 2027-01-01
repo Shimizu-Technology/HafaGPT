@@ -25,7 +25,7 @@ describe('reading a story', () => {
       const doubt = screen.queryByText(/A fluent speaker still needs to check it/);
       expect(doubt?.textContent).toBe(paragraph.needsCheck && `Not sure about this wording: ${paragraph.needsCheck.join(', ')}. A fluent speaker still needs to check it.`);
       const note = screen.queryByRole('region', { name: 'Cultural note' });
-      expect(note?.querySelector('p')?.textContent).toBe(story.culturalNote);
+      expect(note?.querySelector('p')?.textContent).toBe(index ? undefined : story.culturalNote);
       if (index < story.paragraphs.length - 1) fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     });
     fireEvent.click(screen.getByRole('button', { name: 'Answer 3 questions' }));

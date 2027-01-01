@@ -35,7 +35,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'greetings',
     title: 'Greetings & Basics',
-    description: 'Test your knowledge of basic Chamorro greetings',
+    description: 'Say hello, goodbye and thank you',
     icon: '👋',
     difficulty: 'Beginner',
     questions: [
@@ -173,7 +173,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
         correctAnswer: 'Tihu',
         acceptableAnswers: ['Tihu', 'tihu', 'TIHU', 'Tiu', 'tiu', 'TIU'],
         hint: 'The dictionary headword is "Tihu"; "Tiu" is also listed as a variant.',
-        explanation: '"Tihu" means uncle in Chamorro; "Tiu" is a source-backed variant.'
+        explanation: '"Tihu" means uncle in Chamorro; some people say "Tiu".'
       },
       {
         id: id('fam', 8),
@@ -181,7 +181,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
         question: 'What does "Tiha" mean?',
         options: ['Grandmother', 'Mother', 'Aunt', 'Sister'],
         correctAnswer: 'Aunt',
-        explanation: '"Tiha" means aunt in Chamorro; "Tia" is a source-backed variant.'
+        explanation: '"Tiha" means aunt in Chamorro; some people say "Tia".'
       }
     ]
   },
@@ -573,7 +573,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'questions',
     title: 'Question Words',
-    description: 'Test your knowledge of Chamorro question words',
+    description: 'Ask who, what, where and when',
     icon: '❓',
     difficulty: 'Intermediate',
     questions: [
@@ -640,7 +640,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'body-parts',
     title: 'Body Parts',
-    description: 'Test your knowledge of body part vocabulary',
+    description: 'Name the parts of the body',
     icon: '🫀',
     difficulty: 'Intermediate',
     questions: [
@@ -707,7 +707,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'days',
     title: 'Days of the Week',
-    description: 'Test your knowledge of days in Chamorro',
+    description: 'Name the days of the week',
     icon: '📅',
     difficulty: 'Intermediate',
     questions: [
@@ -774,7 +774,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'months',
     title: 'Months of the Year',
-    description: 'Test your knowledge of months in Chamorro',
+    description: 'Name the months of the year',
     icon: '🗓️',
     difficulty: 'Intermediate',
     questions: [
@@ -833,7 +833,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'verbs',
     title: 'Common Verbs',
-    description: 'Test your knowledge of Chamorro action words',
+    description: 'Say what people do',
     icon: '🏃',
     difficulty: 'Intermediate',
     questions: [
@@ -883,7 +883,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'adjectives',
     title: 'Describing Things',
-    description: 'Test your knowledge of Chamorro adjectives',
+    description: 'Say what things are like',
     icon: '✨',
     difficulty: 'Intermediate',
     questions: [
@@ -950,7 +950,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'sentences',
     title: 'Simple Sentences',
-    description: 'Test your knowledge of Chamorro sentence patterns',
+    description: 'Build simple sentences',
     icon: '📝',
     difficulty: 'Intermediate',
     questions: [
@@ -1020,7 +1020,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'places',
     title: 'Places & Locations',
-    description: 'Test your knowledge of places and location vocabulary',
+    description: 'Say where things are',
     icon: '🏠',
     difficulty: 'Advanced',
     questions: [
@@ -1079,7 +1079,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'weather',
     title: 'Weather & Nature',
-    description: 'Test your knowledge of weather and nature vocabulary',
+    description: 'Talk about the weather and nature',
     icon: '🌞',
     difficulty: 'Advanced',
     questions: [
@@ -1138,7 +1138,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'household',
     title: 'Home & Household',
-    description: 'Test your knowledge of household vocabulary',
+    description: 'Name things around the house',
     icon: '🛋️',
     difficulty: 'Advanced',
     questions: [
@@ -1197,7 +1197,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'directions',
     title: 'Directions & Travel',
-    description: 'Test your knowledge of directions and travel vocabulary',
+    description: 'Find the way',
     icon: '🧭',
     difficulty: 'Advanced',
     questions: [
@@ -1256,7 +1256,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'shopping',
     title: 'Shopping & Money',
-    description: 'Test your knowledge of shopping and money vocabulary',
+    description: 'Talk about shopping and money',
     icon: '💰',
     difficulty: 'Advanced',
     questions: [
@@ -1315,7 +1315,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'daily-life',
     title: 'Work & Daily Life',
-    description: 'Test your knowledge of work and daily life vocabulary',
+    description: 'Talk about work and daily life',
     icon: '💼',
     difficulty: 'Advanced',
     questions: [
@@ -1374,7 +1374,7 @@ export const QUIZ_CATEGORIES: QuizCategory[] = [
   {
     id: 'culture',
     title: 'Culture & Celebrations',
-    description: 'Test your knowledge of Chamorro culture and traditions',
+    description: 'Learn about Chamorro culture and traditions',
     icon: '🎉',
     difficulty: 'Advanced',
     questions: [

@@ -12,6 +12,7 @@ import { LessonFlashcards } from './LessonFlashcards';
 import { LessonQuiz } from './LessonQuiz';
 import { useRecordLessonExposure } from '../hooks/useConceptEvidence';
 import { LessonComplete } from './LessonComplete';
+import type { Answered } from './study/AnswerList';
 import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
 import { LearnerProgress } from './LearnerProgress';
 import { ContentTrustNote } from './ContentTrustNote';
@@ -225,7 +226,8 @@ function LessonPageSession() {
       if (lessonExposureScopeRef.current === requestScope) setProgressError('Some activity has not saved. Retry to sync your lesson progress and XP. Keep this page open until the save succeeds.');
     } finally { if (lessonExposureScopeRef.current === requestScope) setIsSavingCompletion(false); }
   };
-  const handleQuizComplete = (score: number) => {
+  const handleQuizComplete = (score: number, answers: Answered[]) => {
+    setResume(previous => ({ ...previous, answers }));
     setQuizScore(score);
     setCompletionSaved(false);
     goToStep('complete');
@@ -322,6 +324,7 @@ function LessonPageSession() {
             onRestart={restartLesson}
             totalTopics={getPath(topic.level).length}
             quizScore={quizScore || 0}
+            answers={resume.answers}
             onNextTopic={handleNextTopic}
             onSignUp={ownerId ? undefined : () => clerk.openSignUp({ forceRedirectUrl: '/learning' })}
           />

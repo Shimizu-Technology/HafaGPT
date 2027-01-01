@@ -81,16 +81,17 @@ describe('shared navigation and modal accessibility', () => {
     vi.unstubAllGlobals();
   });
 
-  it('keeps the upgrade message synchronized with the current plan and restores focus', async () => {
+  it('says when the free messages are back, offers a story first and the plans last, and restores focus', async () => {
     render(<MemoryRouter><UpgradeHarness /></MemoryRouter>);
     const trigger = screen.getByRole('button', { name: 'Open upgrade' });
     trigger.focus();
     fireEvent.click(trigger);
 
-    expect(screen.getByRole('dialog', { name: /daily chat limit/i })).toHaveTextContent('8 free AI chat messages');
-    expect(screen.getByRole('dialog', { name: /daily chat limit/i })).toHaveTextContent('$2.99');
-    expect(screen.getByRole('dialog', { name: /daily chat limit/i })).toHaveTextContent('$23.88');
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Close upgrade offer' })).toHaveFocus());
+    const dialog = screen.getByRole('dialog', { name: 'That’s all for today' });
+    expect(dialog).toHaveTextContent('You have used today’s 8 free messages to the tutor. You get 8 more at midnight, Guam time.');
+    expect(within(dialog).getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/stories', '/pricing']);
+    expect(dialog).not.toHaveTextContent('$');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus());
 
     fireEvent.keyDown(document, { key: 'Escape' });
 
@@ -114,8 +115,8 @@ describe('shared navigation and modal accessibility', () => {
   });
 
   it('keeps the audio-quality disclosure available to keyboard learners', () => {
-    render(<TTSDisclaimer variant="compact" />);
-    const trigger = screen.getByRole('button', { name: 'Audio pronunciation note' });
+    render(<TTSDisclaimer />);
+    const trigger = screen.getByRole('button', { name: 'About the voice' });
     trigger.focus();
     fireEvent.click(trigger);
 

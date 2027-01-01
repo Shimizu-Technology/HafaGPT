@@ -131,7 +131,7 @@ describe('a listening game', () => {
     expect(await screen.findByRole('heading', { name: '9 of 10 right' })).toHaveFocus();
     expect(screen.getByText('1,100 points')).toBeInTheDocument();
     expect(mocks.save).toHaveBeenCalledOnce();
-    expect(mocks.save.mock.calls[0][0]).toEqual({ client_attempt_id: expect.stringMatching(/^[a-f0-9-]{36}$/), game_type: 'sound_match', score: 1100, stars: 3, difficulty: 'easy', category_id: 'animals', category_title: 'Animals', missed: [expect.objectContaining({ chamorro: expect.any(String), english: expect.any(String) })] });
+    expect(mocks.save.mock.calls[0][0]).toEqual({ client_attempt_id: expect.stringMatching(/^[a-f0-9-]{36}$/), game_type: 'sound_match', score: 1100, moves: 10, pairs: 9, stars: 3, difficulty: 'easy', category_id: 'animals', category_title: 'Animals', missed: [expect.objectContaining({ chamorro: expect.any(String), english: expect.any(String) })] });
   });
 
   it('offers the missed words as practice, until each is known, and saves nothing for it', async () => {
@@ -202,7 +202,7 @@ describe('the other listening games', () => {
       await act(async () => undefined);
     }
     expect(screen.getByRole('heading', { name: '10 of 10 right' })).toBeInTheDocument();
-    expect(mocks.save.mock.calls).toEqual([[{ client_attempt_id: expect.any(String), score: 1375, stars: 3, difficulty: 'easy', missed: [], ...saved }]]);
+    expect(mocks.save.mock.calls).toEqual([[{ client_attempt_id: expect.any(String), score: 1375, moves: 10, pairs: 10, stars: 3, difficulty: 'easy', missed: [], ...saved }]]);
   });
 
   it('Number Tap shows each number with that many things', async () => {

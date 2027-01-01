@@ -155,7 +155,7 @@ describe('lesson concept evidence', () => {
     fireEvent.click(screen.getByRole('button', { name: 'See results' }));
 
     await waitFor(() => expect(onComplete).toHaveBeenCalledOnce());
-    expect(onComplete).toHaveBeenCalledWith(100);
+    expect(onComplete).toHaveBeenCalledWith(100, expect.any(Array));
     expect(mocks.saveQuizResult).toHaveBeenCalledOnce();
     const saved = mocks.saveQuizResult.mock.calls[0][0];
     expect(saved).toMatchObject({
@@ -300,7 +300,7 @@ describe('lesson concept evidence', () => {
     answerLessonQuestion('How are you?');
     fireEvent.click(screen.getByRole('button', { name: 'See results' }));
 
-    await waitFor(() => expect(onComplete).toHaveBeenCalledWith(75));
+    await waitFor(() => expect(onComplete).toHaveBeenCalledWith(75, expect.arrayContaining([expect.objectContaining({ verdict: 'close' }), expect.objectContaining({ verdict: 'incorrect' })])));
     const saved = mocks.saveQuizResult.mock.calls[0][0];
     expect(saved).toMatchObject({ score: 3, total: 4 });
     expect(saved.answers.map((answer: { question_id: string }) => answer.question_id)).toEqual(['greet-1', 'greet-2', 'greet-3', 'greet-4', 'greet-5']);
@@ -345,7 +345,7 @@ describe('lesson concept evidence', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue where I left off' }));
     fireEvent.click(screen.getByRole('button', { name: 'See results' }));
 
-    await waitFor(() => expect(onComplete).toHaveBeenCalledWith(100));
+    await waitFor(() => expect(onComplete).toHaveBeenCalledWith(100, expect.any(Array)));
     expect(mocks.saveQuizResult).toHaveBeenCalledTimes(2);
     expect(mocks.saveQuizResult.mock.calls[1][0]).toEqual(
       mocks.saveQuizResult.mock.calls[0][0],

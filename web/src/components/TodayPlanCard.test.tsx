@@ -30,6 +30,23 @@ describe('stable Today checklist', () => {
     expect(screen.getByRole('heading', { name: 'Your session is complete' })).toBeInTheDocument();
     expect(screen.getByText('2 of 2 steps complete')).toBeInTheDocument();
   });
+  it('counts the due cards of now, not of when the day was planned', () => {
+    const due: TodayPlan = { ...plan, activities: [{ ...plan.activities[0], id: 'due-review', title: 'Review 13 due cards' }, plan.activities[1]] };
+    const card = (count: number) => <MemoryRouter><TodayPlanCard plan={due} due={count} /></MemoryRouter>;
+    const { rerender, unmount } = render(card(13));
+    expect(screen.getAllByText('Review 13 due cards')).toHaveLength(2);
+    rerender(card(12));
+    expect(screen.getAllByText('Review 12 due cards')).toHaveLength(2);
+    expect(screen.queryByText(/13/)).not.toBeInTheDocument();
+    // With none left the day goes on with the lesson.
+    rerender(card(0));
+    expect(screen.getByText('No cards to review now')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Start today' })).toHaveAttribute('href', expect.stringContaining('/learn/greetings'));
+    unmount();
+    saveTodaySession('learner-one', { version: 1, day: guamDay(), plan: due, completed: ['due-review'] });
+    render(card(3));
+    expect(screen.getByText('Review due cards — complete')).toBeInTheDocument();
+  });
   it('never leads to a game that cannot be started or heard, and keeps its step', () => {
     const game: TodayPlan = { ...plan, shape: 'pictures', activities: [
       { id: 'listen-animals', kind: 'play', title: 'Sound Match: Animals', description: '', minutes: 3, to: '/games/sound-match?play=animals&topic=animals&category=animals' },

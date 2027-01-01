@@ -2,7 +2,6 @@ import { useEffect, useReducer, useRef, useState } from 'react';
 import { Lightbulb, Target } from 'lucide-react';
 import { useGameRun } from '../hooks/useGameRun';
 import { TOPIC_NAMES, useGameWords, type PlayWord } from '../hooks/useGameWords';
-import { petalsFor } from '../lib/deckRatings';
 import { canSpell, typedLetters } from '../lib/gameLetters';
 import { shuffle } from '../lib/listenRounds';
 import { GUESS_LETTERS, NO_GUESSES, guess, guessStars, hidden, isOver, spelled, triesLeft } from '../lib/wordGuess';
@@ -20,7 +19,8 @@ import { WordAnswer } from './games/WordAnswer';
 import { WordSourceChoice } from './games/WordSourceChoice';
 
 const FEWEST = 3;
-const DICTIONARY_WORDS = 10;
+/** A word that isn't found doesn't end the game, so it has an end of its own. */
+const GAME_WORDS = 10;
 const canGuess = ({ chamorro }: PlayWord) => chamorro.length >= 3 && chamorro.length <= 12 && canSpell(chamorro.replace(/-/g, ''), GUESS_LETTERS);
 
 /** Word Guess: a meaning, and its Chamorro word to find letter by letter. Every wrong letter costs the hibiscus a petal. */
@@ -37,7 +37,7 @@ export function Hangman() {
   const left = triesLeft(game);
   const over = stage === 'playing' && isOver(game);
   const lost = over && left === 0;
-  const last = lost || game.at === game.words.length - 1;
+  const last = game.at === game.words.length - 1;
   const tried = game.tried[game.tried.length - 1];
 
   // A keyboard writes too.
@@ -57,7 +57,7 @@ export function Hangman() {
   const start = async () => {
     if (words.waiting || !(await run.begin())) return;
     words.hold();
-    play({ words: shuffle(source === 'challenge' ? words.words.slice(0, DICTIONARY_WORDS) : words.words) });
+    play({ words: source === 'challenge' ? shuffle(words.words.slice(0, GAME_WORDS)) : shuffle(words.words).slice(0, GAME_WORDS) });
     setStage('playing');
   };
 
@@ -70,7 +70,7 @@ export function Hangman() {
     setStage('complete');
     run.finish({
       game_type: 'hangman', mode: source, category_id: topic.id, category_title: TOPIC_NAMES[topic.id] ?? topic.id, difficulty: 'medium',
-      score: game.score, pairs: game.right, stars: guessStars(game.right),
+      score: game.score, moves: game.words.length, pairs: game.right, stars: guessStars(game.right), missed: game.missed,
     });
   };
 
@@ -132,7 +132,7 @@ export function Hangman() {
       )}
 
       {stage === 'complete' && (
-        <GameEnd title={`${game.right} ${game.right === 1 ? 'word' : 'words'} found`} detail={`${game.score.toLocaleString()} points`} petals={petalsFor(game.right, game.words.length)} words={game.words.slice(0, game.at + 1).reverse()} run={run} onAgain={() => void start()}>
+        <GameEnd title={`${game.right} of ${game.words.length} words found`} detail={`${game.score.toLocaleString()} points`} round={{ game_type: 'hangman', moves: game.words.length, pairs: game.right }} words={[...game.missed, ...game.words.filter(one => !game.missed.includes(one))]} run={run} onAgain={() => void start()}>
           <button type="button" disabled={run.unresolved} onClick={() => { words.release(); setStage('setup'); }} className={secondAction}>Choose other words</button>
         </GameEnd>
       )}
