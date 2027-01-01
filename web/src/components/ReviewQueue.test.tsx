@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { getCuratedConceptId } from '../data/conceptEvidence';
 import { ReviewQueue } from './ReviewQueue';
 
 const mocks = vi.hoisted(() => ({
@@ -99,6 +100,32 @@ describe('ReviewQueue pagination', () => {
     await user.click(screen.getByRole('button', { name: 'Show the meaning of Håfa Adai' }));
     await user.click(screen.getByRole('button', { name: /^Good/ }));
     expect(await screen.findByText('You reviewed 1 card, and your ratings are saved.')).toBeInTheDocument();
+  });
+  describe('a card whose deck has changed since it was rated', () => {
+    const phrase = getCuratedConceptId('phrases', 7), now = { front: 'Ginen månu hao?', back: 'Where are you from?', pronunciation: 'GEE-nen MAH-noo how' };
+    const old = { card_id: phrase, deck_id: 'curated:phrases', front: 'Mångge ginen hao?', back: 'Where are you from?', pronunciation: 'MAHNG-gheh GEE-nen how', example: null, source_kind: 'curated', next_days: { 2: 1, 3: 6, 4: 15, 5: 16 } };
+
+    it.each([['a new line', old], ['a new sound', { ...old, ...now, pronunciation: 'old' }]])('is shown and saved as it is now: %s', async (_, card) => {
+      mocks.cards = [card]; mocks.mutateAsync.mockResolvedValue({});
+      const user = userEvent.setup();
+      render(<MemoryRouter><ReviewQueue /></MemoryRouter>);
+      await user.click(screen.getByRole('button', { name: 'Show the meaning of Ginen månu hao?' }));
+      await user.click(screen.getByRole('button', { name: /^Good.*15 days/ })); // Its days are its own
+      expect(mocks.mutateAsync.mock.calls).toEqual([[{ cardId: phrase, deckId: 'curated:phrases', quality: 4, ratingId: expect.any(String), content: { ...now, example: null, source_kind: 'curated' } }]]);
+    });
+
+    it.each([
+      ['its place has another card now', { ...old, back: 'Yes' }], ['it has left the deck', { ...old, card_id: 'v1:curated:gone' }], ['its deck is gone', { ...old, deck_id: 'curated:gone' }],
+      ['it is from the dictionary', { ...old, deck_id: 'dictionary:phrases', source_kind: 'dictionary' }], ['it is from a saved deck', { ...old, source_kind: 'saved' }],
+    ])('keeps its copy when %s', async (_, card) => {
+      mocks.cards = [card]; mocks.mutateAsync.mockResolvedValue({});
+      const user = userEvent.setup();
+      render(<MemoryRouter><ReviewQueue /></MemoryRouter>);
+      await user.click(screen.getByRole('button', { name: 'Show the meaning of Mångge ginen hao?' }));
+      await user.click(screen.getByRole('button', { name: /^Good/ }));
+      const { front, back, pronunciation, example, source_kind } = card;
+      expect(mocks.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ cardId: card.card_id, deckId: card.deck_id, content: { front, back, pronunciation, example, source_kind } }));
+    });
   });
   it('keeps a card and its answer in view when the rating is not saved', async () => {
     mocks.mutateAsync.mockRejectedValue(new Error('offline'));

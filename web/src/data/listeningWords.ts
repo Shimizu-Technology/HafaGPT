@@ -4,8 +4,6 @@ export interface HeardWord {
   english: string;
   /** Its card's meaning side, when that says it another way. */
   card?: string;
-  /** What is played and shown, when it's more than the word. */
-  said?: string;
 }
 export interface HeardTopic {
   id: string;
@@ -64,7 +62,7 @@ export const SOUND_MATCH_TOPICS: HeardTopic[] = [
       { chamorro: 'Trongkon niyok', english: 'Palm tree' },
       { chamorro: 'Tåsi', english: 'Ocean', card: 'Ocean / Sea' },
       { chamorro: 'Atdao', english: 'Sun' },
-      { chamorro: 'Pilan', english: 'Moon' },
+      { chamorro: 'Pulan', english: 'Moon' },
       { chamorro: "Puti'on", english: 'Star' },
       { chamorro: 'Uchan', english: 'Rain' },
       { chamorro: "Manglo'", english: 'Wind' },
@@ -103,14 +101,14 @@ export const SIMON_SAYS_TOPICS: HeardTopic[] = [{
   id: 'body_parts',
   name: 'Body Parts',
   words: [
-    { chamorro: 'Ulu', english: 'Head', said: 'Påtti i ulu-mu!' },
-    { chamorro: 'Åtadok', english: 'Eyes', card: 'Eye / Eyes', said: 'Påtti i åtadok-mu!' },
-    { chamorro: 'Talanga', english: 'Ears', card: 'Ear / Ears', said: 'Påtti i talanga-mu!' },
-    { chamorro: "Gui'eng", english: 'Nose', said: "Påtti i gui'eng-mu!" },
-    { chamorro: 'Pachot', english: 'Mouth', said: 'Påtti i pachot-mu!' },
-    { chamorro: 'Kannai', english: 'Hand', card: 'Hand / Hands', said: "Na'fåna i kannai-mu!" },
-    { chamorro: 'Addeng', english: 'Foot', card: 'Foot / Feet / Leg', said: "Na'fåna i addeng-mu!" },
-    { chamorro: 'Tuyan', english: 'Stomach', card: 'Stomach / Belly', said: 'Påtti i tuyan-mu!' },
+    { chamorro: 'Ulu', english: 'Head' },
+    { chamorro: 'Åtadok', english: 'Eyes', card: 'Eye / Eyes' },
+    { chamorro: 'Talanga', english: 'Ears', card: 'Ear / Ears' },
+    { chamorro: "Gui'eng", english: 'Nose' },
+    { chamorro: 'Pachot', english: 'Mouth' },
+    { chamorro: 'Kannai', english: 'Hand', card: 'Hand / Hands' },
+    { chamorro: 'Addeng', english: 'Foot', card: 'Foot / Feet / Leg' },
+    { chamorro: 'Tuyan', english: 'Stomach', card: 'Stomach / Belly' },
   ],
 }];
 

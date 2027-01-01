@@ -193,8 +193,8 @@ describe('the other listening games', () => {
     expect(screen.queryByRole('button', { name: /Change/ })).not.toBeInTheDocument(); // It has one topic
     await play();
     for (let round = 0; round < 10; round++) {
-      const word = topic.words.find(one => screen.queryByRole('button', { name: `Hear ${one.said ?? one.chamorro} again` }))!;
-      expect(mocks.speak).toHaveBeenLastCalledWith(word.said ?? word.chamorro);
+      const word = topic.words.find(one => screen.queryByRole('button', { name: `Hear ${one.chamorro} again` }))!;
+      expect(mocks.speak).toHaveBeenLastCalledWith(word.chamorro);
       fireEvent.click(screen.getByRole('button', { name: word.english }));
       expect(screen.getByRole('status')).toHaveTextContent(`Right. ${word.chamorro} means ${word.english.toLowerCase()}.`);
       await act(async () => undefined);

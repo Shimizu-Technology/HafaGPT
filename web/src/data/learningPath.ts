@@ -177,7 +177,7 @@ export const INTERMEDIATE_PATH: LearningTopic[] = [
     intro: {
       culturalContext: 'Knowing body part words is practical for health, descriptions, and everyday life. These words are also used in traditional Chamorro songs and dances that celebrate the human form.',
       keyPhrases: ['Ulu — Head', 'Åtadok — Eye', 'Kannai — Hand'],
-      tip: 'Body-part words often appear with possessive endings in practice, such as “-mu” for “your” in Simon Says commands.',
+      tip: 'Body-part words often appear with possessive endings in practice, such as “-mu” for “your”.',
     },
     suggestedGames: ['memory', 'sound-match'],
   },

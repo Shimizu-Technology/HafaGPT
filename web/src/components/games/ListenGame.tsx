@@ -25,7 +25,6 @@ const PRAISE = 'Bunitu!';
 const starsFor = (score: number) => (score >= 800 ? 3 : score >= 600 ? 2 : 1);
 const NOTHING = { score: 0, streak: 0, known: 0, missed: [] as HeardWord[] };
 const topicKey = (game: string) => `hafagpt_game_topic_v1_${game}`;
-const heard = ({ said, chamorro }: HeardWord) => said ?? chamorro;
 const drawn = (word: HeardWord) => <WordArt word={word} className="absolute inset-2 !h-[calc(100%-1rem)] !w-[calc(100%-1rem)]" />;
 
 interface ListenGameProps {
@@ -74,7 +73,7 @@ export function ListenGame({ title, game, topics, thing = 'picture', picture = d
     setAt(0);
     setPicked(null);
     setStage('playing');
-    ask(heard(next[0].word));
+    ask(next[0].word.chamorro);
   };
 
   const start = async () => {
@@ -105,7 +104,7 @@ export function ListenGame({ title, game, topics, thing = 'picture', picture = d
     if (!last) {
       setPicked(null);
       setAt(at + 1);
-      ask(heard(rounds[at + 1].word));
+      ask(rounds[at + 1].word.chamorro);
       return;
     }
     stop();
@@ -131,12 +130,12 @@ export function ListenGame({ title, game, topics, thing = 'picture', picture = d
   if (stage === 'playing') {
     const { word, options } = round;
     const english = word.english.toLowerCase();
-    const line = picked ? sentence(`${right ? PRAISE : 'Not quite.'} ${word.said ? word.chamorro : 'It'} means ${english}`)
+    const line = picked ? sentence(`${right ? PRAISE : 'Not quite.'} It means ${english}`)
       : sound.silent ? 'No sound. Tap again, or read it out loud.' : sound.loading ? 'Getting the sound…' : 'Tap to hear it again';
     return page(practicing ? `Practice, ${rounds.length - at} to go` : `${at + 1} of ${rounds.length}`, (
       <main className={`listen-round mx-auto w-full px-4 ${WIDE}`}>
         <p role="status" className="sr-only">{picked ? sentence(`${right ? 'Right.' : 'Not quite.'} ${word.chamorro} means ${english}`) : sound.silent ? line : ''}</p>
-        <WordPanel ref={wordButton} word={heard(word)} line={line} sound={sound} onHear={() => void say(heard(word))} />
+        <WordPanel ref={wordButton} word={word.chamorro} line={line} sound={sound} onHear={() => void say(word.chamorro)} />
         <div role="group" aria-label="Pictures" className="listen-pictures">
           {options.map(option => {
             const isRight = picked && option === word;
