@@ -5,7 +5,8 @@ import { SOUND_MATCH_TOPICS } from '../data/listeningWords';
 import { SAMPLE_WORD } from '../hooks/useCanListen';
 import type { AllProgressData } from '../hooks/useHomepageData';
 import { nextLesson } from './nextLesson';
-import { buildTodayPlan, PICTURE_TOPICS, type TodayPlanInput } from './todayPlan';
+import { PICTURE_TOPICS } from './lessonPractice';
+import { buildTodayPlan, type TodayPlanInput } from './todayPlan';
 
 const input: TodayPlanInput = {
   preferences: DEFAULT_PREFERENCES, srSummary: { total_cards: 4, due_today: 2, mastered: 0, learning: 4, has_cards: true },

@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { VocabularyList } from './VocabularyList';
+vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ isLoaded: true, user: null }) }));
 vi.mock('../hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }) }));
 afterEach(() => vi.unstubAllGlobals());
 it.each([false, true])('distinguishes pending, failed and successful empty searches (prior results: %s)', async priorResults => {

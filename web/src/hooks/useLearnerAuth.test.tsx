@@ -60,7 +60,7 @@ describe('learning token ownership across pending writes', () => {
       await pending;
       expect(fetchMock).toHaveBeenCalledOnce();
       const [address, sent] = fetchMock.mock.calls[0];
-      expect(address).toContain('/api/learning/progress/greetings?action=flashcard_viewed&flashcards_count=5');
+      expect(address).toContain('/api/learning/progress/greetings?action=cards_seen&flashcards_count=5');
       expect(sent).toMatchObject({ method: 'POST', headers: { Authorization: 'Bearer token-a' }, keepalive: true });
     });
     it.each([['somebody else', { user: { id: 'b' }, getToken: async () => 'token-b' }], ['nobody', null]])('are not sent when %s is signed in', async (_who, session) => {

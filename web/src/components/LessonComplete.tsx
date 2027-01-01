@@ -5,7 +5,7 @@ import './day/day.css';
 import { petalsFor } from '../lib/deckRatings';
 import { AnswerList, type Answered } from './study/AnswerList';
 import { LearningTopic, getNextTopic } from '../data/learningPath';
-import { getLessonPractice, readLearningGameContext } from '../lib/lessonPractice';
+import { getLessonPractice, getPicturePractice, readLearningGameContext } from '../lib/lessonPractice';
 import { withTodayStep } from '../lib/todaySession';
 
 interface LessonCompleteProps {
@@ -23,20 +23,22 @@ interface LessonCompleteProps {
   /** How many of the lesson's words had no card yet, when its cards come in sets. */
   wordsLeft?: number;
   onWordsLeft?: () => void;
+  /** For someone who starts with sound and pictures: a game without reading. */
+  pictures?: boolean;
   onNextTopic: () => void;
 }
 
-export function LessonComplete({ topic, totalTopics, completedTopics, quizScore, answers = [], completionSaved = false, isSaving = false, onSignUp, onRestart, wordsLeft = 0, onWordsLeft, onNextTopic }: LessonCompleteProps) {
+export function LessonComplete({ topic, totalTopics, completedTopics, quizScore, answers = [], completionSaved = false, isSaving = false, onSignUp, onRestart, wordsLeft = 0, onWordsLeft, pictures = false, onNextTopic }: LessonCompleteProps) {
   const location = useLocation();
   const isPassing = quizScore >= 70;
   const nextTopic = getNextTopic(topic.id);
   const candidateContext = readLearningGameContext(location.search);
   const context = candidateContext?.topicId === topic.id ? candidateContext : null;
-  const practice = getLessonPractice(topic, context ? { source: context.source, returnTo: context.returnTo } : undefined);
+  const from = context ? { source: context.source, returnTo: context.returnTo } : undefined;
+  const practice = pictures ? getPicturePractice(topic, from) : getLessonPractice(topic, from);
   const lessonReturn = {
     to: context?.returnTo ?? '/learning',
-    label: context?.source === 'topic' ? `Back to ${context.topicTitle}`
-      : context?.source === 'today' ? 'Back to My day' : 'Back to lessons',
+    label: context?.source === 'topic' ? `Back to ${context.topicTitle}` : 'Back to lessons',
   };
   const today = context?.source === 'today';
   const practiceHref = practice ? today ? withTodayStep(practice.href, 'use') : practice.href : '/games';
@@ -70,15 +72,16 @@ export function LessonComplete({ topic, totalTopics, completedTopics, quizScore,
             {rest}
             {isPassing && practice && (
               <section className="rounded-3xl bg-surface-subtle p-5 text-left">
-                <h3 className="text-lg font-bold">Practice what you learned</h3>
+                <h3 className="text-lg font-bold">{practice.otherWords ? 'Play a game' : 'Practice what you learned'}</h3>
                 <p className="text-base text-muted">{practice.description}</p>
-                <Link to={practiceHref} className="mt-1 inline-flex min-h-11 items-center gap-2 font-semibold text-coral-700 underline underline-offset-4">Practice {topic.title}<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+                <Link to={practiceHref} className="mt-1 inline-flex min-h-11 items-center gap-2 font-semibold text-coral-700 underline underline-offset-4">{practice.otherWords ? `Play ${practice.label}` : `Practice ${topic.title}`}<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
               </section>
             )}
           </>
         )}
         {isPassing && onRestart && <button type="button" onClick={onRestart} disabled={isSaving} className={second}>Review this lesson again</button>}
-        <Link to={lessonReturn.to} replace className="action-button min-h-12 w-full text-coral-700">{lessonReturn.label}</Link>
+        {/* From today's session, a button above already goes there. */}
+        {!today && <Link to={lessonReturn.to} replace className="action-button min-h-12 w-full text-coral-700">{lessonReturn.label}</Link>}
       </div>
     </div>
     {answers.length > 0 && <section aria-label="Your answers" className="mt-8"><AnswerList answers={answers} /></section>}

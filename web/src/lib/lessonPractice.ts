@@ -95,10 +95,36 @@ export function withLearningContext(
     : fallbackReturn;
 }
 
+/** The Sound Match topics that are lessons too, by topic id. */
+export const PICTURE_TOPICS = ['animals', 'colors', 'food', 'numbers'];
+/** The topic to play with pictures: the lesson's own, or animals. */
+export const pictureTopic = (id = ''): LearningTopic => getTopic(PICTURE_TOPICS.includes(id) ? id : 'animals')!;
+
+interface Practice extends PracticeGame {
+  href: string;
+  /** The game has no pictures for this lesson, so it is played with other words. */
+  otherWords?: boolean;
+}
+
+/** The game after a lesson for someone who starts with sound and pictures. Neither needs reading. */
+export function getPicturePractice(
+  topic: LearningTopic,
+  context: { source?: LearningSource; returnTo?: string } = {},
+): Practice {
+  const game = topic.id === 'numbers'
+    ? { id: 'sound-match', label: 'Sound Match', description: 'Hear a word and tap its picture.', path: '/games/sound-match' }
+    : { id: 'picture-pairs', label: 'Picture Pairs', description: 'Find two pictures that are the same.', path: '/games/picture-pairs' };
+  const played = pictureTopic(topic.id);
+  const otherWords = played.id !== topic.id;
+  // The way back to a topic's page is only known for the topic that is played.
+  const from = otherWords && context.source === 'topic' ? {} : context;
+  return { ...game, otherWords, href: withLearningContext(`${game.path}?play=${played.flashcardCategory}`, played, from) };
+}
+
 export function getLessonPractice(
   topic: LearningTopic,
   context: { source?: LearningSource; returnTo?: string } = {},
-): (PracticeGame & { href: string }) | null {
+): Practice | null {
   const game = topic.suggestedGames?.map((id) => PRACTICE_GAMES[id]).find(Boolean);
   if (!game) return null;
 

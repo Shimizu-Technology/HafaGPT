@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useUser } from '@clerk/clerk-react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { useRecordings } from '../hooks/useSpeech';
@@ -49,7 +50,10 @@ export function VocabularyList() {
   };
 
   const isRecorded = useRecordings();
-  const [recent, setRecent] = useState(recentWords);
+  const { user, isLoaded } = useUser();
+  const owner = user?.id;
+  const [, setCleared] = useState(0);
+  const recent = isLoaded ? recentWords(owner) : [];
   const returnTo = currentAppPath(location.pathname, location.search, location.hash);
 
   return (
@@ -121,7 +125,7 @@ export function VocabularyList() {
           <section aria-labelledby="recent-heading" className="mb-8">
             <div className="flex flex-wrap items-center justify-between gap-x-4">
               <h2 id="recent-heading" className="text-base font-semibold">Words you looked up</h2>
-              <button type="button" onClick={() => { clearRecentWords(); setRecent([]); }} className="min-h-11 text-base font-semibold text-coral-700 underline underline-offset-4">Clear</button>
+              <button type="button" onClick={() => { clearRecentWords(owner); setCleared(times => times + 1); }} className="min-h-11 text-base font-semibold text-coral-700 underline underline-offset-4">Clear</button>
             </div>
             <div className="-mx-4 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
               <ul className="flex min-w-max gap-2 bigtext:min-w-0 bigtext:flex-wrap">

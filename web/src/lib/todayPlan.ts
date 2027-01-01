@@ -9,7 +9,7 @@ import type { UserPreferences } from '../hooks/useUserPreferences';
 import { DEFAULT_DAILY_SESSION_MINUTES, wantsPictures } from '../data/learningPreferences';
 import { ALL_TOPICS, getTopic } from '../data/learningPath';
 import { nextLesson } from './nextLesson';
-import { getLessonPractice, withLearningContext } from './lessonPractice';
+import { getLessonPractice, pictureTopic, withLearningContext } from './lessonPractice';
 import { appRoutes } from './routes';
 
 export type TodayActivityKind = 'review' | 'lesson' | 'listen' | 'practice' | 'play';
@@ -27,9 +27,6 @@ export interface TodayActivity {
 
 /** What the day was planned for. `pictures` starts with a listening game; `quiet` is for the same learner when that game can't be played. */
 export type TodayShape = 'standard' | 'pictures' | 'quiet';
-
-/** The Sound Match topics that are lessons too, by topic id. */
-export const PICTURE_TOPICS = ['animals', 'colors', 'food', 'numbers'];
 
 export interface TodayPlan {
   /** Not in a plan kept by an older page: that one is `standard`. */
@@ -107,7 +104,7 @@ export function buildTodayPlan({
   const pictures = wantsPictures(preferences);
   const activities: TodayActivity[] = [];
   if (pictures && canListen) {
-    const played = getTopic(topic && PICTURE_TOPICS.includes(topic.id) ? topic.id : 'animals')!;
+    const played = pictureTopic(topic?.id);
     activities.push({
       id: `listen-${played.id}`, kind: 'play', title: `Sound Match: ${played.title}`,
       description: 'Hear a word and tap its picture. No reading needed.', minutes: 3,

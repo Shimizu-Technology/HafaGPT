@@ -105,6 +105,16 @@ describe('LessonComplete level copy', () => {
     );
   });
 
+  it.each([['greetings', 'Play a game', 'Play Picture Pairs', '/games/picture-pairs?play=animals&'], ['animals', 'Practice what you learned', 'Practice Animals', '/games/picture-pairs?play=animals&'], ['numbers', 'Practice what you learned', 'Practice Numbers (1-10)', '/games/sound-match?play=numbers&']])('offers a child a game without reading after %s, and one way back to My day', (id, heading, link, to) => {
+    const topic = BEGINNER_PATH.find(one => one.id === id)!;
+    render(<MemoryRouter initialEntries={[`/learn/${id}?topic=${id}&category=${topic.flashcardCategory}&source=today&return_to=%2F`]}>
+      <LessonComplete topic={topic} topicIndex={1} totalTopics={7} quizScore={90} pictures onNextTopic={vi.fn()} />
+    </MemoryRouter>);
+    expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: link })).toHaveAttribute('href', expect.stringContaining(to));
+    expect(screen.getAllByRole('link').filter(one => one.getAttribute('href') === '/').map(one => one.textContent)).toEqual(['Continue my day']);
+  });
+
   it('lists the answers to look at again before the ones they knew', () => {
     render(<MemoryRouter><LessonComplete topic={BEGINNER_PATH[0]} topicIndex={1} totalTopics={7} quizScore={50} onNextTopic={vi.fn()} answers={[
       { question: 'What does "Maolek" mean?', said: 'Good', answer: 'Good', verdict: 'correct' },

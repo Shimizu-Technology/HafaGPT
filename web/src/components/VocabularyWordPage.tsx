@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useUser } from '@clerk/clerk-react';
 import { PageLoading } from './PageState';
 import { ArrowRight, ExternalLink } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -21,7 +22,9 @@ export function VocabularyWordPage() {
   const [searchParams] = useSearchParams();
   const { data: word, isLoading, isFetching, error, refetch } = useVocabularyWordById(wordId);
   const opened = word?.word_id ?? wordId, chamorro = word?.chamorro;
-  useEffect(() => { if (opened && chamorro) keepRecentWord({ id: opened, chamorro }); }, [opened, chamorro]);
+  const { user, isLoaded } = useUser();
+  const owner = user?.id;
+  useEffect(() => { if (isLoaded && opened && chamorro) keepRecentWord({ id: opened, chamorro }, owner); }, [isLoaded, opened, chamorro, owner]);
   const requestedReturnTo = searchParams.get('return_to');
   const safeRequestedReturnTo = safeInternalReturnPath(requestedReturnTo, '');
   const returnTo = safeRequestedReturnTo || appRoutes.vocabulary;

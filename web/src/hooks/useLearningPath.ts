@@ -208,6 +208,7 @@ export function useUpdateProgress() {
  * Sends how many cards of a lesson were seen, also while its page is closing. The other saves
  * stop with their page, so that none lands in the next person's account. Here the token comes
  * from the session of the person who saw the cards, so it can only ever be theirs.
+ * `cards_seen` never makes a day in a row: only a finished deck (`flashcard_viewed`) or a saved quiz does.
  */
 export function useSendCardsSeen() {
   const clerk = useClerk();
@@ -217,11 +218,11 @@ export function useSendCardsSeen() {
     if (session?.user?.id !== ownerId) throw new Error('Learning account changed');
     const token = await session.getToken();
     if (!token) throw new Error('Authentication required');
-    const params = new URLSearchParams({ action: 'flashcard_viewed', flashcards_count: String(count) });
+    const params = new URLSearchParams({ action: 'cards_seen', flashcards_count: String(count) });
     const response = await fetch(`${API_URL}/api/learning/progress/${topicId}?${params}`, {
       method: 'POST', headers: { Authorization: `Bearer ${token}` }, keepalive: true,
     });
     if (!response.ok) throw new Error('Failed to update progress');
-    for (const queryKey of [['learning', 'progress'], ['learning', 'workspace'], ['homepageData']]) void queryClient.invalidateQueries({ queryKey });
+    for (const queryKey of [['learning', 'progress'], ['learning', 'workspace'], ['homepageData'], ['streak']]) void queryClient.invalidateQueries({ queryKey });
   };
 }

@@ -13,7 +13,11 @@ const mocks = vi.hoisted(() => ({
   searchUpdating: false,
   wordById: null as unknown,
   recorded: [] as string[],
+  user: null as { id: string } | null,
+  loaded: true,
 }));
+
+vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ isLoaded: mocks.loaded, user: mocks.loaded ? mocks.user : undefined }) }));
 
 vi.mock('../hooks/useSpeech', () => ({ useRecordings: () => (text: string) => mocks.recorded.includes(text) }));
 
@@ -114,18 +118,25 @@ describe('stable vocabulary records', () => {
     mocks.recorded = [];
   });
 
-  it('keeps the words that were opened under the search field, until they are cleared', () => {
-    localStorage.clear();
+  it('keeps the words that someone opened under the search field, for them alone and until they are cleared', () => {
+    localStorage.clear(); sessionStorage.clear(); mocks.user = { id: 'a' };
     const list = () => render(<MemoryRouter initialEntries={['/vocabulary']}><VocabularyList /></MemoryRouter>);
     const { unmount } = list();
     expect(screen.queryByText('Words you looked up')).toBeNull();
     unmount();
     render(<MemoryRouter initialEntries={['/words/revised-word-v1-stable']}><Routes><Route path="/words/:wordId" element={<VocabularyWordPage />} /></Routes></MemoryRouter>).unmount();
-    list();
+    for (const other of [{ id: 'b' }, null]) {
+      mocks.user = other;
+      const theirs = list(); expect(screen.queryByText('Words you looked up')).toBeNull(); theirs.unmount();
+    }
+    mocks.user = { id: 'a' }; mocks.loaded = false;
+    const page = list(); expect(screen.queryByText('Words you looked up')).toBeNull(); // Nobody's, until it's known who this is
+    mocks.loaded = true; page.rerender(<MemoryRouter initialEntries={['/vocabulary']}><VocabularyList /></MemoryRouter>);
     const recent = screen.getByRole('region', { name: 'Words you looked up' });
     expect(within(recent).getByRole('link', { name: 'hånum' })).toHaveAttribute('href', '/words/revised-word-v1-stable?return_to=%2Fvocabulary');
     fireEvent.click(within(recent).getByRole('button', { name: 'Clear' }));
     expect(screen.queryByText('Words you looked up')).toBeNull();
+    mocks.user = null;
   });
 
   it('does not announce a new query as empty while its results are still pending', () => {

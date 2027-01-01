@@ -367,6 +367,7 @@ function LessonPageSession() {
             completionSaved={Boolean(ownerId) && completionSaved}
             isSaving={isSavingCompletion}
             onRestart={restartLesson}
+            pictures={pictures}
             wordsLeft={pictures ? unseen.length : 0}
             onWordsLeft={seeTheRest}
             totalTopics={getPath(topic.level).length}
