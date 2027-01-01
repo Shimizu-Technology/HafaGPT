@@ -136,8 +136,6 @@ export default {
     plugin(({ addVariant }) => addVariant('bigtext', '[data-large-text] &')),
     // Text a little too large for this width: labels that also have a sign can go. `bigtext` is always this too.
     plugin(({ addVariant }) => addVariant('snug', '[data-snug-text] &')),
-    // The narrowest phones.
-    plugin(({ addVariant }) => addVariant('slim', '@media (max-width: 359px)')),
     // An upright phone about as short as an iPhone SE.
     plugin(({ addVariant }) => addVariant('small', '@media (max-width: 499px) and (max-height: 700px)')),
     plugin(({ addVariant }) => addVariant('tiny', '@media (max-width: 499px) and (max-height: 640px)')),
@@ -147,5 +145,7 @@ export default {
     plugin(({ addVariant }) => addVariant('low', '@media (min-width: 768px) and (min-height: 501px) and (max-height: 36rem)')),
     // The sideways phone, when the text also leaves room for a picture beside the words.
     plugin(({ addVariant }) => addVariant('beside', '[data-beside] &')),
+    // The narrowest phones: `upto-[359px]:`. Where two apply, the narrower one wins. (Tailwind has no `max-[…px]:` while its screens are in rem.)
+    plugin(({ matchVariant }) => matchVariant('upto', width => `@media (max-width: ${width})`, { sort: (a, b) => parseFloat(b.value) - parseFloat(a.value) })),
   ],
 };

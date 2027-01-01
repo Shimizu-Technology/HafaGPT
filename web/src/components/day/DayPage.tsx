@@ -103,7 +103,7 @@ function PhraseBubble({ moment }: { moment: SceneMoment }) {
     <div className="relative mx-4 mb-5 mt-2 beside:!mb-2 beside:!mt-0 beside:!px-0 beside:!py-1 rounded-3xl bg-surface px-5 py-4 text-ink lg:mx-10 lg:mb-6 lg:mt-4 lg:max-w-xl">
       <div className="flex items-center justify-between gap-3 bigtext:flex-wrap lg:flex-wrap">
         <div className="min-w-0">
-          <h1 lang="ch" style={fitWord(moment.phrase.chamorro)} className="font-chamorro text-[2.125rem] bigtext:!text-[min(2.125rem,14vw,var(--fit))] font-semibold leading-tight tracking-tight slim:text-2xl lg:text-5xl">{moment.phrase.chamorro}</h1>
+          <h1 lang="ch" style={fitWord(moment.phrase.chamorro)} className="font-chamorro text-[2.125rem] bigtext:!text-[min(2.125rem,14vw,var(--fit))] font-semibold leading-tight tracking-tight upto-[359px]:text-2xl lg:text-5xl">{moment.phrase.chamorro}</h1>
           <p className="text-lg text-muted">{moment.phrase.english}</p>
         </div>
         <div className="day-sound day-sound--round"><PronunciationButton text={moment.phrase.chamorro} label="Hear it" /></div>
@@ -179,12 +179,12 @@ function Prompt({ voice, word, heading, petals, meaning, onMeaning }: {
         <h1 className={word ? 'sr-only' : 'text-[1.375rem] font-bold leading-tight'}>{heading}</h1>
         {word && (
           <button type="button" onClick={onMeaning} aria-expanded={meaning} className="block min-h-14 w-full rounded-xl text-left">
-            <span lang="ch" className="inline-block border-b-2 border-dotted border-coral-600 whitespace-nowrap font-chamorro text-2xl font-semibold leading-tight slim:text-lg lg:text-3xl">{word.chamorro}</span>
+            <span lang="ch" className="inline-block border-b-2 border-dotted border-coral-600 whitespace-nowrap font-chamorro text-2xl font-semibold leading-tight upto-[359px]:text-lg lg:text-3xl">{word.chamorro}</span>
             <span className="block pt-0.5 text-base text-muted">{meaning ? word.english : 'Tap for meaning'}</span>
           </button>
         )}
       </div>
-      <Bloom petals={petals} className="h-16 w-16 slim:h-12 slim:w-12 lg:hidden" />
+      <Bloom petals={petals} className="h-16 w-16 upto-[359px]:h-12 upto-[359px]:w-12 lg:hidden" />
     </div>
   );
 }

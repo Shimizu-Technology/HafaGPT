@@ -34,7 +34,7 @@ interface ResponsiveSheetProps {
  * from assistive technology and ignores pointer input.
  */
 export function ResponsiveSheet({ open, onClose, title, titleId, closeLabel, viewport, children, restoreFallback }: ResponsiveSheetProps) {
-  const isPhone = useMediaQuery('(max-width: 639px)');
+  const isPhone = useMediaQuery('not all and (min-width: 40rem)');
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const variant = isPhone ? 'sheet' : 'dialog';
 

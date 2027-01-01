@@ -30,7 +30,7 @@ if (!('PointerEvent' in window)) {
 // jsdom does no layout; give every element a 400px height so "half the sheet" means 200px.
 Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 400 });
 
-const PHONE = '(max-width: 639px)';
+const PHONE = 'not all and (min-width: 40rem)';
 const REDUCED = '(prefers-reduced-motion: reduce)';
 
 function Harness({ onClose }: { onClose?: () => void }) {

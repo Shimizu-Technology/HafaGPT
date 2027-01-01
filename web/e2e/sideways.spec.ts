@@ -84,3 +84,26 @@ test('on a computer at 200%, the dishes follow the word directly', async ({ page
   });
   await expect.poll(gap).toBeLessThan(80);
 });
+
+test('the part of the day fits the smallest phones, with its button above the menu', async ({ page }) => {
+  for (const [width, size] of [[320, '30px'], [339, '30px'], [340, '34px'], [379, '34px'], [380, '40px']] as const) {
+    await page.setViewportSize({ width, height: 640 });
+    await page.goto('/');
+    await page.getByRole('group', { name: 'Parts of the day' }).getByRole('button', { name: 'School' }).click();
+    await expect(page.getByRole('heading', { name: 'Nihi ta hånåo', exact: true }), `the phrase at ${width}`).toHaveCSS('font-size', size);
+    if (width > 320) continue;
+    const next = (await page.getByRole('link', { name: 'Read the school note' }).boundingBox())!;
+    expect(next.y + next.height, 'the button ends above the menu').toBeLessThanOrEqual((await page.locator('[data-app-bar]').boundingBox())!.y);
+  }
+});
+
+test('the tutor options open as on a phone wherever the page has its phone layout', async ({ page }) => {
+  await browserTextSize(page, 32);
+  for (const [width, look] of [[1279, 'sheet'], [1280, 'dialog']] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/chat');
+    await page.getByRole('button', { name: 'Tutor options' }).click();
+    await expect(page.getByRole('dialog', { name: 'Tutor options' })).toHaveAttribute('data-variant', look);
+    await expect(page.getByRole('link', { name: 'HåfaGPT home', includeHidden: true })).toBeVisible({ visible: look === 'dialog' });
+  }
+});

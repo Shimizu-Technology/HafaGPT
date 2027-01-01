@@ -19,7 +19,7 @@ const FLASHCARD_SOURCES = ['curated', 'dictionary'] as const;
 const SOURCE_NAMES = { curated: 'Guided decks', dictionary: 'Dictionary' };
 
 /** The one thing to do first. A long name takes two lines beside "Saved decks", in the same height. */
-const first = 'action-button action-primary min-h-[3.25rem] min-w-0 !py-1 px-4 text-[1.0625rem] leading-tight [@media(min-width:360px)]:px-6';
+const first = 'action-button action-primary min-h-[3.25rem] min-w-0 !py-1 px-6 upto-[359px]:px-4 text-[1.0625rem] leading-tight';
 
 const cardWords = (category: VocabularyCategory) => category.flashcard_count ?? category.word_count;
 

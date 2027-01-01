@@ -188,7 +188,7 @@ function GuestHome({ onSignUp, onSignIn }: { onSignUp: () => void; onSignIn: () 
     <main className="pb-24 sm:pb-0">
       <div className="px-4 pb-3 pt-1 sm:pt-6 lg:flex lg:items-end lg:justify-between lg:gap-16 lg:px-8 lg:pb-7 lg:pt-8">
         <div>
-          <h1 className="text-balance text-[1.625rem] font-extrabold leading-tight tracking-tight slim:text-[1.375rem] sm:text-4xl lg:text-5xl">Learn Chamorro at home</h1>
+          <h1 className="text-balance text-[1.625rem] font-extrabold leading-tight tracking-tight upto-[359px]:text-[1.375rem] sm:text-4xl lg:text-5xl">Learn Chamorro at home</h1>
           <p className="mt-2 hidden text-lg text-muted sm:block">Hear a phrase for each part of your day, tap the picture and play a short game. Free, no account.</p>
         </div>
         <div className="mt-2.5 sm:mt-4 sm:max-w-md lg:mb-1 lg:mt-0 lg:w-[min(20rem,30vw)] lg:flex-none"><LookUp /></div>

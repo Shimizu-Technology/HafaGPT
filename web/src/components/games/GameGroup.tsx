@@ -15,7 +15,7 @@ function PictureGame({ game, first }: { game: GameDefinition; first: boolean }) 
           <span className={`block break-words font-bold leading-tight ${first ? 'text-2xl' : 'text-lg bigtext:text-[min(1.125rem,8vw)]'}`}>{game.title}</span>{' '}
           {first && <span className="mt-1 block text-base leading-snug">{game.description}</span>}
         </span>
-        {first && <span className="ml-auto flex h-14 w-14 flex-none items-center justify-center rounded-full bg-action text-on-action slim:hidden bigtext:hidden"><Play className="h-7 w-7 fill-current" aria-hidden="true" /></span>}
+        {first && <span className="ml-auto flex h-14 w-14 flex-none items-center justify-center rounded-full bg-action text-on-action upto-[359px]:hidden bigtext:hidden"><Play className="h-7 w-7 fill-current" aria-hidden="true" /></span>}
       </Link>
     </li>
   );

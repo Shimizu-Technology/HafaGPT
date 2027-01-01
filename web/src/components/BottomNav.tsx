@@ -25,7 +25,7 @@ export function BottomNav() {
   const { data: promo } = usePromoStatus();
   const { user } = useUser();
   const { theme, toggleTheme } = useTheme();
-  const wide = useMediaQuery('(min-width: 640px)');
+  const wide = useMediaQuery('(min-width: 40rem)');
   const seasonal = promo?.theme === 'christmas' ? 'christmas' : promo?.theme === 'newyear' ? 'newyear' : null;
   if (!routeHasAppBar(pathname)) return null;
   const immersive = isImmersiveRoute(pathname);

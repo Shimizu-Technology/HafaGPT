@@ -43,7 +43,7 @@ function slotWidths() {
 describe('app bar account slot', () => {
   beforeEach(() => {
     chunk.user = null;
-    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('640px'), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('min-width: 40rem'), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
