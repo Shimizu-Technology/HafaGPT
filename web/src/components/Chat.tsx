@@ -545,7 +545,7 @@ function ChatSession() {
   // No room under the messages for more than the field.
   const lowForText = useMediaQuery('(max-height: 26rem)');
   // There the page is taller than the window and scrolls.
-  const lowComputer = useMediaQuery(LOW_COMPUTER);
+  const lowComputer = useMediaQuery(LOW_COMPUTER) && !viewport.isMobile;
   const lowView = viewport.height < 420 && !lowComputer;
   const crowded = largeText || lowForText;
   // Handler to open sign-in modal for unauthenticated users
