@@ -9,7 +9,8 @@ const year = (at: Date, now: number) => now - at.getTime() > HALF_YEAR ? 'numeri
 /** The same for a list: "Aug 19, 6:00 PM". */
 export function listWhen(date: string, now = Date.now()): string {
   const at = new Date(date);
-  return at.toLocaleString('en-US', { month: 'short', day: 'numeric', year: year(at, now), hour: 'numeric', minute: '2-digit' });
+  // "6:00 PM" stays together when the line is short.
+  return at.toLocaleString('en-US', { month: 'short', day: 'numeric', year: year(at, now), hour: 'numeric', minute: '2-digit' }).replace(/\s(?=[AP]M$)/, '\u00a0');
 }
 
 /** Only the day: "Today", "Yesterday", "Dec 28" or "Jan 2, 2026". */

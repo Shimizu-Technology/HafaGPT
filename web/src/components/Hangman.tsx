@@ -118,7 +118,7 @@ export function Hangman() {
                   const used = game.tried.includes(letter), isIn = used && signs.includes(letter);
                   return (
                     <button key={letter} type="button" aria-disabled={used} aria-label={`${letter === "'" ? "Glottal stop, '" : letter}${used ? (isIn ? ', in the word' : ', not in the word') : ''}`} onClick={() => play({ letter })}
-                      className={`h-11 rounded-lg border-2 text-xl font-bold lg:h-14 lg:text-2xl ${isIn ? 'border-teal-700 bg-teal-700 text-white' : used ? 'border-dashed border-cream-300 text-muted line-through dark:border-brown-700' : 'border-cream-300 bg-surface dark:border-brown-700'}`}>
+                      className={`h-11 !min-w-0 rounded-lg border-2 text-xl font-bold lg:h-14 lg:text-2xl ${isIn ? 'border-teal-700 bg-teal-700 text-white' : used ? 'border-dashed border-cream-300 text-muted line-through dark:border-brown-700' : 'border-cream-300 bg-surface dark:border-brown-700'}`}>
                       {letter}
                     </button>
                   );
@@ -132,7 +132,7 @@ export function Hangman() {
       )}
 
       {stage === 'complete' && (
-        <GameEnd title={`${game.right} ${game.right === 1 ? 'word' : 'words'} found`} detail={`${game.score} points`} petals={petalsFor(game.right, game.words.length)} words={game.words.slice(0, game.at + 1).reverse()} run={run} onAgain={() => void start()}>
+        <GameEnd title={`${game.right} ${game.right === 1 ? 'word' : 'words'} found`} detail={`${game.score.toLocaleString()} points`} petals={petalsFor(game.right, game.words.length)} words={game.words.slice(0, game.at + 1).reverse()} run={run} onAgain={() => void start()}>
           <button type="button" disabled={run.unresolved} onClick={() => { words.release(); setStage('setup'); }} className={secondAction}>Choose other words</button>
         </GameEnd>
       )}

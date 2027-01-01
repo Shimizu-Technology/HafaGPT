@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
 import { STORY_CATEGORIES, type Story } from '../data/storyData';
 import { useAvailableStories, AvailableStory } from '../hooks/useStoryQuery';
+import { backToPlace } from '../lib/cameFrom';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
 import { StoryPicture } from './story/StoryScenes';
 import { SourceSwitch } from './study/SourceSwitch';
@@ -51,6 +52,7 @@ export function StoryList() {
       <LearnerPageHeader
         title="Chamorro stories"
         subtitle="Read a page at a time. Tap a word to see what it means."
+        {...backToPlace()}
         maxWidthClassName={WIDE}
       />
 

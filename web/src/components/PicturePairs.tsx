@@ -127,7 +127,7 @@ export function PicturePairs() {
       )}
 
       {stage === 'complete' && (
-        <GameEnd title={`${pairs} pairs found`} detail={<>{score} points<span className="block text-base text-muted">{turns} turns in {minutes(seconds)}</span></>} petals={petalsFor(pairs, turns)}
+        <GameEnd title={`${pairs} pairs found`} detail={<>{score.toLocaleString()} points<span className="block text-base text-muted">{turns} turns in {minutes(seconds)}</span></>} petals={petalsFor(pairs, turns)}
           words={found} run={run} onAgain={() => void start()} />
       )}
       {run.limitReached && <UpgradePrompt feature="game" onClose={run.closeLimit} />}

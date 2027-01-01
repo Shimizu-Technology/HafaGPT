@@ -114,7 +114,7 @@ export function CulturalTrivia() {
       )}
 
       {stage === 'complete' && (
-        <GameEnd title={`${right} of ${questions.length} right`} detail={`${score} points${best > 1 ? `, ${best} in a row at best` : ''}`} petals={petalsFor(right, questions.length)} run={run} onAgain={() => void start()}
+        <GameEnd title={`${right} of ${questions.length} right`} detail={`${score.toLocaleString()} points${best > 1 ? `, ${best} in a row at best` : ''}`} petals={petalsFor(right, questions.length)} run={run} onAgain={() => void start()}
           aside={<><h2 className="sr-only">Your answers</h2><AnswerList answers={questions.map((item, index) => ({ question: item.question, said: said[index], timeUp: !said[index], answer: item.correctAnswer, verdict: said[index] === item.correctAnswer ? 'correct' : 'incorrect', explanation: item.explanation, chamorro: false }))} /></>}>
           <button type="button" disabled={run.unresolved} onClick={() => setStage('setup')} className={secondAction}>Choose another topic</button>
         </GameEnd>

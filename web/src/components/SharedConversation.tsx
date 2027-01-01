@@ -78,7 +78,7 @@ export function SharedConversation() {
         if (!response.ok) {
           const unavailable = response.status >= 400 && response.status < 500 && ![408, 429].includes(response.status);
           const explanation = response.status === 404
-            ? 'This share link was not found. It may have been revoked.'
+            ? 'This share link was not found. It may have been stopped.'
             : response.status === 410
               ? 'This share link has expired.'
               : 'This shared conversation is not available through this link.';

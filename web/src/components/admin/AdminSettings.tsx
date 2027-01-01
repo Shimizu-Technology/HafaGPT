@@ -234,33 +234,11 @@ export function AdminSettings() {
                 <h3 className="block text-sm font-medium text-brown-600 dark:text-brown-300 mb-2">
                   Banner content preview ({theme === 'default' ? 'Default' : theme === 'christmas' ? 'Christmas' : theme === 'newyear' ? 'New Year' : 'Chamorro'} theme)
                 </h3>
-                <div className="relative overflow-hidden rounded-xl bg-teal-800 p-4 text-center text-white dark:bg-teal-900">
-                  {theme === 'christmas' && (
-                    <div className="absolute inset-0 opacity-10">
-                      <div className="absolute top-1 left-4 text-xl">❄</div>
-                      <div className="absolute top-2 right-8 text-lg">❄</div>
-                    </div>
-                  )}
-                  {theme === 'newyear' && (
-                    <div className="absolute inset-0 opacity-10">
-                      <div className="absolute top-1 left-4 text-xl">✨</div>
-                      <div className="absolute top-2 right-8 text-lg">🎊</div>
-                    </div>
-                  )}
-                  <div className="relative flex items-center justify-center gap-3">
-                    <span className="text-xl">
-                      {theme === 'christmas' ? '🎄' : theme === 'newyear' ? '🎆' : theme === 'chamorro' ? '🇬🇺' : '🎉'}
-                    </span>
-                    <div>
-                      <p className="font-bold">{promoTitle || 'Special Promo: Unlimited Access!'}</p>
-                      <p className="text-white/90 text-xs">
-                        Enjoy unlimited learning through {promoEndDate ? new Date(promoEndDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) : 'the promo period'}!
-                      </p>
-                    </div>
-                    <span className="text-xl">
-                      {theme === 'christmas' ? '🎁' : theme === 'newyear' ? '🥳' : theme === 'chamorro' ? '🌺' : '🎊'}
-                    </span>
-                  </div>
+                <div className="rounded-xl bg-teal-800 p-4 text-center text-white dark:bg-teal-900">
+                  <p className="font-bold">{promoTitle || 'Special Promo: Unlimited Access!'}</p>
+                  <p className="text-sm text-white/90">
+                    Enjoy unlimited learning through {promoEndDate ? new Date(promoEndDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) : 'the promo period'}!
+                  </p>
                 </div>
               </div>
             )}
@@ -333,7 +311,7 @@ export function AdminSettings() {
               )}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3">
               {[
                 { id: 'default', label: 'Default', emoji: '🌺' },
                 { id: 'christmas', label: 'Christmas', emoji: '🎄' },

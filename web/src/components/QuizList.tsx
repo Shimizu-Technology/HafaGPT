@@ -6,6 +6,7 @@ import { useRestorableViewParam } from '../hooks/useRestorableViewParam';
 import { useLastQuizScores } from '../hooks/useStudyProgress';
 import { useSubscription } from '../hooks/useSubscription';
 import { useVocabularyCategories, type VocabularyCategory } from '../hooks/useVocabularyQuery';
+import { backToPlace } from '../lib/cameFrom';
 import { unfinishedQuizzes } from '../lib/standaloneQuizResume';
 import { petalsFor } from '../lib/deckRatings';
 import { Button } from './Button';
@@ -54,7 +55,7 @@ export function QuizList() {
 
   return (
     <LearnerPageShell>
-      <LearnerPageHeader title="Quizzes" subtitle="Find out what is sticking" spot="quiz" backTo="/learning" backLabel="Back to lessons" maxWidthClassName={WIDE}
+      <LearnerPageHeader title="Quizzes" subtitle="Find out what is sticking" spot="quiz" {...backToPlace()} maxWidthClassName={WIDE}
         trailing={(
           <Link to="/dashboard/quiz-history" className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full bg-surface px-3 text-base font-semibold text-ink snug:gap-0 bigtext:h-[60px] bigtext:w-[60px] bigtext:min-w-0 bigtext:px-0">
             <History className="h-5 w-5" aria-hidden="true" /> <span className="snug:sr-only">History</span>

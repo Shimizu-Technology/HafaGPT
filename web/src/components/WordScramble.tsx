@@ -134,7 +134,7 @@ export function WordScramble() {
                   const used = game.picked.includes(at);
                   return (
                     <button key={at} type="button" aria-pressed={used} aria-label={tile === "'" ? "Glottal stop, '" : tile} onClick={() => play({ tap: at })}
-                      className={`h-14 rounded-xl border-2 text-2xl font-bold short:h-11 lg:h-16 lg:text-3xl ${used ? 'border-dashed border-cream-300 text-muted opacity-50 dark:border-brown-700' : 'border-cream-300 bg-surface dark:border-brown-700'}`}>{tile}</button>
+                      className={`h-14 !min-w-0 rounded-xl border-2 text-2xl font-bold short:h-11 lg:h-16 lg:text-3xl ${used ? 'border-dashed border-cream-300 text-muted opacity-50 dark:border-brown-700' : 'border-cream-300 bg-surface dark:border-brown-700'}`}>{tile}</button>
                   );
                 })}
               </div>
@@ -151,7 +151,7 @@ export function WordScramble() {
       )}
 
       {stage === 'complete' && (
-        <GameEnd title={`${game.right} of ${SCRAMBLE_WORDS} right`} detail={`${game.score} points, ${minutes(seconds)}`} petals={petalsFor(game.right, SCRAMBLE_WORDS)} words={game.words} run={run} onAgain={() => void start()}>
+        <GameEnd title={`${game.right} of ${SCRAMBLE_WORDS} right`} detail={`${game.score.toLocaleString()} points, ${minutes(seconds)}`} petals={petalsFor(game.right, SCRAMBLE_WORDS)} words={game.words} run={run} onAgain={() => void start()}>
           <button type="button" disabled={run.unresolved} onClick={() => { words.release(); setStage('setup'); }} className={secondAction}>Choose other words</button>
         </GameEnd>
       )}

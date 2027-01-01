@@ -162,7 +162,7 @@ export function ListenGame({ title, game, topics, thing = 'picture', picture = d
 
   const one = missed.length === 1;
   return page('Done', (
-    <GameEnd title={`${known} of ${ROUNDS} right`} detail={`${score} points`} petals={petalsFor(known, ROUNDS)} words={missed} run={run} onAgain={() => void start()}>
+    <GameEnd title={`${known} of ${ROUNDS} right`} detail={`${score.toLocaleString()} points`} petals={petalsFor(known, ROUNDS)} words={missed} run={run} onAgain={() => void start()}>
       {missed.length > 0 && (practice === 'done'
         ? <p className="flex min-h-12 items-center justify-center gap-2 text-base font-semibold"><Check className="h-5 w-5 flex-none text-emerald-700 dark:text-emerald-300" aria-hidden="true" /> You know {one ? 'that word' : 'those words'} now</p>
         : <button type="button" disabled={run.unresolved} onClick={() => { openPlayer(); setPractice('now'); open(missed.map(askAbout)); }} className={secondAction}><Headphones className="h-5 w-5" aria-hidden="true" /> Practice {one ? 'the word you missed' : `the ${missed.length} words you missed`}</button>)}

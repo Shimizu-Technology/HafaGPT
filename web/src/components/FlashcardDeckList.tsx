@@ -6,6 +6,7 @@ import { useUserDecks } from '../hooks/useFlashcardsQuery';
 import { useRestorableViewParam } from '../hooks/useRestorableViewParam';
 import { useDueCards, useSRSummary } from '../hooks/useSpacedRepetition';
 import { useDeckProgress } from '../hooks/useStudyProgress';
+import { backToPlace } from '../lib/cameFrom';
 import { useVocabularyCategories, type VocabularyCategory } from '../hooks/useVocabularyQuery';
 import { Button } from './Button';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
@@ -42,7 +43,7 @@ export function FlashcardDeckList() {
 
   return (
     <LearnerPageShell>
-      <LearnerPageHeader title="Flashcards" subtitle={nothingDue && next ? 'No cards are due now' : 'Short decks to say out loud'} spot="cards" backTo="/learning" backLabel="Back to lessons" maxWidthClassName={WIDE}
+      <LearnerPageHeader title="Flashcards" subtitle={nothingDue && next ? 'No cards are due now' : 'Short decks to say out loud'} spot="cards" {...backToPlace()} maxWidthClassName={WIDE}
         below={( // Its height is there from the start, so the decks don't move when the counts arrive.
           <div className="flex min-h-[3.25rem] items-center gap-x-5 gap-y-2 bigtext:flex-wrap">
             {dueCount > 0 || dueUnknown
