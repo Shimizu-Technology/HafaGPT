@@ -10,6 +10,7 @@ from api.lexical_lookup import (
     lexical_lookup_context,
     lexical_lookup_request,
 )
+from api.server_errors import error_label
 from api.verification_evidence import VerificationLookups
 from src.rag.knowledge_cards import get_knowledge_card_context, uncovered_card_clauses
 
@@ -78,6 +79,7 @@ def _load_get_rag_context(
         "build_retrieval_event": lambda **kwargs: kwargs,
         "json": json,
         "logger": logger,
+        "error_label": error_label,
     }
     if real_cards:
         namespace["get_knowledge_card_context"] = get_knowledge_card_context

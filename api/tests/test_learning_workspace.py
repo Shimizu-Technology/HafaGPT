@@ -104,7 +104,7 @@ def test_workspace_hides_storage_failures():
     )
 
     assert response.status_code == 503
-    assert response.json() == {"detail": "Learning workspace is temporarily unavailable"}
+    assert response.json()["detail"].startswith("Learning workspace is temporarily unavailable. If it happens again")
 
 
 def test_progress_loader_bounds_connection_wait_and_propagates_timeout(monkeypatch):

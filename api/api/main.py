@@ -41,12 +41,13 @@ from .auth_policy import (
 from .upload_storage import make_private_upload_reference
 from . import upload_storage
 from .sse import queue_sse_events
+from .server_errors import (NO_ANSWER, NOT_UPDATED, PlainServerErrors, error_label, plain_answer, report,
+    server_error, with_number)
 
 from .models import (
     ChatRequest,
     ChatResponse,
     HealthResponse,
-    ErrorResponse,
     SourceInfo,
     ConversationCreate,
     ConversationResponse,
@@ -176,7 +177,7 @@ try:
     from src.utils.sentry_config import init_sentry
     sentry_enabled = init_sentry()
 except ImportError as e:
-    logger.warning(f"⚠️  Sentry not available: {e}")
+    logger.warning(f"⚠️  Sentry not available: {error_label(e)}")
     sentry_enabled = False
 
 # Initialize Clerk client (if available and configured)
@@ -186,7 +187,7 @@ if CLERK_AVAILABLE and os.getenv("CLERK_SECRET_KEY"):
         clerk = Clerk(bearer_auth=os.getenv("CLERK_SECRET_KEY"))
         logger.info("✅ Clerk initialized")
     except Exception as e:
-        logger.error(f"❌ Failed to initialize Clerk: {e}")
+        logger.error(f"❌ Failed to initialize Clerk: {error_label(e)}")
 else:
     if not os.getenv("CLERK_SECRET_KEY"):
         logger.warning("⚠️  CLERK_SECRET_KEY not set. Running without authentication.")
@@ -389,7 +390,7 @@ try:
 except Exception as e:
     S3_AVAILABLE = False
     PRIVATE_UPLOADS_BUCKET = ""
-    logger.warning(f"⚠️  Failed to initialize S3 client: {e}")
+    logger.warning(f"⚠️  Failed to initialize S3 client: {error_label(e)}")
 
 def upload_image_to_s3(image_data: bytes, filename: str, content_type: str) -> Optional[str]:
     """
@@ -429,10 +430,10 @@ def upload_image_to_s3(image_data: bytes, filename: str, content_type: str) -> O
         return image_reference
         
     except ClientError as e:
-        logger.error(f"Failed to upload image to S3: {e}")
+        logger.error(f"Failed to upload image to S3: {error_label(e)}")
         return None
     except Exception as e:
-        logger.error(f"Unexpected error uploading to S3: {e}")
+        logger.error(f"Unexpected error uploading to S3: {error_label(e)}")
         return None
 
 
@@ -566,8 +567,8 @@ def extract_text_from_pdf(file_data: bytes) -> str:
         logger.info(f"📄 PDF extracted: {len(pdf.pages)} pages, {len(full_text)} chars")
         return full_text
     except Exception as e:
-        logger.error(f"❌ Failed to extract PDF text: {e}")
-        raise ValueError(f"Failed to read PDF: {str(e)}")
+        logger.error(f"❌ Failed to extract PDF text: {error_label(e)}")
+        raise ValueError("We couldn't read this PDF. Check that it opens, then try again.") from None
 
 
 def extract_text_from_docx(file_data: bytes) -> str:
@@ -591,8 +592,8 @@ def extract_text_from_docx(file_data: bytes) -> str:
         logger.info(f"📝 Word doc extracted: {len(doc.paragraphs)} paragraphs, {len(full_text)} chars")
         return full_text
     except Exception as e:
-        logger.error(f"❌ Failed to extract Word doc text: {e}")
-        raise ValueError(f"Failed to read Word document: {str(e)}")
+        logger.error(f"❌ Failed to extract Word doc text: {error_label(e)}")
+        raise ValueError("We couldn't read this Word document. Check that it opens, then try again.") from None
 
 
 def extract_text_from_txt(file_data: bytes) -> str:
@@ -607,8 +608,8 @@ def extract_text_from_txt(file_data: bytes) -> str:
         logger.info(f"📋 Text file extracted: {len(text)} chars")
         return text
     except Exception as e:
-        logger.error(f"❌ Failed to read text file: {e}")
-        raise ValueError(f"Failed to read text file: {str(e)}")
+        logger.error(f"❌ Failed to read text file: {error_label(e)}")
+        raise ValueError("We couldn't read this text file. Check that it opens, then try again.") from None
 
 
 def upload_file_to_s3(file_data: bytes, filename: str, content_type: str) -> Optional[str]:
@@ -637,10 +638,10 @@ def upload_file_to_s3(file_data: bytes, filename: str, content_type: str) -> Opt
         return file_reference
         
     except ClientError as e:
-        logger.error(f"Failed to upload file to S3: {e}")
+        logger.error(f"Failed to upload file to S3: {error_label(e)}")
         return None
     except Exception as e:
-        logger.error(f"Unexpected error uploading to S3: {e}")
+        logger.error(f"Unexpected error uploading to S3: {error_label(e)}")
         return None
 
 
@@ -765,7 +766,7 @@ def append_file_url_to_conversation_log(
             conn.rollback()
             time.sleep(min(FILE_URL_APPEND_RETRY_INTERVAL_SECONDS, remaining))
     except Exception as e:
-        logger.error(f"Failed to append file_url: {e}")
+        logger.error(f"Failed to append file_url: {error_label(e)}")
         return None if saving else False
     finally:
         if cursor is not None:
@@ -826,7 +827,7 @@ def upload_file_to_s3_background(
             attached = append_file_url_to_conversation_log(conversation_id, pending_id, uploaded_files)
             
     except Exception as e:
-        logger.error(f"❌ Background S3 upload error: {e}")
+        logger.error(f"❌ Background S3 upload error: {error_label(e)}")
     finally:
         # No message has them, so nothing else would ever remove them. Left alone when that isn't sure.
         if attached is False:
@@ -941,6 +942,9 @@ if allowed_origins == ["*"]:
 else:
     logger.info(f"✅ CORS configured for origins: {allowed_origins}")
 
+# Added before CORS, so its answers go out through CORS and the site can read them
+app.add_middleware(PlainServerErrors)
+
 # Add CORS middleware
 app.add_middleware(
     CORSMiddleware,
@@ -998,7 +1002,7 @@ async def startup_event():
         try:
             get_dictionary_service().warm_search()
         except Exception as error:
-            logger.error(f"Dictionary warmup failed; the next request will load it: {error}")
+            logger.error(f"Dictionary warmup failed; the next request will load it: {error_label(error)}")
         warm_lexical_indexes()
 
     threading.Thread(target=warm_indexes, name="lexical-index-warmup", daemon=True).start()
@@ -1288,16 +1292,13 @@ async def chat_stream(
                     document_texts.append(f"[{uploaded_file.filename}]\n{doc_text}")
                     
             except ValueError as e:
-                logger.error(f"File validation error for {uploaded_file.filename}: {e}")
+                logger.error("File not accepted: %s", error_label(e))
                 raise HTTPException(status_code=400, detail=str(e))
             except HTTPException:
                 raise
             except Exception as e:
-                logger.error(f"File processing error for {uploaded_file.filename}: {e}")
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Failed to process {uploaded_file.filename}: {str(e)}"
-                )
+                raise server_error(e, "File processing error",
+                    f"We couldn't read {uploaded_file.filename}. Check that it opens, then try again.", 400) from None
         
         # The scheduled upload belongs to this HTTP dispatch, not merely its
         # logical ID. A rejected retry must never append files to the winning
@@ -1384,12 +1385,10 @@ async def chat_stream(
                         event_queue.put(event)
                 except Exception as error:
                     provider_failure = report_if_provider_error(error, source="chat_stream_worker")
-                    if provider_failure is None:
-                        logger.error("Stream generation failed: %s", type(error).__name__, exc_info=True)
                     event_types.append("error")
                     event_queue.put({"type": "error", "retryable": True,
                         "content": provider_failure.message if provider_failure
-                        else "HåfaGPT had a problem answering. Please try again."})
+                        else with_number(NO_ANSWER, report(error, "Stream generation failed"))})
                 finally:
                     try:
                         if tracker is not None:
@@ -1436,8 +1435,7 @@ async def chat_stream(
         provider_failure = report_if_provider_error(e, source="chat_stream_endpoint")
         if provider_failure is not None:
             raise HTTPException(status_code=503, detail=provider_failure.message)
-        logger.error("Error in stream endpoint: %s", type(e).__name__, exc_info=True)
-        raise HTTPException(status_code=500, detail="Internal server error")
+        raise server_error(e, "Error in stream endpoint") from None
 
 
 # --- Evaluation Endpoint (For Testing Only) ---
@@ -1543,8 +1541,7 @@ async def eval_chat(
     except TurnFailed as failure:
         raise HTTPException(status_code=failure.status_code, detail=failure.message)
     except Exception as e:
-        logger.error("Error in eval chat endpoint: %s", type(e).__name__, exc_info=True)
-        raise HTTPException(status_code=500, detail="Internal server error")
+        raise server_error(e, "Error in eval chat endpoint") from None
 
 
 @app.post("/api/eval/conversations", response_model=ConversationResponse, tags=["Evaluation"])
@@ -1574,11 +1571,7 @@ async def eval_create_conversation(
         return conversation
         
     except Exception as e:
-        logger.error(f"Error creating eval conversation: {str(e)}", exc_info=True)
-        raise HTTPException(
-            status_code=500,
-            detail=f"Internal server error: {str(e)}"
-        )
+        raise server_error(e, "Error creating eval conversation") from None
 
 
 # --- Conversation Management Endpoints ---
@@ -1613,8 +1606,7 @@ async def create_conversation_endpoint(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Failed to create conversation: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "Failed to create conversation") from None
 
 
 @app.get("/api/conversations", response_model=ConversationListResponse, tags=["Conversations"])
@@ -1634,8 +1626,7 @@ async def list_conversations(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Failed to list conversations: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "Failed to list conversations") from None
 
 
 @app.get("/api/init", response_model=InitResponse, tags=["Conversations"])
@@ -1704,8 +1695,7 @@ async def init_user_data(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ Failed to initialize user data: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ Failed to initialize user data") from None
 
 
 @app.get("/api/conversations/{conversation_id}/messages", response_model=MessagesResponse, tags=["Conversations"])
@@ -1732,8 +1722,7 @@ async def get_conversation_messages_endpoint(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Failed to get messages: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "Failed to get messages") from None
 
 
 @app.patch("/api/conversations/{conversation_id}", tags=["Conversations"])
@@ -1769,8 +1758,7 @@ async def update_conversation_endpoint(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Failed to update conversation: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "Failed to update conversation") from None
 
 
 @app.delete("/api/conversations/{conversation_id}", tags=["Conversations"])
@@ -1798,8 +1786,7 @@ async def delete_conversation_endpoint(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Failed to delete conversation: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "Failed to delete conversation") from None
 
 
 @app.post("/api/conversations/{conversation_id}/messages/{message_id}/regenerate", tags=["Conversations"])
@@ -1952,8 +1939,7 @@ async def regenerate_conversation_message(
                         event_types.append(event["type"])
                         events.put(event)
                 except Exception as error:
-                    logger.error("Edited reply failed: %s", type(error).__name__, exc_info=True)
-                    events.put({"type": "error", "content": "Could not update this message. Your saved conversation is unchanged. Please try again."})
+                    events.put({"type": "error", "content": with_number(NOT_UPDATED, report(error, "Edited reply failed"))})
                 finally:
                     try:
                         cleanup_cancelled_message(pending_id)
@@ -2032,9 +2018,9 @@ async def get_conversation_attachment_endpoint(
         raise
     except upload_storage.PrivateUploadTooLarge:
         raise HTTPException(status_code=413, detail="Attachment exceeds the 20MB limit")
-    except Exception:
-        logger.exception("Unable to read owned chat attachment")
-        raise HTTPException(status_code=502, detail="Unable to retrieve attachment. Please try again.")
+    except Exception as error:
+        raise server_error(error, "Unable to read owned chat attachment",
+            "Unable to retrieve attachment. Please try again.", 502) from None
 
 
 @app.delete("/api/conversations/{conversation_id}/messages/from/{message_id}", tags=["Conversations"])
@@ -2052,9 +2038,9 @@ async def delete_messages_from_endpoint(
         return {"success": True, "deleted_count": deleted_count}
     except HTTPException:
         raise
-    except Exception:
-        logger.exception("Failed to delete messages from persisted boundary")
-        raise HTTPException(status_code=500, detail="Unable to update conversation. Please try again.")
+    except Exception as error:
+        raise server_error(error, "Failed to delete messages from persisted boundary",
+            "Unable to update conversation. Please try again.") from None
 
 
 @app.delete("/api/conversations/{conversation_id}/messages/after/{timestamp}", tags=["Conversations"])
@@ -2090,8 +2076,7 @@ async def delete_messages_after_endpoint(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Failed to delete messages after timestamp: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "Failed to delete messages after timestamp") from None
 
 
 @app.post("/api/conversations/system-message", tags=["Conversations"])
@@ -2137,8 +2122,7 @@ async def create_system_message_endpoint(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Failed to create system message: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "Failed to create system message") from None
 
 
 # --- Share Conversation Endpoints ---
@@ -2242,8 +2226,7 @@ async def create_share_link(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Failed to create share link: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "Failed to create share link") from None
 
 
 @app.get("/api/share/{share_id}", response_model=SharedConversationResponse, tags=["Share"])
@@ -2315,8 +2298,7 @@ async def get_shared_conversation(share_id: str):
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Failed to get shared conversation: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "Failed to get shared conversation") from None
 
 
 @app.delete("/api/conversations/{conversation_id}/share", tags=["Share"])
@@ -2356,8 +2338,7 @@ async def revoke_share_link(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Failed to revoke share link: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "Failed to revoke share link") from None
 
 
 @app.get("/api/conversations/{conversation_id}/share", response_model=ShareInfoResponse, tags=["Share"])
@@ -2413,8 +2394,7 @@ async def get_share_info(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Failed to get share info: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "Failed to get share info") from None
 
 
 # --- Text-to-Speech Endpoint ---
@@ -2496,7 +2476,7 @@ def load_pronunciation_dictionary() -> dict:
                 # Filter out metadata keys (starting with _)
                 return {k: v for k, v in data.items() if not k.startswith('_')}
         except Exception as e:
-            logger.warning(f"Failed to load pronunciation dictionary: {e}")
+            logger.warning(f"Failed to load pronunciation dictionary: {error_label(e)}")
     return {}
 
 
@@ -2602,8 +2582,7 @@ async def save_flashcard_deck(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [SAVE DECK] Failed to save deck: {e}")
-        raise HTTPException(status_code=500, detail="Failed to save deck")
+        raise server_error(e, "❌ [SAVE DECK] Failed to save deck", "Your cards couldn't be saved. Please try again.") from None
 
 
 @app.get("/api/flashcards/decks", response_model=UserDecksResponse, tags=["Flashcard Progress"])
@@ -2684,11 +2663,7 @@ async def get_user_decks(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [GET DECKS] Failed to fetch decks: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to fetch decks: {str(e)}"
-        )
+        raise server_error(e, "❌ [GET DECKS] Failed to fetch decks") from None
 
 
 @app.get("/api/flashcards/decks/{deck_id}/cards", response_model=DeckCardsResponse, tags=["Flashcard Progress"])
@@ -2790,11 +2765,7 @@ async def get_deck_cards(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [GET CARDS] Failed to fetch cards: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to fetch cards: {str(e)}"
-        )
+        raise server_error(e, "❌ [GET CARDS] Failed to fetch cards") from None
 
 
 @app.post("/api/flashcards/decks/review", response_model=ReviewCardResponse, tags=["Flashcard Progress"])
@@ -2919,11 +2890,7 @@ async def review_flashcard(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [REVIEW] Failed to update progress: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to update progress: {str(e)}"
-        )
+        raise server_error(e, "❌ [REVIEW] Failed to update progress") from None
 
 
 # ==========================================
@@ -2983,11 +2950,7 @@ async def submit_feedback(request: MessageFeedbackRequest, authorization: Option
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [FEEDBACK] Failed to save feedback: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to save feedback: {str(e)}"
-        )
+        raise server_error(e, "❌ [FEEDBACK] Failed to save feedback") from None
 
 
 # ==========================================
@@ -3052,11 +3015,7 @@ async def save_quiz_result(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [QUIZ] Failed to save result: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail="Failed to save quiz result"
-        )
+        raise server_error(e, "❌ [QUIZ] Failed to save result", "Your quiz couldn't be saved. Please try again.") from None
     finally:
         if cursor is not None:
             cursor.close()
@@ -3143,11 +3102,7 @@ async def get_quiz_result_detail(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [QUIZ] Failed to get result detail: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to get quiz result: {str(e)}"
-        )
+        raise server_error(e, "❌ [QUIZ] Failed to get result detail") from None
     finally:
         if cursor is not None:
             cursor.close()
@@ -3249,11 +3204,7 @@ async def get_quiz_stats(authorization: Optional[str] = Header(None)):
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [QUIZ] Failed to get stats: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to get quiz stats: {str(e)}"
-        )
+        raise server_error(e, "❌ [QUIZ] Failed to get stats") from None
 
 
 @app.get("/api/quiz/history", tags=["Quiz"])
@@ -3334,11 +3285,7 @@ async def get_quiz_history(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [QUIZ] Failed to get history: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to get quiz history: {str(e)}"
-        )
+        raise server_error(e, "❌ [QUIZ] Failed to get history") from None
 
 
 @app.get("/api/quiz/weak-areas", tags=["Quiz"])
@@ -3401,11 +3348,7 @@ async def get_weak_areas(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [QUIZ] Failed to get weak areas: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to get weak areas: {str(e)}"
-        )
+        raise server_error(e, "❌ [QUIZ] Failed to get weak areas") from None
 
 
 # ==========================================
@@ -3475,11 +3418,7 @@ async def save_game_result(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [GAME] Failed to save result: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail="Failed to save game result"
-        )
+        raise server_error(e, "❌ [GAME] Failed to save result", "Your game couldn't be saved. Please try again.") from None
     finally:
         if cursor is not None:
             cursor.close()
@@ -3590,11 +3529,7 @@ async def get_game_stats(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [GAME] Failed to get stats: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to get game stats: {str(e)}"
-        )
+        raise server_error(e, "❌ [GAME] Failed to get stats") from None
 
 
 @app.get("/api/games/history", tags=["Games"])
@@ -3691,11 +3626,7 @@ async def get_game_history(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [GAME] Failed to get history: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to get game history: {str(e)}"
-        )
+        raise server_error(e, "❌ [GAME] Failed to get history") from None
 
 
 # ==========================================
@@ -3869,11 +3800,7 @@ async def get_today_usage(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error("❌ [USAGE] Failed to get usage: %s", type(e).__name__)
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to get usage: {str(e)}"
-        )
+        raise server_error(e, "❌ [USAGE] Failed to get usage") from None
 
 
 def reserve_use(user_id: str, usage_type: str, logical_id: str, paid: bool = False, **options) -> dict:
@@ -4025,11 +3952,7 @@ async def increment_usage(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [USAGE] Failed to increment usage: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to increment usage: {str(e)}"
-        )
+        raise server_error(e, "❌ [USAGE] Failed to increment usage") from None
     finally:
         if conn is not None:
             conn.close()
@@ -4068,9 +3991,7 @@ async def get_user_streak(
     except HTTPException:
         raise
     except Exception as e:
-        # Never the message: it can repeat the query, with the member in it.
-        logger.error("❌ [STREAKS] Failed to get streak: %s", type(e).__name__)
-        raise HTTPException(status_code=500, detail="Your streak could not be read. Please try again.") from None
+        raise server_error(e, "❌ [STREAKS] Failed to get streak", "Your streak could not be read. Please try again.") from None
 
 
 # ==========================================
@@ -4357,7 +4278,7 @@ def _fetch_homepage_data(user_id: str, db_url: str) -> dict:
                 payload["all_progress"] = _build_all_progress(progress_map)
             except Exception as exc:
                 conn.rollback()
-                logger.error("❌ [HOMEPAGE] learning progress failed: %s", exc)
+                logger.error("❌ [HOMEPAGE] learning progress failed: %s", error_label(exc))
 
     elapsed_ms = (time.perf_counter() - started_at) * 1000
     logger.info("✅ [HOMEPAGE] Loaded through one DB connection in %.0fms", elapsed_ms)
@@ -4392,11 +4313,7 @@ async def get_homepage_data(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [HOMEPAGE] Failed to get homepage data: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to get homepage data: {str(e)}"
-        )
+        raise server_error(e, "❌ [HOMEPAGE] Failed to get homepage data") from None
 
 
 # ==========================================
@@ -4525,11 +4442,7 @@ async def get_user_xp(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [XP] Failed to get XP: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to get XP: {str(e)}"
-        )
+        raise server_error(e, "❌ [XP] Failed to get XP") from None
 
 
 @app.post("/api/xp/award", tags=["XP"])
@@ -4674,11 +4587,7 @@ async def award_xp(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [XP] Failed to award XP: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to award XP: {str(e)}"
-        )
+        raise server_error(e, "❌ [XP] Failed to award XP") from None
 
 
 @app.get("/api/xp/history", tags=["XP"])
@@ -4732,11 +4641,7 @@ async def get_xp_history(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [XP] Failed to get XP history: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to get XP history: {str(e)}"
-        )
+        raise server_error(e, "❌ [XP] Failed to get XP history") from None
 
 
 @app.patch("/api/xp/daily-goal", tags=["XP"])
@@ -4782,11 +4687,7 @@ async def update_daily_goal(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [XP] Failed to update daily goal: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to update daily goal: {str(e)}"
-        )
+        raise server_error(e, "❌ [XP] Failed to update daily goal") from None
 
 
 # ==========================================
@@ -4917,11 +4818,7 @@ async def get_due_flashcards(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [SR] Failed to get due cards: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to get due cards: {str(e)}"
-        )
+        raise server_error(e, "❌ [SR] Failed to get due cards") from None
 
 
 async def _read_study_progress(authorization: Optional[str], read: Callable[[Any, str], dict]) -> dict:
@@ -5017,11 +4914,7 @@ async def record_flashcard_review(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [SR] Failed to record review: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to record review: {str(e)}"
-        )
+        raise server_error(e, "❌ [SR] Failed to record review") from None
 
 
 @app.get("/api/flashcards/stats/summary", tags=["Spaced Repetition"])
@@ -5053,11 +4946,7 @@ async def get_spaced_repetition_summary(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [SR] Failed to get summary: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to get summary: {str(e)}"
-        )
+        raise server_error(e, "❌ [SR] Failed to get summary") from None
 
 
 # ==========================================
@@ -5200,8 +5089,7 @@ def get_vocabulary_categories(service: DictionaryService = Depends(vocabulary_se
             "total_words": stats["total_words"]
         }
     except Exception as e:
-        logger.error(f"❌ [VOCAB] Failed to get categories: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ [VOCAB] Failed to get categories") from None
 
 
 @app.get("/api/vocabulary/categories/{category_id}", tags=["Vocabulary"])
@@ -5230,8 +5118,7 @@ def get_category_words(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [VOCAB] Failed to get category words: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ [VOCAB] Failed to get category words") from None
 
 
 @app.get("/api/vocabulary/search", tags=["Vocabulary"])
@@ -5259,8 +5146,7 @@ def search_vocabulary(
             "total": len(results)
         }
     except Exception as e:
-        logger.error(f"❌ [VOCAB] Search failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ [VOCAB] Search failed") from None
 
 
 @app.get("/api/vocabulary/word/{word}", tags=["Vocabulary"])
@@ -5298,8 +5184,7 @@ def get_word_details(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [VOCAB] Failed to get word: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ [VOCAB] Failed to get word") from None
 
 
 @app.get("/api/vocabulary/stats", tags=["Vocabulary"])
@@ -5310,8 +5195,7 @@ def get_vocabulary_stats(service: DictionaryService = Depends(vocabulary_service
     try:
         return service.get_stats()
     except Exception as e:
-        logger.error(f"❌ [VOCAB] Failed to get stats: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ [VOCAB] Failed to get stats") from None
 
 
 @app.get("/api/vocabulary/flashcards/{category_id}", tags=["Vocabulary"])
@@ -5345,8 +5229,7 @@ def get_vocabulary_flashcards(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [VOCAB] Failed to get flashcards: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ [VOCAB] Failed to get flashcards") from None
 
 
 @app.get("/api/vocabulary/word-of-the-day", tags=["Vocabulary"])
@@ -5368,8 +5251,7 @@ def get_word_of_the_day(service: DictionaryService = Depends(vocabulary_service)
     try:
         return service.get_word_of_the_day()
     except Exception as e:
-        logger.error(f"❌ [VOCAB] Failed to get word of the day: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ [VOCAB] Failed to get word of the day") from None
 
 
 @app.get("/api/vocabulary/quiz/{category_id}", tags=["Vocabulary"])
@@ -5404,8 +5286,7 @@ def generate_quiz_from_dictionary(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [VOCAB] Failed to generate quiz: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ [VOCAB] Failed to generate quiz") from None
 
 
 # ==========================================
@@ -5462,8 +5343,7 @@ async def list_available_stories(
             "availability": get_story_availability(),
         }
     except Exception as e:
-        logger.error(f"❌ [STORIES] Failed to list stories: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ [STORIES] Failed to list stories") from None
 
 
 @app.get("/api/stories/categories", tags=["Stories"])
@@ -5476,8 +5356,7 @@ async def list_story_categories():
             "availability": get_story_availability(),
         }
     except Exception as e:
-        logger.error(f"❌ [STORIES] Failed to list categories: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ [STORIES] Failed to list categories") from None
 
 
 @app.get("/api/stories/{story_id}", tags=["Stories"])
@@ -5525,8 +5404,7 @@ async def get_story_endpoint(story_id: str):
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [STORIES] Failed to get story: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ [STORIES] Failed to get story") from None
 
 # =====================================================
 # CONVERSATION PRACTICE ENDPOINTS
@@ -5617,8 +5495,7 @@ async def conversation_practice(
         provider_failure = report_if_provider_error(e, source="conversation_practice")
         if provider_failure is not None:
             raise HTTPException(status_code=503, detail=provider_failure.message)
-        logger.error("❌ [CONVERSATION PRACTICE] Error: %s", type(e).__name__, exc_info=True)
-        raise HTTPException(status_code=500, detail="Conversation practice failed. Please try again.")
+        raise server_error(e, "❌ [CONVERSATION PRACTICE] Error", "Conversation practice failed. Please try again.") from None
 
 
 # =============================================================================
@@ -6099,8 +5976,7 @@ def _admin_stats() -> AdminStatsResponse:
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [ADMIN] Stats error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ [ADMIN] Stats error") from None
 
 
 @app.get("/api/admin/activity", tags=["Admin"])
@@ -6268,8 +6144,7 @@ def _admin_activity(limit: int) -> dict[str, Any]:
         return {"activities": activities}
         
     except Exception as e:
-        logger.error(f"❌ [ADMIN] Activity feed error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ [ADMIN] Activity feed error") from None
 
 
 @app.get("/api/admin/users", response_model=AdminUsersResponse, tags=["Admin"])
@@ -6386,8 +6261,7 @@ def _admin_users(page: int, per_page: int, search: Optional[str]) -> AdminUsersR
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [ADMIN] Users list error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ [ADMIN] Users list error") from None
 
 
 @app.get("/api/admin/users/{user_id}", response_model=AdminUserInfo, tags=["Admin"])
@@ -6513,8 +6387,7 @@ def _admin_user_info(user_id: str) -> AdminUserInfo:
     except Exception as e:
         if getattr(e, 'status_code', None) == 404:
             raise HTTPException(status_code=404, detail="This account no longer exists.")
-        logger.error(f"❌ [ADMIN] Get user error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ [ADMIN] Get user error") from None
 
 
 def require_edits_on() -> None:
@@ -6687,8 +6560,7 @@ async def update_clerk_record(user_id: str, request: AdminUserUpdateRequest, adm
     except HTTPException:
         raise
     except Exception as e:
-        logger.error("❌ [ADMIN] Update user error: %s", type(e).__name__)
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ [ADMIN] Update user error") from None
 
 
 @app.post("/api/admin/users/{user_id}/reset-onboarding", tags=["Admin"])
@@ -6724,8 +6596,7 @@ async def reset_user_onboarding(
         }
         
     except Exception as e:
-        logger.error("❌ [ADMIN] Reset onboarding error: %s", type(e).__name__)
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ [ADMIN] Reset onboarding error") from None
 
 
 @app.patch("/api/admin/users/{user_id}/preferences", tags=["Admin"])
@@ -6771,8 +6642,7 @@ async def update_user_preferences(
         }
         
     except Exception as e:
-        logger.error("❌ [ADMIN] Update preferences error: %s", type(e).__name__)
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ [ADMIN] Update preferences error") from None
 
 
 # --- Analytics Endpoints ---
@@ -6831,8 +6701,7 @@ async def get_usage_trends(
         }
         
     except Exception as e:
-        logger.error(f"❌ [ADMIN] Usage trends error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ [ADMIN] Usage trends error") from None
 
 
 @app.get("/api/admin/analytics/growth", tags=["Admin"])
@@ -6876,8 +6745,7 @@ def _user_growth(period: str) -> dict[str, Any]:
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [ADMIN] User growth error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ [ADMIN] User growth error") from None
 
 
 @app.get("/api/admin/analytics/features", tags=["Admin"])
@@ -6939,8 +6807,7 @@ async def get_feature_usage(
         }
         
     except Exception as e:
-        logger.error(f"❌ [ADMIN] Feature usage error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ [ADMIN] Feature usage error") from None
 
 
 @app.get("/api/admin/analytics/advanced", tags=["Admin"])
@@ -7120,8 +6987,7 @@ async def get_advanced_analytics(
         }
         
     except Exception as e:
-        logger.error(f"❌ [ADMIN] Advanced analytics error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ [ADMIN] Advanced analytics error") from None
 
 
 # ==============================================================================
@@ -7167,8 +7033,7 @@ async def get_admin_settings(authorization: Optional[str] = Header(None)):
         return {"settings": settings}
         
     except Exception as e:
-        logger.error(f"❌ [ADMIN] Get settings error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ [ADMIN] Get settings error") from None
 
 
 @app.patch("/api/admin/settings", tags=["Admin"])
@@ -7239,8 +7104,7 @@ async def update_admin_settings(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [ADMIN] Update settings error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ [ADMIN] Update settings error") from None
 
 
 # ==============================================================================
@@ -7289,7 +7153,7 @@ def get_site_setting(key: str, default: str = None) -> str:
         return _settings_cache.get(key, default)
         
     except Exception as e:
-        logger.warning(f"⚠️ Failed to get site setting {key}: {e}")
+        logger.warning(f"⚠️ Failed to get site setting {key}: {error_label(e)}")
         return default
 
 
@@ -7551,8 +7415,7 @@ async def get_recommended_topic(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ Get recommended topic error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ Get recommended topic error") from None
 
 
 @app.post("/api/learning/progress/{topic_id}", tags=["Learning Path"])
@@ -7705,8 +7568,7 @@ async def update_topic_progress(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ Update topic progress error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ Update topic progress error") from None
 
 
 @app.get("/api/learning/progress", tags=["Learning Path"])
@@ -7794,8 +7656,7 @@ async def get_all_progress(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ Get all progress error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise server_error(e, "❌ Get all progress error") from None
 
 
 # ============================================================================
@@ -7810,25 +7671,13 @@ app.include_router(create_audio_review_router(verify_admin))
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request, exc):
     """Custom HTTP exception handler"""
-    return JSONResponse(
-        status_code=exc.status_code,
-        content=ErrorResponse(
-            error=exc.detail,
-            detail=None
-        ).model_dump()
-    )
+    return plain_answer(exc)
 
 
 @app.exception_handler(Exception)
 async def general_exception_handler(request, exc):
-    """General exception handler"""
-    return JSONResponse(
-        status_code=500,
-        content=ErrorResponse(
-            error="Internal server error",
-            detail=str(exc)
-        ).model_dump()
-    )
+    """Only what fails outside the routes, such as in the rate limit"""
+    return plain_answer(server_error(exc, "Failed before reaching a route"))
 
 
 if __name__ == "__main__":

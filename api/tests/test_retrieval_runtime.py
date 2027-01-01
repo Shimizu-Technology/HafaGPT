@@ -6,6 +6,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from api.server_errors import error_label
 from src.rag import chamorro_rag, retrieval_runtime
 from src.rag.chamorro_rag import ChamorroRAG, ResponsiveOpenAIEmbeddings
 from src.rag.retrieval_runtime import RetrievalStopped, check_retrieval, retrieval_scope
@@ -142,7 +143,7 @@ def test_history_cursor_and_connection_close_when_query_times_out():
     cursor = Mock(); cursor.execute.side_effect = TimeoutError('statement timeout')
     connection = Mock(); connection.cursor.return_value = cursor
     history = load_function('get_conversation_history', {
-        '_get_db_connection_with_retry': lambda: connection, 'closing': closing,
+        '_get_db_connection_with_retry': lambda: connection, 'closing': closing, 'logger': Mock(), 'error_label': error_label,
     })
     assert history('fixture') == []
     cursor.close.assert_called_once()

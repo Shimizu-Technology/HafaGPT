@@ -13,6 +13,8 @@ from typing import Optional, List
 
 from src.rag.source_policy import get_registered_source
 
+from .server_errors import error_label
+
 logger = logging.getLogger(__name__)
 
 # Load stories once at module import
@@ -97,7 +99,7 @@ def _load_stories():
         logger.warning(f"Stories file not found: {stories_path}")
         _stories_data = {'stories': []}
     except Exception as e:
-        logger.error(f"Error loading stories: {e}")
+        logger.error(f"Error loading stories: {error_label(e)}")
         _stories_data = {'stories': []}
 
 

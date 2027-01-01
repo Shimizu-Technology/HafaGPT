@@ -33,6 +33,7 @@ from .provider_errors import (
 )
 from .image_translation import translate_image_pages
 from .image_translation_legacy import translate_image_pages as translate_image_pages_legacy
+from .server_errors import error_label
 from .canonical_context import get_canonical_tutor_context
 from .lexical_lookup import (
     homograph_sense_context,
@@ -972,7 +973,7 @@ def get_conversation_history(conversation_id: str, max_messages: int | None = No
 
     except Exception as e:
         # Don't break the app if history retrieval fails
-        print(f"⚠️  Failed to retrieve conversation history: {e}")
+        logger.error("Failed to retrieve conversation history: %s", error_label(e))
         return []
 
 
@@ -1262,7 +1263,7 @@ def get_rag_context(
                 and bool(lexical_lookup_context(retrieval_query).context)
             )
         except Exception as error:
-            logger.error(f"Bare-word lexical probe error: {error}")
+            logger.error(f"Bare-word lexical probe error: {error_label(error)}")
             bare_word_match = False
         if bare_word_match:
             use_rag, rag_mode = True, "light"
@@ -1313,7 +1314,7 @@ def get_rag_context(
             contexts.append(lexical.context)
             sources.extend(lexical.sources)
     except Exception as error:
-        logger.error(f"Lexical lookup error: {error}")
+        logger.error(f"Lexical lookup error: {error_label(error)}")
 
     card_context = ""
     try:
@@ -1325,7 +1326,7 @@ def get_rag_context(
             contexts.append(card_context)
             sources.extend(card_sources)
     except Exception as error:
-        logger.error(f"Knowledge card error: {error}")
+        logger.error(f"Knowledge card error: {error_label(error)}")
 
     try:
         # A deterministic production-ready card is the reviewed answer for its
@@ -1361,7 +1362,7 @@ def get_rag_context(
                 contexts.append(vector_context)
                 sources.extend(vector_sources)
     except Exception as error:
-        logger.error(f"RAG error: {error}")
+        logger.error(f"RAG error: {error_label(error)}")
 
     context = "\n\n".join(contexts)
     context_truncated = False

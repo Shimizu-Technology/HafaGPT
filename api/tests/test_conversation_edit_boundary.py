@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from starlette.concurrency import run_in_threadpool
 
 from api.member_files import addresses
+from api.server_errors import error_label, server_error
 
 API_ROOT = Path(__file__).resolve().parents[1] / "api"
 
@@ -81,7 +82,7 @@ class Connection:
 
 def fixture(rows, **kwargs):
     connection = Connection(rows, **kwargs)
-    namespace = {"Optional": Optional, "get_db_connection_with_retry": lambda: connection, "logger": logging.getLogger(__name__),
+    namespace = {"Optional": Optional, "get_db_connection_with_retry": lambda: connection, "logger": logging.getLogger(__name__), "error_label": error_label,
         "addresses": addresses, "remove_unused_uploads": Mock()}
     return isolated_function('conversations.py', 'delete_messages_from', namespace), connection
 
@@ -141,7 +142,7 @@ def client_for(deletion, authenticated=True):
         if not authenticated or authorization != 'Bearer test-token':
             raise HTTPException(status_code=401, detail='Sign in required')
         return 'learner-a'
-    namespace = {"run_in_threadpool": run_in_threadpool, "app": app, "Optional": Optional, "Header": Header, "HTTPException": HTTPException, "verify_user": verify, "conversations": SimpleNamespace(delete_messages_from=deletion), "logger": logging.getLogger(__name__)}
+    namespace = {"run_in_threadpool": run_in_threadpool, "app": app, "Optional": Optional, "Header": Header, "HTTPException": HTTPException, "verify_user": verify, "conversations": SimpleNamespace(delete_messages_from=deletion), "server_error": server_error, "logger": logging.getLogger(__name__)}
     isolated_function('main.py', 'delete_messages_from_endpoint', namespace)
     return TestClient(app)
 

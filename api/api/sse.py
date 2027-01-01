@@ -2,13 +2,13 @@
 
 import asyncio
 import json
-import logging
 import queue
 import threading
 import time
 from collections.abc import AsyncIterator
 
-logger = logging.getLogger(__name__)
+from .server_errors import NO_ANSWER, report, with_number
+
 SSE_KEEPALIVE_SECONDS = 15.0
 
 
@@ -38,6 +38,6 @@ async def queue_sse_events(
                 last_sent = time.monotonic()
             await asyncio.sleep(0.01)
         except Exception as error:
-            logger.error("SSE error: %s", error)
-            yield f"data: {json.dumps({'type': 'error', 'content': str(error)})}\n\n"
+            content = with_number(NO_ANSWER, report(error, "The reply could not be sent"))
+            yield f"data: {json.dumps({'type': 'error', 'content': content})}\n\n"
             return

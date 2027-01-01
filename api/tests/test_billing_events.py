@@ -20,6 +20,7 @@ from starlette.concurrency import run_in_threadpool
 
 from api import accounts, paid_plans
 from api.models import AdminUserUpdateRequest
+from api.server_errors import server_error
 
 MAIN = Path(__file__).resolve().parents[1] / 'api' / 'main.py'
 DAY = 24 * 60 * 60 * 1000
@@ -67,7 +68,7 @@ def site(monkeypatch):
     route = lambda *_, **__: lambda function: function
     names = dict(app=SimpleNamespace(post=route, patch=route), Optional=Optional, Header=Header, Request=Request,
         HTTPException=HTTPException, json=json, datetime=datetime, run_in_threadpool=run_in_threadpool,
-        accounts=accounts, paid_plans=paid_plans, clerk=SimpleNamespace(users=users), logger=logging.getLogger(__name__),
+        accounts=accounts, paid_plans=paid_plans, clerk=SimpleNamespace(users=users), server_error=server_error, logger=logging.getLogger(__name__),
         CLERK_WEBHOOK_SECRET='', is_production_environment=lambda: False, verify_admin=AsyncMock(return_value='admin_2'),
         admin_user_info=AsyncMock(), AdminUserUpdateRequest=AdminUserUpdateRequest, AdminUserUpdateResponse=Mock)
     for node in ast.parse(MAIN.read_text()).body:

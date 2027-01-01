@@ -111,4 +111,4 @@ def test_record_router_hides_storage_failures():
     )
 
     assert response.status_code == 503
-    assert response.json() == {"detail": "Conversation record is temporarily unavailable"}
+    assert response.json()["detail"].startswith("Conversation record is temporarily unavailable. If it happens again")

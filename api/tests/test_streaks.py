@@ -25,6 +25,7 @@ import psycopg
 import pytest
 
 from api import learning_attempts, quiz_evidence, spaced_repetition, streaks
+from api.server_errors import server_error
 from scripts import compare_streaks
 
 START = streaks.SAVED_WORK_FROM
@@ -74,7 +75,7 @@ def route(user_id, *names, **more):
     assert len(nodes) == len(names)
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(source), 'exec'), dict(
         app=app, Optional=Optional, Header=Header, Query=Query, HTTPException=HTTPException, os=os, datetime=datetime,
-        logger=logging.getLogger(__name__), verify_user=verify_user, read_streak=streaks.read_streak,
+        logger=logging.getLogger(__name__), server_error=server_error, verify_user=verify_user, read_streak=streaks.read_streak,
         record_practice_day=streaks.record_practice_day) | more)
     return TestClient(app)
 
@@ -345,7 +346,7 @@ def test_a_streak_that_cant_be_read_says_nothing_about_the_member(monkeypatch, c
     if name == 'get_user_streak':
         answer = route(member, name, read_streak=unreadable).get('/api/streaks/me')
         assert answer.status_code == 500
-        assert answer.json() == {'detail': 'Your streak could not be read. Please try again.'}
+        assert answer.json()['detail'].startswith('Your streak could not be read. Please try again. If it happens again')
     else:
         source = (Path(__file__).resolve().parents[1] / 'api' / 'main.py').read_text()
         node = next(node for node in ast.parse(source).body if getattr(node, 'name', None) == name)

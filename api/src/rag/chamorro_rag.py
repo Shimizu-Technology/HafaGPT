@@ -633,9 +633,9 @@ class ChamorroRAG:
                 error_msg = str(e).lower()
                 # Let connection errors bubble up for retry (don't try semantic search which will also fail)
                 if any(keyword in error_msg for keyword in ['ssl', 'connection', 'closed', 'timeout', 'reset', 'refused']):
-                    print(f"⚠️  SQL search connection error (will retry): {e}")
+                    print(f"⚠️  SQL search connection error (will retry): {type(e).__name__}")
                     raise  # Let retry wrapper handle this
-                print(f"⚠️  SQL search error: {e}")
+                print(f"⚠️  SQL search error: {type(e).__name__}")
                 # Fall through to semantic search
             
             # Fall back to semantic search + filtering if SQL failed
@@ -675,9 +675,9 @@ class ChamorroRAG:
             error_msg = str(e).lower()
             # Let connection errors bubble up for retry
             if any(keyword in error_msg for keyword in ['ssl', 'connection', 'closed', 'timeout', 'reset', 'refused']):
-                print(f"⚠️  Keyword search connection error (will retry): {e}")
+                print(f"⚠️  Keyword search connection error (will retry): {type(e).__name__}")
                 raise  # Let retry wrapper handle this
-            print(f"⚠️  Keyword search error: {e}")
+            print(f"⚠️  Keyword search error: {type(e).__name__}")
             return []
     
     def dictionary_homograph_senses(self, headwords: Iterable[str]) -> dict[str, tuple[tuple[str, dict], ...]]:
@@ -868,9 +868,9 @@ class ChamorroRAG:
                 error_msg = str(e).lower()
                 # Let connection errors bubble up for retry
                 if any(keyword in error_msg for keyword in ['ssl', 'connection', 'closed', 'timeout', 'reset', 'refused']):
-                    print(f"⚠️  English→Chamorro SQL connection error (will retry): {e}")
+                    print(f"⚠️  English→Chamorro SQL connection error (will retry): {type(e).__name__}")
                     raise  # Let retry wrapper handle this
-                print(f"⚠️  English→Chamorro SQL search error: {e}")
+                print(f"⚠️  English→Chamorro SQL search error: {type(e).__name__}")
                 # Fall through to return empty
             
             return []
@@ -881,9 +881,9 @@ class ChamorroRAG:
             error_msg = str(e).lower()
             # Let connection errors bubble up for retry
             if any(keyword in error_msg for keyword in ['ssl', 'connection', 'closed', 'timeout', 'reset', 'refused']):
-                print(f"⚠️  English→Chamorro connection error (will retry): {e}")
+                print(f"⚠️  English→Chamorro connection error (will retry): {type(e).__name__}")
                 raise  # Let retry wrapper handle this
-            print(f"⚠️  English→Chamorro search error: {e}")
+            print(f"⚠️  English→Chamorro search error: {type(e).__name__}")
             return []
     
     def search(self, query, k=3, card_type=None):
@@ -1160,7 +1160,7 @@ try:
     rag = ChamorroRAG()
     RAG_ENABLED = True
 except Exception as e:
-    print(f"⚠️  Could not load RAG system: {e}")
+    print(f"⚠️  Could not load RAG system: {type(e).__name__}")
     print("   Chatbot will work without grammar book context.")
     rag = None
     RAG_ENABLED = False
