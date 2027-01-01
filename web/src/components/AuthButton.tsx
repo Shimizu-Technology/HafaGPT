@@ -36,7 +36,7 @@ export function AuthButton() {
       <SignedOut>
         <SignInButton mode="modal">
           {/* A set width, so no font can make it outgrow the space kept for it in the bar. */}
-          <button className="min-h-11 w-24 short:!min-h-[48px] short:!w-[min(6rem,124px)] short:!text-[min(1rem,2.8vw)] flex-none whitespace-nowrap rounded-xl border border-brown-300 bg-surface text-base font-semibold text-ink transition-colors hover:bg-surface-subtle dark:border-brown-500">
+          <button className="min-h-11 w-24 short:!min-h-[48px] short:!w-[min(6rem,14.5vw)] short:!text-[min(1rem,2.8vw)] flex-none whitespace-nowrap rounded-xl border border-brown-300 bg-surface text-base font-semibold text-ink transition-colors hover:bg-surface-subtle dark:border-brown-500">
             Sign In
           </button>
         </SignInButton>
@@ -49,7 +49,7 @@ export function AuthButton() {
           appearance={{
             baseTheme: isDark ? dark : undefined,
             elements: {
-              avatarBox: "w-9 h-9",
+              avatarBox: "w-9 h-9 short:!h-[36px] short:!w-[36px]",
               userButtonTrigger: "!min-h-[44px] !min-w-[44px] !p-1",
               userButtonPopoverCard: "rounded-xl ",
               userButtonPopoverActionButton: isDark ? "hover:bg-brown-700" : "hover:bg-teal-50",

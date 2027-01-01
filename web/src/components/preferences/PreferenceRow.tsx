@@ -29,12 +29,12 @@ export function PreferenceRow<T extends string | number>({ id, label, options, i
     <li className="border-b border-cream-300 last:border-b-0 dark:border-brown-700">
       <button ref={row} id={id} type="button" aria-expanded={shown} aria-controls={shown ? choices : undefined} disabled={Boolean(unknown)} onClick={() => onOpen(!open)}
         className="flex min-h-[4.5rem] w-full items-center gap-3 rounded-xl py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role bigtext:flex-wrap">
-        <span className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-coral-100 text-coral-700"><Icon className="h-6 w-6" aria-hidden="true" /></span>
-        <span className="min-w-0 flex-1 break-words bigtext:order-last bigtext:basis-full">
+        <span className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-coral-100 text-coral-700 bigtext:h-[44px] bigtext:w-[44px]"><Icon className="h-6 w-6 bigtext:h-[24px] bigtext:w-[24px]" aria-hidden="true" /></span>
+        <span className="min-w-0 flex-1 break-words bigtext:basis-[calc(100%-68px)]">
           <span className="block text-base leading-snug text-muted">{label}</span>
           <span className="block text-lg font-bold leading-snug">{unknown ?? options.find(one => one.id === chosen)?.title ?? other}</span>
         </span>
-        {!unknown && <span className="flex-none text-base font-semibold text-coral-700 bigtext:ml-auto">{shown ? 'Close' : 'Change'}</span>}
+        {!unknown && <span className="flex-none text-base font-semibold text-coral-700 bigtext:ml-[calc(44px+.75rem)]">{shown ? 'Close' : 'Change'}</span>}
       </button>
       {shown && (
         <div id={choices} role="group" aria-label={label} className="grid gap-2 pb-4 pt-1 sm:grid-cols-2 bigtext:!grid-cols-1">

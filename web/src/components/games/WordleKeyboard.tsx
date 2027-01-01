@@ -11,7 +11,7 @@ interface WordleKeyboardProps {
   marks: Partial<Record<string, Mark>>;
 }
 
-const KEY = 'flex h-12 min-w-0 flex-col items-center justify-center rounded-lg border-2 text-lg font-bold leading-none short:h-11 lg:h-14 lg:text-xl';
+const KEY = 'flex h-12 min-w-0 flex-col items-center justify-center rounded-lg border-2 text-lg font-bold leading-none bigtext:text-[min(1.125rem,6.2vw)] short:h-11 lg:h-14 lg:text-xl';
 
 /** The letters in the order of a phone's keyboard, with å, ñ and the glottal stop. A tried letter shows its best mark. */
 export const WordleKeyboard = memo(function WordleKeyboard({ onLetter, onEnter, onDelete, marks }: WordleKeyboardProps) {

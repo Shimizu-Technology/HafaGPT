@@ -118,7 +118,7 @@ export function Hangman() {
                   const used = game.tried.includes(letter), isIn = used && signs.includes(letter);
                   return (
                     <button key={letter} type="button" aria-disabled={used} aria-label={`${letter === "'" ? "Glottal stop, '" : letter}${used ? (isIn ? ', in the word' : ', not in the word') : ''}`} onClick={() => play({ letter })}
-                      className={`h-11 !min-w-0 rounded-lg border-2 text-xl font-bold lg:h-14 lg:text-2xl ${isIn ? 'border-teal-700 bg-teal-700 text-white' : used ? 'border-dashed border-cream-300 text-muted line-through dark:border-brown-700' : 'border-cream-300 bg-surface dark:border-brown-700'}`}>
+                      className={`h-11 !min-w-0 rounded-lg border-2 text-xl font-bold bigtext:text-[min(1.25rem,7.5vw)] lg:h-14 lg:text-2xl ${isIn ? 'border-teal-700 bg-teal-700 text-white' : used ? 'border-dashed border-cream-300 text-muted line-through dark:border-brown-700' : 'border-cream-300 bg-surface dark:border-brown-700'}`}>
                       {letter}
                     </button>
                   );

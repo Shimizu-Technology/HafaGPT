@@ -49,6 +49,13 @@ export async function checkLessonInProgress(page: Page) {
 
 /** Every device has its own letters. The widest common ones find the text that doesn't fit, on any computer. */
 export const WIDE_FONT = 'Verdana, "DejaVu Sans", sans-serif';
+/** Text at 200% as a browser's own setting does it, which also counts for the width a layout asks for. */
+export async function browserTextSize(page: Page, size: number) {
+  const browser = await page.context().newCDPSession(page);
+  await browser.send('Page.setFontSizes', { fontSizes: { standard: size } });
+  // Left open: letting go of it drops the size on the next page.
+}
+
 /** Close to a Mac's or an iPhone's letters, on any computer. */
 export const MAC_FONT = '"Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif';
 

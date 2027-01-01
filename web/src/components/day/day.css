@@ -17,7 +17,7 @@
 
 /* On a phone the picture loses its empty sky and its road, so the button under
    it is on the first screen. */
-@media (max-width: 1023px) {
+@media not all and (min-width: 64rem) {
   .day-window { aspect-ratio: 400 / 257; overflow: hidden; }
   .day-window > svg { margin-top: -8.25%; }
 }

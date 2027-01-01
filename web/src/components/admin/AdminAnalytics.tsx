@@ -23,12 +23,14 @@ const PERIODS: Record<Period, string> = { '7d': '7 days', '30d': '30 days', '90d
 const LINES = { light: ['#C8453C', '#0879A8', '#B07F10'], dark: ['#E0655B', '#2B97B5', '#BD8A1E'] };
 
 /** The quiz or dictionary topic by its name, not its id. */
-const quizName = (id: string) => getQuizCategory(id)?.title
-  ?? `${id.replace(/^dict-/, '').replace(/[-_]/g, ' ').replace(/^./, letter => letter.toUpperCase())}${id.startsWith('dict-') ? ' (dictionary)' : ''}`;
+const quizName = (id: string) => {
+  const topic = id.replace(/^dict-/, '').replace(/[-_]/g, ' ').replace(/^./, letter => letter.toUpperCase());
+  return getQuizCategory(id)?.title ?? (topic && id.startsWith('dict-') ? `${topic} (dictionary)` : topic);
+};
 
 /** Each row with its part of all of them, the largest first. */
 const shares = (counts: Record<string, number> | undefined, nameOf: (id: string) => string) => {
-  const rows = Object.entries(counts ?? {}).map(([id, value]) => ({ name: nameOf(id), value })).sort((a, b) => b.value - a.value);
+  const rows = Object.entries(counts ?? {}).map(([id, value]) => ({ id, name: nameOf(id), value })).sort((a, b) => b.value - a.value);
   const total = rows.reduce((sum, row) => sum + row.value, 0);
   return { of: total, rows: rows.map(row => ({ ...row, note: `${total ? Math.round((row.value / total) * 100) : 0}%` })) };
 };
@@ -332,7 +334,8 @@ export function AdminAnalytics() {
                       <div className="flex-1 min-w-0">
                         <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4">
                           <span className="min-w-0 text-sm font-medium text-brown-700 dark:text-brown-100 break-words">
-                            {quizName(quiz.category)}
+                            {/* The server sends its title here, not its id. */}
+                            {quiz.category || 'Unknown'}
                           </span>
                           <span className="text-sm text-brown-600 dark:text-brown-100">
                             Average score <strong className="text-brown-800 dark:text-cream-100">{quiz.avg_score}%</strong>
@@ -467,7 +470,7 @@ export function AdminAnalytics() {
               <p className="mb-4 text-sm text-brown-600 dark:text-brown-100">Independent activity counts in this period. Learners can use tools in any order; these percentages describe reach, not conversion between steps.</p>
               <p className="mb-4 text-xs text-brown-600 dark:text-brown-100">Recorded days use Guam time and saved chat, game, and quiz events. Lessons retain their start, completion, and latest activity dates; earlier repeat visits may be missing.</p>
               {funnelData.length > 0 && funnelData[0].value > 0 ? (
-                <BarList of={funnelData[0].value} rows={funnelData.map(stage => ({ ...stage, note: `${Math.round((stage.value / funnelData[0].value) * 100)}%` }))} />
+                <BarList of={funnelData[0].value} rows={funnelData.map(stage => ({ ...stage, id: stage.name, note: `${Math.round((stage.value / funnelData[0].value) * 100)}%` }))} />
               ) : (
                 <div className="h-[200px] flex items-center justify-center text-brown-600 dark:text-brown-100">
                   No learning activity yet

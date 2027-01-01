@@ -13,9 +13,10 @@
 .listen-word { grid-area: word; }
 .listen-pictures { grid-area: pictures; display: grid; gap: .75rem; grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); min-height: 13rem; max-height: 40rem; }
 .listen-next { grid-area: next; position: sticky; bottom: 0; background: rgb(var(--surface)); }
+@media theme('media.lowWindow') { .listen-next { position: static; } .listen-pictures { min-height: 22rem; } }
 /* Cards to turn: four rows of them, and on a wide or a low screen four across. */
 .pairs-board { grid-area: pictures; align-self: center; height: 100%; display: grid; gap: .5rem; grid-template-columns: repeat(var(--across), minmax(0, 1fr)); grid-auto-rows: minmax(2.75rem, 1fr); min-height: 12rem; max-height: 46rem; }
-@media (min-width: 1024px), (min-width: 500px) and (max-height: 500px) {
+@media (min-width: 64rem), (min-width: 500px) and (max-height: 500px) {
   .listen-round { grid-template: 'word pictures' minmax(min-content, 1fr) 'next pictures' auto / minmax(0, 1fr) minmax(0, 1.2fr); column-gap: 1rem; }
   .listen-next { position: static; }
   .pairs-board { grid-template-columns: repeat(4, minmax(0, 1fr)); min-height: 0; max-height: calc(var(--pairs) * 5.75rem); }
@@ -23,16 +24,16 @@
 /* A number and that many things: two rows of them fit in the lowest choice. */
 .game-amount { --number: clamp(1.75rem, 5svh, 3.75rem); --thing: clamp(1.4rem, 4.2svh, 3.5rem); }
 @media (min-height: 640px) { .game-amount { --thing: clamp(2rem, 6svh, 3.5rem); } }
-@media (min-width: 1024px) { .game-amount { --thing: 3.25rem; } }
+@media (min-width: 64rem) { .game-amount { --thing: 3.25rem; } }
 
 /* The pictures before a game grow into the room there is. */
 .game-pictures { flex: 1; gap: .75rem; grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); min-height: 5rem; max-height: 24rem; }
 @media (max-height: 600px) { .game-pictures { grid-template: minmax(0, 1fr) / repeat(2, minmax(0, 1fr)); } .game-pictures > :nth-child(n + 3) { display: none; } }
-@media (min-width: 640px) {
+@media (min-width: 40rem) {
   .game-pictures { flex: none; height: 9rem; grid-template: minmax(0, 1fr) / repeat(4, minmax(0, 1fr)); }
   .game-pictures .game-amount { --number: 2.5rem; --thing: 1.9rem; }
 }
-@media (min-width: 1024px) {
+@media (min-width: 64rem) {
   .listen-round { flex: none; min-height: min(600px, calc(100svh - 190px)); margin-top: 2rem; column-gap: 3rem; }
   .listen-word { flex-direction: column; justify-content: center; text-align: center; }
 }
@@ -40,7 +41,7 @@
 /* One drawing before a word game, as large as the screen allows. */
 .game-art { position: relative; flex: 1; min-height: 5rem; max-height: 18rem; }
 .game-art > svg, .word-picture > svg { position: absolute; inset: 0; height: 100%; width: 100%; }
-@media (min-width: 640px) { .game-art { flex: none; height: 11rem; } }
+@media (min-width: 40rem) { .game-art { flex: none; height: 11rem; } }
 
 /* A game with letters: the picture, the word and the letters, all on one screen. On a computer or a phone turned sideways
    the letters stand beside the word. */
@@ -55,10 +56,10 @@
 .word-letters { display: grid; gap: .375rem; grid-template-columns: repeat(7, minmax(0, 1fr)); align-content: center; }
 /* On the smallest phones the letters use some of the page's edge, so each stays wide enough to tap. */
 @media (max-width: 359px) { .word-letters { gap: .25rem; margin-inline: -.5rem; } }
-@media (min-width: 1024px), (min-width: 500px) and (max-height: 500px) {
+@media (min-width: 64rem), (min-width: 500px) and (max-height: 500px) {
   .word-round { grid-template: 'flower keys' minmax(4rem, 1fr) 'word keys' auto / minmax(0, 1fr) minmax(0, 1.1fr); column-gap: 1rem; }
 }
-@media (min-width: 1024px) {
+@media (min-width: 64rem) {
   .word-round { flex: none; min-height: min(560px, calc(100svh - 190px)); margin-top: 2rem; column-gap: 3rem; }
   .word-letters { gap: .625rem; }
   .word-keys { align-content: center; }
@@ -72,11 +73,11 @@
 .wordle-board { grid-area: board; position: relative; justify-self: center; align-self: center; width: 100%; height: 100%; max-height: 25.5rem; display: grid; gap: .375rem; grid-template-rows: repeat(6, minmax(calc(1.7em + 4px), 1fr)); font-size: clamp(.875rem, 3svh, 1.5rem); }
 .wordle-note { grid-area: note; display: grid; }
 .wordle-note > * { grid-area: 1 / 1; }
-@media (min-width: 1024px), (min-width: 500px) and (max-height: 500px) {
+@media (min-width: 64rem), (min-width: 500px) and (max-height: 500px) {
   .wordle-round { grid-template: 'board keys' minmax(9rem, 1fr) 'note keys' auto / minmax(0, 1fr) minmax(0, 1.2fr); column-gap: 1rem; }
   .wordle-round .word-keys { align-content: center; }
 }
-@media (min-width: 1024px) { .wordle-round { flex: none; min-height: min(560px, calc(100svh - 190px)); margin-top: 2rem; column-gap: 3rem; } }
+@media (min-width: 64rem) { .wordle-round { flex: none; min-height: min(560px, calc(100svh - 190px)); margin-top: 2rem; column-gap: 3rem; } }
 
 /* Falling Words: the sky a word comes down through, four meanings, and the way on. On a computer or a phone turned
    sideways the meanings stand beside the sky. */
@@ -97,12 +98,16 @@
 .word-card { position: relative; min-width: 0; max-width: 100%; border: 2px solid rgb(var(--ink)); border-radius: 1rem; background: rgb(var(--surface)); padding: .75rem 1.25rem; text-align: center; }
 .fall-choices { grid-area: choices; display: grid; gap: .5rem; align-content: center; }
 .fall-next { grid-area: next; }
+/* Two pictures are enough to show what the game is, and the line under the pictures never covers them. */
+[data-large-text] .game-pictures { grid-template: minmax(0, 1fr) / repeat(2, minmax(0, 1fr)); }
+[data-large-text] .game-pictures > :nth-child(n + 3) { display: none; }
+[data-large-text] .listen-next { position: static; }
 [data-large-text] .fall-round { grid-template-rows: minmax(13rem, 1fr) auto auto; }
 @media (max-width: 499px) and (max-height: 600px) { .fall-round { row-gap: .5rem; padding-top: .5rem; } .fall-choices { gap: .375rem; } }
-@media (min-width: 1024px), (min-width: 500px) and (max-height: 500px) {
+@media (min-width: 64rem), (min-width: 500px) and (max-height: 500px) {
   .fall-round { grid-template: 'scene choices' minmax(min-content, 1fr) 'scene next' auto / minmax(0, 1fr) minmax(0, 1.1fr); column-gap: 1rem; }
 }
-@media (min-width: 1024px) { .fall-round { flex: none; min-height: min(560px, calc(100svh - 190px)); margin-top: 2rem; column-gap: 3rem; } .fall-choices { gap: .75rem; } }
+@media (min-width: 64rem) { .fall-round { flex: none; min-height: min(560px, calc(100svh - 190px)); margin-top: 2rem; column-gap: 3rem; } .fall-choices { gap: .75rem; } }
 /* The pairs of Word Catch fly over all of it. */
 .fall-round.fall-round--open { grid-template: 'scene' minmax(13rem, 1fr) / minmax(0, 1fr); }
 /* At a large text size a word with two meanings needs more than its share of the screen. */

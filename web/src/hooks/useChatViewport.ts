@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
+import { useTopMenu } from './useMediaQuery';
 
 export interface ChatViewport {
+  /** The menu is the tab bar at the bottom. */
   isMobile: boolean;
   top: number;
   height: number;
   keyboardOpen: boolean;
 }
 
-function readViewport(): Omit<ChatViewport, 'keyboardOpen'> {
+function readViewport(): Pick<ChatViewport, 'top' | 'height'> {
   return {
-    isMobile: window.innerWidth < 640,
     top: window.visualViewport?.offsetTop || 0,
     height: window.visualViewport?.height || window.innerHeight,
   };
@@ -22,7 +23,8 @@ function editableFocused() {
 
 /** Follow the visible browser area without mistaking browser chrome or pinch zoom for a keyboard. */
 export function useChatViewport(enabled = true): ChatViewport {
-  const [viewport, setViewport] = useState<ChatViewport>(() => ({ ...readViewport(), keyboardOpen: false }));
+  const isMobile = !useTopMenu();
+  const [viewport, setViewport] = useState<Omit<ChatViewport, 'isMobile'>>(() => ({ ...readViewport(), keyboardOpen: false }));
   useEffect(() => {
     if (!enabled) return;
     const visual = window.visualViewport;
@@ -44,7 +46,7 @@ export function useChatViewport(enabled = true): ChatViewport {
       setViewport(previous => {
         // Keep a confirmed keyboard open through blur/dismiss animation until the visible area returns.
         const keyboardOpen = obscured && (editableFocused() || previous.keyboardOpen);
-        return previous.isMobile === next.isMobile && previous.top === next.top
+        return previous.top === next.top
           && previous.height === next.height && previous.keyboardOpen === keyboardOpen
           ? previous : { ...next, keyboardOpen };
       });
@@ -68,5 +70,5 @@ export function useChatViewport(enabled = true): ChatViewport {
       document.removeEventListener('focusout', schedule);
     };
   }, [enabled]);
-  return viewport;
+  return { ...viewport, isMobile };
 }

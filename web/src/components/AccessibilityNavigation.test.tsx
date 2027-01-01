@@ -71,7 +71,7 @@ describe('shared navigation and modal accessibility', () => {
   });
 
   it('puts theme and account controls beside the destinations, outside the Primary landmark', async () => {
-    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('640px'), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('min-width: 40rem'), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     render(<MemoryRouter initialEntries={['/']}><BottomNav /></MemoryRouter>);
     const primary = screen.getByRole('navigation', { name: 'Primary' });
     const theme = screen.getByRole('button', { name: 'Toggle theme' });

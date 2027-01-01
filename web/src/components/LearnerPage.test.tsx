@@ -69,12 +69,12 @@ describe('LearnerPageHeader', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });
 
-  it('leaves the theme toggle to the shared app bar from the sm breakpoint, except where there is none', () => {
+  it('leaves the theme toggle to the shared app bar where the menu is at the top, except where there is none', () => {
     const { unmount } = render(<MemoryRouter initialEntries={['/library']}><LearnerPageHeader title="Library" /></MemoryRouter>);
-    expect(screen.getByRole('button', { name: 'Toggle theme' })).toHaveClass('sm:hidden');
+    expect(screen.getByRole('button', { name: 'Toggle theme' })).toHaveClass('topmenu:hidden');
     unmount();
     render(<MemoryRouter initialEntries={['/share/abc']}><LearnerPageHeader title="Shared chat" /></MemoryRouter>);
-    expect(screen.getByRole('button', { name: 'Toggle theme' })).not.toHaveClass('sm:hidden');
+    expect(screen.getByRole('button', { name: 'Toggle theme' })).not.toHaveClass('topmenu:hidden');
   });
 
   it('renders shared progress content accessibly', () => {

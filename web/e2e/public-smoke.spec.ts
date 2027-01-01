@@ -665,6 +665,7 @@ test('Back from a list names the page it was opened from, and My day after a rel
   await expect(page).toHaveURL(/\/learning$/);
   // The browser's own Back doesn't return to the list we left.
   await page.getByRole('main').getByRole('link', { name: 'All the tools', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'All the tools' })).toBeVisible();
   await page.getByRole('main').getByRole('link', { name: /^Stories/ }).click();
   await page.getByRole('link', { name: 'Back to all the tools', exact: true }).click();
   await expect(page).toHaveURL(/\/library$/);

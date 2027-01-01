@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { MAC_FONT, WIDE_FONT, mockLongLists, useWideFont } from './pageHeight';
+import { browserTextSize, MAC_FONT, WIDE_FONT, mockLongLists, useWideFont } from './pageHeight';
 
 /** Text at 200%: twice the browser's normal size, the same screen. */
 test.use({ viewport: { width: 390, height: 844 } });
@@ -57,7 +57,8 @@ async function problems(page: Page) {
       if (parent.closest('[data-app-bar]')) continue;
       range.selectNodeContents(node);
       if (range.getBoundingClientRect().height < 2) continue;
-      parent.scrollIntoView({ block: 'center' });
+      // The parts of the day stand side by side, to swipe through.
+      parent.scrollIntoView({ block: 'center', inline: parent.closest('.day-strip') ? 'start' : 'nearest' });
       const lines = [...range.getClientRects()].filter(line => line.width > 8);
       if (lines.some(line => line.left < -1 || line.right > innerWidth + 1)) found.push(`${kind} runs off the side`);
       if (getComputedStyle(parent).pointerEvents === 'none') continue;
@@ -92,10 +93,16 @@ async function problems(page: Page) {
 }
 
 /** The four parts: the day, the dictionary, the lessons, and the pages around them. */
-const PAGES = ['/', '/day/morning', '/day/morning/play', '/day/school', '/day/school/play', '/day/school/ready', '/day/dinner', '/day/dinner/play', '/day/bedtime', '/day/bedtime/play', '/vocabulary', '/vocabulary/animals', '/vocabulary?q=where%20is%20the%20bathroom', '/words/w1', '/learning', '/learning/greetings', '/learn/greetings', '/pricing'];
+const PAGES = ['/', '/day/morning', '/day/morning/play', '/day/school', '/day/school/play', '/day/school/ready', '/day/dinner', '/day/dinner/play', '/day/bedtime', '/day/bedtime/play', '/vocabulary', '/vocabulary/animals', '/vocabulary?q=where%20is%20the%20bathroom', '/words/w1', '/learning', '/learning/greetings', '/learn/greetings', '/pricing', '/support', '/privacy', '/library', '/flashcards', '/quiz', '/games', '/practice', '/stories'];
 
 /** An iPhone turned sideways, with Safari's bars. */
 const SIDEWAYS = { width: 750, height: 342 };
+
+/** A wide screen gets its large text from the browser's setting; on a phone it is set on the page. */
+async function wideText(page: Page, on: boolean) {
+  await browserTextSize(page, on ? 32 : 16);
+  await page.evaluate(on => { document.documentElement.style.fontSize = on ? '' : '32px'; }, on);
+}
 
 /** A page is loaded once, then read at each width and in each font. */
 async function problemsEverywhere(page: Page, widths = [320, 390, 1280, SIDEWAYS.width]) {
@@ -104,6 +111,7 @@ async function problemsEverywhere(page: Page, widths = [320, 390, 1280, SIDEWAYS
     await page.evaluate(font => { document.getElementById('test-font')!.textContent = `body { font-family: ${font} !important; }`; }, font);
     for (const width of widths) {
       await page.setViewportSize({ width, height: width === SIDEWAYS.width ? SIDEWAYS.height : 844 });
+      await wideText(page, width >= 640);
       await expect.poll(() => page.evaluate(() => document.documentElement.hasAttribute('data-large-text'))).toBe(width < 576);
       found.push(...(await problems(page)).map(problem => `${width}, ${name} font: ${problem}`));
     }

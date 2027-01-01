@@ -65,7 +65,7 @@ export function QuizHistory() {
             <ul className="grid gap-x-10 lg:grid-cols-2">
               {results.map(result => (
                 <QuizRow key={result.id} quiz={result.category_id} to={appRoutes.quizReview(result.id, { returnTo })} title={result.category_title || 'Quiz'}
-                  end={<span className="flex-none text-right text-base"><span className="block text-lg font-bold">{Math.round(result.percentage)}%</span><span className="block text-muted">{result.score} of {result.total}</span></span>}>
+                  end={<span className="flex-none text-right text-base bigtext:text-left"><span className="block text-lg font-bold">{Math.round(result.percentage)}%</span><span className="block text-muted">{result.score} of {result.total}</span></span>}>
                   {result.category_id.startsWith('dict-') && 'Dictionary quiz · '}
                   <time dateTime={result.created_at}>{listWhen(result.created_at)}</time>
                 </QuizRow>

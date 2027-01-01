@@ -21,7 +21,7 @@ class AccountMenuBoundary extends Component<{ children: ReactNode; onRetry: () =
 
   render() {
     if (!this.state.hasError) return this.props.children;
-    const control = 'flex h-11 w-11 flex-none items-center justify-center rounded-xl text-brown-600 hover:bg-cream-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 dark:text-brown-100 dark:hover:bg-brown-900';
+    const control = 'flex h-11 w-11 short:!w-[min(44px,7.2vw)] flex-none items-center justify-center rounded-xl text-brown-600 hover:bg-cream-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 dark:text-brown-100 dark:hover:bg-brown-900';
     return (
       <>
         <Link to="/settings" aria-label="Account and settings" className={control}>
@@ -43,7 +43,7 @@ export function AccountSlot() {
     setAttempt(value => value + 1);
   };
   return (
-    <div data-slot="account" className="flex h-11 w-24 short:!h-[48px] short:!w-[min(6rem,124px)] flex-none items-center justify-end">
+    <div data-slot="account" className="flex h-11 w-24 short:!h-[48px] short:!w-[min(6rem,14.5vw)] flex-none items-center justify-end">
       <AccountMenuBoundary key={attempt} onRetry={retry}>
         <Suspense fallback={null}>
           <AccountMenu />

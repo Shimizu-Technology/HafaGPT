@@ -43,7 +43,7 @@ function slotWidths() {
 describe('app bar account slot', () => {
   beforeEach(() => {
     chunk.user = null;
-    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('640px'), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('min-width: 40rem'), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
@@ -105,5 +105,20 @@ describe('app bar account slot', () => {
     await waitFor(() => expect(screen.getByRole('link', { name: 'Learning settings' })).toBeInTheDocument());
     expect(slotWidths()).toEqual(loading);
     expect(document.querySelector('[data-slot="settings"]')).toContainElement(screen.getByRole('link', { name: 'Learning settings' }));
+  });
+
+  it('does not load the account control for a bar that is not shown, in a lesson on a phone held sideways', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    const control = vi.fn(() => null);
+    vi.resetModules();
+    vi.doMock('./AuthButton', () => ({ AuthButton: control }));
+    const { BottomNav } = await import('./BottomNav');
+    const at = (path: string) => render(<MemoryRouter initialEntries={[path]}><BottomNav /></MemoryRouter>);
+    const lesson = at('/learn/greetings');
+    await vi.dynamicImportSettled();
+    expect(control).not.toHaveBeenCalled();
+    lesson.unmount();
+    at('/vocabulary');
+    await waitFor(() => expect(control).toHaveBeenCalled());
   });
 });

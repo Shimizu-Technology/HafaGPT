@@ -43,7 +43,7 @@ function TopicRow({ topic, progress, guest }: { topic: LearningTopic; progress?:
       <Link to={appRoutes.topic(topic.id)} className="group flex min-h-20 items-center gap-4 bigtext:gap-[12px] py-2.5">
         <span className="relative flex-none">
           <Spot name={topicSpot(topic.id)} className="!h-14 !w-14 bigtext:!h-[48px] bigtext:!w-[48px]" />
-          {done && <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-teal-700 text-white"><Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" /></span>}
+          {done && <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-teal-700 text-white bigtext:h-[22px] bigtext:w-[22px]"><Check className="h-4 w-4 bigtext:h-[14px] bigtext:w-[14px]" strokeWidth={3} aria-hidden="true" /></span>}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-lg bigtext:text-[min(1.125rem,8.2vw)] font-semibold leading-snug">{topic.title.split(/(\d+-\d+)/).map((part, at) => at % 2 ? <span key={at} className="whitespace-nowrap">{part}</span> : part)}</span>
@@ -107,14 +107,14 @@ export function LearningPathPage() {
           {!guest && progress && (
             <section aria-labelledby="stats-heading">
               <h2 id="stats-heading" className={heading}>Your progress</h2>
-              <dl className="mt-3 grid grid-cols-2 gap-2">
+              <dl className="mt-3 grid grid-cols-2 gap-2 bigtext:grid-cols-1">
                 {([
                   ['Stars', `${progress.topics.reduce((sum, item) => sum + (item.progress.completed_at ? starsFor(item.progress.best_quiz_score) : 0), 0)}/${progress.topics.length * 3}`],
                   ['Average score', averageScore(progress.topics.map(item => item.progress))],
                   ['Cards viewed', progress.topics.reduce((sum, item) => sum + (item.progress.flashcards_viewed || 0), 0).toLocaleString()],
                   ['Day streak', streak ? streak.current_streak.toLocaleString() : <><span aria-hidden="true">—</span><span className="sr-only">Not available</span></>],
                 ] as [string, ReactNode][]).map(([label, value]) => (
-                  <div key={label} className="flex flex-col-reverse justify-end rounded-2xl bg-surface-subtle px-4 py-3">
+                  <div key={label} className="flex flex-col-reverse justify-end rounded-2xl bg-surface-subtle px-4 py-3 bigtext:!flex-row bigtext:flex-wrap bigtext:items-baseline bigtext:!justify-between bigtext:gap-x-3">
                     <dt className="text-base text-muted">{label}</dt>
                     <dd className="text-2xl font-bold tabular-nums">{value}</dd>
                   </div>

@@ -233,7 +233,7 @@
 .nk-bag { position: relative; z-index: 1; width: min(100%, 19rem); aspect-ratio: 360 / 250; margin: 0 auto; }
 .nk-bag-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .nk-packed { position: absolute; top: 17%; width: 25%; aspect-ratio: 1; }
-.nk-bag-count { position: absolute; z-index: 2; left: 50%; bottom: 14%; translate: -50% 0; padding: 0 0.75rem; border-radius: 999px; background: #fff8f0; color: #3a2a1d; font-weight: 700; line-height: 2rem; }
+.nk-bag-count { position: absolute; z-index: 2; left: 50%; bottom: 14%; translate: -50% 0; padding: 0 0.75rem; border-radius: 999px; background: #fff8f0; color: #3a2a1d; font-weight: 700; line-height: 2rem; white-space: nowrap; }
 .nk-pack-honest { width: 100%; max-width: 72rem; margin: 0 auto; padding: 1.5rem 1rem; }
 
 /* ---------- Ready for Friday ---------- */

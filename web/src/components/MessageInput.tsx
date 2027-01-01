@@ -485,7 +485,7 @@ export function MessageInput({ draftScope, onSend, completedSend, disabled, inpu
   return (
     <div className={`px-3 ${inline ? 'py-1' : compact ? 'pt-1 pb-[max(16px,env(safe-area-inset-bottom))]' : 'py-2 sm:py-3'} sm:px-4`}>
       <div className="mx-auto w-full max-w-3xl">
-        <div className={`${inline ? 'flex items-center gap-2' : ''} rounded-3xl border-2 border-brown-300 bg-surface p-2 bigtext:p-[6px] focus-within:border-focus-role dark:border-brown-500 dark:focus-within:border-focus-role`}>
+        <div className={`${inline ? 'flex items-center gap-2' : ''} rounded-3xl border-2 border-brown-300 bg-surface p-2 short:!rounded-[24px] short:!p-[6px] bigtext:p-[6px] focus-within:border-focus-role dark:border-brown-500 dark:focus-within:border-focus-role`}>
           <div className={`${inline ? 'min-w-0 flex-1' : ''} min-h-0 overflow-y-auto overscroll-contain`} style={{ maxHeight: bodyMaxHeight !== undefined ? bodyMaxHeight : inline ? 'max(40px, calc(var(--chat-viewport-height, 100dvh) - 28px))' : compact ? 'max(40px, calc(var(--chat-viewport-height, 100dvh) - 76px - env(safe-area-inset-bottom, 0px)))' : 'max(44px, min(220px, calc(var(--chat-viewport-height, 100dvh) * .5 - 64px)))' }}>
           {sendError}
           {fileError && <div role="status" aria-live="polite" className="mb-2 max-h-16 overflow-y-auto rounded-xl bg-red-50 px-3 py-2 text-base text-red-800 dark:bg-red-950/30 dark:text-red-200">{fileError}</div>}
@@ -510,26 +510,26 @@ export function MessageInput({ draftScope, onSend, completedSend, disabled, inpu
             aria-description={disabled && onDisabledClick ? 'Press Enter or Space to sign in and start chatting.' : undefined}
             aria-label="Message input" title={disabled && onDisabledClick ? 'Sign in to start chatting' : 'Message HåfaGPT'}
             onClick={() => disabled && onDisabledClick && onDisabledClick()}
-            className="block w-full min-w-0 resize-none overflow-y-auto bg-transparent px-2 py-2 bigtext:py-[6px] text-base leading-6 text-ink placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
+            className="block w-full min-w-0 resize-none overflow-y-auto bg-transparent px-2 py-2 bigtext:py-[6px] short:!py-[6px] short:!text-[min(1rem,22px)] short:!leading-[28px] text-base leading-6 text-ink placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
             style={{ height: compact ? '40px' : input.trim() ? undefined : '44px', minHeight: compact ? '40px' : 'max(44px, calc(1.5rem + 12px))', maxHeight: 'min(160px, calc(var(--chat-viewport-height, 100dvh) * .25))' }}
           />
           </div>
-          <div className={`${inline ? 'shrink-0' : 'mt-1'} relative flex items-center gap-1 bigtext:gap-0`}>
+          <div className={`${inline ? 'shrink-0' : 'mt-1 short:!mt-[2px]'} relative flex items-center gap-1 bigtext:gap-0`}>
             <button type="button" onClick={() => requireAccount ? requireAccount() : fileInputRef.current?.click()} disabled={disabled || submitting || !canAddMoreFiles} aria-label="Upload files"
               title={requireAccount ? 'Sign in to attach files' : canAddMoreFiles ? `Upload files (${selectedFiles.length}/${MAX_FILES})` : `Maximum ${MAX_FILES} files reached`}
-              className="flex h-11 min-w-11 bigtext:h-[52px] bigtext:min-w-[min(52px,13.75vw)] items-center justify-center gap-1 rounded-xl px-2 bigtext:px-0 text-muted disabled:opacity-40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700">
+              className="flex h-11 min-w-11 short:!h-[44px] short:!min-w-[44px] bigtext:h-[52px] bigtext:min-w-[min(52px,13.75vw)] items-center justify-center gap-1 rounded-xl px-2 bigtext:px-0 text-muted disabled:opacity-40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700">
               <Paperclip className="h-5 w-5" />{selectedFiles.length > 0 && <span className="text-base font-semibold">{selectedFiles.length}</span>}
             </button>
             <button type="button" onClick={isListening ? stopListening : startListening} disabled={disabled || submitting}
               aria-label={isListening ? 'Stop recording' : 'Start voice input'} title={isListening ? 'Stop English dictation' : 'Dictate in English'}
-              className={`flex h-11 w-11 bigtext:h-[52px] bigtext:w-[min(52px,13.75vw)] shrink-0 items-center justify-center rounded-xl disabled:opacity-40 ${isListening ? 'bg-red-700 text-white motion-safe:animate-pulse' : 'text-muted [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700'}`}><Mic className="h-5 w-5" /></button>
+              className={`flex h-11 w-11 short:!h-[44px] short:!w-[44px] bigtext:h-[52px] bigtext:w-[min(52px,13.75vw)] shrink-0 items-center justify-center rounded-xl disabled:opacity-40 ${isListening ? 'bg-red-700 text-white motion-safe:animate-pulse' : 'text-muted [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700'}`}><Mic className="h-5 w-5" /></button>
             <input ref={fileInputRef} type="file" accept={FILE_ACCEPT} onChange={handleFileSelect} multiple className="hidden" />
             {!inline && (taskControl || (contextLabel && <span className="ml-1 flex min-w-0 items-center gap-1 text-base text-muted"><Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{contextLabel}</span></span>))}
             <div className="flex-1" />
             {scrollControl}
-            {loading ? <button type="button" onClick={onCancel} aria-label="Stop generating" title="Stop generating" className="flex h-11 min-w-11 bigtext:h-[52px] bigtext:min-w-[min(52px,13.75vw)] shrink-0 items-center justify-center gap-2 rounded-full bg-danger px-3.5 max-sm:bigtext:px-0 text-base font-semibold text-white hover:bg-danger-hover"><Square className="h-4 w-4 fill-current" /><span className="hidden sm:inline">Stop</span></button>
+            {loading ? <button type="button" onClick={onCancel} aria-label="Stop generating" title="Stop generating" className="flex h-11 min-w-11 short:!h-[44px] short:!min-w-[44px] bigtext:h-[52px] bigtext:min-w-[min(52px,13.75vw)] shrink-0 items-center justify-center gap-2 rounded-full bg-danger px-3.5 max-sm:bigtext:px-0 text-base font-semibold text-white hover:bg-danger-hover"><Square className="h-4 w-4 fill-current" /><span className="hidden sm:inline">Stop</span></button>
               : <button type="button" onClick={handleSend} disabled={disabled || submitting || (!input.trim() && selectedFiles.length === 0)} aria-label="Send message" title={requireAccount ? 'Sign in to send' : 'Send message'}
-                className="flex h-11 min-w-11 bigtext:h-[52px] bigtext:min-w-[min(52px,13.75vw)] shrink-0 items-center justify-center gap-2 rounded-full bg-action px-3 max-sm:bigtext:px-0 text-base font-semibold text-white hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-40 sm:px-4"><Send className="h-5 w-5" /><span className="hidden sm:inline">Send</span></button>}
+                className="flex h-11 min-w-11 short:!h-[44px] short:!min-w-[44px] bigtext:h-[52px] bigtext:min-w-[min(52px,13.75vw)] shrink-0 items-center justify-center gap-2 rounded-full bg-action px-3 max-sm:bigtext:px-0 text-base font-semibold text-white hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-40 sm:px-4"><Send className="h-5 w-5" /><span className="hidden sm:inline">Send</span></button>}
           </div>
         </div>
         {!compact && showDisclaimer && <p className="mt-1.5 text-center text-sm leading-snug text-muted bigtext:hidden">HåfaGPT can make mistakes. Check important info.</p>}

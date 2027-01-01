@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { X } from 'lucide-react';
-import { useMediaQuery } from '../hooks/useMediaQuery';
+import { useMediaQuery, useTopMenu } from '../hooks/useMediaQuery';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 
 /** A swipe faster than this (pixels per millisecond) dismisses the sheet. */
@@ -34,7 +34,7 @@ interface ResponsiveSheetProps {
  * from assistive technology and ignores pointer input.
  */
 export function ResponsiveSheet({ open, onClose, title, titleId, closeLabel, viewport, children, restoreFallback }: ResponsiveSheetProps) {
-  const isPhone = useMediaQuery('(max-width: 639px)');
+  const isPhone = !useTopMenu();
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const variant = isPhone ? 'sheet' : 'dialog';
 

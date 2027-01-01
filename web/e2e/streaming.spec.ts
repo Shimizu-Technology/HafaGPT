@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { browserTextSize } from './pageHeight';
 
 test('streaming preserves reading position and Markdown nodes, then resumes following', async ({ page }) => {
   await page.goto('/e2e/streaming-fixture/');
@@ -75,3 +76,40 @@ test('reduced motion keeps the waiting dots still and fully visible', async ({ p
   const opacities = await page.locator('.thinking-dot').evaluateAll(dots => dots.map(dot => getComputedStyle(dot).opacity));
   expect(opacities).toEqual(['1', '1', '1']);
 });
+
+for (const turned of [false, true]) for (const days of [false, true]) {
+  test(`the ratings of a ${turned ? 'turned' : 'new'} card ${days ? 'with' : 'without'} days keep their words apart, upright and sideways with large text`, async ({ page }) => {
+    for (const [width, height, text] of [[320, 568, 16], [320, 568, 32], [390, 844, 32], [568, 320, 16], [568, 320, 20], [568, 320, 32], [667, 331, 20], [750, 342, 24], [750, 342, 32], [844, 390, 20], [844, 390, 32], [1280, 500, 32]] as const) {
+      await browserTextSize(page, text);
+      await page.setViewportSize({ width, height });
+      await page.goto(`/e2e/streaming-fixture/ratings.html?${turned ? 'turned&' : ''}${days ? 'days' : ''}`);
+      await expect(page.getByRole('group').getByRole('button')).toHaveCount(4);
+      const faults = () => page.evaluate(() => {
+        const found: string[] = [];
+        // Some fonts have tall boxes around the same letters, so `slack` leaves out their empty edge.
+        const apart = (a: DOMRect, b: DOMRect, slack = 1) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + slack || b.bottom <= a.top + slack;
+        const buttons = [...document.querySelectorAll<HTMLElement>('main button')].filter(button => button.checkVisibility());
+        buttons.forEach((button, index) => {
+          const box = button.getBoundingClientRect();
+          if (box.left < 0 || box.right > innerWidth) found.push(`${button.textContent} leaves the screen`);
+          if (buttons.slice(index + 1).some(other => !apart(box, other.getBoundingClientRect()))) found.push(`${button.textContent} lies over another button`);
+          const words: [string, DOMRect][] = [];
+          const walk = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+          while (walk.nextNode()) {
+            const text = walk.currentNode as Text;
+            if (!text.data.trim() || !text.parentElement!.checkVisibility() || text.parentElement!.closest('.sr-only:not(.lg\\:not-sr-only)')) continue;
+            const range = document.createRange(); range.selectNodeContents(text);
+            const place = range.getBoundingClientRect();
+            if (place.width > 1 && text.parentElement!.getBoundingClientRect().width > 1) words.push([text.data.trim(), place]);
+          }
+          words.forEach(([word, place], at) => {
+            if (place.left < box.left - 1 || place.right > box.right + 1 || place.top + place.height * .15 < box.top || place.bottom - place.height * .15 > box.bottom) found.push(`"${word}" leaves its button`);
+            for (const [other, there] of words.slice(at + 1)) if (!apart(place, there, place.height * .3)) found.push(`"${word}" lies over "${other}"`);
+          });
+        });
+        return found;
+      });
+      await expect.poll(faults, { message: `${width}x${height}, text ${text}` }).toEqual([]);
+    }
+  });
+}

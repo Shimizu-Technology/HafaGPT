@@ -163,6 +163,8 @@
     /* Keyboard focus stops clear of the bar above, and of the lesson footer or menu below. */
     scroll-padding: 7rem 0 8rem;
   }
+  /* The ratings under a card are a taller footer. */
+  #root:has(.lesson-dock--tall) { scroll-padding-bottom: 13rem; }
   /* A field that is part-way under the bar stays where it is while someone types in it. */
   #root:has(input:focus, textarea:focus) { scroll-padding-top: 0; }
   /* Reaching a field still brings it clear of the bar; only typing leaves the page alone. */
@@ -170,14 +172,20 @@
   /* With large text the bars above and the footer scroll with the page; only the menu stays. */
   [data-large-text] #root { scroll-padding: 1rem 0 7.5rem; }
   /* On a phone held sideways the bars scroll away too; only a lesson's footer stays. */
-  @media (min-width: 500px) and (max-width: 1023px) and (max-height: 500px) { #root#root { scroll-padding: 1rem 0 6rem; } }
+  @media theme('media.short') { #root#root { scroll-padding: 1rem 0 6rem; } }
+  @media theme('media.lowWindow') { #root#root { scroll-padding: 1rem 0 9rem; } }
+  /* Nothing is docked here. Margins taller than the window would stop it from scrolling to what has the focus. */
+  @media theme('media.lowComputer') { #root#root { scroll-padding: 1rem 0 5rem; } }
   /* The space around the words doesn't grow with them, so a long word has the most room there is. */
   [data-large-text] :is(.px-3, .px-4, .px-5, .px-6) { padding-inline: 14px; }
   [data-large-text] :is(.p-4, .p-5, .p-6) { padding: 14px; }
   [data-large-text] .-mx-4 { margin-inline: -14px; }
-  /* How tall the tab bar of a phone is, for the tutor, which ends right above it. */
-  :root { --tab-bar: 64px; }
-  [data-large-text] { --tab-bar: 97px; }
+  /* A section's title is never larger than the page's. */
+  [data-large-text] main h2:is(.text-xl, .text-2xl) { font-size: min(1.25rem, 10.5vw); }
+  /* The room the menu takes: at the bottom as a tab bar, at the top as a bar. One of the two is always 0.
+     BottomNav measures itself and sets the exact numbers; these are for before that. */
+  :root { --tab-bar: calc(4rem + env(safe-area-inset-bottom, 0px)); --top-menu: 0px; }
+  @media theme('media.topmenu') { :root { --tab-bar: 0px; --top-menu: 57px; } }
 }
 
 @layer components {
@@ -219,7 +227,7 @@
   /* What PronunciationButton says about the voice. Only a problem is shown, over the page, so nothing moves. */
   .sound-note:not([data-note='error'], [data-note='device']) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .sound-note[data-note='error'], .sound-note[data-note='device'] {
-    position: fixed; inset: auto 1rem calc(5rem + env(safe-area-inset-bottom)); z-index: 40; max-width: 30rem; margin-inline: auto;
+    position: fixed; inset: auto 1rem calc(1rem + max(var(--tab-bar), env(safe-area-inset-bottom, 0px))); z-index: 40; max-width: 30rem; margin-inline: auto;
     padding: .875rem 1rem; border-radius: .875rem; background: rgb(var(--ink)); color: rgb(var(--surface)); font-size: 1rem; font-weight: 400; line-height: 1.4; text-align: left;
     pointer-events: none; animation: sound-note 6s linear forwards;
   }
@@ -247,7 +255,7 @@
     .action-danger:not(:disabled):hover { @apply bg-danger-hover; }
   }
   /* A story on a computer: the picture and what goes with it on the left, the words on the right. */
-  @media (min-width: 1024px) {
+  @media (min-width: 64rem) {
     .story-page {
       grid-template: 'picture text' auto 'picture dock' auto 'culture dock' auto 'notices dock' 1fr / minmax(0, 1.25fr) minmax(0, 1fr);
     }
@@ -255,7 +263,7 @@
   }
   .story-page--plain { grid-template: 'text dock' auto 'culture dock' auto 'notices dock' 1fr / minmax(0, 1.6fr) minmax(0, 1fr) !important; }
   .story-view { transform: var(--view); }
-  @media (max-width: 639px) and (max-height: 700px) { .story-view { transform: var(--strip); } }
+  @media (max-width: 499px) and (max-height: 700px) { .story-view { transform: var(--strip); } }
   /* A word in a story you can tap. It reaches halfway into the space on each side and from line to line,
      so a short word is easier to hit and the spaces between words stay as they are. */
   .story-word { @apply relative min-h-0 min-w-0 rounded-md underline decoration-coral-300 decoration-dotted decoration-2 underline-offset-[7px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role; padding: 0 .1em; margin: 0 -.1em; }
@@ -323,27 +331,11 @@
     padding-bottom: env(safe-area-inset-bottom);
   }
 
-  /* Position element above bottom nav (64px) + safe area - for mobile only */
-  .above-bottom-nav {
-    bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
-  }
-  
-  @media (min-width: 640px) {
-    .above-bottom-nav {
-      bottom: 0;
-    }
-  }
+  /* Right above the tab bar, or at the bottom of the window where the menu is at the top. */
+  .above-bottom-nav { bottom: var(--tab-bar); }
 
   /* Keep transient feedback above navigation and the home indicator. */
-  .learner-toast-offset {
-    bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
-  }
-
-  @media (min-width: 640px) {
-    .learner-toast-offset {
-      bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
-    }
-  }
+  .learner-toast-offset { bottom: calc(1rem + max(var(--tab-bar), env(safe-area-inset-bottom, 0px))); }
 
   /* Improved touch targets for mobile */
   @media (hover: none) and (pointer: coarse) {

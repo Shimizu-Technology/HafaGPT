@@ -62,7 +62,7 @@ export default function PrivacyPolicy() {
             <h2 className="mb-2 text-2xl font-bold leading-tight tracking-tight">
               How We Use Your Information
             </h2>
-            <ul className="list-disc space-y-1.5 pl-6 marker:text-muted">
+            <ul className="list-disc space-y-1.5 pl-6 bigtext:pl-[20px] marker:text-muted">
               <li>Provide and improve our Chamorro language learning services</li>
               <li>Personalize your learning experience based on your skill level</li>
               <li>Save and sync your progress across devices</li>
@@ -94,7 +94,7 @@ export default function PrivacyPolicy() {
             <p>
               We use industry-standard security measures to protect your data, including:
             </p>
-            <ul className="list-disc space-y-1.5 pl-6 marker:text-muted mt-2">
+            <ul className="list-disc space-y-1.5 pl-6 bigtext:pl-[20px] marker:text-muted mt-2">
               <li>Encrypted data transmission (HTTPS)</li>
               <li>Secure authentication via Clerk</li>
               <li>Protected database with encryption at rest</li>
@@ -110,17 +110,17 @@ export default function PrivacyPolicy() {
             <p className="mb-3">
               We use the following third-party services:
             </p>
-            <ul className="list-disc space-y-1.5 pl-6 marker:text-muted">
+            <ul className="list-disc space-y-1.5 pl-6 bigtext:pl-[20px] marker:text-muted">
               <li><strong>Clerk</strong> - Authentication and user management</li>
               <li><strong>OpenRouter and selected model providers</strong> - AI-powered chat responses</li>
               <li><strong>OpenAI</strong> - Search embeddings and selected AI processing</li>
               <li><strong>ElevenLabs</strong> - Text-to-speech when that feature is used</li>
               <li><strong>Brave Search</strong> - Web-search grounding when that feature is used</li>
               <li><strong>Stripe</strong> - Payment processing (for premium subscriptions)</li>
-              <li><strong>AWS S3</strong> - File storage (for uploaded images/documents)</li>
+              <li><strong>AWS S3</strong> - File storage (for uploaded images/<wbr />documents)</li>
               <li><strong>Neon</strong> - Application database hosting</li>
               <li><strong>Render and Netlify</strong> - Backend and website hosting</li>
-              <li><strong>PostHog</strong> - Limited product analytics and privacy-masked session replay (inputs and chat messages masked/excluded)</li>
+              <li><strong>PostHog</strong> - Limited product analytics and privacy-masked session replay (inputs and chat messages masked/<wbr />excluded)</li>
               <li><strong>Sentry</strong> - Error and reliability monitoring</li>
             </ul>
           </section>
@@ -133,7 +133,7 @@ export default function PrivacyPolicy() {
             <p>
               You have the right to:
             </p>
-            <ul className="list-disc space-y-1.5 pl-6 marker:text-muted mt-2">
+            <ul className="list-disc space-y-1.5 pl-6 bigtext:pl-[20px] marker:text-muted mt-2">
               <li>Access your personal data</li>
               <li>Request deletion of your account and data</li>
               <li>Request a copy of your learning data</li>

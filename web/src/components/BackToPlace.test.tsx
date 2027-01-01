@@ -2,11 +2,11 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const account = vi.hoisted(() => ({ decks: undefined as { decks: object[] } | undefined, asked: [] as unknown[][] }));
+const account = vi.hoisted(() => ({ decks: undefined as { decks: object[] } | undefined, asked: [] as unknown[][], failed: false }));
 vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ user: { id: 'me' }, isLoaded: true }) }));
 vi.mock('../hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }) }));
 vi.mock('../hooks/useUserPreferences', () => ({ useUserPreferences: () => ({ preferences: {} }) }));
-vi.mock('../hooks/useFlashcardsQuery', () => ({ useUserDecks: (...args: unknown[]) => { account.asked.push(args); return { data: account.decks }; } }));
+vi.mock('../hooks/useFlashcardsQuery', () => ({ useUserDecks: (...args: unknown[]) => { account.asked.push(args); return { data: account.decks, isError: account.failed }; } }));
 
 /** A fresh load of the site, as a reload gives: nothing is remembered from before. */
 async function open(...visited: string[]) {
@@ -76,13 +76,15 @@ describe('Back from a list of ways to practice', () => {
 });
 
 describe('the Saved decks link in All the tools', () => {
-  beforeEach(() => { account.decks = undefined; account.asked = []; });
+  beforeEach(() => { account.decks = undefined; account.asked = []; account.failed = false; });
   it.each([
-    ['not known yet', undefined, 1],
-    ['known to be empty', { decks: [] }, 0],
-    ['at least one', { decks: [{}] }, 1],
-  ])('%s', async (_, decks, links) => {
+    ['not known yet', undefined, false, 1],
+    ['known to be empty', { decks: [] }, false, 0],
+    ['empty before, and the last look failed', { decks: [] }, true, 1],
+    ['at least one', { decks: [{}] }, false, 1],
+  ])('%s', async (_, decks, failed, links) => {
     account.decks = decks;
+    account.failed = failed;
     await open('/library');
     expect(screen.queryAllByRole('link', { name: 'Saved decks' })).toHaveLength(links);
     expect(back('Quiz history')).toBeInTheDocument();

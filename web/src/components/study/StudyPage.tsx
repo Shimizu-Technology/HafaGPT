@@ -37,7 +37,7 @@ export function StudyPage({ title, subtitle, step, progress, backTo, backLabel, 
           <TTSDisclaimer variant="inline" className="mt-4" />
           {notes}
         </div>
-        <LessonDock beside>{ratings}</LessonDock>
+        <LessonDock beside tall>{ratings}</LessonDock>
       </main>
     </LearnerPageShell>
   );

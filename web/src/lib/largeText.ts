@@ -15,6 +15,9 @@ const SNUG_IN_REMS = 20;
 const SHORT_IN_REMS = 32.5;
 const BESIDE_IN_REMS = 32;
 
+/** Sent when the reader's text size changes. Browsers don't always tell `matchMedia` about it. */
+export const TEXT_SIZE_CHANGED = 'hafagpt:text-size';
+
 export function watchLargeText() {
   const root = document.documentElement;
   const update = () => {
@@ -38,7 +41,7 @@ export function watchLargeText() {
   ruler.setAttribute('aria-hidden', 'true');
   ruler.style.cssText = 'position:fixed;left:0;top:0;width:1rem;height:1px;visibility:hidden;pointer-events:none';
   document.body.append(ruler);
-  new ResizeObserver(update).observe(ruler);
+  new ResizeObserver(() => { update(); window.dispatchEvent(new Event(TEXT_SIZE_CHANGED)); }).observe(ruler);
 }
 
 /** How many letters the longest word has. A word never breaks, so this is what has to fit. */

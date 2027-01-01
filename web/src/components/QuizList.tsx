@@ -74,10 +74,10 @@ export function QuizList() {
         </div>
 
         {!dictionary && (
-          <div role="group" aria-label="Quiz level" className="mt-4 flex max-w-md flex-wrap gap-2 max-[359px]:gap-1.5 bigtext:flex-col">
+          <div role="group" aria-label="Quiz level" className="mt-4 flex max-w-md flex-wrap gap-2 upto-[359px]:gap-1.5 bigtext:flex-col">
             {QUIZ_LEVELS.map(option => (
               <button key={option} type="button" aria-pressed={level === option} onClick={() => setLevel(option)}
-                className={`min-h-11 flex-auto whitespace-nowrap rounded-full border px-2 text-base font-semibold max-[359px]:px-1 ${level === option ? 'border-transparent bg-ink text-surface' : 'border-brown-300 text-ink dark:border-brown-500'}`}>{option}</button>
+                className={`min-h-11 flex-auto whitespace-nowrap rounded-full border px-2 text-base font-semibold upto-[359px]:px-1 ${level === option ? 'border-transparent bg-ink text-surface' : 'border-brown-300 text-ink dark:border-brown-500'}`}>{option}</button>
             ))}
           </div>
         )}

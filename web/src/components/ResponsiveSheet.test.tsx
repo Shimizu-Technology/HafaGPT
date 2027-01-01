@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
+import { TOP_MENU } from '../lib/layoutWidths';
 import { ResponsiveSheet } from './ResponsiveSheet';
 
 function mockMedia(matching: string[]) {
@@ -30,7 +31,7 @@ if (!('PointerEvent' in window)) {
 // jsdom does no layout; give every element a 400px height so "half the sheet" means 200px.
 Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 400 });
 
-const PHONE = '(max-width: 639px)';
+const WIDE = TOP_MENU;
 const REDUCED = '(prefers-reduced-motion: reduce)';
 
 function Harness({ onClose }: { onClose?: () => void }) {
@@ -62,14 +63,14 @@ describe('ResponsiveSheet', () => {
   });
 
   it('is a centred dialog on wide screens and a bottom sheet on a phone', () => {
-    mockMedia([]);
+    mockMedia([WIDE]);
     const wide = render(<Harness />);
     fireEvent.click(screen.getByText('Open options'));
     expect(dialog()).toHaveAttribute('data-variant', 'dialog');
     expect(handle()).toBeNull();
     wide.unmount();
 
-    mockMedia([PHONE]);
+    mockMedia([]);
     render(<Harness />);
     fireEvent.click(screen.getByText('Open options'));
     expect(dialog()).toHaveAttribute('data-variant', 'sheet');
@@ -77,7 +78,7 @@ describe('ResponsiveSheet', () => {
   });
 
   it('focuses the close control, closes on Escape, locks scroll, and returns focus', async () => {
-    mockMedia([]);
+    mockMedia([WIDE]);
     render(<Harness />);
     const trigger = screen.getByText('Open options');
     trigger.focus();
@@ -91,7 +92,7 @@ describe('ResponsiveSheet', () => {
   });
 
   it('stays mounted while it animates out, hidden from assistive technology, then unmounts', () => {
-    mockMedia([PHONE]);
+    mockMedia([]);
     render(<Harness />);
     fireEvent.click(screen.getByText('Open options'));
     fireEvent.click(screen.getByRole('button', { name: 'Close tutor options' }));
@@ -108,7 +109,7 @@ describe('ResponsiveSheet', () => {
   });
 
   it('sits inside the visible area so the on-screen keyboard never covers it', () => {
-    mockMedia([PHONE]);
+    mockMedia([]);
     render(<ResponsiveSheet open onClose={() => undefined} title="Tutor options" titleId="t" closeLabel="Close tutor options" viewport={{ top: 120, height: 400 }}><p>Body</p></ResponsiveSheet>);
     const panel = dialog();
     const container = panel.parentElement!;
@@ -120,7 +121,7 @@ describe('ResponsiveSheet', () => {
   });
 
   it('closes by backdrop click', () => {
-    mockMedia([]);
+    mockMedia([WIDE]);
     const onClose = vi.fn();
     render(<Harness onClose={onClose} />);
     fireEvent.click(screen.getByText('Open options'));
@@ -137,7 +138,7 @@ describe('ResponsiveSheet', () => {
       fireEvent.pointerUp(zone, { pointerId: 1, clientY: 100 + distance, pointerType: 'touch' });
     }
 
-    beforeEach(() => mockMedia([PHONE]));
+    beforeEach(() => mockMedia([]));
 
     it('dismisses when the release velocity is above 0.11 px/ms', () => {
       const onClose = vi.fn();
@@ -176,7 +177,7 @@ describe('ResponsiveSheet', () => {
   });
 
   it('uses fades only under reduced motion (the stylesheet swaps the animation; the sheet stays a sheet)', () => {
-    mockMedia([PHONE, REDUCED]);
+    mockMedia([REDUCED]);
     render(<Harness />);
     fireEvent.click(screen.getByText('Open options'));
     fireEvent.click(screen.getByRole('button', { name: 'Close tutor options' }));

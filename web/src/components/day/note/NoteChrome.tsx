@@ -4,7 +4,7 @@ export function NoteHeader({ back, label }: { back: string; label: string }) {
   return (
     <header className="nk-header">
       <BackLink to={back}>{label}</BackLink>
-      <span className="sm:hidden"><ThemeButton /></span>
+      <span className="sm:hidden short:!inline"><ThemeButton /></span>
     </header>
   );
 }

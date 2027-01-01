@@ -5,6 +5,7 @@ import { BrandMark } from './BrandMark';
 import { Button } from './Button';
 import { Conversation } from '../hooks/useConversationsQuery';
 import { useSubscription } from '../hooks/useSubscription';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 
 interface ConversationSidebarProps {
@@ -25,7 +26,7 @@ export function ConversationSidebar({ conversations, activeConversationId, onSel
   onNewConversation, onDeleteConversation, onRenameConversation, onShareConversation,
   isOpen, onToggle, isLoading = false, onModalChange }: ConversationSidebarProps) {
   const { isChristmasTheme, isNewYearTheme } = useSubscription();
-  const [isDesktop, setIsDesktop] = useState(() => window.matchMedia?.('(min-width: 1024px)').matches ?? false);
+  const isDesktop = useMediaQuery('(min-width: 64rem)');
   const [search, setSearch] = useState('');
   const visibleConversations = conversations.filter(item => item.title.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -48,15 +49,6 @@ export function ConversationSidebar({ conversations, activeConversationId, onSel
   const newChatRef = useRef<HTMLButtonElement>(null);
   const actionButtonRefs = useRef(new Map<string, HTMLButtonElement>());
   const restoreFocusRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    const query = window.matchMedia?.('(min-width: 1024px)');
-    if (!query) return;
-    const update = () => setIsDesktop(query.matches);
-    update();
-    query.addEventListener('change', update);
-    return () => query.removeEventListener('change', update);
-  }, []);
 
   useLayoutEffect(() => {
     onModalChange?.(isOpen && !isDesktop);
@@ -149,7 +141,7 @@ export function ConversationSidebar({ conversations, activeConversationId, onSel
       <div ref={sidebarRef} role={isDesktop ? 'complementary' : 'dialog'} aria-modal={isDesktop ? undefined : true}
         aria-label="Conversations" tabIndex={-1}
         style={isDesktop ? undefined : { top: 'var(--chat-viewport-top, 0px)' }}
-        className="fixed left-0 z-[80] flex w-[min(88vw,340px)] flex-col border-r border-cream-300 bg-surface text-ink dark:border-brown-700 lg:relative lg:z-auto h-[var(--chat-viewport-height,100dvh)] lg:h-full lg:w-[320px] lg:flex-none">
+        className="fixed left-0 z-[80] flex w-[min(88vw,21.25rem)] flex-col border-r border-cream-300 bg-surface text-ink bigtext:overflow-y-auto dark:border-brown-700 lg:relative lg:z-auto h-[var(--chat-viewport-height,100dvh)] lg:h-full lg:w-80 lg:flex-none">
         <div className="p-3 safe-area-top lg:!pt-3">
           <div className="mb-3 flex items-center justify-between gap-2">
             <Link to="/" onClick={onToggle} className="flex min-h-11 items-center gap-2.5 rounded-xl whitespace-nowrap pr-2 text-[min(1.125rem,5.2vw)] font-bold">
@@ -163,7 +155,7 @@ export function ConversationSidebar({ conversations, activeConversationId, onSel
         <div className="px-3">
           <input type="search" aria-label="Search conversations" placeholder="Search chats" value={search} onChange={event => setSearch(event.target.value)} className="field" />
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-2">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-2 bigtext:flex-none bigtext:overflow-visible">
           {isLoading ? <div role="status" aria-label="Loading conversations" className="space-y-2 motion-safe:animate-pulse">
             {[1, 2, 3, 4, 5].map(item => <div key={item} className="h-14 rounded-xl bg-surface-subtle" />)}
           </div> : conversations.length === 0 ? <p className="px-4 py-8 text-center text-base text-muted">No conversations yet</p>
@@ -201,7 +193,7 @@ export function ConversationSidebar({ conversations, activeConversationId, onSel
               </div>}
             </li>)}</ul>}
         </div>
-        <div className="flex gap-2 border-t border-cream-300 p-2 bigtext:gap-0 bigtext:p-[4px] pb-[max(.5rem,env(safe-area-inset-bottom))] dark:border-brown-700">
+        <div className="mt-auto flex gap-2 border-t border-cream-300 p-2 bigtext:gap-0 bigtext:p-[4px] pb-[max(.5rem,env(safe-area-inset-bottom))] dark:border-brown-700">
           <Link to="/" onClick={onToggle} className={`${actionClass} flex-1 justify-center bigtext:!px-[4px] bigtext:text-[min(1rem,7vw)]`}><SunMedium className="h-5 w-5 bigtext:hidden" aria-hidden="true" />My day</Link>
           <Link to="/dashboard" onClick={onToggle} className={`${actionClass} flex-1 justify-center bigtext:!px-[4px] bigtext:text-[min(1rem,7vw)]`}><BarChart3 className="h-5 w-5 bigtext:hidden" aria-hidden="true" />Progress</Link>
         </div>

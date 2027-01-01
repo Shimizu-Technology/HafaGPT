@@ -261,7 +261,7 @@ export function ConversationPractice() {
   const small = viewport.isMobile || viewport.keyboardOpen || viewport.height < 500;
   return (
     // As tall as what is visible, with the keyboard open too, so the field is always on the screen.
-    <div className={`flex flex-col bg-surface text-ink ${small ? 'fixed inset-x-0 z-40' : 'h-[calc(100dvh-57px)]'}`} style={small ? { top: viewport.top, height: viewport.height } : undefined}>
+    <div className={`flex flex-col bg-surface text-ink ${small ? 'fixed inset-x-0 z-40' : 'h-[calc(100dvh-var(--top-menu))]'}`} style={small ? { top: viewport.top, height: viewport.height } : undefined}>
       {/* A keyboard on a low screen, or with large text, leaves room for the talk and the field only. */}
       <div className={!viewport.keyboardOpen ? 'contents' : viewport.height < 260 ? 'hidden' : 'contents bigtext:hidden'}>
       <LearnerPageHeader

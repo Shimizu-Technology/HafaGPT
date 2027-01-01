@@ -15,7 +15,7 @@ function PictureGame({ game, first }: { game: GameDefinition; first: boolean }) 
           <span className={`block break-words font-bold leading-tight ${first ? 'text-2xl' : 'text-lg bigtext:text-[min(1.125rem,8vw)]'}`}>{game.title}</span>{' '}
           {first && <span className="mt-1 block text-base leading-snug">{game.description}</span>}
         </span>
-        {first && <span className="ml-auto flex h-14 w-14 flex-none items-center justify-center rounded-full bg-action text-on-action max-[359px]:hidden bigtext:hidden"><Play className="h-7 w-7 fill-current" aria-hidden="true" /></span>}
+        {first && <span className="ml-auto flex h-14 w-14 flex-none items-center justify-center rounded-full bg-action text-on-action upto-[359px]:hidden bigtext:hidden"><Play className="h-7 w-7 fill-current" aria-hidden="true" /></span>}
       </Link>
     </li>
   );
@@ -24,10 +24,10 @@ function PictureGame({ game, first }: { game: GameDefinition; first: boolean }) 
 function GameRow({ game }: { game: GameDefinition }) {
   return (
     <li>
-      <Link to={game.to} className={`pressable flex min-h-20 items-center gap-4 rounded-2xl py-2 ${focus}`}>
+      <Link to={game.to} className={`pressable flex min-h-20 items-center gap-4 bigtext:gap-[12px] rounded-2xl py-2 ${focus}`}>
         <GameSpot to={game.to} className="!h-14 !w-14 flex-none bigtext:!h-[48px] bigtext:!w-[48px]" />
-        <span className="min-w-0 flex-1"><span className="block break-words text-lg font-bold leading-tight">{game.title}</span> <span className="mt-0.5 block text-base leading-snug text-muted">{game.description}</span></span>
-        <ArrowRight className="h-5 w-5 flex-none text-coral-700" aria-hidden="true" />
+        <span className="min-w-0 flex-1"><span className="block break-words text-lg bigtext:text-[min(1.125rem,8.2vw)] font-bold leading-tight">{game.title}</span> <span className="mt-0.5 block text-base leading-snug text-muted">{game.description}</span></span>
+        <ArrowRight className="h-5 w-5 flex-none text-coral-700 bigtext:hidden" aria-hidden="true" />
       </Link>
     </li>
   );
