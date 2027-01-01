@@ -1,4 +1,5 @@
 import { ArrowRight, Star } from 'lucide-react';
+import { useAuth } from '@clerk/clerk-react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { findCuratedConceptIndex } from '../data/conceptEvidence';
 import { GAME_CONTENT_TRUST } from '../data/contentTrust';
@@ -6,6 +7,7 @@ import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
 import { getTopic } from '../data/learningPath';
 import { useGameResultRecord } from '../hooks/useActivityResults';
 import { withGameConceptReview } from '../lib/conceptReview';
+import { gameMisses } from '../lib/gameMisses';
 import { roundInWords, roundLevel, savedGame } from '../lib/gameRecords';
 import { playAgainPath } from '../lib/playAgain';
 import { quizMinutes, quizWhen } from '../lib/quizWhen';
@@ -14,6 +16,7 @@ import { appRoutes, safeInternalReturnPath } from '../lib/routes';
 import { Button } from './Button';
 import { ContentTrustNote } from './ContentTrustNote';
 import { GameSpot } from './games/GameSpot';
+import { WordsToHear } from './games/WordsToHear';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
 import { PageLoading, PageNotice } from './PageState';
 import { RecordsError } from './RecordsError';
@@ -23,6 +26,7 @@ import { mainAction, secondAction, thirdAction } from './study/DeckFinished';
 export function GameResultDetail() {
   const { resultId } = useParams<{ resultId: string }>();
   const [searchParams] = useSearchParams();
+  const { userId } = useAuth();
   const { data: result, isLoading, isFetching, error, refetch } = useGameResultRecord(resultId);
   const backTo = safeInternalReturnPath(searchParams.get('return_to'), appRoutes.gameHistory);
   const from = backTo.split(/[?#]/)[0];
@@ -52,13 +56,15 @@ export function GameResultDetail() {
     const at = findCuratedConceptIndex(result.category_id, id);
     return at === null || !cards[at] ? [] : [{ id, card: cards[at], to: withGameConceptReview(result.category_id, id, result.id) }];
   });
+  const missed = gameMisses(userId, result.id);
+  const withWords = words.length > 0 || missed.length > 0;
   const round = [roundInWords(result), roundLevel(result)].filter(Boolean).join(' · ');
   return (
     <LearnerPageShell>
       <LearnerPageHeader title={game.title} subtitle={result.category_title && result.category_title !== game.title ? result.category_title : 'Game result'} backTo={backTo} backLabel={backLabel} maxWidthClassName={WIDE} />
-      <main className={`mx-auto px-4 py-6 short:!py-3 lg:py-10 ${words.length ? WIDE : 'max-w-xl'}`}>
+      <main className={`mx-auto px-4 py-6 short:!py-3 lg:py-10 ${withWords ? WIDE : 'max-w-xl'}`}>
         {error && <RecordsError title="This result could not be refreshed" hasData retrying={isFetching} onRetry={() => void refetch()} />}
-        <div className={`grid gap-8 ${words.length ? 'lg:grid-cols-[1fr_1.3fr] lg:grid-rows-[auto_1fr] lg:gap-x-16' : ''}`}>
+        <div className={`grid gap-8 ${withWords ? 'lg:grid-cols-[1fr_1.3fr] lg:grid-rows-[auto_1fr] lg:gap-x-16' : ''}`}>
           <div className="min-w-0 text-center">
             <GameSpot to={game.to} className="mx-auto !h-32 !w-32 bigtext:!h-24 bigtext:!w-24 short:!h-20 short:!w-20 lg:!h-40 lg:!w-40" />
             <h2 className="mt-2 text-balance text-3xl font-extrabold tracking-tight bigtext:text-[min(1.875rem,10.7vw)]">{result.score.toLocaleString()} points</h2>
@@ -71,8 +77,9 @@ export function GameResultDetail() {
               {game.to !== appRoutes.games && <Link to={appRoutes.games} className={topic ? thirdAction : secondAction}>Choose another game</Link>}
             </div>
           </div>
-          {words.length > 0 && (
-            <section aria-labelledby="round-words" className="min-w-0 lg:row-span-2">
+          {withWords && <div className="min-w-0 space-y-8 lg:row-span-2">
+            {missed.length > 0 && <WordsToHear title={missed.length === 1 ? 'The word you missed' : 'Words you missed'} words={missed}><p className="mt-2 text-base text-muted">{missed.length === 1 ? 'It is' : 'They are'} kept in this browser only.</p></WordsToHear>}
+            {words.length > 0 && <section aria-labelledby="round-words" className="min-w-0">
               <h2 id="round-words" className="text-xl font-bold">Words in this round</h2>
               <ul className="mt-2 divide-y divide-cream-300 dark:divide-brown-700">
                 {words.map(({ id, card, to }) => (
@@ -84,10 +91,10 @@ export function GameResultDetail() {
                   </li>
                 ))}
               </ul>
-            </section>
-          )}
+            </section>}
+          </div>}
           <div className="min-w-0 text-base text-muted">
-            <p className="max-w-prose">The points are for this one round. They don't say how much Chamorro you know.{!words.length && ' The words of this round were not saved.'}</p>
+            <p className="max-w-prose">The points are for this one round. They don't say how much Chamorro you know.{!withWords && ' The words of this round were not saved here.'}</p>
             <ContentTrustNote trust={GAME_CONTENT_TRUST} className="mt-2" />
           </div>
         </div>

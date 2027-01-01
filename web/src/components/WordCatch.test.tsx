@@ -48,7 +48,8 @@ it('relaxed: says what the word means, takes a heart only for a wrong match, and
     if (wrong < 3) expect(screen.getByRole('button', { name: 'Match' })).toHaveFocus();
   }
   expect(mocks.save).toHaveBeenCalledOnce();
-  const saved = mocks.save.mock.calls[0][0];
+  const { missed, ...saved } = mocks.save.mock.calls[0][0];
+  expect(missed).toHaveLength(screen.queryAllByRole('listitem').length);
   expect(saved).toEqual({
     client_attempt_id: expect.any(String), game_type: 'word_catch', mode: 'beginner', category_id: 'greetings', category_title: 'Test topic',
     score, moves: caught, pairs: best, time_seconds: expect.any(Number), stars: caught >= 20 ? 3 : caught >= 10 ? 2 : 1,

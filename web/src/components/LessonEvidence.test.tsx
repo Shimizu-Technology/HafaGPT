@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getTopic } from '../data/learningPath';
+import { ALL_TOPICS, getTopic } from '../data/learningPath';
 import { getCuratedDeckConceptIds, getQuestionConceptId } from '../data/conceptEvidence';
 import { LessonFlashcards } from './LessonFlashcards';
 import { LessonQuiz } from './LessonQuiz';
@@ -120,6 +120,21 @@ describe('lesson concept evidence', () => {
     lesson();
     fireEvent.click(screen.getByRole('button', { name: /continue|resume/i }));
     expect(screen.getByRole('textbox')).toHaveValue("I don't know");
+  });
+
+  it('asks a child what to tap first, with pictures, and types at most once, last', () => {
+    for (const topic of ALL_TOPICS) {
+      window.localStorage.clear();
+      const page = render(<LessonQuiz topic={topic} onComplete={vi.fn()} picturesFirst />);
+      for (let at = 0; at < 4; at++) {
+        expect(screen.queryByRole('textbox'), `${topic.id} ${at}`).toBeNull();
+        fireEvent.click(screen.getAllByRole('button').find(button => button.hasAttribute('aria-pressed'))!);
+        fireEvent.click(screen.getByRole('button', { name: 'Check answer' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+      }
+      if (screen.queryByRole('textbox')) expect(screen.getByRole('button', { name: /I don't know/ })).toBeInTheDocument();
+      page.unmount();
+    }
   });
 
   it('persists the embedded quiz as one identified, retry-safe lesson assessment', async () => {

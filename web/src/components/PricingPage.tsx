@@ -103,7 +103,7 @@ export function PricingPage() {
                 Can I cancel my subscription?
               </h3>
               <p className="mt-1 max-w-prose text-base text-muted">
-                Yes! You can cancel anytime from your account settings. You'll keep Premium access until the end of your billing period.
+                Yes, at any time. Open <Link to="/settings" className="text-link">Settings</Link>, press Manage Subscription under “Your plan”, and cancel it in Billing. You'll keep Premium access until the end of your billing period. The Free plan has nothing to cancel.
               </p>
             </div>
 

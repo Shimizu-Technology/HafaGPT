@@ -1,14 +1,14 @@
 import { ArrowRight, Check } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import type { TodayActivityKind, TodayPlan } from '../lib/todayPlan';
+import { SOUND_MATCH, type TodayActivity, type TodayActivityKind, type TodayPlan } from '../lib/todayPlan';
 import { activityStep } from '../lib/todaySession';
 import { Spot, topicSpot, type SpotName } from './SpotArt';
 import { useTodaySessionProgress } from '../hooks/useTodaySession';
 
 const SPOTS = { review: 'cards', lesson: 'stories', listen: 'speech', practice: 'speech', play: 'games' } satisfies Record<TodayActivityKind, SpotName>;
-interface TodayPlanCardProps { plan: TodayPlan | null; isLoading?: boolean }
+interface TodayPlanCardProps { plan: TodayPlan | null; isLoading?: boolean; /** One of today's games is left. */ gamesLeft?: boolean; /** A recording loads here. */ sound?: boolean }
 
-export function TodayPlanCard({ plan, isLoading = false }: TodayPlanCardProps) {
+export function TodayPlanCard({ plan, isLoading = false, gamesLeft = true, sound = true }: TodayPlanCardProps) {
   const { session, contextualHref, storageAvailable } = useTodaySessionProgress(plan);
   const current = session?.plan ?? plan;
   const completed = session?.completed ?? [];
@@ -18,19 +18,24 @@ export function TodayPlanCard({ plan, isLoading = false }: TodayPlanCardProps) {
     </section>
   );
   if (!current) return null;
-  const next = current.activities.find(activity => !completed.includes(activity.id));
+  const open = current.activities.filter(activity => !completed.includes(activity.id));
+  // The button never leads to a game they can't start or hear. Its step stays in the list.
+  const canDo = ({ kind, to }: TodayActivity) => kind !== 'play' || (gamesLeft && (sound || !to.startsWith(SOUND_MATCH)));
+  const next = open.find(canDo);
   const finished = !next && current.activities.length > 0;
   const nextTopicId = next ? /^(?:lesson|use)-(.+)$/.exec(next.id)?.[1] : undefined;
   const spot = !next ? 'celebration' : nextTopicId && next.kind === 'lesson' ? topicSpot(nextTopicId) : SPOTS[next.kind];
   return (
     <section aria-labelledby="today-session-title" className="rounded-3xl bg-surface p-5 text-ink sm:p-6 lg:grid lg:grid-cols-[1.1fr_1fr] lg:gap-10">
       <div className="flex flex-col">
-        <h2 id="today-session-title" className="text-base font-semibold text-muted">{finished ? 'Your session is complete' : completed.length ? 'Pick up where you left off' : 'Your session for today'}</h2>
-        <div className="mt-2 flex flex-wrap items-center gap-4">
-          <Spot name={spot} className="!h-16 !w-16 sm:!h-20 sm:!w-20" />
-          <div className="min-w-[min(100%,10rem)] flex-1">
+        <h2 id="today-session-title" className="text-base font-semibold text-muted">{finished ? open.length ? 'Your session for today' : 'Your session is complete' : completed.length ? 'Pick up where you left off' : 'Your session for today'}</h2>
+        {/* With large text the task and its button come first, and the drawing after them. */}
+        <div className="mt-2 flex flex-wrap items-center gap-4 bigtext:contents">
+          <Spot name={spot} className="!h-16 !w-16 bigtext:order-last bigtext:mt-4 sm:!h-20 sm:!w-20" />
+          <div className="min-w-[min(100%,10rem)] flex-1 bigtext:mt-2 bigtext:flex-none">
             <p className="text-balance text-2xl font-bold leading-tight tracking-tight sm:text-3xl">{next ? next.title : 'All done for today'}</p>
-            <p className="mt-1 text-base leading-snug text-muted">{next ? next.description : 'You finished your planned steps. Review again when cards are due.'}</p>
+            <p className="mt-1 text-base leading-snug text-muted">{next ? next.description : !open.length ? 'You finished your planned steps. Review again when cards are due.'
+              : !gamesLeft ? 'The game can wait: today’s free games are used up.' : 'The game can wait: its sound isn’t loading right now.'}</p>
           </div>
         </div>
         <Link to={next ? contextualHref(next.to, activityStep(next)) : '/learning'} className="action-button action-primary mt-5 min-h-[3.25rem] text-[1.0625rem] lg:mt-auto">

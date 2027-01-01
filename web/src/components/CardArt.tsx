@@ -300,6 +300,16 @@ interface Pictured { front: string; back: string; /** From a deck about colors, 
 
 const own = <T,>(record: Record<string, T>, key: string): T | undefined => (Object.prototype.hasOwnProperty.call(record, key) ? record[key] : undefined);
 
+/** The same drawings by one plain meaning, so "Grandmother" finds "Grandmother / Grandma". */
+const BY_WORD = new Map(Object.keys(MEANINGS).flatMap(key => key.split(' / ').map(word => [word.replace(/ \(.*\)$/, '').toLowerCase(), key] as const)));
+
+/** A drawing for every answer, or none: one answer without its picture would stand out. */
+export function answerArt(answers: string[], colors: boolean, className?: string): ReactNode[] | null {
+  const drawn = answers.map(answer => /^([1-9]|10)$/.test(answer) ? <Sticker className={className}>{dots(Number(answer))}</Sticker> : colors ? cardArt({ front: '', back: answer, colors }, className)
+    : cardArt({ front: '', back: BY_WORD.get(answer.split('/')[0].trim().toLowerCase()) ?? answer }, className));
+  return drawn.every(Boolean) ? drawn : null;
+}
+
 /** The picture on a card, or null for a word nobody could draw. */
 export function cardArt(card: Pictured, className?: string): ReactNode {
   const color = colorOf(card);

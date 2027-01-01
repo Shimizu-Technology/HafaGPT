@@ -10,7 +10,7 @@ vi.mock('@clerk/clerk-react', () => ({ useUser: () => auth, useClerk: () => ({})
 vi.mock('../hooks/useConversationsQuery', () => ({ useInitUserData: vi.fn() }));
 vi.mock('../hooks/useUserPreferences', () => ({ useUserPreferences: () => ({ preferences: {}, needsOnboarding: false }) }));
 vi.mock('../hooks/useHomepageData', () => ({ useHomepageData: () => ({ isLoading: true }) }));
-vi.mock('../hooks/useSubscription', () => ({ useSubscription: () => ({}) }));
+vi.mock('../hooks/useSubscription', () => ({ useSubscription: () => ({ canUse: () => true }) }));
 vi.mock('./AuthButton', () => ({ AuthButton: () => null }));
 vi.mock('../hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }) }));
 vi.mock('../hooks/useSpeech', () => ({ useSpeech: () => ({ speak: vi.fn(), stop: vi.fn(), isSpeaking: false, playbackSource: null, speechError: null }) }));

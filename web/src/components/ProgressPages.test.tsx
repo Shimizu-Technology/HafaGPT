@@ -5,6 +5,7 @@ import { Dashboard } from './Dashboard';
 import { QuizHistory } from './QuizHistory';
 import { QuizReview } from './QuizReview';
 import { getCuratedConceptId } from '../data/conceptEvidence';
+import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
 
 const mocks = vi.hoisted(() => ({
   refetchHistory: vi.fn(),
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   streak: vi.fn(),
   due: vi.fn(),
   decks: vi.fn(),
+  progress: vi.fn(),
 }));
 
 vi.mock('@clerk/clerk-react', () => ({
@@ -77,6 +79,7 @@ vi.mock('../hooks/useGamesQuery', () => ({
   }),
 }));
 
+vi.mock('../hooks/useLearningPath', () => ({ useAllProgress: () => mocks.progress() }));
 vi.mock('../hooks/useStreak', () => ({ useStreak: () => mocks.streak() }));
 vi.mock('../hooks/useSpacedRepetition', () => ({ useDueCards: () => ({ data: mocks.due() }) }));
 vi.mock('../hooks/useStudyProgress', () => ({ useDeckRecord: () => mocks.decks() }));
@@ -86,6 +89,9 @@ function ReturnLocation() {
   return <output data-testid="location">{location.pathname}{location.search}{location.hash}</output>;
 }
 
+const lessonDone = (id: string) => ({ topic: { id }, progress: { started_at: '2026-08-01T00:00:00Z', completed_at: '2026-08-02T00:00:00Z', last_activity_at: '2026-08-02T00:00:00Z' } });
+const lessonOpen = (id: string, seen: string) => ({ topic: { id }, progress: { started_at: '2026-08-01T00:00:00Z', completed_at: null, last_activity_at: seen } });
+
 describe('progress pages', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -93,6 +99,7 @@ describe('progress pages', () => {
     mocks.refetchReview.mockReset();
     mocks.streak.mockReturnValue({ streak: { current_streak: 4, longest_streak: 6, is_today_active: true, today_activities: { chat: 1, games: 2, quizzes: 0 }, last_activity_date: null } });
     mocks.due.mockReturnValue({ total_due: 0 });
+    mocks.progress.mockReturnValue({ data: { topics: [lessonDone('greetings')] } });
     mocks.decks.mockReturnValue({ data: { 'curated:greetings': { rated: 5, remembered: 3 }, 'curated:colors': { rated: 11, remembered: 9 }, 'saved:1': { rated: 4, remembered: 0 } } });
     mocks.quizHistory.mockReturnValue({
       data: {
@@ -165,7 +172,7 @@ describe('progress pages', () => {
     expect(screen.getByRole('heading', { name: '4 days in a row' })).toBeInTheDocument();
     expect(screen.getByText('Today: 2 games and 1 question to the tutor.')).toBeInTheDocument();
     expect(screen.getByText('Your longest run is 6 days.')).toBeInTheDocument();
-    for (const [name, to] of [['Quiz history', '/dashboard/quiz-history'], ['Game history', '/dashboard/game-history'], ['All decks', '/flashcards'], ['Ask the tutor', '/chat'], ['Start Family Members', '/flashcards/family?type=curated']]) {
+    for (const [name, to] of [['Quiz history', '/dashboard/quiz-history'], ['Game history', '/dashboard/game-history'], ['All decks', '/flashcards'], ['Ask the tutor', '/chat'], ['Start Numbers (1-10)', '/learn/numbers']]) {
       expect(screen.getByRole('link', { name })).toHaveAttribute('href', to);
     }
     expect(screen.getByText(/You had 2 chats with the tutor/)).toBeInTheDocument();
@@ -191,6 +198,15 @@ describe('progress pages', () => {
     mocks.due.mockReturnValue({ total_due: 1 });
     open();
     expect(screen.getByRole('link', { name: 'Review 1 due card' })).toHaveAttribute('href', '/flashcards/review');
+    expect(screen.getByRole('link', { name: 'Then: Start Numbers (1-10)' })).toHaveAttribute('href', '/learn/numbers');
+  });
+
+  it('goes on with the lesson they were last in, and names the words missed there', () => {
+    mocks.progress.mockReturnValue({ data: { topics: [lessonOpen('numbers', '2026-08-02T00:00:00Z'), lessonOpen('greetings', '2026-08-19T00:00:00Z')] } });
+    open();
+    expect(screen.getByRole('link', { name: 'Continue Greetings & Basics' })).toHaveAttribute('href', '/learn/greetings');
+    expect(screen.getByText(/Missed in your last quiz there/)).toHaveTextContent(DEFAULT_FLASHCARD_DECKS.greetings.cards[3].front);
+    expect(screen.getByRole('link', { name: 'See them' })).toHaveAttribute('href', '/quiz/review/quiz-1?return_to=%2Fdashboard');
   });
 
   it.each([

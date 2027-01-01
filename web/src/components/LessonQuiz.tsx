@@ -1,6 +1,8 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useUser } from '@clerk/clerk-react';
 import { LearningTopic } from '../data/learningPath';
+import { answersInChamorro } from '../lib/quizWords';
+import { answerArt } from './CardArt';
 import { QUIZ_CATEGORIES, judgeAnswer, type QuizQuestion } from '../data/quizData';
 import { HISTORICAL_QUIZ_QUESTIONS, isRetiredQuizQuestion, getHistoricalQuestionConceptId } from '../data/historicalQuizQuestions';
 import { getQuestionConceptId } from '../data/conceptEvidence';
@@ -16,6 +18,8 @@ import { useSaveQuizResult } from '../hooks/useQuizQuery';
 interface LessonQuizProps {
   topic: LearningTopic;
   onComplete: (score: number) => void;
+  /** Answers to tap before answers to type, and drawings on them. */
+  picturesFirst?: boolean;
   /** How much of the quiz is answered, from 0 to 1. */
   onProgress?: (done: number) => void;
 }
@@ -149,7 +153,7 @@ function clearQuizState(topicId: string, ownerId: string) {
   }
 }
 
-export function LessonQuiz({ topic, onComplete, onProgress }: LessonQuizProps) {
+export function LessonQuiz({ topic, onComplete, onProgress, picturesFirst }: LessonQuizProps) {
   const { isSignedIn, user } = useUser();
   const [generation, setGeneration] = useState(0);
   const ownerId = user?.id ?? GUEST;
@@ -160,6 +164,7 @@ export function LessonQuiz({ topic, onComplete, onProgress }: LessonQuizProps) {
       topic={topic}
       onComplete={onComplete}
       onProgress={onProgress}
+      picturesFirst={picturesFirst}
       isSignedIn={Boolean(isSignedIn)}
       ownerId={ownerId}
     />
@@ -176,6 +181,7 @@ function LessonQuizSession({
   topic,
   onComplete,
   onProgress,
+  picturesFirst = false,
   isSignedIn,
   onStartFresh,
   ownerId,
@@ -240,7 +246,11 @@ function LessonQuizSession({
     
     // Otherwise, shuffle and take first N questions
     const shuffled = [...category.questions].sort(() => Math.random() - 0.5);
+    // Answers to tap come first, so typing is left for the end or not needed at all.
+    if (picturesFirst) shuffled.sort((a, b) => Number(a.type !== 'multiple_choice') - Number(b.type !== 'multiple_choice'));
     return shuffled.slice(0, QUESTIONS_PER_QUIZ);
+    // The quiz stays as it was dealt when the setting changes in another tab.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [topic.quizCategory, savedState]);
 
   const restoredCurrentQuestion = savedState
@@ -311,6 +321,9 @@ function LessonQuizSession({
   }, [currentIndex, isAnswered, isSignedIn]);
 
   const currentQuestion = allQuestions[currentIndex];
+  // Chamorro answers have their sound instead: a picture would give their meaning away.
+  const pictures = picturesFirst && currentQuestion?.options && !answersInChamorro(currentQuestion.question)
+    ? answerArt(currentQuestion.options, topic.flashcardCategory === 'colors', '!h-14 !w-14 flex-none') : null;
   const done = allQuestions.length ? (currentIndex + (isAnswered ? 1 : 0)) / allQuestions.length : 0;
   useEffect(() => { onProgress?.(done); }, [onProgress, done]);
   const isLastQuestion = currentIndex === allQuestions.length - 1;
@@ -446,7 +459,7 @@ function LessonQuizSession({
         <span>{correctCount} correct</span>
       </div>
       <QuestionPanel
-        id="lesson-quiz" question={currentQuestion} focusFirst={askedToResume}
+        id="lesson-quiz" question={currentQuestion} pictures={pictures} focusFirst={askedToResume}
         answer={isChoice ? selectedAnswer ?? '' : typedAnswer} verdict={verdict}
         onAnswer={isChoice ? setSelectedAnswer : setTypedAnswer} onCheck={checkAnswer}
         next={{

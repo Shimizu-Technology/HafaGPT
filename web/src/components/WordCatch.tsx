@@ -120,7 +120,7 @@ export function WordCatch() {
     setStage('complete');
     run.finish({
       game_type: 'word_catch', mode: source, category_id: topic.id, category_title: words.title,
-      score, moves: caught, pairs: best, time_seconds: seconds, stars: catchStars(caught),
+      score, moves: caught, pairs: best, time_seconds: seconds, stars: catchStars(caught), missed,
     });
   };
   // A fast round ends by itself: at the minute, or with the last heart.

@@ -10,6 +10,7 @@ vi.mock('../hooks/useLearningPath', () => ({ useUpdateProgress: () => ({ mutate:
 vi.mock('../hooks/useConceptEvidence', () => ({ useRecordLessonExposure: () => ({ mutateAsync: mocks.exposure, isPending: false }) }));
 vi.mock('../hooks/useXP', () => ({ useAwardXP: () => ({ mutateAsync: mocks.xp }) }));
 vi.mock('../hooks/useTodaySession', () => ({ useTodaySessionProgress: () => ({ completeStep: mocks.completeStep }) }));
+vi.mock('../hooks/useUserPreferences', () => ({ useUserPreferences: () => ({ preferences: { learner_mode: 'self', reading_support: 'independent' } }) }));
 vi.mock('./LessonIntro', () => ({ LessonIntro: ({ onComplete }: { onComplete: () => void }) => <button onClick={onComplete}>Start cards</button> }));
 vi.mock('./LessonFlashcards', () => ({ LessonFlashcards: ({ onComplete, onProgress }: { onComplete: (count: number, concepts: string[]) => void; onProgress: (index: number, viewed: number[]) => void }) => <><button onClick={() => onProgress(1, [0, 1])}>See two cards</button><button onClick={() => onComplete(1, ['fixture-concept'])}>Finish cards</button></> }));
 vi.mock('./LessonQuiz', () => ({ LessonQuiz: ({ onComplete, onProgress }: { onComplete: (score: number) => void; onProgress: (done: number) => void }) => <><button onClick={() => onProgress(0.5)}>Answer half</button><button onClick={() => onComplete(80)}>Finish quiz</button></> }));

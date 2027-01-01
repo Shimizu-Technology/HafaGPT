@@ -110,7 +110,7 @@ export function ListenGame({ title, game, topics, thing = 'picture', picture = d
     stop();
     setStage('complete');
     if (practicing) { setPractice('done'); return; }
-    run.finish({ game_type: game, score, stars: starsFor(score), difficulty: 'easy', category_id: topic.id, category_title: topic.name });
+    run.finish({ game_type: game, score, stars: starsFor(score), difficulty: 'easy', category_id: topic.id, category_title: topic.name, missed });
   };
 
   const page = (subtitle: string, content: ReactNode, progress?: number) => (

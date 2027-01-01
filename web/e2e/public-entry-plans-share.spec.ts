@@ -33,7 +33,7 @@ for (const theme of ['light', 'dark'] as const) {
     for (const text of ['$2.99', '$23.88/year', 'Unlimited']) await expect(premium).toContainText(text);
     await expect(free.getByRole('button')).toHaveCount(1);
     await expect(premium.getByRole('button')).toHaveCount(1);
-    await expect(page.getByText(/cancel anytime/i)).toBeVisible();
+    await expect(page.getByText(/press Manage Subscription under/i)).toBeVisible();
     await expect(page.getByText(/helps cover AI and hosting costs/i)).toBeVisible();
     await expect(page.locator('main')).toContainText('midnight (Guam time)');
   });

@@ -12,6 +12,10 @@ export interface LearningPreferenceOption<T extends string | number> {
   description: string;
 }
 
+/** Pictures and sounds to tap come before reading and typing. Either choice asks for it. */
+export const wantsPictures = (chosen: { learner_mode: LearnerMode; reading_support: ReadingSupport }): boolean =>
+  chosen.learner_mode === 'with_child' || chosen.reading_support === 'audio_pictures';
+
 export const LEARNER_MODE_OPTIONS: LearningPreferenceOption<LearnerMode>[] = [
   {
     id: 'self',

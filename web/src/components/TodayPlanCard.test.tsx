@@ -30,4 +30,23 @@ describe('stable Today checklist', () => {
     expect(screen.getByRole('heading', { name: 'Your session is complete' })).toBeInTheDocument();
     expect(screen.getByText('2 of 2 steps complete')).toBeInTheDocument();
   });
+  it('never leads to a game that cannot be started or heard, and keeps its step', () => {
+    const game: TodayPlan = { ...plan, shape: 'pictures', activities: [
+      { id: 'listen-animals', kind: 'play', title: 'Sound Match: Animals', description: '', minutes: 3, to: '/games/sound-match?play=animals&topic=animals&category=animals' },
+      plan.activities[1],
+    ] };
+    const card = (props = {}) => <MemoryRouter><TodayPlanCard plan={game} {...props} /></MemoryRouter>;
+    const { rerender, unmount } = render(card());
+    expect(screen.getByRole('link', { name: 'Start today' })).toHaveAttribute('href', expect.stringContaining('/games/sound-match'));
+    for (const blocked of [{ gamesLeft: false }, { sound: false }]) {
+      rerender(card(blocked));
+      expect(screen.getByRole('link', { name: 'Start today' })).toHaveAttribute('href', expect.stringContaining('/learn/greetings'));
+      expect(screen.getByText('Sound Match: Animals')).toBeInTheDocument();
+    }
+    unmount();
+    saveTodaySession('learner-one', { version: 1, day: guamDay(), plan: game, completed: ['learn'] });
+    render(card({ gamesLeft: false }));
+    expect(screen.getByText('The game can wait: today’s free games are used up.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Choose another topic' })).toHaveAttribute('href', '/learning');
+  });
 });

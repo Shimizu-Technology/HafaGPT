@@ -7,10 +7,9 @@ import { getLearningGameReturn, readLearningGameContext } from '../../lib/lesson
 import { Bloom } from '../day/DayScenes';
 import '../day/day.css';
 import { WIDE } from '../LearnerPage';
-import { PronunciationButton } from '../PronunciationButton';
 import { mainAction, thirdAction } from '../study/DeckFinished';
 import { GameSaveStatus } from './GameSaveStatus';
-import { WordArt } from './WordArt';
+import { WordsToHear } from './WordsToHear';
 
 /** How a game went, what can be done next, and its words to hear once more. */
 export function GameEnd({ title, detail, petals, words = [], aside, run, again = 'Play again', onAgain, children }: {
@@ -45,20 +44,7 @@ export function GameEnd({ title, detail, petals, words = [], aside, run, again =
         </div>
       </div>
       {aside && <div className="min-w-0">{aside}</div>}
-      {words.length > 0 && (
-        <section aria-labelledby="game-words" className="min-w-0">
-          <h2 id="game-words" className="text-xl font-bold">Words to hear again</h2>
-          <ul className="mt-2 divide-y divide-cream-300 dark:divide-brown-700">
-            {words.map(word => (
-              <li key={word.chamorro} className="flex items-center gap-4 py-3">
-                <WordArt word={word} className="!h-14 !w-14 flex-none" />
-                <span className="min-w-0 flex-1"><span lang="ch" className="block break-words font-chamorro text-xl font-semibold leading-tight">{word.chamorro}</span> <span className="block text-base text-muted">{word.english}</span></span>
-                <PronunciationButton text={word.chamorro} label="Hear it" />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {words.length > 0 && <WordsToHear title="Words to hear again" words={words} />}
     </main>
   );
 }

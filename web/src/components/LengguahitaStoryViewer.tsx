@@ -40,7 +40,7 @@ export function LengguahitaStoryViewer() {
   const words = paragraph.chamorro.split(/(\s+)/).map((part, index) => {
     const clean = part.replace(/[.,!?;:'"()[\]{}]/g, '').toLowerCase();
     return clean.trim()
-      ? <button key={index} type="button" onClick={() => setWord(clean)} className="story-word selectable">{part}</button>
+      ? <button key={index} type="button" onClick={() => setWord(clean)} className={`story-word selectable ${clean.length === 1 ? 'story-word-short' : ''}`}>{part}</button>
       : <span key={index}>{part}</span>;
   });
   const ask = (about: string) => {

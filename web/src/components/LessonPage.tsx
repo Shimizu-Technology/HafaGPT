@@ -3,7 +3,9 @@ import { useClerk, useUser } from '@clerk/clerk-react';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { useUpdateProgress, useAllProgress } from '../hooks/useLearningPath';
+import { useUserPreferences } from '../hooks/useUserPreferences';
 import { useAwardXP } from '../hooks/useXP';
+import { wantsPictures } from '../data/learningPreferences';
 import { getTopic, getNextTopic, getPath } from '../data/learningPath';
 import { LessonIntro } from './LessonIntro';
 import { LessonFlashcards } from './LessonFlashcards';
@@ -77,6 +79,7 @@ function LessonPageSession() {
   const location = useLocation();
   const clerk = useClerk();
   const { user } = useUser();
+  const { preferences } = useUserPreferences();
   const updateProgress = useUpdateProgress();
   const startProgress = updateProgress.mutate;
   const recordLessonExposure = useRecordLessonExposure();
@@ -302,7 +305,7 @@ function LessonPageSession() {
         )}
         
         {currentStep === 'quiz' && (
-          <LessonQuiz topic={topic} onProgress={setQuizDone} onComplete={handleQuizComplete} />
+          <LessonQuiz topic={topic} picturesFirst={wantsPictures(preferences)} onProgress={setQuizDone} onComplete={handleQuizComplete} />
         )}
         
         {progressError && <div role="alert" className="mb-5 rounded-2xl bg-surface-subtle p-4 text-base">

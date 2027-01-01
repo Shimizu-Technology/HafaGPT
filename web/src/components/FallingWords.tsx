@@ -92,7 +92,7 @@ export function FallingWords() {
     setStage('complete');
     run.finish({
       game_type: 'falling_words', mode: source, category_id: topic.id, category_title: words.title,
-      score, moves: right, pairs: level, time_seconds: seconds.current, stars: fallStars(right),
+      score, moves: right, pairs: level, time_seconds: seconds.current, stars: fallStars(right), missed,
     });
   };
 

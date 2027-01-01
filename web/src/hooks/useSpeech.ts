@@ -108,6 +108,23 @@ function getStaticAudioUrl(text: string): string | null {
   return null;
 }
 
+/** Whether a recording can be loaded here. Only a clear no counts: a phone that waits for a tap says nothing, and that may still play. */
+export async function recordingLoads(text: string): Promise<boolean> {
+  await loadStaticAudioManifest();
+  const url = getStaticAudioUrl(text);
+  if (!url) return false;
+  return new Promise(resolve => {
+    const player = new Audio();
+    const done = (loads: boolean) => { clearTimeout(wait); player.onerror = player.onloadeddata = null; resolve(loads); };
+    const wait = window.setTimeout(() => done(true), AUDIO_LOAD_TIMEOUT_MS);
+    player.onerror = () => done(false);
+    player.onloadeddata = () => done(true);
+    player.preload = 'auto';
+    player.src = url;
+    player.load();
+  });
+}
+
 /**
  * Hook for text-to-speech functionality with automatic fallback
  * 

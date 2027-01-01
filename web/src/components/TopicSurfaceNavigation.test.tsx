@@ -70,6 +70,7 @@ vi.mock('../hooks/useTheme', () => ({
   useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }),
 }));
 
+vi.mock('../hooks/useUserPreferences', async original => ({ ...await original<object>(), useUserPreferences: () => ({ preferences: { learner_mode: 'self', reading_support: 'short_text_audio' } }) }));
 vi.mock('../hooks/useLearningPath', () => ({
   useUpdateProgress: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(async () => ({})) }),
   useAllProgress: () => ({ data: undefined }),

@@ -23,7 +23,7 @@ const FIELD: Record<AnswerVerdict, string> = {
  * One quiz question, in a lesson or on its own page: choose or type, check, read why, go on.
  * The judging, scoring and saving belong to the page around it.
  */
-export function QuestionPanel({ id, question, wording = question.question, answer, verdict, onAnswer, onCheck, next, focusFirst = false, page = false, silent = false, chamorro = answersInChamorro(question.question), timeUp = false, above, notes, more }: {
+export function QuestionPanel({ id, question, wording = question.question, answer, verdict, onAnswer, onCheck, next, focusFirst = false, page = false, silent = false, chamorro = answersInChamorro(question.question), timeUp = false, above, notes, more, pictures }: {
   /** Starts the element ids, so two quizzes never share one. */
   id: string;
   question: QuizQuestion;
@@ -45,6 +45,8 @@ export function QuestionPanel({ id, question, wording = question.question, answe
   chamorro?: boolean;
   /** The answer was taken because the time ran out. */
   timeUp?: boolean;
+  /** A drawing for each answer, in the answers' order. */
+  pictures?: ReactNode[] | null;
   above?: ReactNode;
   /** Behind the line about the voice. */
   notes?: ReactNode;
@@ -133,7 +135,8 @@ export function QuestionPanel({ id, question, wording = question.question, answe
           <div key={index} className={`flex items-stretch rounded-2xl border-2 transition-colors ${chamorro ? 'bigtext:flex-col' : ''} ${look}`}>
             <button type="button" aria-pressed={option === answer} disabled={Boolean(verdict)} onClick={() => onAnswer(option)}
               className={`selectable flex min-h-14 min-w-0 flex-1 items-center justify-between gap-3 px-4 py-2 text-left font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-role disabled:cursor-default ${chamorro ? 'rounded-l-2xl text-xl' : 'rounded-2xl text-lg'}`}>
-              <span lang={chamorro ? 'ch' : undefined} className={`min-w-0 break-words ${chamorro ? 'font-chamorro' : ''}`}>{options[index]}</span>
+              {pictures?.[index]}
+              <span lang={chamorro ? 'ch' : undefined} className={`min-w-0 break-words ${pictures ? 'flex-1' : ''} ${chamorro ? 'font-chamorro' : ''}`}>{options[index]}</span>
               <span className="flex h-6 w-6 flex-none items-center justify-center" aria-hidden="true">
                 {isRight && <Check className="h-6 w-6 text-emerald-700 dark:text-emerald-300" strokeWidth={3} />}
                 {isWrong && <X className="h-6 w-6 text-red-700 dark:text-red-300" strokeWidth={3} />}

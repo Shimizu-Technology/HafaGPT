@@ -6,6 +6,7 @@ import { ADVANCED_PATH, ALL_TOPICS, BEGINNER_PATH, getTopic, INTERMEDIATE_PATH, 
 import { useAllProgress, type TopicProgress } from '../hooks/useLearningPath';
 import { useStreak } from '../hooks/useStreak';
 import { isOpenLesson, OPEN_LESSON_ID } from '../lib/openLesson';
+import { nextLesson } from '../lib/nextLesson';
 import { appRoutes } from '../lib/routes';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
 import { RecordsError } from './RecordsError';
@@ -68,8 +69,8 @@ export function LearningPathPage() {
   const { data: progress, isError, isFetching, refetch } = useAllProgress();
   const { streak } = useStreak();
   const byTopic = new Map(progress?.topics.map(item => [item.topic.id, item.progress]) ?? []);
-  const next = guest ? getTopic(OPEN_LESSON_ID) : progress && nextTopic(byTopic);
-  const started = next && !guest && byTopic.get(next.id)?.started_at && !byTopic.get(next.id)?.completed_at;
+  const lesson = guest || !progress ? undefined : nextLesson(progress);
+  const next = guest ? getTopic(OPEN_LESSON_ID) : lesson?.topic;
 
   return (
     <LearnerPageShell>
@@ -80,7 +81,7 @@ export function LearningPathPage() {
         maxWidthClassName={WIDE}
         below={(
           <div className="flex min-h-[3.25rem] flex-wrap items-center gap-x-4 gap-y-2">
-            {next && <Link to={appRoutes.lesson(next.id)} className="action-button action-primary min-h-[3.25rem] px-6 text-[1.0625rem]">{started ? 'Continue' : 'Start'} {next.title} <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>}
+            {next && <Link to={appRoutes.lesson(next.id)} className="action-button action-primary min-h-[3.25rem] px-6 text-[1.0625rem]">{lesson?.started ? 'Continue' : 'Start'} {next.title} <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>}
           </div>
         )}
       />
@@ -140,13 +141,6 @@ export function LearningPathPage() {
       </main>
     </LearnerPageShell>
   );
-}
-
-/** The lesson they were last in, or the first one not done yet. */
-function nextTopic(byTopic: Map<string, TopicProgress>): LearningTopic | undefined {
-  const open = ALL_TOPICS.filter(topic => !byTopic.get(topic.id)?.completed_at);
-  const lastSeen = (topic: LearningTopic) => byTopic.get(topic.id)?.started_at ? byTopic.get(topic.id)?.last_activity_at ?? '0' : '';
-  return open.reduce<LearningTopic | undefined>((best, topic) => !best || lastSeen(topic) > lastSeen(best) ? topic : best, undefined);
 }
 
 function averageScore(all: TopicProgress[]): string {

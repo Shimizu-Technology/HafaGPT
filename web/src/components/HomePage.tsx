@@ -6,12 +6,13 @@ import { useInitUserData } from '../hooks/useConversationsQuery';
 import { useHomepageData } from '../hooks/useHomepageData';
 import { useSubscription } from '../hooks/useSubscription';
 import { useTheme } from '../hooks/useTheme';
+import { useCanListen } from '../hooks/useCanListen';
 import { useAuthLoadTimeout } from '../hooks/useAuthLoadTimeout';
 import { useUserPreferences } from '../hooks/useUserPreferences';
 import { RETURNING_ACCOUNT_TIMEOUT_MS, mayHaveClerkSession } from '../lib/clerkSessionHint';
 import { buildTodayPlan } from '../lib/todayPlan';
 import { getHomepageSectionAvailability } from '../lib/homepageAvailability';
-import { DEFAULT_DAILY_SESSION_MINUTES } from '../data/learningPreferences';
+import { DEFAULT_DAILY_SESSION_MINUTES, wantsPictures } from '../data/learningPreferences';
 import { OPEN_LESSON_CARDS } from '../lib/openLesson';
 import { getTopic } from '../data/learningPath';
 import { appRoutes } from '../lib/routes';
@@ -277,16 +278,23 @@ export function HomePage() {
     return () => window.clearTimeout(timer);
   }, [needsOnboarding, user?.id]);
 
+  const pictures = isSignedIn && wantsPictures(preferences);
+  const { gamesLeft, sound, isLoading: countingGames } = useCanListen(pictures);
+  const canListen = gamesLeft && sound;
+  const planning = isLoading || (pictures && countingGames);
+
   const todayPlan = useMemo(() => {
-    if (isLoading || todayUnavailable) return null;
+    if (planning || todayUnavailable) return null;
     return buildTodayPlan({
       preferences,
       recommended,
+      allProgress,
       srSummary,
       weakAreas,
       xp,
+      canListen,
     });
-  }, [isLoading, preferences, recommended, srSummary, todayUnavailable, weakAreas, xp]);
+  }, [allProgress, canListen, planning, preferences, recommended, srSummary, todayUnavailable, weakAreas, xp]);
 
   // A guest sees real Home right away. Only a possible returning account waits
   // for Clerk, so it never sees guest Home first.
@@ -332,7 +340,7 @@ export function HomePage() {
                 )}
               </div>
               <div className="mt-4">
-                {todayUnavailable ? <TodayDataError onRetry={() => void refetchHomepage()} /> : <TodayPlanCard plan={todayPlan} isLoading={isLoading} />}
+                {todayUnavailable ? <TodayDataError onRetry={() => void refetchHomepage()} /> : <TodayPlanCard plan={todayPlan} isLoading={planning} gamesLeft={gamesLeft} sound={sound} />}
               </div>
             </div>
           </div>

@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getCuratedConceptId } from '../data/conceptEvidence';
 import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
+import { keepGameMisses } from '../lib/gameMisses';
 import { GameHistory } from './GameHistory';
 import { GameResultDetail } from './GameResultDetail';
 
@@ -31,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   refetch: vi.fn(),
 }));
 
+vi.mock('@clerk/clerk-react', () => ({ useAuth: () => ({ userId: 'learner' }) }));
 vi.mock('../hooks/useGamesQuery', () => ({
   useGameHistory: (...args: unknown[]) => mocks.useGameHistory(...args),
 }));
@@ -179,9 +181,20 @@ describe('activity result pages', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText(/The words of this round were not saved/)).toBeInTheDocument();
+    expect(screen.getByText(/The words of this round were not saved here/)).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Words in this round' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^Go to/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the words missed in a round that was played in this browser, to this member only', () => {
+    mocks.useGameResultRecord.mockReturnValue({ data: { ...gameResult, game_type: 'color_touch', category_id: 'colors', learning_topic_id: null, concept_ids: [] }, isLoading: false, error: null, refetch: mocks.refetch });
+    keepGameMisses('someone-else', RESULT_ID, [{ chamorro: 'Katu', english: 'Cat' }]);
+    keepGameMisses('learner', RESULT_ID, [{ chamorro: 'Betde', english: 'Green' }]);
+    render(<MemoryRouter initialEntries={[`/games/results/${RESULT_ID}`]}><Routes><Route path="/games/results/:resultId" element={<GameResultDetail />} /></Routes></MemoryRouter>);
+    expect(screen.getByRole('region', { name: 'The word you missed' })).toHaveTextContent('Betde Green');
+    expect(screen.queryByText('Katu')).toBeNull();
+    expect(screen.queryByText(/were not saved here/)).toBeNull();
+    localStorage.clear();
   });
 
   it('says which game has no results yet, and leads to it', () => {

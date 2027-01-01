@@ -19,6 +19,7 @@ import { Button } from './Button';
 import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
 import { CONFIDENCE_ICONS, GOAL_ICONS, MODE_ICONS, READING_ICONS, SESSION_ICON } from './preferences/icons';
 import { PreferenceRow } from './preferences/PreferenceRow';
+import { YourPlan } from './YourPlan';
 
 const LOOKS = [
   { value: 'system', title: 'System', icon: Monitor },
@@ -205,6 +206,8 @@ export function SettingsPage() {
             ))}
           </div>
         </section>
+
+        <YourPlan />
 
         <section aria-labelledby="settings-help">
           <h2 id="settings-help" className={heading}>Help and privacy</h2>

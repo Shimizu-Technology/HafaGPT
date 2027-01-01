@@ -50,7 +50,7 @@ export function StoryReader({ story, focus, page, onPage, onQuestions, backTo, b
     return (
       // A comma or full stop stays on the line of its word.
       <span key={index} className="whitespace-nowrap">
-        <button type="button" aria-label={`Meaning of ${text}`} aria-pressed={word === own} onClick={() => setWord(now => now === own ? null : own)} className="story-word selectable whitespace-normal">{text}</button>
+        <button type="button" aria-label={`Meaning of ${text}`} aria-pressed={word === own} onClick={() => setWord(now => now === own ? null : own)} className={`story-word selectable whitespace-normal ${text.length === 1 ? 'story-word-short' : ''}`}>{text}</button>
         {marksAfter(parts[index + 1]?.word ? '' : parts[index + 1]?.text ?? '')}
       </span>
     );
