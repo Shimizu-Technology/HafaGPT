@@ -303,6 +303,19 @@ describe('Chat stable conversation route', () => {
     expect(state.openSignIn).toHaveBeenCalledOnce();
   });
 
+  it('moves the account line from the composer into the page with large text, where it leaves room for the field', () => {
+    state.isSignedIn = false;
+    renderChat('/chat');
+    const create = () => screen.getByRole('button', { name: 'Create a free account' });
+    expect(screen.getByTestId('chat-composer')).toContainElement(create());
+    cleanup();
+    document.documentElement.toggleAttribute('data-large-text', true);
+    try {
+      renderChat('/chat');
+      expect(screen.getByTestId('chat-messages')).toContainElement(create());
+    } finally { document.documentElement.removeAttribute('data-large-text'); }
+  });
+
   it('requires owner authentication without hiding the public tutor shell', () => {
     state.isSignedIn = false;
     renderChat('/chat/conv-private');

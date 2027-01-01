@@ -36,6 +36,7 @@ import { PageLoading, PageNotice } from './PageState';
 import { UpgradePrompt } from './UpgradePrompt';
 import { ResponsiveSheet } from './ResponsiveSheet';
 import { ShareWindow } from './tutor/ShareWindow';
+import { useLargeText } from '../lib/largeText';
 import { forgetConversationIntent, getChatIntentPlaceholder, normalizeChatIntent, rememberConversationIntent, rememberedConversationIntent, type ChatIntent } from '../lib/chatIntent';
 import { useChatAutoScroll } from '../hooks/useChatAutoScroll';
 import { useChatViewport } from '../hooks/useChatViewport';
@@ -523,6 +524,7 @@ function ChatSession() {
   const canScrollDown = messages.length > 0 && showScrollButton;
   const isCurrentlyStreaming = messages.some(message => message.isStreaming);
 
+  const largeText = useLargeText();
   // Handler to open sign-in modal for unauthenticated users
   const handleSignInClick = () => {
     clerk.openSignIn();
@@ -1498,6 +1500,16 @@ End of Export
     }} />
   );
 
+  const accountLine = (
+    <p className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-x-2 pt-1 text-center bigtext:justify-start bigtext:text-left text-base text-muted">
+      <span>You need a free account to send a message.</span>
+      <span className="-mx-2 flex flex-wrap justify-center bigtext:mx-[-14px] bigtext:justify-start">
+        <button type="button" onClick={handleSignUpClick} className="inline-flex min-h-11 items-center bigtext:text-left rounded-lg px-2 font-semibold text-coral-700 underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500">Create a free account</button>
+        <button type="button" onClick={handleSignInClick} className="inline-flex min-h-11 items-center rounded-lg px-2 font-semibold text-coral-700 underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500">Sign in</button>
+      </span>
+    </p>
+  );
+
   return (
     <main id="main-content" style={viewportStyle}
       className={`flex min-h-0 overflow-hidden bg-surface text-ink ${viewport.isMobile || viewport.keyboardOpen || viewport.height < 420 ? 'fixed left-0 right-0 z-40' : 'relative h-[calc(100dvh-3rem)]'}`}>
@@ -1591,7 +1603,8 @@ End of Export
               {showTaskTabs
                 ? <ModeSelector intent={chatIntent} onIntentChange={handleStarterSelect} disabled={loading || preparingSend}>{welcome}</ModeSelector>
                 : welcome}
-              {/* With large text there is no room for it under the field. */}
+              {/* With large text there is no room for these at the field. */}
+              {!isSignedIn && largeText && <div className="mt-3">{accountLine}</div>}
               <p className="mt-3 hidden text-base text-muted bigtext:block">HåfaGPT can make mistakes. Check important info.</p>
             </div>
           ) : (
@@ -1656,15 +1669,7 @@ End of Export
           {resumedReply.canRetry && <button type="button" onClick={resumedReply.retry} className="min-h-11 shrink-0 rounded-xl px-3 font-semibold text-coral-700">Check again</button>}
           {resumedReply.canRetry && <button type="button" onClick={() => void handleNewConversation()} className="min-h-11 shrink-0 rounded-xl px-3 font-semibold text-coral-700">Start over</button>}
         </div>}
-        {!isSignedIn && !viewport.keyboardOpen && (
-          <p className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-x-2 px-4 pt-1 text-center text-base text-muted bigtext:gap-x-0">
-            <span className="bigtext:sr-only">You need a free account to send a message.</span>
-            <span className="flex flex-wrap justify-center">
-              <button type="button" onClick={handleSignUpClick} className="inline-flex min-h-11 items-center rounded-lg px-2 font-semibold text-coral-700 underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500">Create a free account</button>
-              <button type="button" onClick={handleSignInClick} className="inline-flex min-h-11 items-center rounded-lg px-2 font-semibold text-coral-700 underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500">Sign in</button>
-            </span>
-          </p>
-        )}
+        {!isSignedIn && !viewport.keyboardOpen && !largeText && <div className="px-4">{accountLine}</div>}
         <MessageInput
           key={composerScope}
           draftScope={composerScope}
