@@ -31,7 +31,7 @@ export function PublicWordOfTheDay() {
   const dateLabel = formatWordDate(word.date);
   // Phrases and long words step down a size so they hold to two lines on a phone.
   const isLongWord = word.chamorro.length > 11;
-  const entryPath = word.word_id ? `/words/${encodeURIComponent(word.word_id)}` : '/vocabulary';
+  const entryPath = word.word_id ? `/words/${encodeURIComponent(word.word_id)}` : `/vocabulary?q=${encodeURIComponent(word.chamorro)}`;
 
   return (
     <PublicWordCardShell>
@@ -65,7 +65,7 @@ export function PublicWordOfTheDay() {
         <TTSDisclaimer variant="inline" className="mt-2" />
         <ContentTrustNote trust={word.trust ?? DICTIONARY_CONTENT_TRUST} compact />
         <Link to={entryPath} className="pressable inline-flex min-h-11 items-center gap-1 rounded-xl px-1 text-base font-semibold text-coral-700 underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500">
-          {word.word_id ? 'See the full entry' : 'Open the dictionary'} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          See this word <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </div>
     </PublicWordCardShell>

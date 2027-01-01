@@ -30,7 +30,7 @@ export function gateChoiceFor(pathname: string): GateChoice | null {
       description: topic.description,
       meta: `About ${topic.estimatedMinutes} minutes. Free account.`,
       backTo: '/learning',
-      backLabel: 'Back to all lessons',
+      backLabel: 'Back to lessons',
       listLabel: 'See all lessons',
     };
   }

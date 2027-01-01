@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@clerk/clerk-react', () => ({
-  useUser: () => ({ isSignedIn: mocks.isSignedIn }),
+  useUser: () => ({ isSignedIn: mocks.isSignedIn }), useAuth: () => ({ userId: null }),
 }));
 
 vi.mock('../hooks/useVocabularyQuery', () => ({
@@ -71,7 +71,7 @@ const launchCases: LaunchCase[] = [
     source: 'lesson',
     path: '/games/memory?topic=greetings&category=greetings&source=lesson&return_to=%2Flearning',
     destination: '/learning',
-    label: 'Back to learning',
+    label: 'Back to lessons',
   },
   {
     component: MemoryMatch,
@@ -103,7 +103,7 @@ const launchCases: LaunchCase[] = [
     source: 'lesson',
     path: '/games/scramble?topic=greetings&category=greetings&source=lesson&return_to=%2Flearning',
     destination: '/learning',
-    label: 'Back to learning',
+    label: 'Back to lessons',
   },
   {
     component: WordScramble,

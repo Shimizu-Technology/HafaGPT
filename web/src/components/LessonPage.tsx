@@ -21,6 +21,7 @@ import { getLearningGameReturn, readLearningGameContext } from '../lib/lessonPra
 import { browserStorage } from '../lib/browserStorage';
 
 import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
+import { cardSet } from '../lib/tapQuestions';
 import { clearLessonResume, GUEST, loadLessonResume, saveLessonResume, emptyLessonResume, type LessonStep } from '../lib/lessonResume';
 import { useTodaySessionProgress } from '../hooks/useTodaySession';
 
@@ -86,6 +87,7 @@ function LessonPageSession() {
   const recordLessonExposure = useRecordLessonExposure();
   const awardXP = useAwardXP();
 
+  const pictures = wantsPictures(preferences);
   const cardCount = DEFAULT_FLASHCARD_DECKS[getTopic(topicId ?? '')?.flashcardCategory ?? '']?.cards.length ?? 0;
   const [resume, setResume] = useState(() => loadLessonResume(user?.id ?? GUEST, topicId ?? '', cardCount));
   const [currentStep, setCurrentStep] = useState<LessonStep>(resume.step);
@@ -170,8 +172,11 @@ function LessonPageSession() {
   }
 
   const currentStepIndex = STEPS.indexOf(currentStep);
+  const set = pictures && cardCount ? cardSet(cardCount, resume.cardIndex) : { from: 0, to: cardCount };
+  const cardsDone = cardCount ? resume.viewed.filter(index => index >= set.from && index < set.to).length / (set.to - set.from) : 0;
+  const unseen = Array.from({ length: cardCount }, (_, index) => index).filter(index => !resume.viewed.includes(index));
   // One bar for the whole lesson, and it moves with every card and question.
-  const progress = { intro: 5, flashcards: 10 + (cardCount ? 40 * resume.viewed.length / cardCount : 0), quiz: 50 + 45 * quizDone, complete: 100 }[currentStep];
+  const progress = { intro: 5, flashcards: 10 + 40 * cardsDone, quiz: 50 + 45 * quizDone, complete: 100 }[currentStep];
   const contentTrust = getLessonTrust(topic.flashcardCategory);
 
   const goToStep = (step: LessonStep) => {
@@ -238,6 +243,12 @@ function LessonPageSession() {
     setCompletionSaved(false); setXpPending(false); setProgressError(null); setEarned(null); setQuizDone(0);
   };
 
+  /** On to the cards this lesson hasn't shown yet, and then a quiz about those. */
+  const seeTheRest = () => {
+    setResume(previous => ({ ...previous, cardIndex: unseen[0], viewed: [...previous.viewed, unseen[0]] }));
+    setQuizDone(0); goToStep('flashcards');
+  };
+
   const handleNextTopic = () => {
     const nextTopic = topicId ? getNextTopic(topicId) : undefined;
     if (nextTopic) {
@@ -292,7 +303,7 @@ function LessonPageSession() {
           </div>
         )}
         {currentStep === 'intro' && (
-          <LessonIntro topic={topic} onComplete={handleIntroComplete} />
+          <LessonIntro topic={topic} short={pictures} onComplete={handleIntroComplete} />
         )}
         
         {currentStep === 'flashcards' && (
@@ -300,6 +311,7 @@ function LessonPageSession() {
             topic={topic}
             initialIndex={resume.cardIndex}
             initialViewed={resume.viewed}
+            inSets={pictures}
             onProgress={handleCardProgress}
             onComplete={handleFlashcardsComplete}
             onSkip={() => goToStep('quiz')}
@@ -307,7 +319,7 @@ function LessonPageSession() {
         )}
         
         {currentStep === 'quiz' && (
-          <LessonQuiz topic={topic} picturesFirst={wantsPictures(preferences)} onProgress={setQuizDone} onComplete={handleQuizComplete} />
+          <LessonQuiz topic={topic} picturesFirst={pictures} cardIndex={resume.cardIndex} onProgress={setQuizDone} onComplete={handleQuizComplete} />
         )}
         
         {progressError && <div role="alert" className="mb-5 rounded-2xl bg-surface-subtle p-4 text-base">
@@ -322,6 +334,8 @@ function LessonPageSession() {
             isSaving={isSavingCompletion}
             earned={earned}
             onRestart={restartLesson}
+            wordsLeft={pictures ? unseen.length : 0}
+            onWordsLeft={seeTheRest}
             totalTopics={getPath(topic.level).length}
             quizScore={quizScore || 0}
             answers={resume.answers}

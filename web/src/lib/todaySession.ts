@@ -30,6 +30,12 @@ export function activityStep(activity: TodayPlan['activities'][number]): TodaySt
     : activity.kind === 'lesson' || activity.kind === 'listen' ? 'learn' : 'use';
 }
 
+/** What is left of the plan after this page. Without games left for today, a game is no next step. */
+export function nextTodayActivity(session: TodaySession | null, pathname: string, canPlay = true): TodayPlan['activities'][number] | undefined {
+  return session?.plan.activities.find(activity => !session.completed.includes(activity.id)
+    && new URL(activity.to, 'https://hafagpt.local').pathname !== pathname && (canPlay || activity.kind !== 'play'));
+}
+
 const key = (owner: string) => `hafagpt_today_session_v1_${owner}`;
 export const TODAY_SESSION_CHANGED = 'hafagpt:today-session';
 

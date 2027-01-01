@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { Headphones } from 'lucide-react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { TodaySession } from '../../lib/todaySession';
 import type { GameRun } from '../../hooks/useGameRun';
 import { GameEnd } from './GameEnd';
 import { GamePageHeader } from './GamePage';
@@ -9,6 +10,10 @@ import { GamePageHeader } from './GamePage';
 vi.mock('../../hooks/useTheme', () => ({
   useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }),
 }));
+
+const plan = vi.hoisted(() => ({ session: null as unknown }));
+vi.mock('../../hooks/useTodaySession', () => ({ useTodaySessionProgress: () => plan }));
+beforeEach(() => { plan.session = null; });
 
 vi.mock('../TTSDisclaimer', () => ({
   TTSDisclaimer: () => <button type="button">Audio note</button>,
@@ -95,6 +100,41 @@ describe('shared game page UI', () => {
     expect(screen.getAllByRole('link', { name: 'Back to My day' })[0]).toHaveAttribute('href', '/');
     fireEvent.click(screen.getAllByRole('link', { name: 'Back to My day' })[0]);
     expect(screen.getByText('/')).toBeInTheDocument();
+  });
+
+  describe('finished from the day\'s plan', () => {
+    const soundMatch = '/games/sound-match?play=animals&topic=animals&category=animals&source=today&return_to=%2F';
+    const lesson = { id: 'lesson-greetings', kind: 'lesson', title: 'Learn Greetings & Basics', description: '', minutes: 5, to: '/learn/greetings?topic=greetings&category=greetings&source=today&return_to=%2F' } as const;
+    const listen = { id: 'listen-animals', kind: 'play', title: 'Sound Match: Animals', description: '', minutes: 3, to: soundMatch } as const;
+    const due = { id: 'due-review', kind: 'review', title: 'Review 4 due cards', description: '', minutes: 2, to: '/flashcards/review' } as const;
+    const use = { id: 'use-greetings', kind: 'play', title: 'Use Greetings & Basics', description: '', minutes: 3, to: '/games/memory?topic=greetings&category=greetings&source=today&return_to=%2F' } as const;
+    const ways = (activities: readonly unknown[], completed: string[], run: Partial<GameRun> = {}) => {
+      plan.session = { version: 1, day: 'x', completed, plan: { activities } } as unknown as TodaySession;
+      const page = render(<MemoryRouter initialEntries={[soundMatch]}><GameEnd title="8 of 10 right" detail="850 points" round={{ game_type: 'sound_match', moves: 10, pairs: 8 }} onAgain={vi.fn()}
+        run={{ save: null, unresolved: false, startStatus: { pending: false }, allowance: '', ...run } as unknown as GameRun} /></MemoryRouter>);
+      const found = [...page.container.querySelectorAll('.action-button')].map(one => [one.textContent?.trim(), one.classList.contains('action-primary')]);
+      page.unmount();
+      return found;
+    };
+
+    it('puts the next step first, and the way back second', () => {
+      const expected = [['Continue to Greetings & Basics', true], ['Back to My day', false], ['Play again', false]];
+      expect(ways([listen, lesson], ['listen-animals'])).toEqual(expected);
+      // The same while the result is still being saved, so the buttons don't change under a finger.
+      expect(ways([listen, lesson], [])).toEqual(expected);
+      expect(ways([listen, due, lesson], ['listen-animals'])[0]).toEqual(['Review 4 due cards', true]);
+    });
+
+    it('leads back to My day once nothing is left, or no game is', () => {
+      expect(ways([listen, lesson], ['listen-animals', 'lesson-greetings'])).toEqual([['Back to My day', true], ['Play again', false]]);
+      expect(ways([listen, use], ['listen-animals'], { noneLeft: true })).toEqual([['Back to My day', true], ['Read a free story', false]]);
+    });
+
+    it('opens the next step as a step of today', () => {
+      plan.session = { version: 1, day: 'x', completed: [], plan: { activities: [listen, lesson] } };
+      render(<MemoryRouter initialEntries={[soundMatch]}>{end()}</MemoryRouter>);
+      expect(screen.getByRole('link', { name: 'Continue to Greetings & Basics' })).toHaveAttribute('href', expect.stringMatching(/^\/learn\/greetings\?.*source=today.*today_step=learn&today_day=/));
+    });
   });
 
   it('returns a topic-launched game and its result to the exact workspace', () => {

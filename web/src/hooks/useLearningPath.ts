@@ -198,6 +198,7 @@ export function useUpdateProgress() {
       queryClient.invalidateQueries({ queryKey: ['learning', 'progress'] });
       queryClient.invalidateQueries({ queryKey: ['learning', 'workspace'] });
       queryClient.invalidateQueries({ queryKey: ['homepageData'] });
+      queryClient.invalidateQueries({ queryKey: ['streak'] });
     },
   });
 }

@@ -139,7 +139,7 @@ export function getLearningGameReturn(context: LearningGameContext | null): Lear
     return { to: context.returnTo, label: 'Back to My day' };
   }
   if (context?.source === 'lesson') {
-    return { to: context.returnTo, label: 'Back to learning' };
+    return { to: context.returnTo, label: 'Back to lessons' };
   }
   if (context?.source === 'topic') {
     return { to: context.returnTo, label: 'Back to topic' };

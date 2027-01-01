@@ -70,6 +70,18 @@ describe('useSaveGameResult concept context', () => {
     window.history.pushState({}, '', withTodayStep(to, 'use'));
   }
 
+  it('asks for the days in a row again once a result is saved, and not when it failed', async () => {
+    const days = [['homepageData', 'user_1'], ['streak', 'user_1']];
+    for (const key of days) queryClient.setQueryData(key, { current_streak: 0 });
+    const stale = () => days.map(key => queryClient.getQueryState(key)?.isInvalidated);
+    const { result } = renderHook(() => useSaveGameResult(), { wrapper });
+    vi.mocked(fetch).mockResolvedValueOnce({ ok: false } as Response);
+    await act(async () => { await expect(result.current.mutateAsync({ game_type: 'sound_match', category_id: 'animals', score: 850 })).rejects.toThrow(); });
+    expect(stale()).toEqual([false, false]);
+    await act(async () => { await result.current.mutateAsync({ game_type: 'sound_match', category_id: 'animals', score: 850 }); });
+    expect(stale()).toEqual([true, true]);
+  });
+
   it('finishes the planned Today game only after its result saves', async () => {
     startTodayGame();
     const { result } = renderHook(() => useSaveGameResult(), { wrapper });

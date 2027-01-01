@@ -1,6 +1,4 @@
 import { Component, type ReactNode } from 'react';
-import { ArrowRight } from 'lucide-react';
-import { Link } from 'react-router-dom';
 
 /** Every state of the word card holds at least this height, so the page does not move as the card loads. */
 const CARD_HEIGHT = 'min-h-[22rem] sm:min-h-[18rem]';
@@ -32,7 +30,7 @@ export function PublicWordCardSkeleton() {
   );
 }
 
-/** Shown when the word cannot load: a calm note, a retry when one is possible, and the dictionary. */
+/** Shown when the word cannot load: a calm note, and a retry when one is possible. */
 export function PublicWordCardUnavailable({ onRetry }: { onRetry?: () => void }) {
   return (
     <PublicWordCardShell>
@@ -40,8 +38,8 @@ export function PublicWordCardUnavailable({ onRetry }: { onRetry?: () => void })
       <div role="status" className="mt-4">
         <p className="text-base text-brown-700 dark:text-brown-100">Today's word is not loading right now.</p>
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {onRetry && (
+      {onRetry && (
+        <div className="mt-3">
           <button
             type="button"
             onClick={onRetry}
@@ -49,11 +47,8 @@ export function PublicWordCardUnavailable({ onRetry }: { onRetry?: () => void })
           >
             Try again
           </button>
-        )}
-        <Link to="/vocabulary" className="inline-flex min-h-11 items-center gap-1 rounded-xl px-3 text-sm font-semibold text-coral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500">
-          Open the dictionary <ArrowRight className="h-4 w-4" aria-hidden="true" />
-        </Link>
-      </div>
+        </div>
+      )}
     </PublicWordCardShell>
   );
 }

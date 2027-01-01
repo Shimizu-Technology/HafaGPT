@@ -22,10 +22,13 @@ interface LessonCompleteProps {
   /** Without an account the result is not saved, so say so and offer one. */
   onSignUp?: () => void;
   onRestart?: () => void;
+  /** How many of the lesson's words had no card yet, when its cards come in sets. */
+  wordsLeft?: number;
+  onWordsLeft?: () => void;
   onNextTopic: () => void;
 }
 
-export function LessonComplete({ topic, totalTopics, completedTopics, quizScore, answers = [], completionSaved = false, isSaving = false, earned, onSignUp, onRestart, onNextTopic }: LessonCompleteProps) {
+export function LessonComplete({ topic, totalTopics, completedTopics, quizScore, answers = [], completionSaved = false, isSaving = false, earned, onSignUp, onRestart, wordsLeft = 0, onWordsLeft, onNextTopic }: LessonCompleteProps) {
   const location = useLocation();
   const isPassing = quizScore >= 70;
   const nextTopic = getNextTopic(topic.id);
@@ -42,6 +45,7 @@ export function LessonComplete({ topic, totalTopics, completedTopics, quizScore,
   const levelLabel = `${topic.level[0].toUpperCase()}${topic.level.slice(1)}`;
   const main = 'action-button action-primary min-h-[3.25rem] w-full text-[1.0625rem]';
   const second = 'action-button action-secondary min-h-12 w-full';
+  const rest = isPassing && wordsLeft > 0 && <button type="button" onClick={onWordsLeft} disabled={isSaving} className={second}>{wordsLeft === 1 ? 'See the other word' : `See the other ${wordsLeft} words`}</button>;
   return (
     <div className="mx-auto w-full max-w-xl">
     <div className="space-y-3 text-center">
@@ -60,11 +64,13 @@ export function LessonComplete({ topic, totalTopics, completedTopics, quizScore,
           <>
             <button type="button" onClick={onSignUp} className={isPassing ? main : second}>Create a free account</button>
             <Link to="/" replace className={second}>Use it in my day</Link>
+            {rest}
           </>
         ) : (
           <>
             {today && <Link to="/" replace className={main}>Continue my day<ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>}
             {!today && isPassing && nextTopic && <button type="button" onClick={onNextTopic} disabled={isSaving} className={main}>Continue to {nextTopic.title}<ArrowRight className="h-5 w-5" aria-hidden="true" /></button>}
+            {rest}
             {isPassing && practice && (
               <section className="rounded-3xl bg-surface-subtle p-5 text-left">
                 <h3 className="text-lg font-bold">Practice what you learned</h3>

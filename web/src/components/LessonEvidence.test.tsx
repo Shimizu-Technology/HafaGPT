@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getQuizCategory } from '../data/quizData';
-import { ALL_TOPICS, getTopic } from '../data/learningPath';
+import { getTopic } from '../data/learningPath';
 import { getCuratedDeckConceptIds, getQuestionConceptId } from '../data/conceptEvidence';
 import { LessonFlashcards } from './LessonFlashcards';
 import { LessonQuiz } from './LessonQuiz';
@@ -123,20 +122,48 @@ describe('lesson concept evidence', () => {
     expect(screen.getByRole('textbox')).toHaveValue("I don't know");
   });
 
-  it('asks a child what to tap first, with pictures, and types at most once, last', () => {
-    for (const topic of ALL_TOPICS) expect(getQuizCategory(topic.quizCategory)!.questions.filter(({ type }) => type === 'multiple_choice').length, topic.id).toBeGreaterThanOrEqual(4);
-    for (const topic of [greetings, getTopic('colors')!, getTopic('numbers')!]) {
+  it('gives a child every answer to tap, asks about the cards just seen, and keeps its place', () => {
+    const question = () => screen.getByRole('heading', { level: 3 }).textContent;
+    const choices = () => screen.getAllByRole('button').filter(button => button.hasAttribute('aria-pressed')).map(button => button.textContent);
+    for (const [topic, cardIndex] of [[greetings, 0], [greetings, 7], [getTopic('verbs')!, 0]] as const) {
       window.localStorage.clear();
-      const page = render(<LessonQuiz topic={topic} onComplete={vi.fn()} picturesFirst />);
-      for (let at = 0; at < 4; at++) {
+      const quiz = () => render(<LessonQuiz topic={topic} onComplete={vi.fn()} picturesFirst cardIndex={cardIndex} />);
+      let page = quiz();
+      for (let at = 0; at < 5; at++) {
+        expect(screen.getByText(`Question ${at + 1} of 5`)).toBeInTheDocument();
         expect(screen.queryByRole('textbox'), `${topic.id} ${at}`).toBeNull();
         fireEvent.click(screen.getAllByRole('button').find(button => button.hasAttribute('aria-pressed'))!);
         fireEvent.click(screen.getByRole('button', { name: 'Check answer' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+        if (at < 4) fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+        if (at !== 1) continue;
+        const before = [question(), ...choices()];
+        page.unmount(); page = quiz();
+        fireEvent.click(screen.getByRole('button', { name: 'Continue where I left off' }));
+        expect([question(), ...choices()]).toEqual(before);
       }
-      if (screen.queryByRole('textbox')) expect(screen.getByRole('button', { name: /I don't know/ })).toBeInTheDocument();
       page.unmount();
     }
+  });
+
+  it('shows a child a few cards at a time, and sends only the words that were seen', () => {
+    const onComplete = vi.fn();
+    const onProgress = vi.fn();
+    render(<LessonFlashcards topic={greetings} onComplete={onComplete} onSkip={vi.fn()} onProgress={onProgress} inSets />);
+    const ids = getCuratedDeckConceptIds('greetings');
+    for (let card = 1; card < 7; card++) {
+      expect(screen.getByText(`Card ${card} of 7`)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '7 more cards' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to quiz' }));
+    expect(onComplete).toHaveBeenLastCalledWith(7, ids.slice(0, 7));
+    fireEvent.click(screen.getByRole('button', { name: '7 more cards' }));
+    expect(screen.getByText('Card 1 of 7')).toBeInTheDocument();
+    expect(onProgress).toHaveBeenLastCalledWith(7, [0, 1, 2, 3, 4, 5, 6, 7]);
+    for (let card = 1; card < 7; card++) fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
+    expect(screen.queryByRole('button', { name: /more cards/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to quiz' }));
+    expect(onComplete).toHaveBeenLastCalledWith(14, ids);
   });
 
   it('persists the embedded quiz as one identified, retry-safe lesson assessment', async () => {

@@ -1,4 +1,4 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ChevronDown } from 'lucide-react';
 import type { LearningTopic } from '../data/learningPath';
 import { Button } from './Button';
 import { KeyPhrases } from './KeyPhrases';
@@ -9,16 +9,15 @@ import { TTSDisclaimer } from './TTSDisclaimer';
 interface LessonIntroProps {
   topic: LearningTopic;
   onComplete: () => void;
+  /** The phrases to hear, with the reading folded away. */
+  short?: boolean;
 }
 
-export function LessonIntro({ topic, onComplete }: LessonIntroProps) {
-  return (
-    <>
-      <p className="text-lg">{topic.description}. About {topic.estimatedMinutes} minutes.</p>
-      <div className="mt-4"><KeyPhrases topic={topic} /></div>
-      <TTSDisclaimer variant="inline" className="mt-3" />
-
-      <div className="mt-8 space-y-6">
+export function LessonIntro({ topic, onComplete, short = false }: LessonIntroProps) {
+  const about = <p className="text-lg">{topic.description}. About {topic.estimatedMinutes} minutes.</p>;
+  const reading = (
+      <div className={`${short ? 'mt-3' : 'mt-8'} space-y-6`}>
+        {short && about}
         <section>
           <h3 className="text-xl font-bold tracking-tight">Good to know</h3>
           <p className="mt-1 leading-relaxed">{topic.intro.culturalContext}</p>
@@ -34,6 +33,20 @@ export function LessonIntro({ topic, onComplete }: LessonIntroProps) {
           <p>Hear this page, or ask a grown-up to read it with you.</p>
         </div>
       </div>
+  );
+  return (
+    <>
+      {!short && about}
+      <div className={short ? '' : 'mt-4'}><KeyPhrases topic={topic} /></div>
+      <TTSDisclaimer variant="inline" className="mt-3" />
+      {short ? (
+        <details className="group mt-4">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-base font-semibold text-coral-700 [&::-webkit-details-marker]:hidden">
+            <ChevronDown className="h-5 w-5 flex-none transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" /> More about this lesson
+          </summary>
+          {reading}
+        </details>
+      ) : reading}
 
       <LessonDock>
         <Button size="large" onClick={onComplete} className="min-h-[3.25rem] w-full text-[1.0625rem]">

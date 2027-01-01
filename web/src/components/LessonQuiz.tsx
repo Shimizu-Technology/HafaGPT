@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useUser } from '@clerk/clerk-react';
 import { LearningTopic } from '../data/learningPath';
 import { answersInChamorro } from '../lib/quizWords';
+import { asTap, cardQuestion, tapQuiz } from '../lib/tapQuestions';
 import { answerArt } from './CardArt';
 import { QUIZ_CATEGORIES, judgeAnswer, type QuizQuestion } from '../data/quizData';
 import { HISTORICAL_QUIZ_QUESTIONS, isRetiredQuizQuestion, getHistoricalQuestionConceptId } from '../data/historicalQuizQuestions';
@@ -19,8 +20,9 @@ import { useSaveQuizResult } from '../hooks/useQuizQuery';
 interface LessonQuizProps {
   topic: LearningTopic;
   onComplete: (score: number, answers: Answered[]) => void;
-  /** Answers to tap before answers to type, and drawings on them. */
+  /** Every answer to tap, drawings on them, and only the set of cards with `cardIndex` asked about. */
   picturesFirst?: boolean;
+  cardIndex?: number;
   /** How much of the quiz is answered, from 0 to 1. */
   onProgress?: (done: number) => void;
 }
@@ -154,7 +156,7 @@ function clearQuizState(topicId: string, ownerId: string) {
   }
 }
 
-export function LessonQuiz({ topic, onComplete, onProgress, picturesFirst }: LessonQuizProps) {
+export function LessonQuiz({ topic, onComplete, onProgress, picturesFirst, cardIndex }: LessonQuizProps) {
   const { isSignedIn, user } = useUser();
   const [generation, setGeneration] = useState(0);
   const ownerId = user?.id ?? GUEST;
@@ -166,6 +168,7 @@ export function LessonQuiz({ topic, onComplete, onProgress, picturesFirst }: Les
       onComplete={onComplete}
       onProgress={onProgress}
       picturesFirst={picturesFirst}
+      cardIndex={cardIndex}
       isSignedIn={Boolean(isSignedIn)}
       ownerId={ownerId}
     />
@@ -183,6 +186,7 @@ function LessonQuizSession({
   onComplete,
   onProgress,
   picturesFirst = false,
+  cardIndex = 0,
   isSignedIn,
   onStartFresh,
   ownerId,
@@ -209,7 +213,7 @@ function LessonQuizSession({
     const expectedQuestionCount = Math.min(QUESTIONS_PER_QUIZ, validQuestionIds.size);
     if (
       (topic.quizCategory !== 'verbs' && state.questionIds.length !== expectedQuestionCount)
-      || !state.questionIds.every((questionId) => validQuestionIds.has(questionId)
+      || !state.questionIds.every((questionId) => validQuestionIds.has(questionId) || cardQuestion(questionId, topic)
         || (topic.quizCategory === 'verbs' && isRetiredQuizQuestion(questionId) && Object.prototype.hasOwnProperty.call(state.answeredQuestions, questionId)))
     ) {
       clearQuizState(topic.id, ownerId);
@@ -217,7 +221,7 @@ function LessonQuizSession({
     }
 
     return state;
-  }, [topic.id, topic.quizCategory, ownerId]);
+  }, [topic, ownerId]);
   const attemptIdRef = useRef(savedState?.attemptId ?? createClientAttemptId());
   const startedAtRef = useRef(savedState?.startedAt ?? Date.now());
   const askedToResume = savedState !== null && savedState.currentIndex > 0;
@@ -237,18 +241,23 @@ function LessonQuizSession({
     if (savedState?.questionIds) {
       const questionMap = new Map([...HISTORICAL_QUIZ_QUESTIONS, ...category.questions].map(q => [q.id, q]));
       const restoredQuestions = savedState.questionIds
-        .map(id => questionMap.get(id))
-        .filter((q): q is QuizQuestion => q !== undefined);
+        .map(id => cardQuestion(id, topic) ?? questionMap.get(id))
+        .filter((q): q is QuizQuestion => q !== undefined)
+        .map(question => {
+          const given = savedState.answeredQuestions[question.id]?.userAnswer;
+          const tap = picturesFirst ? asTap(question, topic) : question;
+          // An answer that was typed before the setting changed stays as it was typed.
+          return given === undefined || tap.options?.includes(given) ? tap : question;
+        });
       
       if (restoredQuestions.length === savedState.questionIds.length) {
         return restoredQuestions;
       }
     }
     
+    if (picturesFirst) return tapQuiz(topic, cardIndex);
     // Otherwise, shuffle and take first N questions
     const shuffled = [...category.questions].sort(() => Math.random() - 0.5);
-    // Answers to tap come first, so typing is left for the end or not needed at all.
-    if (picturesFirst) shuffled.sort((a, b) => Number(a.type !== 'multiple_choice') - Number(b.type !== 'multiple_choice'));
     return shuffled.slice(0, QUESTIONS_PER_QUIZ);
     // The quiz stays as it was dealt when the setting changes in another tab.
     // eslint-disable-next-line react-hooks/exhaustive-deps

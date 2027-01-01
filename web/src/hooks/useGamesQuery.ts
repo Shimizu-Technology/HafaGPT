@@ -125,6 +125,9 @@ export function useSaveGameResult() {
       queryClient.invalidateQueries({ queryKey: ['game-stats'] });
       queryClient.invalidateQueries({ queryKey: ['game-history'] });
       queryClient.invalidateQueries({ queryKey: ['activity-results'] });
+      // The days in a row, on My day and on Progress.
+      queryClient.invalidateQueries({ queryKey: ['homepageData'] });
+      queryClient.invalidateQueries({ queryKey: ['streak'] });
     },
   });
 }

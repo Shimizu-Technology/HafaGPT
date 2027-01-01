@@ -4,20 +4,20 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
 import { LessonPage } from './LessonPage';
-const mocks = vi.hoisted(() => ({ mutate: vi.fn(), update: vi.fn(), exposure: vi.fn(), xp: vi.fn(), completeStep: vi.fn(), owner: 'lesson-learner' }));
+const mocks = vi.hoisted(() => ({ mutate: vi.fn(), update: vi.fn(), exposure: vi.fn(), xp: vi.fn(), completeStep: vi.fn(), owner: 'lesson-learner', mode: 'self' }));
 vi.mock('@clerk/clerk-react', () => ({ useClerk: () => ({ openSignUp: vi.fn() }), useUser: () => ({ user: mocks.owner ? { id: mocks.owner } : null }) }));
 vi.mock('../hooks/useLearningPath', () => ({ useUpdateProgress: () => ({ mutate: mocks.mutate, mutateAsync: mocks.update }), useAllProgress: () => ({ data: { topics: [] } }) }));
 vi.mock('../hooks/useConceptEvidence', () => ({ useRecordLessonExposure: () => ({ mutateAsync: mocks.exposure, isPending: false }) }));
 vi.mock('../hooks/useXP', () => ({ useAwardXP: () => ({ mutateAsync: mocks.xp }) }));
 vi.mock('../hooks/useTodaySession', () => ({ useTodaySessionProgress: () => ({ completeStep: mocks.completeStep }) }));
-vi.mock('../hooks/useUserPreferences', () => ({ useUserPreferences: () => ({ preferences: { learner_mode: 'self', reading_support: 'independent' } }) }));
+vi.mock('../hooks/useUserPreferences', () => ({ useUserPreferences: () => ({ preferences: { learner_mode: mocks.mode, reading_support: 'independent' } }) }));
 vi.mock('./LessonIntro', () => ({ LessonIntro: ({ onComplete }: { onComplete: () => void }) => <button onClick={onComplete}>Start cards</button> }));
 vi.mock('./LessonFlashcards', () => ({ LessonFlashcards: ({ onComplete, onProgress }: { onComplete: (count: number, concepts: string[]) => void; onProgress: (index: number, viewed: number[]) => void }) => <><button onClick={() => onProgress(1, [0, 1])}>See two cards</button><button onClick={() => onComplete(1, ['fixture-concept'])}>Finish cards</button></> }));
 vi.mock('./LessonQuiz', () => ({ LessonQuiz: ({ onComplete, onProgress }: { onComplete: (score: number) => void; onProgress: (done: number) => void }) => <><button onClick={() => onProgress(0.5)}>Answer half</button><button onClick={() => onComplete(80)}>Finish quiz</button></> }));
 const tree = () => (<MemoryRouter initialEntries={['/learn/greetings?topic=greetings&category=greetings&source=today&return_to=%2F']}><Routes><Route path="/learn/:topicId" element={<LessonPage />} /></Routes></MemoryRouter>);
 const view = () => render(tree());
 beforeEach(() => {
-  localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks(); mocks.owner = 'lesson-learner';
+  localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks(); mocks.owner = 'lesson-learner'; mocks.mode = 'self';
   mocks.update.mockResolvedValue({}); mocks.exposure.mockResolvedValue({}); mocks.xp.mockResolvedValue({ xp_earned: 10 });
 });
 describe('lesson continuity and save recovery', () => {
@@ -66,6 +66,20 @@ describe('lesson continuity and save recovery', () => {
     await user.click(screen.getByRole('button', { name: 'Finish cards' })); expect(bar()).toBe(50);
     await user.click(screen.getByRole('button', { name: 'Answer half' })); expect(bar()).toBeGreaterThan(70); expect(bar()).toBeLessThan(75);
     await user.click(screen.getByRole('button', { name: 'Finish quiz' })); expect(bar()).toBe(100);
+  });
+  it('offers a child the words that had no card yet, and starts there', async () => {
+    mocks.mode = 'with_child';
+    const user = userEvent.setup(); const first = view();
+    const bar = () => Math.round(Number(screen.getByRole('progressbar', { name: 'Lesson progress' }).getAttribute('aria-valuenow')));
+    await user.click(screen.getByRole('button', { name: 'Start cards' })); await user.click(screen.getByRole('button', { name: 'See two cards' }));
+    expect(bar()).toBe(Math.round(10 + 40 * 2 / 7));
+    await user.click(screen.getByRole('button', { name: 'Finish cards' })); await user.click(screen.getByRole('button', { name: 'Finish quiz' }));
+    await user.click(await screen.findByRole('button', { name: 'See the other 12 words' }));
+    expect(screen.getByRole('heading', { name: 'Practice cards' })).toHaveFocus();
+    expect(JSON.parse(localStorage.getItem('hafagpt_lesson_resume_v1_lesson-learner_greetings')!)).toMatchObject({ step: 'flashcards', cardIndex: 2, viewed: [0, 1, 2] });
+    first.unmount(); mocks.mode = 'self'; localStorage.clear(); view();
+    await user.click(screen.getByRole('button', { name: 'Start cards' })); await user.click(screen.getByRole('button', { name: 'Finish cards' })); await user.click(screen.getByRole('button', { name: 'Finish quiz' }));
+    expect(screen.queryByRole('button', { name: /See the other/ })).toBeNull();
   });
   it('resumes the actual stage instead of repeating the introduction', async () => {
     const user = userEvent.setup();

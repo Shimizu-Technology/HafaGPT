@@ -3,16 +3,32 @@ import { ArrowRight, RotateCcw } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import type { HeardWord } from '../../data/listeningWords';
 import type { GameRun } from '../../hooks/useGameRun';
+import { useTodaySessionProgress } from '../../hooks/useTodaySession';
+import { getTopic } from '../../data/learningPath';
 import { gamePetals, petalRule, type Round } from '../../lib/gamePetals';
-import { getLearningGameReturn, readLearningGameContext } from '../../lib/lessonPractice';
+import { getLearningGameReturn, readLearningGameContext, type LearningGameReturn } from '../../lib/lessonPractice';
+import { activityStep, nextTodayActivity, withTodayStep } from '../../lib/todaySession';
 import { Bloom } from '../day/DayScenes';
 import '../day/day.css';
 import { WIDE } from '../LearnerPage';
-import { mainAction, thirdAction } from '../study/DeckFinished';
+import { mainAction, secondAction, thirdAction } from '../study/DeckFinished';
 import { GameSaveStatus } from './GameSaveStatus';
 import { WordsToHear } from './WordsToHear';
 
-/** How a game went, what can be done next, and its words to hear once more. */
+/** The plan's next step, with the way back to the plan under it. */
+function NextInPlan({ back, canPlay }: { back: LearningGameReturn; canPlay: boolean }) {
+  const { session } = useTodaySessionProgress();
+  const next = nextTodayActivity(session, useLocation().pathname, canPlay);
+  const lesson = next?.kind === 'lesson' ? getTopic(next.id.replace(/^lesson-/, '')) : undefined;
+  return (
+    <>
+      {next && <Link to={withTodayStep(next.to, activityStep(next))} replace className={mainAction}>{lesson ? `Continue to ${lesson.title}` : next.title} <ArrowRight className="h-5 w-5 flex-none" aria-hidden="true" /></Link>}
+      <Link to={back.to} replace className={next ? secondAction : mainAction}>{back.label}</Link>
+    </>
+  );
+}
+
+/** How a game went, what can be done next, and its words to hear once more. Started from the day's plan, the plan's next step comes first. */
 export function GameEnd({ title, detail, round, words = [], aside, run, again = 'Play again', onAgain, children }: {
   title: string;
   detail: ReactNode;
@@ -28,7 +44,9 @@ export function GameEnd({ title, detail, round, words = [], aside, run, again = 
   /** Between "Play again" and the way out. */
   children?: ReactNode;
 }) {
-  const back = getLearningGameReturn(readLearningGameContext(useLocation().search));
+  const context = readLearningGameContext(useLocation().search);
+  const back = getLearningGameReturn(context);
+  const planned = context?.source === 'today';
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
   return (
@@ -41,11 +59,12 @@ export function GameEnd({ title, detail, round, words = [], aside, run, again = 
         {run.save && <div className="min-h-9"><GameSaveStatus mutation={run.save} /></div>}
         <div className="mx-auto mt-4 max-w-xl space-y-3">
           {run.noneLeft && <p className="text-base">{run.allowance}</p>}
+          {planned && <NextInPlan back={back} canPlay={!run.noneLeft} />}
           {run.noneLeft
-            ? <Link to="/stories" className={mainAction}>Read a free story <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>
-            : <button type="button" onClick={onAgain} disabled={run.unresolved || run.startStatus.pending} className={mainAction}><RotateCcw className="h-6 w-6" aria-hidden="true" /> {again}</button>}
+            ? <Link to="/stories" className={planned ? secondAction : mainAction}>Read a free story <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>
+            : <button type="button" onClick={onAgain} disabled={run.unresolved || run.startStatus.pending} className={planned ? secondAction : mainAction}><RotateCcw className="h-6 w-6" aria-hidden="true" /> {again}</button>}
           {children}
-          <Link to={back.to} replace className={thirdAction}>{back.label === 'Back to games' ? 'More games' : back.label}</Link>
+          {!planned && <Link to={back.to} replace className={thirdAction}>{back.label === 'Back to games' ? 'More games' : back.label}</Link>}
           <p className="min-h-6 text-center text-base text-muted">{run.noneLeft ? <Link to="/pricing" className="text-link">Play without a limit</Link> : run.allowance}</p>
         </div>
       </div>

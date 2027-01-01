@@ -11,7 +11,7 @@ import { QuestionWords, VerdictMark } from './AnswerList';
 import { VoiceNote } from './VoiceNote';
 
 /** Next takes Check's place, so the second half of a double tap would skip the answer. A key press has no `detail` and is never held back. */
-const isSecondTap = (detail: number, checkedAt: number) => detail > 0 && performance.now() - checkedAt < 500;
+const isSecondTap = (detail: number, checkedAt: number) => detail > 0 && performance.now() - checkedAt < 300;
 
 const FIELD: Record<AnswerVerdict, string> = {
   correct: '!border-emerald-500 !bg-emerald-50 dark:!bg-emerald-950',
