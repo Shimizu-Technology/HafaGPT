@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './quiet';
 import { browserTextSize } from './pageHeight';
 
 test('streaming preserves reading position and Markdown nodes, then resumes following', async ({ page }) => {

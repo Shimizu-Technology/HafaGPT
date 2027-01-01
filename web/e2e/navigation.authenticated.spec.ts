@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './quiet';
 
 const topicPath = '/learning/greetings';
 const context = 'topic=greetings&category=greetings&source=topic&return_to=%2Flearning%2Fgreetings';

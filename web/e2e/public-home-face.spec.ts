@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './quiet';
 
 // The signed-out Home is the family's day; today's word lives on the dictionary's front page. No accounts.
 const WORD = {

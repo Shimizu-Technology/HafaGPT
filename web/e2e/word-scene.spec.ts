@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './quiet';
 
 const css = readFileSync(new URL('../src/components/games/games.css', import.meta.url), 'utf8');
 

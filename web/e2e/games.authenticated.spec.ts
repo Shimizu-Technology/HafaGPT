@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './quiet';
 
 // These journeys use the configured Clerk development account and API.
 // Paid generation is deliberately unavailable; reading help is an explicit UI path.

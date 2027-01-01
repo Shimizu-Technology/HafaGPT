@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './quiet';
 
 test('authenticated learner can reach learning settings', async ({ page }) => {
   await page.route('**/api/**', async (route) => {

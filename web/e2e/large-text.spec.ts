@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './quiet';
 import { browserTextSize, MAC_FONT, WIDE_FONT, mockLongLists, useWideFont } from './pageHeight';
 
 /** Text at 200%: twice the browser's normal size, the same screen. */

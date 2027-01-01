@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './quiet';
 const fixture = {
   share_id: 'public-test', title: 'A shared school note', created_at: '2026-10-22T00:00:00Z', view_count: 1,
   messages: [

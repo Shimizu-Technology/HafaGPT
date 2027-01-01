@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './quiet';
 
 // Public route orientation does not depend on paid services or learner records.
 test.beforeEach(async ({ page }) => {
