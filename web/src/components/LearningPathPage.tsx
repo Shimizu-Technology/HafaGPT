@@ -43,7 +43,7 @@ function TopicRow({ topic, progress, guest }: { topic: LearningTopic; progress?:
       <Link to={appRoutes.topic(topic.id)} className="group flex min-h-20 items-center gap-4 bigtext:gap-[12px] py-2.5">
         <span className="relative flex-none">
           <Spot name={topicSpot(topic.id)} className="!h-14 !w-14 bigtext:!h-[48px] bigtext:!w-[48px]" />
-          {done && <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-teal-700 text-white"><Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" /></span>}
+          {done && <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-teal-700 text-white bigtext:h-[22px] bigtext:w-[22px]"><Check className="h-4 w-4 bigtext:h-[14px] bigtext:w-[14px]" strokeWidth={3} aria-hidden="true" /></span>}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-lg bigtext:text-[min(1.125rem,8.2vw)] font-semibold leading-snug">{topic.title.split(/(\d+-\d+)/).map((part, at) => at % 2 ? <span key={at} className="whitespace-nowrap">{part}</span> : part)}</span>
