@@ -3,6 +3,8 @@ import { ArrowRight } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import { useDueCards, useRecordReview, type DueCard, type QualityRating } from '../hooks/useSpacedRepetition';
+import { getCuratedDeckConceptIds } from '../data/conceptEvidence';
+import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
 import { useTodaySessionProgress } from '../hooks/useTodaySession';
 import { CARD_ART } from '../lib/cardArt';
 import { readTodayStep } from '../lib/todaySession';
@@ -20,6 +22,15 @@ import { StudyCard } from './study/StudyCard';
 import { StudyPage } from './study/StudyPage';
 
 const TITLE = 'Review due cards';
+
+/** A rating keeps a copy of its card. One of our own cards is shown as its deck has it now, so a corrected word or sound reaches it here too.
+ * Its ID is its place in the deck. If the deck has another card there now, with another word and another meaning, the copy stays. */
+const asInDeck = (card: DueCard): DueCard => {
+  if (card.source_kind !== 'curated') return card;
+  const topic = card.deck_id.replace(/^curated:/, '');
+  const now = DEFAULT_FLASHCARD_DECKS[topic]?.cards?.[getCuratedDeckConceptIds(topic).indexOf(card.card_id)];
+  return now && (now.front === card.front || now.back === card.back) ? { ...card, front: now.front, back: now.back, pronunciation: now.pronunciation ?? null, example: now.example ?? null } : card;
+};
 
 const asCard = (card: DueCard): DeckCard => ({
   front: card.front, back: card.back, pronunciation: card.pronunciation ?? undefined, example: card.example ?? undefined,
@@ -59,7 +70,7 @@ function ReviewQueueSession() {
   // The list is asked for again in the background. The card on screen stays until it is rated, so a rating is always for the card a learner sees.
   const [held, setHeld] = useState<DueCard | null>(null);
   const waiting = (data?.due_cards ?? []).filter(card => !reviewedCardIds.has(card.card_id));
-  const currentCard = held && !reviewedCardIds.has(held.card_id) ? held : waiting[0];
+  const currentCard = held && !reviewedCardIds.has(held.card_id) ? held : waiting[0] && asInDeck(waiting[0]);
   if (currentCard && currentCard !== held) setHeld(currentCard);
   const left = waiting.filter(card => card.card_id !== currentCard?.card_id).length;
   const reviewed = reviewedCardIds.size;
