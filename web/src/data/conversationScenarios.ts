@@ -48,7 +48,7 @@ export const conversationScenarios: ConversationScenario[] = [
       { chamorro: 'I na\'ån-hu si...', english: 'My name is...', pronunciation: 'ee nah-AHN-hoo see' },
       { chamorro: 'Kao maolek hao?', english: 'How are you?', pronunciation: 'kow mow-LECK how' },
       { chamorro: 'Maolek yu\'', english: 'I am fine', pronunciation: 'MOW-lek dzoo' },
-      { chamorro: 'Ginen manu hao?', english: 'Where are you from?', pronunciation: 'GEE-nen MAH-noo how' },
+      { chamorro: 'Ginen månu hao?', english: 'Where are you from?', pronunciation: 'GEE-nen MAH-noo how' },
     ],
     openingLine: {
       chamorro: 'Håfa Adai! Bunitu na ha\'åni på\'go, no? Håyi hao?',

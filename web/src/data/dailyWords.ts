@@ -240,7 +240,7 @@ export const DAILY_WORDS: DailyWord[] = [
   {
     chamorro: 'Guihan',
     english: 'Fish',
-    pronunciation: 'GWEE-han',
+    pronunciation: 'GWEE-hahn',
     example: {
       chamorro: 'I guihan fresku.',
       english: 'The fish is fresh.'
@@ -258,7 +258,7 @@ export const DAILY_WORDS: DailyWord[] = [
   {
     chamorro: 'Niyok',
     english: 'Coconut / coconut palm',
-    pronunciation: 'NEE-dzok',
+    pronunciation: 'NEE-dzohk',
     example: {
       chamorro: 'I niyok mames.',
       english: 'The coconut is sweet.'
