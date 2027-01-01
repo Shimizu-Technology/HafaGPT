@@ -163,6 +163,8 @@
     /* Keyboard focus stops clear of the bar above, and of the lesson footer or menu below. */
     scroll-padding: 7rem 0 8rem;
   }
+  /* The ratings under a card are a taller footer. */
+  #root:has(.lesson-dock--tall) { scroll-padding-bottom: 13rem; }
   /* A field that is part-way under the bar stays where it is while someone types in it. */
   #root:has(input:focus, textarea:focus) { scroll-padding-top: 0; }
   /* Reaching a field still brings it clear of the bar; only typing leaves the page alone. */
