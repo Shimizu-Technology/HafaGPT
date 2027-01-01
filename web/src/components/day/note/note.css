@@ -141,7 +141,7 @@
   transition: background-color 150ms var(--ease-out), scale 160ms var(--ease-out);
 }
 .nk-word-ch { width: max-content; max-width: 100%; white-space: normal; font-size: min(1.3125rem, 10vw); font-weight: 650; line-height: 1.625rem; color: rgb(var(--coral-700)); border-bottom: 2.5px solid currentColor; }
-.nk-word-en { height: 1.25rem; font-size: 0.9375rem; font-weight: 650; line-height: 1.25rem; color: var(--nk-pencil); visibility: hidden; }
+.nk-word-en { width: 0; min-width: 100%; white-space: nowrap; height: 1.25rem; font-size: 0.9375rem; font-weight: 650; line-height: 1.25rem; color: var(--nk-pencil); visibility: hidden; }
 .nk-word-en > span { position: relative; display: inline-block; padding: 0 0.125rem; }
 .nk-word[data-open] .nk-word-ch { color: var(--nk-ink); border-color: transparent; }
 .nk-word[data-open] .nk-word-en { visibility: visible; animation: nk-write 320ms var(--ease-out) backwards; }

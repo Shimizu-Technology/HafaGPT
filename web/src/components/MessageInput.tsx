@@ -483,10 +483,10 @@ export function MessageInput({ draftScope, onSend, completedSend, disabled, inpu
   const canAddMoreFiles = selectedFiles.length < MAX_FILES;
 
   return (
-    <div className={`px-3 ${inline ? 'py-1' : compact ? 'pt-1 pb-[max(16px,env(safe-area-inset-bottom))]' : 'py-2 sm:py-3'} sm:px-4`}>
+    <div className={`px-3 ${inline ? 'py-1' : compact ? 'pt-1 pb-[max(16px,env(safe-area-inset-bottom))]' : 'py-2 short:!py-[4px] sm:py-3'} sm:px-4`}>
       <div className="mx-auto w-full max-w-3xl">
-        <div className={`${inline ? 'flex items-center gap-2' : ''} rounded-3xl border-2 border-brown-300 bg-surface p-2 short:!rounded-[24px] short:!p-[6px] bigtext:p-[6px] focus-within:border-focus-role dark:border-brown-500 dark:focus-within:border-focus-role`}>
-          <div className={`${inline ? 'min-w-0 flex-1' : ''} min-h-0 overflow-y-auto overscroll-contain`} style={{ maxHeight: bodyMaxHeight !== undefined ? bodyMaxHeight : inline ? 'max(40px, calc(var(--chat-viewport-height, 100dvh) - 28px))' : compact ? 'max(40px, calc(var(--chat-viewport-height, 100dvh) - 76px - env(safe-area-inset-bottom, 0px)))' : 'max(44px, min(220px, calc(var(--chat-viewport-height, 100dvh) * .5 - 64px)))' }}>
+        <div className={`${inline ? 'flex items-center gap-2' : 'short:!flex short:!items-end short:!gap-[4px]'} rounded-3xl border-2 border-brown-300 bg-surface p-2 short:!rounded-[24px] short:!p-[6px] bigtext:p-[6px] focus-within:border-focus-role dark:border-brown-500 dark:focus-within:border-focus-role`}>
+          <div className={`${inline ? 'min-w-0 flex-1' : 'short:!min-w-0 short:!flex-1'} min-h-0 overflow-y-auto overscroll-contain`} style={{ maxHeight: bodyMaxHeight !== undefined ? bodyMaxHeight : inline ? 'max(40px, calc(var(--chat-viewport-height, 100dvh) - 28px))' : compact ? 'max(40px, calc(var(--chat-viewport-height, 100dvh) - 76px - env(safe-area-inset-bottom, 0px)))' : 'max(44px, min(220px, calc(var(--chat-viewport-height, 100dvh) * .5 - 64px)))' }}>
           {sendError}
           {fileError && <div role="status" aria-live="polite" className="mb-2 max-h-16 overflow-y-auto rounded-xl bg-red-50 px-3 py-2 text-base text-red-800 dark:bg-red-950/30 dark:text-red-200">{fileError}</div>}
           {selectedFiles.length > 0 && (
@@ -514,7 +514,7 @@ export function MessageInput({ draftScope, onSend, completedSend, disabled, inpu
             style={{ height: compact ? '40px' : input.trim() ? undefined : '44px', minHeight: compact ? '40px' : 'max(44px, calc(1.5rem + 12px))', maxHeight: 'min(160px, calc(var(--chat-viewport-height, 100dvh) * .25))' }}
           />
           </div>
-          <div className={`${inline ? 'shrink-0' : 'mt-1 short:!mt-[2px]'} relative flex items-center gap-1 bigtext:gap-0`}>
+          <div className={`${inline ? 'shrink-0' : 'mt-1 short:!mt-0 short:!shrink-0'} relative flex items-center gap-1 bigtext:gap-0`}>
             <button type="button" onClick={() => requireAccount ? requireAccount() : fileInputRef.current?.click()} disabled={disabled || submitting || !canAddMoreFiles} aria-label="Upload files"
               title={requireAccount ? 'Sign in to attach files' : canAddMoreFiles ? `Upload files (${selectedFiles.length}/${MAX_FILES})` : `Maximum ${MAX_FILES} files reached`}
               className="flex h-11 min-w-11 short:!h-[44px] short:!min-w-[44px] bigtext:h-[52px] bigtext:min-w-[min(52px,13.75vw)] items-center justify-center gap-1 rounded-xl px-2 bigtext:px-0 text-muted disabled:opacity-40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700">

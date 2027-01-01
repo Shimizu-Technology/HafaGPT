@@ -237,7 +237,7 @@ const all = (low: number, out?: string): View => ({ at: [0, 0, 400], low, out })
 
 const SCENES: Record<string, Scene> = {
   'hafa-adai-maria': {
-    art: () => <Greeting />, keep: 'xMid', pages: [{ at: [16, 36, 190] }, { at: [190, 36, 190] }, all(54)],
+    art: () => <Greeting />, keep: 'xMid', pages: [{ at: [10, 8, 220] }, { at: [176, 8, 220] }, all(54)],
     text: 'Two friends wave to each other on a village road, with houses, a palm and hibiscus around them.',
   },
   'i-familia-hu': {

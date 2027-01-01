@@ -43,7 +43,7 @@ export const BEGINNER_PATH: LearningTopic[] = [
     flashcardCategory: 'greetings',
     quizCategory: 'greetings',
     intro: {
-      culturalContext: 'In Chamorro culture, greetings are more than just words — they\'re a way of showing respect and building connection. "Håfa Adai" is the heart of Chamorro hospitality, used to welcome everyone from friends to strangers.',
+      culturalContext: '"Håfa Adai" is the everyday greeting, like hello or hi. "Håfa" on its own means "what".',
       keyPhrases: ['Håfa Adai — Hello/Hi', 'Si Yu\'os Ma\'åse\' — Thank you', 'Adios — Goodbye'],
     },
     suggestedGames: ['memory', 'scramble'],

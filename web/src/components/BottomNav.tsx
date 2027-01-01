@@ -8,8 +8,14 @@ import { useMediaQuery, useTopMenu } from '../hooks/useMediaQuery';
 import { useTheme } from '../hooks/useTheme';
 import { SIDEWAYS_PHONE } from '../lib/layoutWidths';
 import { isImmersiveRoute, pageArea, routeHasAppBar, type PageArea } from '../lib/routes';
+import { mayHaveClerkSession } from '../lib/clerkSessionHint';
 import { AccountSlot } from './AccountSlot';
 import { BrandMark } from './BrandMark';
+
+/** The place kept for "Sign In", so the neighbouring controls never move. */
+const SIGN_IN_PLACE = 'flex h-11 w-24 short:!h-[48px] short:!w-[min(6rem,14.5vw)] flex-none items-center justify-end';
+/** The place kept for the picture of an account. It only grows when the menu can't load. */
+const ACCOUNT_PLACE = 'flex h-11 min-w-11 short:!h-[48px] short:!min-w-[min(48px,8.4vw)] flex-none items-center justify-end';
 
 const destinations: { to: string; label: string; icon: typeof BookOpen; areas: PageArea[] }[] = [
   { to: '/', label: 'My day', icon: SunMedium, areas: ['day'] },
@@ -26,6 +32,8 @@ export function BottomNav() {
   const keyboardHidden = tutor && keyboardOpen;
   const { data: promo } = usePromoStatus();
   const { user } = useUser();
+  // Before Clerk has loaded, a returning account is only likely.
+  const accountPlace = user || (user === undefined && mayHaveClerkSession()) ? ACCOUNT_PLACE : SIGN_IN_PLACE;
   const { theme, toggleTheme } = useTheme();
   const atTop = useTopMenu();
   const sideways = useMediaQuery(SIDEWAYS_PHONE);
@@ -74,8 +82,8 @@ export function BottomNav() {
           })}
         </nav>
         <div className="hidden flex-none items-center gap-1 short:!gap-[4px] topmenu:flex">
-          {/* Fixed-width slots: Settings and the account control occupy their space
-              while Clerk or the menu chunk loads, and for guests, so nothing moves. */}
+          {/* Settings and the account control have their place while Clerk or the menu chunk
+              loads, and for guests, so nothing moves. */}
           <div data-slot="settings" className="h-11 w-11 flex-none short:!h-[48px] short:!w-[min(48px,8.4vw)]">
             {user && (
               <Link to="/settings" aria-label="Learning settings" className="flex h-11 w-11 short:!h-[48px] short:!w-[min(48px,8.4vw)] items-center justify-center rounded-xl text-brown-600 hover:bg-cream-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 dark:text-brown-100 dark:hover:bg-brown-900">
@@ -86,7 +94,7 @@ export function BottomNav() {
           <button type="button" onClick={toggleTheme} aria-label="Toggle theme" className="flex h-11 w-11 short:!h-[48px] short:!w-[min(48px,8.4vw)] items-center justify-center rounded-xl text-brown-600 hover:bg-cream-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 dark:text-brown-100 dark:hover:bg-brown-900">
             {theme === 'light' ? <Moon className="h-5 w-5 short:!h-[22px] short:!w-[22px]" aria-hidden="true" /> : <Sun className="h-5 w-5 short:!h-[22px] short:!w-[22px]" aria-hidden="true" />}
           </button>
-          {atTop && !(immersive && sideways) ? <AccountSlot /> : <div data-slot="account" className="h-11 w-24 flex-none short:!h-[48px] short:!w-[min(6rem,14.5vw)]" />}
+          {atTop && !(immersive && sideways) ? <AccountSlot place={accountPlace} /> : <div data-slot="account" className={accountPlace} />}
         </div>
       </div>
     </div>

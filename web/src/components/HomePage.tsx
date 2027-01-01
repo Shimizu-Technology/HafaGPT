@@ -41,7 +41,7 @@ function HomeHeader({ signedIn }: { signedIn: boolean }) {
         <BrandMark className="h-9 w-9" seasonal={isChristmasTheme ? 'christmas' : isNewYearTheme ? 'newyear' : null} />
         <span className="text-lg font-bold text-ink">HåfaGPT</span>
       </Link>
-      <div className="flex items-center">
+      <div className="flex items-center gap-2 bigtext:gap-[4px]">
         {signedIn && <Link to="/settings" aria-label="Learning settings" className={headerControl}><Settings className="h-5 w-5" aria-hidden="true" /></Link>}
         <button type="button" onClick={toggleTheme} aria-label="Toggle theme" className={headerControl}>
           {theme === 'light' ? <Moon className="h-5 w-5" aria-hidden="true" /> : <Sun className="h-5 w-5" aria-hidden="true" />}
