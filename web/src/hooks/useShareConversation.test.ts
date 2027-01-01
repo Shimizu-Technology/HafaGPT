@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { useShareConversation } from './useShareConversation';
+import { STOP_LIMIT_MS, useShareConversation } from './useShareConversation';
 
 const clerk = vi.hoisted(() => ({ session: null as null | { getToken: () => Promise<string | null> } }));
 vi.mock('@clerk/clerk-react', () => ({
@@ -9,7 +9,7 @@ vi.mock('@clerk/clerk-react', () => ({
   useAuth: () => ({ getToken: async () => clerk.session?.getToken() ?? null }),
 }));
 beforeEach(() => { clerk.session = { getToken: async () => 'token-a' }; });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 const answer = (status: number, detail?: string) => ({ ok: status < 400, status, json: async () => ({ detail }) });
 
@@ -98,4 +98,41 @@ it('makes a new link only after a stop for the same chat has its answer', async 
   await act(async () => { release(); await stop; await make; });
   expect((await make)?.share_id).toBe('share-2');
   expect(held.link).toBe('share-2');
+});
+
+it('makes no link for a window that was closed while it waited for the stop', async () => {
+  const { held, fetch } = server('token-a');
+  let release!: () => void;
+  const inner = fetch.getMockImplementation()!;
+  fetch.mockImplementation(async (url, init) => {
+    if (init.method === 'DELETE') await new Promise<void>(resolve => { release = resolve; });
+    return inner(url, init);
+  });
+  const { result } = renderHook(() => useShareConversation());
+  let open = true;
+  let stop!: Promise<boolean>; let make!: ReturnType<typeof result.current.createShare>;
+  await act(async () => { stop = result.current.revokeShare('conv-a'); make = result.current.createShare('conv-a', () => open); });
+  open = false;
+  await act(async () => { release(); await stop; await make; });
+  expect(await stop).toBe(true);
+  expect(await make).toBeNull();
+  expect(held.link).toBeNull();
+  expect(fetch).toHaveBeenCalledOnce();
+});
+
+it.each(['the server', 'the sign-in'])('gives up on a stop when %s never answers, and then sends nothing more', async silent => {
+  vi.useFakeTimers();
+  const { held, fetch } = server('token-a');
+  let token!: (token: string) => void;
+  let signal: AbortSignal | undefined;
+  if (silent === 'the sign-in') clerk.session = { getToken: () => new Promise(resolve => { token = resolve; }) };
+  else fetch.mockImplementation((_url, init) => { signal = init.signal ?? undefined; return new Promise(() => {}); });
+  const { result } = renderHook(() => useShareConversation());
+  let stop!: Promise<boolean>;
+  await act(async () => { stop = result.current.revokeShare('conv-a'); await vi.advanceTimersByTimeAsync(STOP_LIMIT_MS); });
+  expect(await stop).toBe(false);
+  expect(held.link).toBe('share-1');
+  if (silent === 'the server') return expect(signal?.aborted).toBe(true);
+  await act(async () => { token('token-a'); await vi.advanceTimersByTimeAsync(0); });
+  expect(fetch).not.toHaveBeenCalled();
 });

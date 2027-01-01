@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { useEffect, useLayoutEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpError, useAccountRequest } from './useAccountRequest';
+import { isConnectionFailure, isSignInExpired } from '../lib/sendErrors';
 
 const auth = vi.hoisted(() => ({
   isSignedIn: true, userId: 'learner-a', sessionId: 'session-a',
@@ -33,6 +34,15 @@ describe('owned request status and layout cleanup', () => {
     expect(failure.message).toBe('The request failed. Please try again.');
     expect(failure.message).not.toContain('private error detail');
     expect(read).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])('tells a missing token from no connection (online: %s)', async online => {
+    auth.getToken.mockResolvedValue(null);
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(online);
+    const { result } = renderHook(() => useAccountRequest());
+    const failure = await result.current.request('/owned/a').catch(error => error);
+    expect(isSignInExpired(failure)).toBe(online);
+    expect(isConnectionFailure(failure)).toBe(!online);
   });
 
   it('aborts the old transport before the new owner layout phase or passive effects', async () => {

@@ -8,7 +8,7 @@ const emptyDraft: TutorDraft = { text: '', files: [] };
 const dispatchedDrafts = new Map<string, { scope: string; draft: TutorDraft }>();
 export const tutorDraftKey = (ownerId: string, conversationId: string | null) => JSON.stringify([ownerId, conversationId]);
 
-export { GUEST_DRAFT_SCOPE, hasUnsentText, keepUnsentText, reconcileDraftAccount, removeGuestRecord as forgetUnsentText } from './guestDraft';
+export { GUEST_DRAFT_SCOPE, reconcileDraftAccount } from './guestDraft';
 
 const adoptedScopes = new Set<string>();
 // The account changed: drafts typed for the previous account must not follow the next one.
@@ -18,11 +18,10 @@ onDraftAccountChange(() => { drafts.clear(); dispatchedDrafts.clear(); adoptedSc
  *  draft is still waiting there, so a repeated call (React StrictMode) gives the same answer. */
 export function adoptGuestDraft(ownerId: string): boolean {
   const scope = tutorDraftKey(ownerId, null);
-  const kept = takeGuestDraftFor(ownerId);
-  const target = tutorDraftKey(ownerId, kept?.conversationId ?? null);
-  if (kept?.text && !drafts.get(target)?.text) {
-    drafts.set(target, { text: kept.text, files: [] });
-    if (target === scope) adoptedScopes.add(scope);
+  const text = takeGuestDraftFor(ownerId);
+  if (text && !drafts.get(scope)?.text) {
+    drafts.set(scope, { text, files: [] });
+    adoptedScopes.add(scope);
   }
   return adoptedScopes.has(scope) && Boolean(drafts.get(scope)?.text);
 }

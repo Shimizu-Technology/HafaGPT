@@ -18,6 +18,9 @@ function buildShareUrl(shareId: string): string {
   return `${origin}/share/${shareId}`;
 }
 
+/** After this a stop counts as not confirmed, so nobody waits on a connection that never answers. */
+export const STOP_LIMIT_MS = 10_000;
+
 // A chat whose link is being removed: a new link for it waits for the answer, or it would
 // be handed the one that is about to go.
 const stopping = new Map<string, Promise<boolean>>();
@@ -33,7 +36,8 @@ export function useShareConversation() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const createShare = async (conversationId: string, expiresInDays?: number): Promise<ShareInfo | null> => {
+  /** `wanted` is asked right before the link is made: a window closed while it waited makes none. */
+  const createShare = async (conversationId: string, wanted: () => boolean = () => true, expiresInDays?: number): Promise<ShareInfo | null> => {
     setLoading(true);
     setError(null);
     
@@ -43,6 +47,7 @@ export function useShareConversation() {
       if (!token) {
         throw new Error('Not authenticated');
       }
+      if (!wanted()) return null;
 
       const response = await fetch(`${API_URL}/api/conversations/${conversationId}/share`, {
         method: 'POST',
@@ -103,7 +108,7 @@ export function useShareConversation() {
     }
   };
 
-  const removeLink = async (conversationId: string): Promise<boolean> => {
+  const removeLink = async (conversationId: string, signal: AbortSignal): Promise<boolean> => {
     setLoading(true);
     setError(null);
     
@@ -112,9 +117,12 @@ export function useShareConversation() {
       if (!token) {
         throw new Error('Not authenticated');
       }
+      // Too late to send it now: whoever asked was already told it couldn't be confirmed.
+      if (signal.aborted) return false;
 
       const response = await fetch(`${API_URL}/api/conversations/${conversationId}/share`, {
         method: 'DELETE',
+        signal,
         headers: {
           'Authorization': `Bearer ${token}`,
         },
@@ -139,11 +147,17 @@ export function useShareConversation() {
   };
 
   const revokeShare = async (conversationId: string): Promise<boolean> => {
-    const answer = removeLink(conversationId);
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const answer = Promise.race([
+      removeLink(conversationId, controller.signal),
+      new Promise<boolean>(resolve => { timer = setTimeout(() => { controller.abort(); resolve(false); }, STOP_LIMIT_MS); }),
+    ]);
     stopping.set(conversationId, answer);
     try {
       return await answer;
     } finally {
+      clearTimeout(timer);
       if (stopping.get(conversationId) === answer) stopping.delete(conversationId);
     }
   };

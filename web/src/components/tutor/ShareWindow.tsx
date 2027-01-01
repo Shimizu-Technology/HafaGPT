@@ -33,7 +33,7 @@ export function ShareWindow({ conversationId, viewport, onClose, onStopped, onSt
 
   const create = async () => {
     setCreating(true);
-    const result = await createShare(conversationId);
+    const result = await createShare(conversationId, () => mountedRef.current);
     if (!mountedRef.current) return;
     setInfo(result);
     setCreating(false);

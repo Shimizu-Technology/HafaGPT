@@ -2,11 +2,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useReducer } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Chat } from './Chat';
 import { CancelledError } from '../hooks/useChatbot';
 import { ConnectionLostError, EditUnconfirmedError, HttpStatusError } from '../lib/sendErrors';
-import { clearTutorDrafts, readPendingReply, readTutorDraft, reconcileDraftAccount, rememberPendingReply } from '../lib/pendingReply';
+import { offlineTokenError } from '../lib/offline';
+import { clearTutorDrafts, keepTutorDraft, readPendingReply, readTutorDraft, reconcileDraftAccount, rememberPendingReply, tutorDraftKey } from '../lib/pendingReply';
 
 const state = vi.hoisted(() => ({
   userId: 'user-1',
@@ -1338,7 +1339,7 @@ describe('the share window', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Share conv-b' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('https://example.com/share/conv-b')).toBeInTheDocument();
-    expect(state.createShare.mock.calls).toEqual([['conv-b'], ['conv-b']]);
+    expect(state.createShare.mock.calls.map(([id]) => id)).toEqual(['conv-b', 'conv-b']);
   });
 
   it('keeps its own chat when the page behind it changes to another', async () => {
@@ -1411,6 +1412,16 @@ describe('the share window', () => {
     expect(screen.queryByTestId('toast')).not.toBeInTheDocument();
   });
 
+  it('asks for no link once the window was closed', async () => {
+    renderChat('/chat/conv-a');
+    fireEvent.click(screen.getByRole('button', { name: 'Share conv-a' }));
+    await screen.findByText('https://example.com/share/conv-a');
+    const wanted = state.createShare.mock.calls[0][1] as () => boolean;
+    expect(wanted()).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Close share conversation' }));
+    expect(wanted()).toBe(false);
+  });
+
   it('never shows one chat’s late link in another chat’s window', async () => {
     let late!: () => void;
     state.createShare.mockImplementationOnce(() => new Promise(resolve => { late = () => resolve(link('conv-a')); }));
@@ -1450,62 +1461,70 @@ describe('a sign-in that ran out', () => {
     reconcileDraftAccount('user-1');
   });
 
-  it.each(['/chat', '/chat/conv-a'])('says so, offers Sign in and gives the message back after it (%s)', async path => {
+  const stored = () => JSON.stringify([{ ...window.sessionStorage }, { ...window.localStorage }]);
+  const copy = (writeText: () => Promise<void>) => vi.stubGlobal('navigator', Object.assign(Object.create(window.navigator), { clipboard: { writeText: vi.fn(writeText) } }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each(['/chat', '/chat/conv-a'])('says so, keeps the message in the field to copy, and offers Sign in (%s)', async path => {
+    copy(async () => undefined);
     renderChat(path);
+    const scope = tutorDraftKey('user-1', path === '/chat' ? null : 'conv-a');
+    keepTutorDraft(scope, { text: 'Test message', files: [] });
     fireEvent.click(screen.getByRole('button', { name: 'Chat input' }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Your sign-in expired');
-    expect(alert).toHaveTextContent('Sign in again and your message will be here.');
-    expect(alert).toHaveTextContent('Test message');
+    expect(alert).toHaveTextContent('Copy your message, then sign in again.');
     expect(screen.queryByRole('button', { name: 'Send again' })).not.toBeInTheDocument();
+    expect(draft()).toBe('Test message');
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Copy message' })); });
+    expect(navigator.clipboard.writeText).toHaveBeenLastCalledWith('Test message');
+    expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument();
+    // What was changed in the field since is what they want back.
+    keepTutorDraft(scope, { text: 'Test message, longer', files: [] });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Copied' })); });
+    expect(navigator.clipboard.writeText).toHaveBeenLastCalledWith('Test message, longer');
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Sign in' })); });
     // Clerk refuses to open its window while it holds a sign-in, so that goes first.
     expect(state.signOut.mock.invocationCallOrder[0]).toBeLessThan(state.openSignIn.mock.invocationCallOrder[0]);
     expect(state.openSignIn).toHaveBeenCalledWith({ forceRedirectUrl: window.location.href, signUpForceRedirectUrl: window.location.href });
     expect(draft()).toBe('');
+    expect(stored()).not.toContain('Test message');
     signedIn('user-1');
-    expect(draft()).toBe('Test message');
-    expect(screen.queryByText(/Your sign-in expired/)).not.toBeInTheDocument();
-    expect(state.tryUse).toHaveBeenCalledOnce();
-  });
-
-  it('does the same when Clerk notices first and signs the page out', async () => {
-    state.tryUse.mockImplementation(async () => { signedIn(null); throw expired(); });
-    renderChat('/chat');
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Chat input' })); });
-    expect(await screen.findByText(/Your sign-in expired. Sign in again and your message will be here./)).toBeInTheDocument();
-    expect(screen.queryByText('You need a free account to send a message.')).not.toBeInTheDocument();
     expect(draft()).toBe('');
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Sign in' })); });
-    expect(state.signOut).not.toHaveBeenCalled();
-    expect(state.openSignIn).toHaveBeenCalledOnce();
-    signedIn('user-1');
-    expect(draft()).toBe('Test message');
   });
 
-  it('never gives the message to another account', async () => {
+  it('says so when the message can’t be copied', async () => {
+    copy(async () => { throw new Error('denied'); });
     renderChat('/chat');
     fireEvent.click(screen.getByRole('button', { name: 'Chat input' }));
-    await screen.findByRole('alert');
-    signedIn(null);
-    signedIn('user-2');
-    expect(draft()).toBe('');
-    signedIn(null);
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy message' }));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('We couldn’t copy it. Select your message and copy it, then sign in again.'));
+    expect(screen.getByRole('button', { name: 'Copy message' })).toBeInTheDocument();
+  });
+
+  it.each(['before it was sent', 'while it was being sent', 'after it was refused'])('leaves nothing typed in storage after signing out %s', async when => {
+    renderChat('/chat');
+    keepTutorDraft(tutorDraftKey('user-1', null), { text: 'Test message', files: [] });
+    if (when === 'while it was being sent') state.tryUse.mockImplementation(async () => { signedIn(null); throw new DOMException('The signed-in account changed.', 'AbortError'); });
+    if (when !== 'before it was sent') await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Chat input' })); });
+    if (when === 'after it was refused') await screen.findByRole('alert');
+    if (when !== 'while it was being sent') signedIn(null);
     expect(screen.getByText('You need a free account to send a message.')).toBeInTheDocument();
+    expect(draft()).toBe('');
+    expect(stored()).not.toContain('Test message');
+    signedIn('user-1');
+    expect(draft()).toBe('');
   });
 
-  it('keeps nothing once the message was sent or its notice was closed', async () => {
+  it('shows the connection message, not Sign in, while there is no connection', async () => {
+    state.tryUse.mockRejectedValue(offlineTokenError());
     renderChat('/chat');
     fireEvent.click(screen.getByRole('button', { name: 'Chat input' }));
-    await screen.findByRole('alert');
-    expect(window.sessionStorage.getItem('tutor_guest_draft')).not.toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
-    expect(window.sessionStorage.getItem('tutor_guest_draft')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Chat input' }));
-    await screen.findByRole('alert');
-    state.tryUse.mockResolvedValue(false);
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Chat input' })); });
-    expect(window.sessionStorage.getItem('tutor_guest_draft')).toBeNull();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Check your connection');
+    expect(alert).not.toHaveTextContent('sign-in expired');
+    expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send again' })).toBeInTheDocument();
   });
 });
 

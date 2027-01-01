@@ -4,7 +4,7 @@ import { RefreshCw, Moon, Sun, Download, ArrowDown, ArrowLeft, Share2, X, FileTe
 import { useChatbot, ChatMessage, CancelledError } from '../hooks/useChatbot';
 import { ConnectionLostError, describeSendFailure, EditUnconfirmedError, isConnectionFailure, isSignInExpired } from '../lib/sendErrors';
 import { waitForReplyOutcome, waitOrWake, type RecoveryOutcome } from '../lib/replyRecovery';
-import { adoptGuestDraft, captureDispatchedDraft, confirmDispatchedDraft, forgetPreparingSend, forgetUnsentText, hasUnsentText, keepUnsentText, keepTutorDraft, readTutorDraft, moveTutorDraft, tutorDraftKey, GUEST_DRAFT_SCOPE, forgetPendingReply, hasSavedPendingReply, rememberPendingReply, type PendingReply } from '../lib/pendingReply';
+import { adoptGuestDraft, captureDispatchedDraft, confirmDispatchedDraft, forgetPreparingSend, keepTutorDraft, readTutorDraft, moveTutorDraft, tutorDraftKey, GUEST_DRAFT_SCOPE, forgetPendingReply, hasSavedPendingReply, rememberPendingReply, type PendingReply } from '../lib/pendingReply';
 import { useResumedReply } from '../hooks/useResumedReply';
 import { prepareFilesForUpload } from '../lib/imageUpload';
 import { useAccountRequest } from '../hooks/useAccountRequest';
@@ -59,7 +59,7 @@ interface SendAttempt {
   logicalSendId: string;
   dispatchToken?: string;
   reservationPending?: boolean;
-  /** Not sent because nobody is signed in any more. */
+  /** Not sent because the sign-in ran out. */
   signInExpired?: boolean;
   draftScope?: string;
   draftDestination?: string;
@@ -135,14 +135,10 @@ function toChatMessages(conversationMessages: ConversationMessage[]): ChatMessag
 
 export function Chat() {
   const { user } = useUser();
-  // Lives here because losing the sign-in starts a new session below, as a guest.
-  const [signInExpired, setSignInExpired] = useState(hasUnsentText);
-  const userId = user?.id;
-  useEffect(() => { if (userId) setSignInExpired(false); }, [userId]);
-  return <ChatSession key={userId || 'guest'} signInExpired={signInExpired} onSignInExpired={() => setSignInExpired(true)} />;
+  return <ChatSession key={user?.id || 'guest'} />;
 }
 
-function ChatSession({ signInExpired, onSignInExpired }: { signInExpired: boolean; onSignInExpired: () => void }) {
+function ChatSession() {
   const navigate = useNavigate();
   const { conversationId: routeConversationId } = useParams<{ conversationId: string }>();
   const { isSignedIn, user, isLoaded } = useUser();
@@ -274,6 +270,7 @@ function ChatSession({ signInExpired, onSignInExpired }: { signInExpired: boolea
     initialFocusRef: exportCancelRef,
   });
   const [failedAttempt, setFailedAttempt] = useState<SendAttempt | null>(null);
+  const [copiedMessage, setCopiedMessage] = useState<'' | 'yes' | 'no'>('');
   const [failureTitle, setFailureTitle] = useState('Message not sent');
   // An edit that may or may not be saved: what the reloaded conversation shows is the answer.
   const [editNotice, setEditNotice] = useState<{ conversationId: string; text: string } | null>(null);
@@ -603,15 +600,13 @@ function ChatSession({ signInExpired, onSignInExpired }: { signInExpired: boolea
       setError(reason);
     };
     const failFrom = (error: unknown, reason: string) => {
-      // Clerk may notice first and sign the page out, which ends this session before we get here.
-      const expired = isSignInExpired(error) || (error instanceof DOMException && error.name === 'AbortError' && !clerk.session);
-      if (!expired) return fail(reason);
+      if (!isSignInExpired(error)) return fail(reason);
       attempt.signInExpired = true;
-      if (user?.id && !attempt.edit) { keepUnsentText(user.id, message, attempt.conversationId); onSignInExpired(); }
-      fail(attempt.edit ? 'Sign in again, then retry.' : attempt.files?.length ? 'Sign in again, then add your files once more.' : 'Sign in again and your message will be here.', 'Your sign-in expired');
+      // Signing in again clears what is typed here, as any sign-out does.
+      fail(`Copy your message, then sign in again.${attempt.files?.length ? ' Add your files again after that.' : ''}`, 'Your sign-in expired');
     };
     attempt.signInExpired = false;
-    forgetUnsentText();
+    setCopiedMessage('');
     setError(null);
     setUnsavedReply(false);
     setFailedAttempt(null);
@@ -754,7 +749,7 @@ function ChatSession({ signInExpired, onSignInExpired }: { signInExpired: boolea
         } catch (err) {
           console.error('Failed to create conversation:', err);
           removeOptimisticMessages();
-          failFrom(err, 'Could not start the conversation. Your draft is still here.');
+          failFrom(err, isConnectionFailure(err) ? describeSendFailure(err) : 'Could not start the conversation. Your draft is still here.');
           return false;
         }
       }
@@ -1484,16 +1479,25 @@ End of Export
   };
 
   const dismissFailure = () => {
-    forgetUnsentText();
     setError(null);
     setFailedAttempt(null);
   };
 
+  const handleCopyUnsent = async () => {
+    if (!failedAttempt) return;
+    // What is in the field now, if it was changed since.
+    const typed = failedAttempt.edit ? '' : readTutorDraft(composerScope).text;
+    try {
+      await navigator.clipboard.writeText(typed.trim() ? typed : failedAttempt.message);
+      setCopiedMessage('yes');
+    } catch (copyError) {
+      console.error('Failed to copy the message:', copyError);
+      setCopiedMessage('no');
+    }
+  };
+
   const handleSignInAgain = async () => {
     const here = window.location.href;
-    // What is in the field now, if it was changed since.
-    const typed = readTutorDraft(composerScope).text;
-    if (user?.id && typed.trim() && !failedAttempt?.edit) keepUnsentText(user.id, typed, activeConversationId);
     try {
       // Clerk won't open its window while it still holds the old sign-in.
       if (clerk.session) await clerk.signOut(() => undefined);
@@ -1548,12 +1552,7 @@ End of Export
     }} />
   );
 
-  const accountLine = signInExpired ? (
-    <p role="status" className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-x-2 pt-1 text-center bigtext:justify-start bigtext:text-left text-base text-muted">
-      <span>Your sign-in expired. {hasUnsentText() ? 'Sign in again and your message will be here.' : 'Sign in again to go on.'}</span>
-      <button type="button" onClick={() => void handleSignInAgain()} className="-mx-2 inline-flex min-h-11 items-center rounded-lg px-2 font-semibold text-coral-700 underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500">Sign in</button>
-    </p>
-  ) : (
+  const accountLine = (
     <p className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-x-2 pt-1 text-center bigtext:justify-start bigtext:text-left text-base text-muted">
       <span>You need a free account to send a message.</span>
       <span className="-mx-2 flex flex-wrap justify-center bigtext:mx-[-14px] bigtext:justify-start">
@@ -1652,13 +1651,12 @@ End of Export
             <PageLoading label="Loading conversation…" />
           ) : messages.length === 0 && !loading && !resumedReply.pending ? (
             <div className="pb-4">
-              {signInExpired && !isSignedIn && largeText && <div className="mb-3">{accountLine}</div>}
               {/* A new chat shows all three tasks, and the chosen one opens with its questions. Once chatting, the composer's task menu takes over. */}
               {showTaskTabs
                 ? <ModeSelector intent={chatIntent} onIntentChange={handleStarterSelect} disabled={loading || preparingSend}>{welcome}</ModeSelector>
                 : welcome}
               {/* With large text there is no room for these at the field. */}
-              {!isSignedIn && !signInExpired && largeText && <div className="mt-3">{accountLine}</div>}
+              {!isSignedIn && largeText && <div className="mt-3">{accountLine}</div>}
               <p className="mt-3 hidden text-base text-muted bigtext:block">HåfaGPT can make mistakes. Check important info.</p>
             </div>
           ) : (
@@ -1741,17 +1739,20 @@ End of Export
           ) : error && failedAttempt ? (
           <div role="alert" className={`mb-2 flex items-start gap-x-3 gap-y-1 overflow-y-auto ${viewport.keyboardOpen ? 'max-h-24' : 'max-h-[168px] flex-wrap sm:flex-nowrap sm:items-center'} rounded-2xl bg-red-50 px-3 py-2 text-base text-red-900 dark:bg-red-950/40 dark:text-red-200`}>
             <div className={`min-w-0 flex-1 ${viewport.keyboardOpen ? '' : 'basis-full sm:basis-0'}`}>
-              <p className="font-semibold">{failureTitle}</p>
+              <p className="font-semibold bigtext:leading-tight">{failureTitle}</p>
               <p className={`truncate ${failedAttempt.signInExpired ? 'bigtext:hidden' : ''}`} title={failedAttempt.message}>{failedAttempt.message}{failedAttempt.files?.length ? ` · ${failedAttempt.files.length} file${failedAttempt.files.length === 1 ? '' : 's'}` : ''}</p>
-              {/* With large text the button comes first: there is room for little else. */}
-              <p className={failedAttempt.signInExpired ? 'bigtext:hidden' : ''}>{error}</p>
+              {/* With large text there is room for the buttons or this, and the buttons say it too. */}
+              <p className={failedAttempt.signInExpired && copiedMessage !== 'no' ? 'bigtext:hidden' : ''}>{failedAttempt.signInExpired && copiedMessage === 'no' ? 'We couldn’t copy it. Select your message and copy it, then sign in again.' : error}</p>
             </div>
             {failedAttempt.signInExpired
-              ? <button type="button" onClick={() => void handleSignInAgain()} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-danger sm:flex-none px-3 font-semibold text-white hover:bg-danger-hover">Sign in</button>
+              ? <>
+                <button type="button" onClick={() => void handleCopyUnsent()} className="inline-flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-xl border border-danger px-3 font-semibold hover:bg-red-100 dark:hover:bg-red-900/40 sm:min-w-[9rem] sm:flex-none bigtext:min-h-[52px] bigtext:text-[min(1rem,8vw)]">{copiedMessage === 'yes' ? 'Copied' : <span>Copy<span className="bigtext:sr-only"> message</span></span>}</button>
+                <button type="button" onClick={() => void handleSignInAgain()} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-danger sm:flex-none px-3 font-semibold text-white hover:bg-danger-hover bigtext:min-h-[52px] bigtext:whitespace-nowrap bigtext:text-[min(1rem,8vw)]">Sign in</button>
+              </>
               : <button type="button" onClick={handleRetry} disabled={preparingSend || loading || replyPending} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-danger sm:flex-none px-3 font-semibold text-white hover:bg-danger-hover disabled:opacity-50">
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />{failedAttempt.edit ? 'Retry' : 'Send again'}
               </button>}
-            <button type="button" onClick={dismissFailure} aria-label="Dismiss" className="-mr-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-red-800 hover:bg-red-100 dark:text-red-200 dark:hover:bg-red-900/40">
+            <button type="button" onClick={dismissFailure} aria-label="Dismiss" className={`${failedAttempt.signInExpired ? 'bigtext:hidden' : ''} -mr-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-red-800 hover:bg-red-100 dark:text-red-200 dark:hover:bg-red-900/40`}>
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>

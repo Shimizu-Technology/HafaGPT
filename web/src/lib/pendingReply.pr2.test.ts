@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { adoptGuestDraft, captureDispatchedDraft, clearTutorDrafts, confirmDispatchedDraft, GUEST_DRAFT_SCOPE, hasUnsentText, keepTutorDraft, keepUnsentText, moveTutorDraft, readTutorDraft, reconcileDraftAccount, tutorDraftKey } from './pendingReply';
+import { adoptGuestDraft, captureDispatchedDraft, clearTutorDrafts, confirmDispatchedDraft, GUEST_DRAFT_SCOPE, keepTutorDraft, moveTutorDraft, readTutorDraft, reconcileDraftAccount, tutorDraftKey } from './pendingReply';
 beforeEach(clearTutorDrafts);
 it('transfers newer typing from a new chat scope without clearing it for an earlier reply', () => {
   const from = tutorDraftKey('learner', null), to = tutorDraftKey('learner', 'created-chat');
@@ -72,43 +72,6 @@ describe('guest draft ownership across accounts', () => {
     window.sessionStorage.setItem('tutor_guest_draft', JSON.stringify({ text: 'Owned', at: Date.now(), owner: 'account-a' }));
     reconcileDraftAccount(null);
     expect(window.sessionStorage.getItem('tutor_guest_draft')).toBeNull();
-  });
-
-  describe('a message whose sign-in ran out as it was sent', () => {
-    it.each([null, 'conv-a'])('comes back for the same account, where it was typed (chat %s)', conversationId => {
-      reconcileDraftAccount('account-a');
-      keepUnsentText('account-a', 'My question', conversationId);
-      reconcileDraftAccount(null);
-      // Nobody else's page shows it, and the empty guest field does not delete it.
-      expect(readTutorDraft(GUEST_DRAFT_SCOPE).text).toBe('');
-      keepTutorDraft(GUEST_DRAFT_SCOPE, { text: '', files: [] });
-      expect(hasUnsentText()).toBe(true);
-      reconcileDraftAccount('account-a');
-      // Only one typed in a new chat opens a new chat.
-      expect(adoptGuestDraft('account-a')).toBe(conversationId === null);
-      expect(readTutorDraft(tutorDraftKey('account-a', conversationId)).text).toBe('My question');
-      expect(hasUnsentText()).toBe(false);
-    });
-
-    it('is gone for good once another account signs in', () => {
-      reconcileDraftAccount('account-a');
-      keepUnsentText('account-a', 'My question', null);
-      reconcileDraftAccount(null);
-      reconcileDraftAccount('account-b');
-      expect(window.sessionStorage.getItem('tutor_guest_draft')).toBeNull();
-      expect(adoptGuestDraft('account-b')).toBe(false);
-      reconcileDraftAccount(null);
-      reconcileDraftAccount('account-a');
-      expect(adoptGuestDraft('account-a')).toBe(false);
-    });
-
-    it('is given up after 30 minutes', () => {
-      vi.useFakeTimers();
-      keepUnsentText('account-a', 'My question', null);
-      vi.advanceTimersByTime(30 * 60 * 1000);
-      expect(hasUnsentText()).toBe(false);
-      expect(adoptGuestDraft('account-a')).toBe(false);
-    });
   });
 
   it('keeps the first account adopting its own draft later', () => {

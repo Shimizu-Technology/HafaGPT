@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CancelledError, useChatbot } from './useChatbot';
 import { ConnectionLostError } from '../lib/sendErrors';
+import { isConnectionFailure, isSignInExpired } from '../lib/sendErrors';
 
 const auth = vi.hoisted(() => ({
   userId: 'learner-a' as string | null,
@@ -32,6 +33,16 @@ describe('tutor request ownership', () => {
     auth.isSignedIn = true; auth.isLoaded = true;
     auth.getToken.mockReset().mockResolvedValue('token-a');
     localStorage.clear();
+  });
+
+  it.each([true, false])('tells a missing token from no connection (online: %s)', async online => {
+    auth.getToken.mockResolvedValue(null);
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(online);
+    const { result } = renderHook(() => useChatbot());
+    let failure: unknown;
+    await act(async () => { failure = await result.current.sendMessageStream('Draft', 'english', 'conv-a', callbacks()).catch(error => error); });
+    expect(isSignInExpired(failure)).toBe(online);
+    expect(isConnectionFailure(failure)).toBe(!online);
   });
 
   it.each(['missing', 'rejected'] as const)('never falls back to anonymous transport for a %s signed-in token', async failure => {

@@ -13,9 +13,8 @@ const PARTS: Components = {
   ul: ({ children }) => <ul className="my-2.5 ml-5 list-disc space-y-1.5">{children}</ul>,
   ol: ({ children }) => <ol className="my-2.5 ml-5 list-decimal space-y-1.5">{children}</ol>,
   li: ({ children }) => <li>{children}</li>,
-  pre: ({ children }) => <pre className="my-3 max-w-full overflow-x-hidden rounded-xl bg-surface-subtle p-4">{children}</pre>,
+  pre: ({ children }) => <pre className="my-3 max-w-full overflow-x-hidden whitespace-pre-wrap break-words rounded-xl bg-surface-subtle p-4">{children}</pre>,
   code: ({ className, children }) => className
-    // A block between three backticks wraps its long lines.
     ? <code className="block whitespace-pre-wrap break-words font-mono">{children}</code>
     : <code className="break-words rounded bg-surface-subtle px-1.5 py-0.5 font-mono">{children}</code>,
   blockquote: ({ children }) => <blockquote className="my-2.5 border-l-4 border-teal-500 pl-4">{children}</blockquote>,

@@ -6,6 +6,7 @@ import { browserStorage } from '../lib/browserStorage';
 import { createStreamTextBatcher } from '../lib/streamTextBatcher';
 import type { RecoveryPhase, ReplyStatus } from '../lib/replyRecovery';
 import { ConnectionLostError, EditUnconfirmedError, HttpStatusError, describeSendFailure, isConnectionFailure, readErrorDetail } from '../lib/sendErrors';
+import { isOffline, offlineTokenError } from '../lib/offline';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
@@ -184,7 +185,7 @@ export function useChatbot() {
     }
     const token = await getToken();
     assertCurrent(request);
-    if (!token) throw new HttpStatusError(401, 'Sign in again before sending a message.');
+    if (!token) throw isOffline() ? offlineTokenError() : new HttpStatusError(401, 'Sign in again before sending a message.');
     request.token = token;
     return token;
   };
@@ -569,7 +570,7 @@ export function useChatbot() {
     if (!mounted.current || ownerRef.current !== owner || signal?.aborted) throw new CancelledError();
     if (!token) {
       // Offline, sign-in cannot refresh its token: treat it like a network drop.
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new TypeError('Sign-in token unavailable offline');
+      if (isOffline()) throw offlineTokenError();
       throw new Error('Sign in again to check this reply.');
     }
     const response = await fetch(`${API_URL}/api/chat/requests/${encodeURIComponent(pendingId)}`, {
