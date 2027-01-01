@@ -32,11 +32,13 @@ const any = () => true;
 /** Two pairs that share a meaning would each be a right match for the other, so only one of them is dealt. */
 const apart = (words: PlayWord[], pairs: number) =>
   withoutClashes(words.map(word => ({ front: word.chamorro, back: word.english, also_means: word.also_means, word })), pairs).map(card => card.word);
+/** A topic is enough when its words make the smallest game. */
+const usable = (words: PlayWord[]) => apart(words, LEVELS.easy.pairs).length;
 
 /** Cards face down: for every word one in Chamorro and one with its meaning. */
 export function MemoryMatch() {
   const lesson = readLearningGameContext(useLocation().search);
-  const words = useGameWords({ first: lesson?.categoryId ?? 'greetings', count: DICTIONARY_WORDS, least: LEVELS.easy.pairs, fits: any });
+  const words = useGameWords({ first: lesson?.categoryId ?? 'greetings', count: DICTIONARY_WORDS, least: LEVELS.easy.pairs, fits: any, usable });
   const { source, topic } = words;
   const [level, setLevel] = useState<Level>('easy');
   const { pairs, across } = LEVELS[level];
@@ -64,6 +66,7 @@ export function MemoryMatch() {
 
   const start = async () => {
     if (waiting || !(await run.begin())) return;
+    words.hold();
     const dealt = apart(shuffle(words.words), pairs);
     setTiles(shuffle(dealt.flatMap(word => [{ word, side: 'chamorro' }, { word, side: 'english' }] satisfies Tile[])));
     turn('new');
@@ -161,7 +164,7 @@ export function MemoryMatch() {
       {stage === 'complete' && (
         <GameEnd title={`${pairs} pairs found`} detail={<>{score} points<span className="block text-base text-muted">{turns} turns in {minutes(seconds)}</span></>} petals={petalsFor(pairs, turns)}
           words={found} run={run} onAgain={() => void start()}>
-          <button type="button" disabled={run.unresolved} onClick={() => setStage('setup')} className={secondAction}>Choose other words</button>
+          <button type="button" disabled={run.unresolved} onClick={() => { words.release(); setStage('setup'); }} className={secondAction}>Choose other words</button>
         </GameEnd>
       )}
       {run.limitReached && <UpgradePrompt feature="game" onClose={run.closeLimit} />}

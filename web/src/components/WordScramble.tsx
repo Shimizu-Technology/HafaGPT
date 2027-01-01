@@ -62,6 +62,7 @@ export function WordScramble() {
 
   const start = async () => {
     if (words.waiting || !(await run.begin())) return;
+    words.hold();
     play({ words: shuffle(words.words).slice(0, SCRAMBLE_WORDS), mix: seed() });
     setSeconds(0);
     startedAt.current = Date.now();
@@ -151,7 +152,7 @@ export function WordScramble() {
 
       {stage === 'complete' && (
         <GameEnd title={`${game.right} of ${SCRAMBLE_WORDS} right`} detail={`${game.score} points, ${minutes(seconds)}`} petals={petalsFor(game.right, SCRAMBLE_WORDS)} words={game.words} run={run} onAgain={() => void start()}>
-          <button type="button" disabled={run.unresolved} onClick={() => setStage('setup')} className={secondAction}>Choose other words</button>
+          <button type="button" disabled={run.unresolved} onClick={() => { words.release(); setStage('setup'); }} className={secondAction}>Choose other words</button>
         </GameEnd>
       )}
       {run.limitReached && <UpgradePrompt feature="game" onClose={run.closeLimit} />}

@@ -80,6 +80,7 @@ export function FallingWords() {
 
   const start = async () => {
     if (words.waiting || !(await run.begin())) return;
+    words.hold();
     seconds.current = 0;
     fallen.current = 0;
     setPaused(false);
@@ -151,7 +152,7 @@ export function FallingWords() {
       {stage === 'complete' && (
         <GameEnd title={right >= FALL_WORDS ? `You got all ${FALL_WORDS} words` : said ? `${right} of ${said} right` : 'Round finished'} detail={`${score} points, up to level ${level}, ${minutes(seconds.current)}`}
           petals={petalsFor(right, said)} words={missed} run={run} onAgain={() => void start()}>
-          <button type="button" disabled={run.unresolved} onClick={() => setStage('setup')} className={secondAction}>Choose other words</button>
+          <button type="button" disabled={run.unresolved} onClick={() => { words.release(); setStage('setup'); }} className={secondAction}>Choose other words</button>
         </GameEnd>
       )}
       {run.limitReached && <UpgradePrompt feature="game" onClose={run.closeLimit} />}
