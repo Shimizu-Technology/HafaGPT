@@ -39,9 +39,9 @@ for (const [part, thing] of [['morning', 'Water'], ['dinner', 'Fish'], ['bedtime
 }
 
 test('the menu is one row at 200%, and scrolls away', async ({ page }) => {
+  await browserTextSize(page, 32);
   await page.goto('/vocabulary');
   await expect(page.locator('h1').first()).toBeAttached();
-  await page.evaluate(() => { document.documentElement.style.fontSize = '32px'; });
   const menu = page.locator('[data-app-bar]');
   await expect.poll(async () => (await menu.boundingBox())!.height).toBeLessThanOrEqual(72);
   for (const link of await menu.getByRole('link').all()) {
@@ -105,5 +105,37 @@ test('the tutor options open as on a phone wherever the page has its phone layou
     await page.getByRole('button', { name: 'Tutor options' }).click();
     await expect(page.getByRole('dialog', { name: 'Tutor options' })).toHaveAttribute('data-variant', look);
     await expect(page.getByRole('link', { name: 'HåfaGPT home', includeHidden: true })).toBeVisible({ visible: look === 'dialog' });
+  }
+});
+
+for (const [width, height, text] of [[568, 320, 16], [568, 320, 32], [750, 342, 20], [750, 342, 32], [844, 390, 24], [844, 390, 32], [640, 720, 32], [1024, 768, 32]] as const) {
+  test(`the tutor leaves the menu free at ${width}x${height} with text at ${text / 16 * 100}%`, async ({ page }) => {
+    await browserTextSize(page, text);
+    await page.setViewportSize({ width, height });
+    await page.goto('/chat');
+    await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
+    const menu = page.getByRole('navigation', { name: 'Primary' });
+    await expect(menu).toHaveCount(1);
+    for (const link of await menu.getByRole('link').all()) await link.click({ trial: true, timeout: 2000 });
+    expect((await page.getByTestId('chat-messages').boundingBox())!.height, 'room for the messages').toBeGreaterThanOrEqual(64);
+    for (const part of [page.getByLabel('Message input'), page.getByRole('button', { name: 'Send message' })]) {
+      const box = (await part.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(height);
+    }
+  });
+}
+
+test('pages know the room the menu takes, also when the text size changes while they are open', async ({ page }) => {
+  const room = () => page.evaluate(() => {
+    const style = getComputedStyle(document.documentElement);
+    const bar = document.querySelector('[data-app-bar]')!.getBoundingClientRect();
+    return { top: Math.round(parseFloat(style.getPropertyValue('--top-menu')) - (bar.top < 9 ? bar.height : 0)), bottom: Math.round(parseFloat(style.getPropertyValue('--tab-bar')) - (bar.top < 9 ? 0 : bar.height)), atTop: bar.top < 9 };
+  });
+  await page.goto('/vocabulary');
+  for (const [width, height, text, atTop] of [[390, 844, 16, false], [750, 342, 16, true], [750, 342, 32, true], [1279, 800, 32, false], [1279, 800, 16, true], [1280, 800, 32, true]] as const) {
+    await page.setViewportSize({ width, height });
+    await browserTextSize(page, text);
+    await expect.poll(room, { message: `${width}x${height}, text ${text}` }).toEqual({ top: 0, bottom: 0, atTop });
   }
 });

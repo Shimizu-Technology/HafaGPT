@@ -40,6 +40,7 @@ import { useLargeText } from '../lib/largeText';
 import { forgetConversationIntent, getChatIntentPlaceholder, normalizeChatIntent, rememberConversationIntent, rememberedConversationIntent, type ChatIntent } from '../lib/chatIntent';
 import { useChatAutoScroll } from '../hooks/useChatAutoScroll';
 import { useChatViewport } from '../hooks/useChatViewport';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import { browserStorage } from '../lib/browserStorage';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 import { getTopic } from '../data/learningPath';
@@ -540,6 +541,9 @@ function ChatSession() {
   const isCurrentlyStreaming = messages.some(message => message.isStreaming);
 
   const largeText = useLargeText();
+  // No room under the messages for more than the field.
+  const lowForText = useMediaQuery('(max-height: 26rem)');
+  const crowded = largeText || lowForText;
   // Handler to open sign-in modal for unauthenticated users
   const handleSignInClick = () => {
     clerk.openSignIn();
@@ -1525,19 +1529,18 @@ End of Export
   const compactKeyboard = viewport.keyboardOpen && viewport.height < 260;
   const inlineComposer = viewport.keyboardOpen && viewport.height < 160;
   // Reserve the visible header, navigation, toolbar and safe-area padding before expanding a draft.
-  const composerBodyRoom = viewport.height - (compactKeyboard ? 0 : viewport.keyboardOpen ? 72 : 142)
-    - (viewport.keyboardOpen ? 0 : viewport.isMobile ? 64 : 48) - (inlineComposer ? 28 : 100);
+  const composerBodyRoom = viewport.height - (compactKeyboard ? 0 : viewport.keyboardOpen ? 72 : 142) - (inlineComposer ? 28 : 100);
+  // The menu measures itself; the keyboard takes its place.
+  const menuRoom = viewport.keyboardOpen ? '0px' : '(var(--top-menu) + var(--tab-bar))';
   const composerBodyHeight = viewport.height < 420
-    ? `max(40px, calc(${composerBodyRoom}px - ${compactKeyboard ? '0px' : 'max(0px, calc(env(safe-area-inset-top, 0px) - 16px))'} - ${inlineComposer ? '0px' : 'max(0px, calc(env(safe-area-inset-bottom, 0px) - 16px))'}))`
+    ? `max(40px, calc(${composerBodyRoom}px - ${menuRoom} - ${compactKeyboard ? '0px' : 'max(0px, calc(env(safe-area-inset-top, 0px) - 16px))'} - ${inlineComposer ? '0px' : 'max(0px, calc(env(safe-area-inset-bottom, 0px) - 16px))'}))`
     : undefined;
   const viewportStyle: CSSProperties & { '--chat-viewport-height': string; '--chat-viewport-top': string } = {
     '--chat-viewport-height': `${viewport.height}px`,
     '--chat-viewport-top': `${viewport.top}px`,
     ...(viewport.isMobile || viewport.keyboardOpen || viewport.height < 420 ? {
-    top: viewport.top + (!viewport.isMobile && !viewport.keyboardOpen ? 48 : 0),
-    height: viewport.isMobile && !viewport.keyboardOpen
-      ? `calc(${viewport.height}px - var(--tab-bar) - env(safe-area-inset-bottom, 0px))`
-      : `${viewport.height - (!viewport.isMobile && !viewport.keyboardOpen ? 48 : 0)}px`,
+    top: viewport.keyboardOpen ? viewport.top : `calc(${viewport.top}px + var(--top-menu))`,
+    height: viewport.keyboardOpen ? viewport.height : `calc(${viewport.height}px - ${menuRoom})`,
     } : {}),
   };
 
@@ -1564,7 +1567,7 @@ End of Export
 
   return (
     <main id="main-content" style={viewportStyle}
-      className={`flex min-h-0 overflow-hidden bg-surface text-ink ${viewport.isMobile || viewport.keyboardOpen || viewport.height < 420 ? 'fixed left-0 right-0 z-40' : 'relative h-[calc(100dvh-3rem)]'}`}>
+      className={`flex min-h-0 overflow-hidden bg-surface text-ink ${viewport.isMobile || viewport.keyboardOpen || viewport.height < 420 ? 'fixed left-0 right-0 z-40' : 'relative h-[calc(100dvh-var(--top-menu))]'}`}>
       {/* Sidebar - Only show if signed in */}
       {isSignedIn && (
         <ConversationSidebar
@@ -1591,27 +1594,27 @@ End of Export
           hidden={compactKeyboard}
           className={`${compactKeyboard ? 'hidden' : ''} page-bar relative z-40 flex-shrink-0 pt-[env(safe-area-inset-top)]`}
         >
-          <div className="mx-auto flex min-h-[3.75rem] w-full max-w-[50rem] items-center gap-2 px-4 py-2 bigtext:min-h-0 bigtext:flex-wrap bigtext:gap-y-[2px] bigtext:py-[8px]">
+          <div className="mx-auto flex min-h-[3.75rem] w-full max-w-[50rem] items-center gap-2 px-4 py-2 short:!min-h-[52px] short:!py-[4px] short:!flex-nowrap bigtext:min-h-0 bigtext:flex-wrap bigtext:gap-y-[2px] bigtext:py-[8px]">
             <div className="flex min-w-0 flex-1 basis-0 items-center gap-2 bigtext:contents">
-              {linkedTopic && <Link replace to={topicReturnPath} aria-label={`Back to ${linkedTopic.title}`} title={`Back to ${linkedTopic.title}`} className="flex h-11 w-11 bigtext:h-[52px] bigtext:w-[52px] shrink-0 items-center justify-center rounded-full bg-surface text-ink"><ArrowLeft className="h-5 w-5" aria-hidden="true" /></Link>}
+              {linkedTopic && <Link replace to={topicReturnPath} aria-label={`Back to ${linkedTopic.title}`} title={`Back to ${linkedTopic.title}`} className="flex h-11 w-11 bigtext:h-[52px] bigtext:w-[52px] shrink-0 items-center justify-center rounded-full bg-surface text-ink short:!h-[44px] short:!w-[44px]"><ArrowLeft className="h-5 w-5" aria-hidden="true" /></Link>}
               {isSignedIn && <button type="button" onClick={() => setSidebarOpen(!sidebarOpen)} aria-expanded={sidebarOpen}
                 aria-label={sidebarOpen ? 'Close sidebar' : 'Open sidebar'} title="View conversations"
-                className="flex h-11 min-w-11 bigtext:h-[52px] bigtext:min-w-[52px] shrink-0 items-center justify-center gap-2 rounded-full bg-surface px-3 text-ink sm:px-4">
+                className="flex h-11 min-w-11 bigtext:h-[52px] bigtext:min-w-[52px] shrink-0 items-center justify-center gap-2 rounded-full bg-surface px-3 text-ink short:!h-[44px] short:!min-w-[44px] sm:px-4">
                 <Menu className="h-5 w-5" aria-hidden="true" /><span className="hidden text-base font-semibold sm:inline">Chats</span>
               </button>}
-              <h1 className={`min-w-0 flex-1 truncate px-1 text-lg font-bold leading-tight sm:text-xl ${activeConversationId || linkedTopic ? 'bigtext:order-last bigtext:basis-full' : 'bigtext:sr-only'}`} title={headerTitle}>
+              <h1 className={`min-w-0 flex-1 truncate px-1 text-lg font-bold leading-tight sm:text-xl short:!text-[min(1.25rem,3vw)] ${activeConversationId || linkedTopic ? 'bigtext:order-last bigtext:basis-full short:!order-none short:!basis-0' : 'bigtext:sr-only'}`} title={headerTitle}>
                 {headerTitle}
               </h1>
             </div>
             <div className="flex shrink-0 items-center justify-end gap-1.5 bigtext:ml-auto bigtext:gap-[4px]">
               {isSignedIn && activeConversationId && <button type="button" onClick={() => void handleNewConversation()} aria-label="New chat" title="New chat"
-                className="flex h-11 w-11 bigtext:h-[52px] bigtext:w-[52px] shrink-0 items-center justify-center rounded-full bg-surface text-ink">
+                className="flex h-11 w-11 bigtext:h-[52px] bigtext:w-[52px] shrink-0 items-center justify-center rounded-full bg-surface text-ink short:!h-[44px] short:!w-[44px]">
                 <Plus className="h-5 w-5" aria-hidden="true" />
               </button>}
-              {/* From the sm breakpoint up the app bar carries the account control. */}
-              <div className="bar-controls shrink-0 sm:hidden"><AuthButton /></div>
+              {/* A menu at the top carries the account control. */}
+              <div className="bar-controls shrink-0 topmenu:hidden"><AuthButton /></div>
               <button type="button" onClick={() => setShowOptions(true)} aria-label="Tutor options" aria-haspopup="dialog" aria-expanded={showOptions}
-                className="flex h-11 w-11 bigtext:h-[52px] bigtext:w-[52px] shrink-0 items-center justify-center rounded-full bg-surface text-ink">
+                className="flex h-11 w-11 bigtext:h-[52px] bigtext:w-[52px] shrink-0 items-center justify-center rounded-full bg-surface text-ink short:!h-[44px] short:!w-[44px]">
                 <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
@@ -1621,7 +1624,7 @@ End of Export
       {/* The header gutter lives outside the scroller so Safari cannot consume it. */}
       <div
         data-testid="chat-messages-viewport"
-        className={`${viewport.keyboardOpen && viewport.height < 160 ? 'hidden' : ''} min-h-0 flex-1 pt-3 sm:pt-4`}
+        className={`${viewport.keyboardOpen && viewport.height < 160 ? 'hidden' : ''} min-h-0 flex-1 pt-3 sm:pt-4 short:!pt-[4px]`}
       >
         <div
           ref={messagesContainerRef}
@@ -1655,8 +1658,8 @@ End of Export
               {showTaskTabs
                 ? <ModeSelector intent={chatIntent} onIntentChange={handleStarterSelect} disabled={loading || preparingSend}>{welcome}</ModeSelector>
                 : welcome}
-              {/* With large text there is no room for these at the field. */}
-              {!isSignedIn && largeText && <div className="mt-3">{accountLine}</div>}
+              {/* With large text, or on a phone held sideways, there is no room for this at the field. */}
+              {!isSignedIn && crowded && <div className="mt-3">{accountLine}</div>}
               <p className="mt-3 hidden text-base text-muted bigtext:block">HåfaGPT can make mistakes. Check important info.</p>
             </div>
           ) : (
@@ -1721,7 +1724,7 @@ End of Export
           {resumedReply.canRetry && <button type="button" onClick={resumedReply.retry} className="min-h-11 shrink-0 rounded-xl px-3 font-semibold text-coral-700">Check again</button>}
           {resumedReply.canRetry && <button type="button" onClick={() => void handleNewConversation()} className="min-h-11 shrink-0 rounded-xl px-3 font-semibold text-coral-700">Start over</button>}
         </div>}
-        {!isSignedIn && !viewport.keyboardOpen && !largeText && <div className="px-4">{accountLine}</div>}
+        {!isSignedIn && !viewport.keyboardOpen && !crowded && <div className="px-4">{accountLine}</div>}
         <MessageInput
           key={composerScope}
           draftScope={composerScope}
@@ -1776,7 +1779,7 @@ End of Export
           scrollControl={canScrollDown && (
             // In the composer's own row, so it never covers a message or its buttons.
             <button type="button" onClick={handleScrollDown} aria-label="Scroll to bottom" title="Scroll to bottom"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-brown-300 text-ink touch-manipulation bigtext:h-[52px] bigtext:w-[min(52px,13.75vw)] dark:border-brown-500 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700">
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-brown-300 text-ink touch-manipulation short:!h-[44px] short:!w-[44px] bigtext:h-[52px] bigtext:w-[min(52px,13.75vw)] dark:border-brown-500 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700">
               <ArrowDown className="h-5 w-5" aria-hidden="true" />
             </button>
           )}

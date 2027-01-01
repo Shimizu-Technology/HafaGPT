@@ -82,6 +82,15 @@ describe('useChatViewport', () => {
     rem = 32;
     expect(renderHook(() => useChatViewport()).result.current.isMobile).toBe(true);
   });
+  it('follows the menu when the text size changes, without a resize', () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 });
+    let changed = () => {};
+    Object.defineProperty(window, 'matchMedia', { configurable: true, value: () => ({ get matches() { return window.innerWidth / rem >= 40; }, addEventListener: (_: string, listener: () => void) => { changed = listener; }, removeEventListener: () => {} }) });
+    const { result } = renderHook(() => useChatViewport());
+    expect(result.current.isMobile).toBe(false);
+    act(() => { rem = 32; changed(); });
+    expect(result.current.isMobile).toBe(true);
+  });
   it('uses the layout baseline when Android resizes both viewport heights', () => {
     const { result } = renderHook(() => useChatViewport());
     const input = document.createElement('textarea'); document.body.appendChild(input); input.focus();

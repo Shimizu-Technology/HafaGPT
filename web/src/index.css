@@ -172,17 +172,18 @@
   /* With large text the bars above and the footer scroll with the page; only the menu stays. */
   [data-large-text] #root { scroll-padding: 1rem 0 7.5rem; }
   /* On a phone held sideways the bars scroll away too; only a lesson's footer stays. */
-  @media (min-width: 500px) and (max-width: 1023px) and (max-height: 500px) { #root#root { scroll-padding: 1rem 0 6rem; } }
-  @media (min-width: 768px) and (min-height: 501px) and (max-height: 36rem) { #root#root { scroll-padding: 1rem 0 9rem; } }
+  @media theme('media.short') { #root#root { scroll-padding: 1rem 0 6rem; } }
+  @media theme('media.lowWindow') { #root#root { scroll-padding: 1rem 0 9rem; } }
   /* The space around the words doesn't grow with them, so a long word has the most room there is. */
   [data-large-text] :is(.px-3, .px-4, .px-5, .px-6) { padding-inline: 14px; }
   [data-large-text] :is(.p-4, .p-5, .p-6) { padding: 14px; }
   [data-large-text] .-mx-4 { margin-inline: -14px; }
   /* A section's title is never larger than the page's. */
   [data-large-text] main h2:is(.text-xl, .text-2xl) { font-size: min(1.25rem, 10.5vw); }
-  /* How tall the tab bar of a phone is, for the tutor, which ends right above it. */
-  :root { --tab-bar: 4rem; }
-  [data-large-text] { --tab-bar: 97px; }
+  /* The room the menu takes: at the bottom as a tab bar, at the top as a bar. One of the two is always 0.
+     BottomNav measures itself and sets the exact numbers; these are for before that. */
+  :root { --tab-bar: calc(4rem + env(safe-area-inset-bottom, 0px)); --top-menu: 0px; }
+  @media theme('media.topmenu') { :root { --tab-bar: 0px; --top-menu: 57px; } }
 }
 
 @layer components {
@@ -328,27 +329,11 @@
     padding-bottom: env(safe-area-inset-bottom);
   }
 
-  /* Position element above bottom nav (64px) + safe area - for mobile only */
-  .above-bottom-nav {
-    bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
-  }
-  
-  @media (min-width: 40rem) {
-    .above-bottom-nav {
-      bottom: 0;
-    }
-  }
+  /* Right above the tab bar, or at the bottom of the window where the menu is at the top. */
+  .above-bottom-nav { bottom: var(--tab-bar); }
 
   /* Keep transient feedback above navigation and the home indicator. */
-  .learner-toast-offset {
-    bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
-  }
-
-  @media (min-width: 40rem) {
-    .learner-toast-offset {
-      bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
-    }
-  }
+  .learner-toast-offset { bottom: calc(1rem + max(var(--tab-bar), env(safe-area-inset-bottom, 0px))); }
 
   /* Improved touch targets for mobile */
   @media (hover: none) and (pointer: coarse) {

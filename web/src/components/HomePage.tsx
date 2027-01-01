@@ -35,7 +35,7 @@ function HomeHeader({ signedIn }: { signedIn: boolean }) {
   const { isChristmasTheme, isNewYearTheme } = useSubscription();
 
   return (
-    <header className="flex flex-wrap items-center justify-between gap-2 bg-surface px-4 pt-[max(.375rem,env(safe-area-inset-top))] sm:hidden">
+    <header className="flex flex-wrap items-center justify-between gap-2 bg-surface px-4 pt-[max(.375rem,env(safe-area-inset-top))] topmenu:hidden">
       <Link to="/" className="flex min-h-11 items-center gap-2 rounded-xl">
         <BrandMark className="h-9 w-9" seasonal={isChristmasTheme ? 'christmas' : isNewYearTheme ? 'newyear' : null} />
         <span className="text-lg font-bold text-ink">HåfaGPT</span>
@@ -185,7 +185,7 @@ const FIRST_LESSON = getTopic('greetings')!;
 function GuestHome({ onSignUp, onSignIn }: { onSignUp: () => void; onSignIn: () => void }) {
   useTold();
   return (
-    <main className="pb-24 sm:pb-0">
+    <main className="pb-24 topmenu:pb-0">
       <div className="px-4 pb-3 pt-1 sm:pt-6 lg:flex lg:items-end lg:justify-between lg:gap-16 lg:px-8 lg:pb-7 lg:pt-8">
         <div>
           <h1 className="text-balance text-[1.625rem] font-extrabold leading-tight tracking-tight upto-[359px]:text-[1.375rem] sm:text-4xl lg:text-5xl">Learn Chamorro at home</h1>
@@ -320,7 +320,7 @@ export function HomePage() {
     <div className="day min-h-screen bg-surface text-ink">
       <HomeHeader signedIn={isSignedIn} />
       {isLoaded && isSignedIn ? (
-        <main className="pb-24 sm:pb-0">
+        <main className="pb-24 topmenu:pb-0">
           <div data-area="lessons" className="page-sky">
             <div className={`${wrap} pb-8 pt-4 sm:pt-8`}>
               <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">

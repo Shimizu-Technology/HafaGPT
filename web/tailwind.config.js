@@ -1,4 +1,5 @@
 import plugin from 'tailwindcss/plugin.js';
+import { LOW_SIDEWAYS, LOW_WINDOW, SIDEWAYS_PHONE, TOP_MENU } from './src/lib/layoutWidths.ts';
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -13,6 +14,7 @@ export default {
     // In rem, so a computer with large text gets the layout of a window that is narrow for its text, instead of
     // columns too thin for a word. At the usual text size these are 640, 768, 1024, 1280 and 1536 pixels.
     screens: { sm: '40rem', md: '48rem', lg: '64rem', xl: '80rem', '2xl': '96rem' },
+    media: { short: SIDEWAYS_PHONE, topmenu: TOP_MENU, lowWindow: LOW_WINDOW },
     extend: {
       // Nothing on the site is smaller than 14px. The two small names keep
       // working on every page, at sizes a parent can read on a phone.
@@ -139,10 +141,12 @@ export default {
     // An upright phone about as short as an iPhone SE.
     plugin(({ addVariant }) => addVariant('small', '@media (max-width: 499px) and (max-height: 700px)')),
     plugin(({ addVariant }) => addVariant('tiny', '@media (max-width: 499px) and (max-height: 640px)')),
+    // The menu is at the top: a wide window, or a phone held sideways. Anything that makes room for the tab bar asks this, not `sm:`.
+    plugin(({ addVariant }) => addVariant('topmenu', `@media ${TOP_MENU}`)),
     // A phone held sideways: no height to spare. Put `!` on these, because sm: and lg: come after them.
-    plugin(({ addVariant }) => addVariant('short', '@media (min-width: 500px) and (max-width: 1023px) and (max-height: 500px)')),
-    // A computer whose text is so large that the window is low for it: what is docked joins the page.
-    plugin(({ addVariant }) => addVariant('low', '@media (min-width: 768px) and (min-height: 501px) and (max-height: 36rem)')),
+    plugin(({ addVariant }) => addVariant('short', `@media ${SIDEWAYS_PHONE}`)),
+    // A window that is low for its text: what is docked joins the page.
+    plugin(({ addVariant }) => addVariant('low', `@media ${LOW_WINDOW}, ${LOW_SIDEWAYS}`)),
     // The sideways phone, when the text also leaves room for a picture beside the words.
     plugin(({ addVariant }) => addVariant('beside', '[data-beside] &')),
     // The narrowest phones: `upto-[359px]:`. Where two apply, the narrower one wins. (Tailwind has no `max-[…px]:` while its screens are in rem.)

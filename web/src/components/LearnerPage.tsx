@@ -14,7 +14,7 @@ interface LearnerPageShellProps {
 export function LearnerPageShell({ children, className = '' }: LearnerPageShellProps) {
   return (
     // As tall as what Safari shows between its bars. `min-h-screen` is taller there, so the end of a page that should fit was cut off.
-    <div className={`min-h-[100svh] bg-surface pb-24 text-ink sm:pb-8 ${className}`}>
+    <div className={`min-h-[100svh] bg-surface pb-24 text-ink topmenu:pb-8 ${className}`}>
       {children}
     </div>
   );
@@ -84,9 +84,9 @@ export function LearnerPageHeader({
   const back = onBack
     ? <button type="button" onClick={onBack} aria-label={backLabel} className={backClass}>{backFace}</button>
     : <Link to={backTo} replace aria-label={backLabel} className={backClass}>{backFace}</Link>;
-  // The shared app bar carries the theme toggle from the sm breakpoint up.
+  // The shared app bar carries the theme toggle where the menu is at the top.
   const themeToggle = showThemeToggle && (
-    <button type="button" onClick={toggleTheme} aria-label="Toggle theme" className={`${roundControl} ${routeHasAppBar(pathname) ? compact ? 'sm:hidden short:!flex' : 'sm:hidden' : ''}`}>
+    <button type="button" onClick={toggleTheme} aria-label="Toggle theme" className={`${roundControl} ${routeHasAppBar(pathname) ? compact ? 'sm:hidden short:!flex' : 'topmenu:hidden' : ''}`}>
       {theme === 'light' ? <Moon className="h-5 w-5" aria-hidden="true" /> : <Sun className="h-5 w-5" aria-hidden="true" />}
     </button>
   );

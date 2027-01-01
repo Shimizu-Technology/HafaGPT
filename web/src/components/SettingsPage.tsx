@@ -75,6 +75,18 @@ export function SettingsPage() {
   const goalHasChanges = dailyGoalIsAvailable && sessionMinutes !== savedSessionMinutes;
   const hasUnloadedGoalDraft = draft?.sessionMinutes !== undefined && !dailyGoalIsAvailable;
   const hasChanges = metadataHasChanges || goalHasChanges;
+  const barShown = hasChanges || Boolean(draft);
+  // The bar takes two lines or six, by screen and text size. The page ends above it, and so does whatever has the focus.
+  useEffect(() => {
+    const page = document.getElementById('root');
+    if (!barShown || !bar.current || !page || typeof ResizeObserver === 'undefined') return;
+    const watcher = new ResizeObserver(([entry]) => {
+      page.style.setProperty('--save-bar', `${entry.target.getBoundingClientRect().height}px`);
+      page.style.scrollPaddingBottom = 'calc(var(--save-bar) + var(--tab-bar) + 1rem)';
+    });
+    watcher.observe(bar.current, { box: 'border-box' });
+    return () => { watcher.disconnect(); page.style.removeProperty('--save-bar'); page.style.scrollPaddingBottom = ''; };
+  }, [barShown]);
 
   const handleSave = async () => {
     if (isSaving || isSettingsSavePending(accountKey) || hasUnloadedGoalDraft) return;
@@ -122,14 +134,14 @@ export function SettingsPage() {
   const handleReset = () => { leaveBar(); clearDraft(); setSaved(false); };
 
   return (
-    <LearnerPageShell className={hasChanges || draft ? 'pb-56 sm:pb-36' : ''}>
+    <LearnerPageShell className={barShown ? '!pb-[calc(var(--save-bar,9rem)+var(--tab-bar)+1.5rem)]' : ''}>
       <LearnerPageHeader
         title="Settings"
         subtitle="Choose how HåfaGPT supports your learning."
         backTo="/"
         backLabel="Back to My day"
         maxWidthClassName="max-w-3xl"
-        trailing={<div className="sm:hidden"><AuthButton /></div>}
+        trailing={<div className="topmenu:hidden"><AuthButton /></div>}
         showThemeToggle={false}
       />
 
@@ -204,13 +216,13 @@ export function SettingsPage() {
         </section>
       </main>
 
-      {(hasChanges || draft) && (
-        <div ref={bar} className="above-bottom-nav fixed left-0 right-0 z-40 max-h-[60dvh] overflow-y-auto border-t bigtext:!bottom-[calc(100px+env(safe-area-inset-bottom))] bigtext:max-h-[45dvh] sm:bigtext:!bottom-0 short:bigtext:!bottom-0 border-cream-300 bg-surface px-4 pb-3 pt-3 dark:border-brown-700 sm:pb-[max(.75rem,env(safe-area-inset-bottom))]">
+      {barShown && (
+        <div ref={bar} className="above-bottom-nav fixed left-0 right-0 z-40 max-h-[60dvh] overflow-y-auto border-t bigtext:max-h-[45dvh] short:!max-h-[50dvh] border-cream-300 bg-surface px-4 pb-3 pt-3 dark:border-brown-700 short:!px-[16px] short:!pt-[8px] short:!pb-[max(8px,env(safe-area-inset-bottom))] short:[&_.action-button]:!min-h-[48px] short:[&_.action-button]:!text-[min(1.0625rem,3vw)] short:[&_.action-button]:!whitespace-nowrap short:[&_.action-button]:!py-1 sm:pb-[max(.75rem,env(safe-area-inset-bottom))]">
           {/* With large text the buttons come first, so Save is in sight without scrolling. Only what went wrong comes before them. */}
-          <div className="mx-auto flex max-w-3xl flex-col">
-            {saveError && <p role="alert" className="mb-2 text-base font-semibold text-red-700 bigtext:-order-2 dark:text-red-300">{saveError}</p>}
-            <p role="status" className="mb-2 text-base leading-snug">Unsaved choices stay here as you move around the app. Save before closing or reloading.</p>
-            <div className="flex gap-2 bigtext:-order-1 bigtext:mb-3 bigtext:flex-col-reverse">
+          <div className="mx-auto flex max-w-3xl flex-col short:!flex-row short:flex-wrap short:items-center short:gap-x-[12px]">
+            {saveError && <p role="alert" className="mb-2 text-base font-semibold text-red-700 short:basis-full bigtext:-order-2 dark:text-red-300">{saveError}</p>}
+            <p role="status" className="mb-2 text-base leading-snug short:!mb-0 short:min-w-0 short:flex-1 short:!text-[min(1rem,2.2vw)]">Unsaved choices stay here as you move around the app. Save before closing or reloading.</p>
+            <div className="flex gap-2 bigtext:-order-1 bigtext:mb-3 bigtext:flex-col-reverse short:!order-none short:!mb-0 short:!flex-row">
               <Button variant="secondary" size="large" onClick={handleReset} disabled={isSaving} className="flex-1 sm:flex-none">Discard changes</Button>
               <Button size="large" onClick={handleSave} disabled={isSaving || isLoadingXP || hasUnloadedGoalDraft} className="flex-1">{isSaving ? 'Saving…' : 'Save changes'}</Button>
             </div>

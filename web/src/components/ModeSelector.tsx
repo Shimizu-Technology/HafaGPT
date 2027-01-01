@@ -89,7 +89,7 @@ export function TaskMenu({ intent, onIntentChange, disabled, brief = false }: Mo
       <button ref={buttonRef} type="button" disabled={disabled} onClick={() => setOpen(value => !value)}
         aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
         aria-label={`Task: ${current.label}. Change task`}
-        className="flex h-11 min-w-0 bigtext:h-[52px] items-center gap-1.5 bigtext:gap-[2px] rounded-xl px-[10px] upto-[339px]:gap-1 upto-[339px]:px-[6px] text-base font-semibold text-ink disabled:opacity-40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700">
+        className="flex h-11 min-w-0 short:!h-[44px] bigtext:h-[52px] items-center gap-1.5 bigtext:gap-[2px] rounded-xl px-[10px] upto-[339px]:gap-1 upto-[339px]:px-[6px] text-base font-semibold text-ink disabled:opacity-40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700">
         <CurrentIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
         <span className={`truncate bigtext:hidden ${brief ? 'upto-[389px]:hidden' : ''}`}>{current.label}</span>
         <ChevronDown className={`h-4 w-4 bigtext:h-[16px] bigtext:w-[16px] shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
