@@ -4068,11 +4068,9 @@ async def get_user_streak(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ [STREAKS] Failed to get streak: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to get streak: {str(e)}"
-        )
+        # Never the message: it can repeat the query, with the member in it.
+        logger.error("❌ [STREAKS] Failed to get streak: %s", type(e).__name__)
+        raise HTTPException(status_code=500, detail="Your streak could not be read. Please try again.") from None
 
 
 # ==========================================
@@ -4351,7 +4349,7 @@ def _fetch_homepage_data(user_id: str, db_url: str) -> dict:
                     payload[section_name] = fetch_section(user_id, cursor)
                 except Exception as exc:
                     conn.rollback()
-                    logger.error("❌ [HOMEPAGE] %s failed: %s", section_name, exc)
+                    logger.error("❌ [HOMEPAGE] %s failed: %s", section_name, type(exc).__name__)
 
             try:
                 progress_map = _fetch_learning_progress(user_id, cursor)

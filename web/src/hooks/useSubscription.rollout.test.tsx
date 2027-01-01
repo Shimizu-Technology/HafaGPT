@@ -20,12 +20,12 @@ let unavailable: number;
 let increments: URL[];
 let streams: Record<string, unknown>[];
 let probes: string[];
-function wrapper() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+function wrapper(client = newClient()) {
   return ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
-function mount() {
-  return renderHook(() => ({ subscription: useSubscription(), chat: useChatbot() }), { wrapper: wrapper() });
+function mount(client?: QueryClient) {
+  return renderHook(() => ({ subscription: useSubscription(), chat: useChatbot() }), { wrapper: wrapper(client) });
 }
 const handlers = () => ({ onRequestStarted: vi.fn(), onChunk: vi.fn(), onMetadata: vi.fn(), onDone: vi.fn(), onError: vi.fn(), onCancelled: vi.fn() });
 beforeEach(() => {
@@ -68,6 +68,13 @@ async function send(result: ReturnType<typeof mount>['result'], id: string) {
 }
 
 describe('Tutor rolling API deployment', () => {
+  it('asks for the days in a row again once a question is counted', async () => {
+    const client = newClient();
+    const days = [['homepageData', auth.userId], ['streak', auth.userId]];
+    for (const key of days) client.setQueryData(key, { is_today_active: false });
+    await send(mount(client).result, 'tutor_rollout_day');
+    expect(days.map(key => client.getQueryState(key)?.isInvalidated)).toEqual([true, true]);
+  });
   it.each([404, 405])('uses one legacy approval and stream when reconcile returns %s; caches across remounts', async status => {
     keyed = false; unavailable = status;
     const first = mount();

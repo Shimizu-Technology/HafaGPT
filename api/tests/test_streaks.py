@@ -12,7 +12,10 @@ import logging
 import os
 from pathlib import Path
 import re
+import sys
+import time as clock
 from typing import Optional
+from unittest.mock import MagicMock
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -326,3 +329,29 @@ def test_the_comparison_runs_before_the_migration_and_cannot_write(member, monke
     monkeypatch.setattr(compare_streaks, 'MEMBERS', f"INSERT INTO practice_days (user_id, day) VALUES ('{member.id}', now()) RETURNING user_id")
     with pytest.raises(psycopg.errors.ReadOnlySqlTransaction):
         compared(member, capsys)
+
+
+@pytest.mark.parametrize('name', ['get_user_streak', '_fetch_homepage_data'])
+def test_a_streak_that_cant_be_read_says_nothing_about_the_member(monkeypatch, caplog, name):
+    """The database repeats the query in its error, and the member is in it."""
+    member = 'user_who_asked'
+
+    def unreadable(_cursor, user_id):
+        raise RuntimeError(f"relation \"practice_days\" does not exist WHERE user_id = '{user_id}'")
+
+    connection = MagicMock()
+    connection.__enter__.return_value = connection
+    monkeypatch.setitem(sys.modules, 'psycopg2', MagicMock(connect=lambda *_a, **_k: connection))
+    if name == 'get_user_streak':
+        answer = route(member, name, read_streak=unreadable).get('/api/streaks/me')
+        assert answer.status_code == 500
+        assert answer.json() == {'detail': 'Your streak could not be read. Please try again.'}
+    else:
+        source = (Path(__file__).resolve().parents[1] / 'api' / 'main.py').read_text()
+        node = next(node for node in ast.parse(source).body if getattr(node, 'name', None) == name)
+        others = {found.id: MagicMock() for found in ast.walk(node) if isinstance(found, ast.Name) and found.id.startswith(('_fetch', '_build'))}
+        scope = dict(time=clock, logger=logging.getLogger(__name__), read_streak=unreadable, **others)
+        exec(compile(ast.Module(body=[node], type_ignores=[]), name, 'exec'), scope)
+        assert scope[name](member, 'unused')['streak'] is None
+    assert 'RuntimeError' in caplog.text
+    assert member not in caplog.text and 'practice_days' not in caplog.text

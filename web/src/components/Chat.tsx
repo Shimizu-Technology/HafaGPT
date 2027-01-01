@@ -1,6 +1,7 @@
 import { useCallback, useState, useRef, useEffect, type CSSProperties, type MouseEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { RefreshCw, Moon, Sun, Download, ArrowDown, ArrowLeft, Share2, X, FileText, Braces, MoreHorizontal, Menu, Settings, Plus, ChevronDown } from 'lucide-react';
+import { refreshDay } from '../hooks/useStreak';
 import { useChatbot, ChatMessage, CancelledError } from '../hooks/useChatbot';
 import { ConnectionLostError, describeSendFailure, EditUnconfirmedError, isConnectionFailure, isSignInExpired } from '../lib/sendErrors';
 import { waitForReplyOutcome, waitOrWake, type RecoveryOutcome } from '../lib/replyRecovery';
@@ -1130,6 +1131,7 @@ function ChatSession() {
           if (user?.id) forgetPreparingSend(user.id, attempt.logicalSendId);
         } catch { /* Keep the same key available for retry; no blind refund. */ }
       }
+      refreshDay(queryClient); // The question counts for today, or was given back
       if (!isCurrent()) moveAttemptDraft(attempt);
       if (isCurrent()) {
         if (!attempt.edit && user?.id && initialDraftScope) {
