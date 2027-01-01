@@ -36,6 +36,8 @@ interface MessageInputProps {
   contextLabel?: string;
   /** Interactive task switcher shown in the toolbar instead of the static label. */
   taskControl?: ReactNode;
+  /** Goes to the newest message; stands just before Send. */
+  scrollControl?: ReactNode;
   /** The accuracy reminder belongs with a new chat, not under every turn. */
   showDisclaimer?: boolean;
   compact?: boolean;
@@ -57,7 +59,7 @@ interface FileWithPreview {
   id: string; // Unique ID for React keys
 }
 
-export function MessageInput({ draftScope, onSend, completedSend, disabled, inputRef, placeholder, contextLabel, taskControl, showDisclaimer = true, compact = false, inline = false, bodyMaxHeight, sendError, onDisabledClick, requireAccount, prefill, loading, onCancel }: MessageInputProps) {
+export function MessageInput({ draftScope, onSend, completedSend, disabled, inputRef, placeholder, contextLabel, taskControl, scrollControl, showDisclaimer = true, compact = false, inline = false, bodyMaxHeight, sendError, onDisabledClick, requireAccount, prefill, loading, onCancel }: MessageInputProps) {
   const [input, setInput] = useState(() => readTutorDraft(draftScope).text);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
@@ -515,18 +517,19 @@ export function MessageInput({ draftScope, onSend, completedSend, disabled, inpu
           <div className={`${inline ? 'shrink-0' : 'mt-1'} relative flex items-center gap-1 bigtext:gap-0`}>
             <button type="button" onClick={() => requireAccount ? requireAccount() : fileInputRef.current?.click()} disabled={disabled || submitting || !canAddMoreFiles} aria-label="Upload files"
               title={requireAccount ? 'Sign in to attach files' : canAddMoreFiles ? `Upload files (${selectedFiles.length}/${MAX_FILES})` : `Maximum ${MAX_FILES} files reached`}
-              className="flex h-11 min-w-11 bigtext:h-[52px] bigtext:min-w-[52px] items-center justify-center gap-1 rounded-xl px-2 text-muted disabled:opacity-40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700">
+              className="flex h-11 min-w-11 bigtext:h-[52px] bigtext:min-w-[min(52px,13.75vw)] items-center justify-center gap-1 rounded-xl px-2 bigtext:px-0 text-muted disabled:opacity-40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700">
               <Paperclip className="h-5 w-5" />{selectedFiles.length > 0 && <span className="text-base font-semibold">{selectedFiles.length}</span>}
             </button>
             <button type="button" onClick={isListening ? stopListening : startListening} disabled={disabled || submitting}
               aria-label={isListening ? 'Stop recording' : 'Start voice input'} title={isListening ? 'Stop English dictation' : 'Dictate in English'}
-              className={`flex h-11 w-11 bigtext:h-[52px] bigtext:w-[52px] shrink-0 items-center justify-center rounded-xl disabled:opacity-40 ${isListening ? 'bg-red-700 text-white motion-safe:animate-pulse' : 'text-muted [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700'}`}><Mic className="h-5 w-5" /></button>
+              className={`flex h-11 w-11 bigtext:h-[52px] bigtext:w-[min(52px,13.75vw)] shrink-0 items-center justify-center rounded-xl disabled:opacity-40 ${isListening ? 'bg-red-700 text-white motion-safe:animate-pulse' : 'text-muted [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700'}`}><Mic className="h-5 w-5" /></button>
             <input ref={fileInputRef} type="file" accept={FILE_ACCEPT} onChange={handleFileSelect} multiple className="hidden" />
             {!inline && (taskControl || (contextLabel && <span className="ml-1 flex min-w-0 items-center gap-1 text-base text-muted"><Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{contextLabel}</span></span>))}
             <div className="flex-1" />
-            {loading ? <button type="button" onClick={onCancel} aria-label="Stop generating" title="Stop generating" className="flex h-11 min-w-11 bigtext:h-[52px] bigtext:min-w-[52px] shrink-0 items-center justify-center gap-2 rounded-full bg-danger px-3.5 text-base font-semibold text-white hover:bg-danger-hover"><Square className="h-4 w-4 fill-current" /><span className="hidden sm:inline">Stop</span></button>
+            {scrollControl}
+            {loading ? <button type="button" onClick={onCancel} aria-label="Stop generating" title="Stop generating" className="flex h-11 min-w-11 bigtext:h-[52px] bigtext:min-w-[min(52px,13.75vw)] shrink-0 items-center justify-center gap-2 rounded-full bg-danger px-3.5 max-sm:bigtext:px-0 text-base font-semibold text-white hover:bg-danger-hover"><Square className="h-4 w-4 fill-current" /><span className="hidden sm:inline">Stop</span></button>
               : <button type="button" onClick={handleSend} disabled={disabled || submitting || (!input.trim() && selectedFiles.length === 0)} aria-label="Send message" title={requireAccount ? 'Sign in to send' : 'Send message'}
-                className="flex h-11 min-w-11 bigtext:h-[52px] bigtext:min-w-[52px] shrink-0 items-center justify-center gap-2 rounded-full bg-action px-3 text-base font-semibold text-white hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-40 sm:px-4"><Send className="h-5 w-5" /><span className="hidden sm:inline">Send</span></button>}
+                className="flex h-11 min-w-11 bigtext:h-[52px] bigtext:min-w-[min(52px,13.75vw)] shrink-0 items-center justify-center gap-2 rounded-full bg-action px-3 max-sm:bigtext:px-0 text-base font-semibold text-white hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-40 sm:px-4"><Send className="h-5 w-5" /><span className="hidden sm:inline">Send</span></button>}
           </div>
         </div>
         {!compact && showDisclaimer && <p className="mt-1.5 text-center text-sm leading-snug text-muted bigtext:hidden">HåfaGPT can make mistakes. Check important info.</p>}

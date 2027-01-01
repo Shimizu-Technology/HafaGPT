@@ -111,6 +111,8 @@ export function useShareConversation() {
 
       if (!response.ok) {
         const data = await response.json();
+        // Already gone, for example stopped in another tab or deleted with its chat.
+        if (response.status === 404 && typeof data.detail === 'string' && data.detail.startsWith('Share not found')) return true;
         throw new Error(data.detail || 'Failed to revoke share link');
       }
 

@@ -73,12 +73,17 @@ export function groupAnswerReferences(sources: SourceInfo[] = []): AnswerReferen
   });
 }
 
+/** "From the dictionary" only when every source is one. */
+export function answerOrigin(sources: SourceInfo[] = []): string {
+  const lexical = sources.length > 0 && sources.every(source =>
+    LEXICAL_SOURCES.has(source.source_id || '') || LEXICAL_ROLES.has(source.content_role || ''));
+  return lexical ? 'From the dictionary' : 'From references';
+}
+
 /** The one-line evidence summary shown under an answer. */
 export function describeAnswerEvidence(sources: SourceInfo[] = []): string {
   const references = groupAnswerReferences(sources);
-  const lexical = sources.length > 0 && sources.every(source =>
-    LEXICAL_SOURCES.has(source.source_id || '') || LEXICAL_ROLES.has(source.content_role || ''));
   const names = references.map(reference => reference.name);
   const listed = names.length <= 2 ? names.join(' and ') : `${names.slice(0, 2).join(', ')}, and ${names.length - 2} more`;
-  return `${lexical ? 'From the dictionary' : 'From references'}: ${listed}`;
+  return `${answerOrigin(sources)}: ${listed}`;
 }

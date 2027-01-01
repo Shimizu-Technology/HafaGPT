@@ -44,7 +44,7 @@ export function BottomNav() {
           <BrandMark className="h-8 w-8 short:!h-[32px] short:!w-[32px]" seasonal={seasonal} />
           <span aria-hidden="true" className="max-md:hidden">HåfaGPT</span>
         </Link>
-        <nav aria-label="Primary" className="grid min-h-16 grid-cols-4 items-stretch bigtext:min-h-0 bigtext:grid-cols-2 sm:flex sm:min-h-14 sm:gap-1 short:!min-h-[56px]">
+        <nav aria-label="Primary" className="grid min-h-16 grid-cols-4 items-stretch bigtext:min-h-0 bigtext:grid-cols-2 max-sm:bigtext:gap-x-[8px] max-sm:bigtext:px-[8px] sm:flex sm:min-h-14 sm:gap-1 short:!min-h-[56px]">
           {/* With large text there are two rows, and a line above the lower one would look like it's under the upper one. So the whole place gets a frame. */}
           {destinations.map(({ to, label, icon: Icon, areas }) => {
             const active = areas.includes(area);

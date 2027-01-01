@@ -1,8 +1,8 @@
 import { useCallback, useState, useRef, useEffect, type CSSProperties } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { RefreshCw, Moon, Sun, Download, ArrowDown, ArrowLeft, Share2, Link2, Check, Copy, X, FileText, Braces, Eye, MoreHorizontal, Menu, Settings, Plus, ChevronDown } from 'lucide-react';
+import { RefreshCw, Moon, Sun, Download, ArrowDown, ArrowLeft, Share2, X, FileText, Braces, MoreHorizontal, Menu, Settings, Plus, ChevronDown } from 'lucide-react';
 import { useChatbot, ChatMessage, CancelledError } from '../hooks/useChatbot';
-import { ConnectionLostError, describeSendFailure, EditUnconfirmedError } from '../lib/sendErrors';
+import { ConnectionLostError, describeSendFailure, EditUnconfirmedError, isConnectionFailure } from '../lib/sendErrors';
 import { waitForReplyOutcome, waitOrWake, type RecoveryOutcome } from '../lib/replyRecovery';
 import { adoptGuestDraft, captureDispatchedDraft, confirmDispatchedDraft, forgetPreparingSend, keepTutorDraft, readTutorDraft, moveTutorDraft, tutorDraftKey, GUEST_DRAFT_SCOPE, forgetPendingReply, hasSavedPendingReply, rememberPendingReply, type PendingReply } from '../lib/pendingReply';
 import { useResumedReply } from '../hooks/useResumedReply';
@@ -35,7 +35,7 @@ import { Button } from './Button';
 import { PageLoading, PageNotice } from './PageState';
 import { UpgradePrompt } from './UpgradePrompt';
 import { ResponsiveSheet } from './ResponsiveSheet';
-import { useShareConversation, ShareInfo } from '../hooks/useShareConversation';
+import { ShareWindow } from './tutor/ShareWindow';
 import { forgetConversationIntent, getChatIntentPlaceholder, normalizeChatIntent, rememberConversationIntent, rememberedConversationIntent, type ChatIntent } from '../lib/chatIntent';
 import { useChatAutoScroll } from '../hooks/useChatAutoScroll';
 import { useChatViewport } from '../hooks/useChatViewport';
@@ -151,13 +151,11 @@ function ChatSession() {
   const [showOptions, setShowOptions] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
   const [showToast, setShowToast] = useState(false);
-  const [toastData, setToastData] = useState<{ icon: string; message: string; description: string } | null>(null);
+  const [toastData, setToastData] = useState<{ icon: string; message: string; description: string; duration?: number } | null>(null);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [showUpgradePrompt, setShowUpgradePrompt] = useState(false);
-  const [showShareModal, setShowShareModal] = useState(false);
-  const [shareInfo, setShareInfo] = useState<ShareInfo | null>(null);
-  const [shareCopied, setShareCopied] = useState(false);
-  const [shareLoading, setShareLoading] = useState(false);
+  // The chat being shared, which need not be the open one.
+  const [sharingId, setSharingId] = useState<string | null>(null);
   
   // Sidebar closed by default for cleaner UX
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -190,7 +188,6 @@ function ChatSession() {
   const queryClient = useQueryClient();
   const { canUse, tryUse, reserveUse, getCount, getLimit } = useSubscription();
   const { preferences } = useUserPreferences();
-  const { createShare, revokeShare } = useShareConversation();
   const requestedTopic = getTopic(searchParams.get('topic') || '');
   const requestedReturnPath = safeInternalReturnPath(
     searchParams.get('return_to'),
@@ -259,20 +256,12 @@ function ChatSession() {
   const messageInputRef = useRef<HTMLTextAreaElement>(null);
   const exportDialogRef = useRef<HTMLDivElement>(null);
   const exportCancelRef = useRef<HTMLButtonElement>(null);
-  const shareDialogRef = useRef<HTMLDivElement>(null);
-  const shareCloseRef = useRef<HTMLButtonElement>(null);
 
   useModalAccessibility({
     isOpen: showExportModal,
     onClose: () => setShowExportModal(false),
     dialogRef: exportDialogRef,
     initialFocusRef: exportCancelRef,
-  });
-  useModalAccessibility({
-    isOpen: showShareModal,
-    onClose: () => setShowShareModal(false),
-    dialogRef: shareDialogRef,
-    initialFocusRef: shareCloseRef,
   });
   const [failedAttempt, setFailedAttempt] = useState<SendAttempt | null>(null);
   const [failureTitle, setFailureTitle] = useState('Message not sent');
@@ -531,11 +520,17 @@ function ChatSession() {
     if (!isSendingMessageRef.current) resetScrollTracking();
   }, [activeConversationId, resetScrollTracking]);
 
+  const canScrollDown = messages.length > 0 && showScrollButton;
   const isCurrentlyStreaming = messages.some(message => message.isStreaming);
 
   // Handler to open sign-in modal for unauthenticated users
   const handleSignInClick = () => {
     clerk.openSignIn();
+  };
+  // Back to this page, where the draft is waiting.
+  const handleSignUpClick = () => {
+    const here = window.location.href;
+    clerk.openSignUp({ forceRedirectUrl: here, signInForceRedirectUrl: here });
   };
 
   // Guests can explore every task; an account is needed only to send.
@@ -686,7 +681,7 @@ function ChatSession() {
         } catch (usageError) {
           console.error('Failed to verify chat usage:', usageError);
           removeOptimisticMessages();
-          fail('Unable to verify chat usage. Please try again.');
+          fail(isConnectionFailure(usageError) ? describeSendFailure(usageError) : 'We couldn’t send this. Please try again.');
           return false;
         }
         if (!isCurrent()) return false;
@@ -1212,6 +1207,8 @@ function ChatSession() {
     try {
       await deleteConversationMutation.mutateAsync(conversationId);
       if (user?.id) forgetConversationIntent(user.id, conversationId);
+      // Its link went with it.
+      setSharingId(current => current === conversationId ? null : current);
       if (!mountedRef.current || navigation !== navigationGeneration.current) return;
       if (conversationId === scopeConversation.current) {
         setMessages([]);
@@ -1228,51 +1225,14 @@ function ChatSession() {
     }
   };
 
-  const handleShareConversation = async (conversationId: string) => {
+  const handleShareConversation = (conversationId: string) => {
     if (sidebarModalOpen) setSidebarOpen(false);
-    setShareLoading(true);
-    setShowShareModal(true);
-    setShareInfo(null);
-    setShareCopied(false);
-    
-    try {
-      const result = await createShare(conversationId);
-      if (result) {
-        setShareInfo(result);
-      }
-    } catch (err) {
-      console.error('Failed to create share link:', err);
-    } finally {
-      setShareLoading(false);
-    }
+    setSharingId(conversationId);
   };
 
-  const handleCopyShareLink = async () => {
-    if (shareInfo?.share_url) {
-      try {
-        await navigator.clipboard.writeText(shareInfo.share_url);
-        setShareCopied(true);
-        setTimeout(() => setShareCopied(false), 2000);
-      } catch (err) {
-        console.error('Failed to copy:', err);
-      }
-    }
-  };
-
-  const handleRevokeShare = async () => {
-    if (activeConversationId) {
-      const success = await revokeShare(activeConversationId);
-      if (success) {
-        setShareInfo(null);
-        setShowShareModal(false);
-        setToastData({
-          icon: '🗑️',
-          message: 'Share link revoked',
-          description: 'The link will no longer work'
-        });
-        setShowToast(true);
-      }
-    }
+  const showNotice = (icon: string, message: string, description: string, duration?: number) => {
+    setToastData({ icon, message, description, duration });
+    setShowToast(true);
   };
 
   const handleRenameConversation = async (conversationId: string, title: string) => {
@@ -1696,28 +1656,13 @@ End of Export
           {resumedReply.canRetry && <button type="button" onClick={resumedReply.retry} className="min-h-11 shrink-0 rounded-xl px-3 font-semibold text-coral-700">Check again</button>}
           {resumedReply.canRetry && <button type="button" onClick={() => void handleNewConversation()} className="min-h-11 shrink-0 rounded-xl px-3 font-semibold text-coral-700">Start over</button>}
         </div>}
-        {/* Scroll to Bottom Button */}
-        {messages.length > 0 && showScrollButton && (
-          // In the middle, where it covers no buttons: those of a message stand at the sides.
-          <div className="pointer-events-none absolute inset-x-0 -top-14 bigtext:-top-[60px] z-50 px-4">
-            <div className="flex justify-center">
-            <button
-              onClick={() => {
-                resumeFollowing();
-              }}
-              className="pointer-events-auto flex h-11 w-11 bigtext:h-[52px] bigtext:w-[52px] animate-scale-in items-center justify-center rounded-full border border-cream-300 bg-surface text-ink shadow-md touch-manipulation dark:border-brown-700"
-              aria-label="Scroll to bottom"
-              title="Scroll to bottom"
-            >
-              <ArrowDown className="w-5 h-5" />
-            </button>
-            </div>
-          </div>
-        )}
         {!isSignedIn && !viewport.keyboardOpen && (
-          <p className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-x-1 px-4 pt-1 text-center text-base text-muted">
-            <span className="bigtext:sr-only">Free account needed to send — takes a minute.</span>
-            <button type="button" onClick={handleSignInClick} className="inline-flex min-h-11 items-center rounded-lg px-2 font-semibold text-coral-700 underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500">Sign in</button>
+          <p className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-x-2 px-4 pt-1 text-center text-base text-muted bigtext:gap-x-0">
+            <span className="bigtext:sr-only">You need a free account to send a message.</span>
+            <span className="flex flex-wrap justify-center">
+              <button type="button" onClick={handleSignUpClick} className="inline-flex min-h-11 items-center rounded-lg px-2 font-semibold text-coral-700 underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500">Create a free account</button>
+              <button type="button" onClick={handleSignInClick} className="inline-flex min-h-11 items-center rounded-lg px-2 font-semibold text-coral-700 underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500">Sign in</button>
+            </span>
           </p>
         )}
         <MessageInput
@@ -1763,8 +1708,15 @@ End of Export
           prefill={composerPrefill}
           requireAccount={!isSignedIn ? handleSignInClick : undefined}
           taskControl={activeConversationId || routeConversationId || messages.length > 0
-            ? <TaskMenu intent={chatIntent} onIntentChange={handleStarterSelect} disabled={loading || preparingSend || replyPending} />
+            ? <TaskMenu intent={chatIntent} onIntentChange={handleStarterSelect} disabled={loading || preparingSend || replyPending} brief={canScrollDown} />
             : undefined}
+          scrollControl={canScrollDown && (
+            // In the composer's own row, so it never covers a message or its buttons.
+            <button type="button" onClick={() => resumeFollowing()} aria-label="Scroll to bottom" title="Scroll to bottom"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-brown-300 text-ink touch-manipulation bigtext:h-[52px] bigtext:w-[min(52px,13.75vw)] dark:border-brown-500 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700">
+              <ArrowDown className="h-5 w-5" aria-hidden="true" />
+            </button>
+          )}
           showDisclaimer={messages.length === 0}
           onDisabledClick={!isSignedIn ? handleSignInClick : undefined}
           loading={loading || recoveringReply || resumedReply.pending}
@@ -1815,7 +1767,7 @@ End of Export
             <h2 id="export-chat-title" className="text-[min(1.5rem,8vw)] font-bold leading-tight tracking-tight">Export chat history</h2>
             <p className="mt-1 text-base text-muted">Choose your preferred format to download your conversation.</p>
             <ul className="my-4">
-              {([['txt', FileText, 'Text File (.txt)', 'Readable format'], ['json', Braces, 'JSON File (.json)', 'Structured data']] as const).map(([format, Icon, name, detail]) => (
+              {([['txt', FileText, 'Text file (.txt)', 'Readable format'], ['json', Braces, 'JSON file (.json)', 'Structured data']] as const).map(([format, Icon, name, detail]) => (
                 <li key={format} className="border-b border-cream-300 last:border-b-0 dark:border-brown-700">
                   <button type="button" onClick={() => handleExportChat(format)} className="flex min-h-[4.5rem] w-full items-center gap-3 rounded-xl py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role">
                     <span className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-coral-100 text-coral-700 bigtext:hidden"><Icon className="h-6 w-6" aria-hidden="true" /></span>
@@ -1830,77 +1782,18 @@ End of Export
         </div>
       )}
 
-      {/* Share Modal */}
-      {showShareModal && (
-        <div className="fixed left-0 right-0 bg-black/50 flex items-center justify-center p-4 z-50" style={{ top: viewport.top, height: viewport.height }} onClick={() => setShowShareModal(false)} role="presentation">
-          <div
-            ref={shareDialogRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="share-chat-title"
-            tabIndex={-1}
-            style={{ maxHeight: Math.max(0, viewport.height - 32) }}
-            className="w-full max-w-md overflow-y-auto overscroll-y-contain rounded-3xl bg-surface p-6 text-ink shadow-xl"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between mb-4">
-              <h2 id="share-chat-title" className="text-[min(1.5rem,8vw)] font-bold leading-tight tracking-tight">
-                Share Conversation
-              </h2>
-              <button
-                ref={shareCloseRef}
-                onClick={() => setShowShareModal(false)}
-                aria-label="Close share conversation"
-                className="flex h-11 w-11 bigtext:h-[52px] bigtext:w-[52px] flex-none items-center justify-center rounded-full text-muted [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cream-200 dark:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-brown-700"
-              >
-                <X className="h-5 w-5" aria-hidden="true" />
-              </button>
-            </div>
-            
-            {shareLoading ? (
-              <PageLoading label="Creating share link…" className="min-h-40" />
-            ) : shareInfo ? (
-              <div className="space-y-4">
-                <p className="text-base text-muted">
-                  Anyone with this link can view your conversation (read-only).
-                </p>
-                
-                {/* Share URL - Stack on mobile, inline on desktop */}
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <div className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-xl bg-surface-subtle px-3">
-                    <Link2 className="h-5 w-5 flex-none text-muted" aria-hidden="true" />
-                    <span className="truncate text-base">
-                      {shareInfo.share_url}
-                    </span>
-                  </div>
-                  <Button size="large" onClick={handleCopyShareLink} className="flex-none">
-                    {shareCopied ? <><Check className="h-5 w-5" aria-hidden="true" />Copied!</> : <><Copy className="h-5 w-5" aria-hidden="true" />Copy Link</>}
-                  </Button>
-                </div>
-                
-                {/* View count */}
-                {shareInfo.view_count !== undefined && shareInfo.view_count > 0 && (
-                  <p className="flex items-center gap-1.5 text-base text-muted">
-                    <Eye className="h-4 w-4" aria-hidden="true" />
-                    {shareInfo.view_count} view{shareInfo.view_count !== 1 ? 's' : ''}
-                  </p>
-                )}
-                
-                {/* Revoke button */}
-                <div className="border-t border-cream-300 pt-4 dark:border-brown-700">
-                  <Button variant="secondary" size="large" onClick={handleRevokeShare} className="w-full">Revoke Share Link</Button>
-                </div>
-              </div>
-            ) : (
-              <div className="text-center py-6">
-                <p className="mb-4 text-base text-muted">
-                  Something went wrong. Please try again.
-                </p>
-                <Button size="large" onClick={() => activeConversationId && handleShareConversation(activeConversationId)}>Retry</Button>
-              </div>
-            )}
-          </div>
-        </div>
+      {sharingId && (
+        <ShareWindow
+          key={sharingId}
+          conversationId={sharingId}
+          viewport={viewport}
+          onClose={() => setSharingId(null)}
+          onStopped={() => {
+            setSharingId(current => current === sharingId ? null : current);
+            showNotice('🗑️', 'Stopped sharing', 'The link no longer works.');
+          }}
+          onStopFailed={() => showNotice('⚠️', 'This chat may still be shared', 'We couldn’t confirm that sharing stopped. Open Share and try again.', 8000)}
+        />
       )}
 
     </div>
@@ -1911,6 +1804,7 @@ End of Export
           icon={toastData.icon}
           message={toastData.message}
           description={toastData.description}
+          duration={toastData.duration}
           onClose={() => setShowToast(false)}
         />
       )}

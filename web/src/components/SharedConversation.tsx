@@ -6,6 +6,7 @@ import type { SourceInfo } from '../types/source';
 import { Button } from './Button';
 import { PublicPage } from './PublicPage';
 import { ReplyText } from './tutor/ReplyText';
+import { answerOrigin } from '../lib/chatEvidence';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
@@ -172,8 +173,8 @@ export function SharedConversation() {
                 {message.role === 'assistant' && (
                   <p className="mb-1.5 flex flex-wrap items-center gap-x-4 text-base text-muted">
                     <span className="font-semibold text-ink">HåfaGPT</span>
-                    {message.used_rag && <span className="flex items-center gap-1.5"><BookOpen className="h-4 w-4" aria-hidden="true" /> Knowledge base</span>}
-                    {message.used_web_search && <span className="flex items-center gap-1.5"><Search className="h-4 w-4" aria-hidden="true" /> Web Search</span>}
+                    {message.sources?.length > 0 && <span className="flex items-center gap-1.5"><BookOpen className="h-4 w-4" aria-hidden="true" /> {answerOrigin(message.sources)}</span>}
+                    {message.used_web_search && <span className="flex items-center gap-1.5"><Search className="h-4 w-4" aria-hidden="true" /> Web search</span>}
                   </p>
                 )}
                 {/* Render files/images for user messages */}

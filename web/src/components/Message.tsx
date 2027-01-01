@@ -540,7 +540,7 @@ export const Message = memo(function Message({ role, content, imageUrl, file_url
                       className="flex min-h-11 items-center gap-1.5 rounded-xl bg-white px-4 text-base font-semibold text-[#7b2b2c] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <RotateCcw className="w-4 h-4" />
-                      {editSubmitting ? 'Updating…' : 'Save & Regenerate'}
+                      {editSubmitting ? 'Updating…' : 'Save & regenerate'}
                     </button>
                   </div>
                 </div>

@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { MessageSquare, Plus, Trash2, Pencil, BarChart3, Home, X, Share2, MoreHorizontal } from 'lucide-react';
+import { MessageSquare, Plus, Trash2, Pencil, BarChart3, SunMedium, X, Share2, MoreHorizontal } from 'lucide-react';
 import { BrandMark } from './BrandMark';
 import { Button } from './Button';
 import { Conversation } from '../hooks/useConversationsQuery';
@@ -202,7 +202,7 @@ export function ConversationSidebar({ conversations, activeConversationId, onSel
             </li>)}</ul>}
         </div>
         <div className="flex gap-2 border-t border-cream-300 p-2 bigtext:gap-0 bigtext:p-[4px] pb-[max(.5rem,env(safe-area-inset-bottom))] dark:border-brown-700">
-          <Link to="/" onClick={onToggle} className={`${actionClass} flex-1 justify-center bigtext:!px-[4px] bigtext:text-[min(1rem,7vw)]`}><Home className="h-5 w-5 bigtext:hidden" aria-hidden="true" />Home</Link>
+          <Link to="/" onClick={onToggle} className={`${actionClass} flex-1 justify-center bigtext:!px-[4px] bigtext:text-[min(1rem,7vw)]`}><SunMedium className="h-5 w-5 bigtext:hidden" aria-hidden="true" />My day</Link>
           <Link to="/dashboard" onClick={onToggle} className={`${actionClass} flex-1 justify-center bigtext:!px-[4px] bigtext:text-[min(1rem,7vw)]`}><BarChart3 className="h-5 w-5 bigtext:hidden" aria-hidden="true" />Progress</Link>
         </div>
       </div>
