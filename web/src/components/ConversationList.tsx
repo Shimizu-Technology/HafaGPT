@@ -17,7 +17,7 @@ function SceneRow({ scene }: { scene: ConversationScenario }) {
         <span className="h-16 w-16 flex-none sm:h-20 sm:w-20 lg:h-24 lg:w-24"><SceneSpot id={scene.id} /></span>
         <span className="block min-w-0 break-words">
           <span className="block text-lg font-bold leading-tight underline-offset-4 [@media(hover:hover)]:group-hover:underline sm:text-xl">{scene.title}</span>
-          <span lang="ch" className="mt-0.5 block font-chamorro text-lg font-medium leading-snug text-coral-700">{scene.titleChamorro}</span>
+          {scene.titleChamorro && <span lang="ch" className="mt-0.5 block font-chamorro text-lg font-medium leading-snug text-coral-700">{scene.titleChamorro}</span>}
           <span className="block text-base text-muted">With {scene.characterName}, about {scene.estimatedTurns} turns</span>
         </span>
       </Link>

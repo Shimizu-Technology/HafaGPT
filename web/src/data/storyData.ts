@@ -394,8 +394,8 @@ const intermediateStories: Story[] = [
   },
   {
     id: 'i-fiesta',
-    title: 'I Fiestas Chamorro',
-    titleEnglish: 'Chamorro Fiestas',
+    title: 'I Fiesta',
+    titleEnglish: 'The Fiesta',
     description: 'Learn about traditional Chamorro village celebrations',
     difficulty: 'intermediate',
     readingTime: 5,
@@ -404,12 +404,11 @@ const intermediateStories: Story[] = [
     paragraphs: [
       {
         id: 'p1',
-        chamorro: 'I fiestas Chamorro un impottånte na tradision.',
-        english: 'Chamorro fiestas are an important tradition.',
+        chamorro: 'I fiesta un impottånte na tradision.',
+        english: 'The fiesta is an important tradition.',
         words: [
           { chamorro: 'I', english: 'the', pronunciation: 'ee' },
-          { chamorro: 'fiestas', english: 'fiestas/celebrations', pronunciation: 'fee-ES-tahs' },
-          { chamorro: 'Chamorro', english: 'Chamorro', pronunciation: 'chah-MOH-roh' },
+          { chamorro: 'fiesta', english: 'fiesta/celebration', pronunciation: 'fee-ES-tah' },
           { chamorro: 'un', english: 'a/an', pronunciation: 'oon' },
           { chamorro: 'impottånte', english: 'important', pronunciation: 'eem-poh-TAHN-teh' },
           { chamorro: 'na', english: '(linking particle)', pronunciation: 'nah' },
@@ -418,7 +417,7 @@ const intermediateStories: Story[] = [
       },
       {
         id: 'p2',
-        chamorro: 'Kada songsong gai patron santos-ña. Kada såkkan, ma silebra i fiestas.',
+        chamorro: 'Kada songsong gai patron santos-ña. Kada såkkan, ma silebra i fiesta.',
         english: 'Every village has its patron saint. Every year, they celebrate the fiesta.',
         words: [
           { chamorro: 'Kada', english: 'every/each', pronunciation: 'KAH-dah' },
