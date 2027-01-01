@@ -131,7 +131,7 @@ from .conversation_records import create_conversation_records_router
 from .activity_results import create_activity_results_router
 from .concept_evidence import create_concept_evidence_router
 from .vocabulary_records import create_vocabulary_records_router, vocabulary_service
-from .streaks import read_streak, record_practice_day
+from .streaks import LESSON_STEPS_THAT_COUNT, read_streak, record_practice_day
 from .quiz_evidence import persist_quiz_result, validate_quiz_result_request
 from .conversation_practice_models import (
     ConversationPracticeRequest,
@@ -7421,9 +7421,9 @@ async def get_recommended_topic(
 @app.post("/api/learning/progress/{topic_id}", tags=["Learning Path"])
 async def update_topic_progress(
     topic_id: str,
-    action: str = Query(..., description="Action: 'start', 'flashcard_viewed', 'quiz_completed'"),
+    action: str = Query(..., description="Action: 'start', 'cards_seen', 'flashcard_viewed', 'quiz_completed'"),
     quiz_score: Optional[int] = Query(None, description="Quiz score (0-100) if action is quiz_completed"),
-    flashcards_count: Optional[int] = Query(None, description="Number of flashcards viewed in the deck"),
+    flashcards_count: Optional[int] = Query(None, description="Number of flashcards viewed"),
     authorization: Optional[str] = Header(None)
 ):
     """
@@ -7431,7 +7431,8 @@ async def update_topic_progress(
     
     Actions:
     - 'start': Mark topic as started
-    - 'flashcard_viewed': Set flashcard view count to the deck size
+    - 'cards_seen': Set flashcard view count of a deck that isn't finished. It makes no practice day
+    - 'flashcard_viewed': The deck is finished: set flashcard view count to its size
     - 'quiz_completed': Record quiz completion with score
     """
     try:
@@ -7458,7 +7459,9 @@ async def update_topic_progress(
                 DO UPDATE SET last_activity_at = EXCLUDED.last_activity_at
             """, (user_id, topic_id, now, now))
             
-        elif action == "flashcard_viewed":
+        elif action in ("cards_seen", "flashcard_viewed"):
+            if action == "cards_seen" and (flashcards_count or 0) < 1:
+                raise HTTPException(status_code=400, detail="flashcards_count required for cards_seen action")
             # Set flashcard count to actual cards viewed (passed from frontend)
             # If not provided, use 10 as default (typical deck size)
             cards_viewed = flashcards_count or 10
@@ -7497,8 +7500,8 @@ async def update_topic_progress(
         else:
             raise HTTPException(status_code=400, detail=f"Invalid action: {action}")
         
-        # Opening a lesson isn't practice yet.
-        if action != "start":
+        # Opening a lesson or seeing some of its cards isn't practice yet.
+        if action in LESSON_STEPS_THAT_COUNT:
             record_practice_day(cursor, user_id)
 
         conn.commit()

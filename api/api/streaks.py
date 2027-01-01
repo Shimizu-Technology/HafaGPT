@@ -18,6 +18,10 @@ logger = logging.getLogger(__name__)
 #: begun keeps the old rule. `scripts/compare_streaks.py` refuses a date that isn't.
 SAVED_WORK_FROM = date(2027, 1, 11)
 
+#: The steps of a lesson that make a day: its deck gone through to the end, and its quiz saved. No other
+#: step does, also not one that is added later.
+LESSON_STEPS_THAT_COUNT = ('flashcard_viewed', 'quiz_completed')
+
 # What counted before there was a date. Don't change it: it holds the days people already have.
 STARTED_DAYS = '''
     SELECT usage_date AS day FROM user_daily_usage
