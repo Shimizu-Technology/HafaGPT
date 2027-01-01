@@ -85,7 +85,8 @@ export function useSaveGameResult() {
       const token = await getToken();
       if (!token || currentOwner.current !== owner) throw new Error('Learner changed before the result could save');
       const shouldRecordLearning = learningContext?.categoryId === params.category_id;
-      const { concept_ids: conceptIds = [], missed: _kept, ...resultParams } = params;
+      const { concept_ids: conceptIds = [], ...resultParams } = params;
+      delete resultParams.missed;
       
       const response = await fetch(`${API_URL}/api/games/results`, {
         method: 'POST',

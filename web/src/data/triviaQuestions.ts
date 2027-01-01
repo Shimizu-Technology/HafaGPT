@@ -31,10 +31,11 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
     category: "culture"
   },
   {
+    // The back of the hand, by nose or lips, not the forehead: https://www.guampedia.com/nginge/
     question: "What is the traditional Chamorro respect shown to elders called?",
     options: ["Manginge'", "Fiesta", "Latte", "Sakman"],
     correctIndex: 0,
-    explanation: "Manginge' is the tradition of showing respect by bringing an elder's hand to the forehead.",
+    explanation: "Manginge' is the custom of sniffing or kissing the back of an elder's hand as a sign of respect.",
     category: "culture"
   },
   {
@@ -50,7 +51,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
     question: "When did Ferdinand Magellan arrive in Guam?",
     options: ["1421", "1521", "1621", "1721"],
     correctIndex: 1,
-    explanation: "Magellan arrived in Guam on March 6, 1521, making first European contact with the Chamorro people.",
+    explanation: "Magellan reached Guam on March 6, 1521. It was the first known contact between Europeans and the Chamorro people.",
     category: "history"
   },
   {
@@ -61,10 +62,11 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
     category: "history"
   },
   {
+    // Claimed in 1565, a colony from 1668: https://www.guampedia.com/guam-and-its-three-empires/
     question: "Which country governed Guam before the United States?",
     options: ["England", "France", "Spain", "Portugal"],
     correctIndex: 2,
-    explanation: "Spain governed Guam for over 300 years (1565-1898) before ceding it to the United States.",
+    explanation: "Spain claimed Guam in 1565 and settled there in 1668. In 1898, after the Spanish-American War, it gave the island up to the United States.",
     category: "history"
   },
   {
@@ -91,10 +93,11 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
     category: "history"
   },
   {
+    // Landing and the battle's last day: https://www.nps.gov/wapa/index.htm
     question: "When was Guam liberated during WWII?",
     options: ["1943", "1944", "1945", "1946"],
     correctIndex: 1,
-    explanation: "U.S. forces liberated Guam on July 21, 1944, now celebrated as Liberation Day.",
+    explanation: "U.S. forces landed on July 21, 1944, the day now celebrated as Liberation Day. The fighting for the island lasted until August 10.",
     category: "history"
   },
 
@@ -110,7 +113,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
     question: "What is the capital of Guam?",
     options: ["Tamuning", "Hagåtña", "Dededo", "Yigo"],
     correctIndex: 1,
-    explanation: "Hagåtña (formerly Agaña) is the capital of Guam, though Dededo is the largest village.",
+    explanation: "Hagåtña (formerly Agaña) is the capital of Guam, though Dededo is the village with the most people.",
     category: "geography"
   },
   {
@@ -140,7 +143,7 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
     question: "What does 'Si Yu'os Ma'åse'' mean?",
     options: ["Hello", "Goodbye", "Thank you", "I love you"],
     correctIndex: 2,
-    explanation: "'Si Yu'os Ma'åse'' means 'Thank you' in Chamorro, literally 'God have mercy/bless you'.",
+    explanation: "'Si Yu'os Ma'åse'' means 'Thank you' in Chamorro, literally 'God have mercy'.",
     category: "language"
   },
   {
@@ -181,10 +184,11 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
 
   // Food & Nature
   {
+    // https://www.guampedia.com/kelaguen-meat-chicken-or-seafood-with-lemon/
     question: "What is 'kelaguen'?",
     options: ["A dance", "A citrus-marinated meat dish", "A type of bread", "A fishing net"],
     correctIndex: 1,
-    explanation: "Kelaguen is a traditional Chamorro dish of meat (usually chicken, beef, or seafood) marinated in lemon juice and coconut.",
+    explanation: "Kelaguen is a traditional Chamorro dish of chopped chicken, meat, or seafood with lemon juice, salt, and hot pepper, often with grated coconut.",
     category: "food"
   },
   {
@@ -195,10 +199,11 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
     category: "food"
   },
   {
+    // https://iucn.org/news/species/201912/species-recoveries-bring-hope-amidst-biodiversity-crisis-iucn-red-list
     question: "What is Guam's official territorial bird?",
     options: ["Ko'ko' (Guam Rail)", "Fruit Bat", "Coconut Crab", "Sea Eagle"],
     correctIndex: 0,
-    explanation: "The Ko'ko' (Guam Rail) is Guam's territorial bird, saved from extinction through conservation efforts.",
+    explanation: "The Ko'ko' (Guam Rail) is Guam's territorial bird. It was gone from the wild by 1987, and came back through breeding in captivity.",
     category: "nature"
   },
   {
@@ -229,14 +234,15 @@ export const TRIVIA_QUESTIONS: TriviaQuestion[] = [
     question: "What nickname is Guam known by?",
     options: ["The Big Island", "Where America's Day Begins", "Paradise Island", "The Garden Island"],
     correctIndex: 1,
-    explanation: "Guam is known as 'Where America's Day Begins' because it's one of the first U.S. territories to see the sunrise.",
+    explanation: "Guam is known as 'Where America's Day Begins' because it lies west of the International Date Line, so each day starts there before it starts in any U.S. state.",
     category: "modern"
   },
   {
-    question: "Can people born in Guam vote in U.S. presidential elections?",
-    options: ["Yes, always", "No, never", "Only if they move to a U.S. state", "Only in local elections"],
+    // Electors come from the 50 states and the District of Columbia: https://www.archives.gov/electoral-college/allocation
+    question: "How many electoral votes does Guam have in a U.S. presidential election?",
+    options: ["One", "Three", "None", "Five"],
     correctIndex: 2,
-    explanation: "Guam residents cannot vote in presidential elections unless they establish residency in a U.S. state.",
+    explanation: "Only the 50 states and Washington, D.C., have electoral votes. A U.S. citizen who moves from Guam to one of them can register there and vote for president.",
     category: "modern"
   },
 ];
