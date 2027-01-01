@@ -21,6 +21,8 @@ export interface TodayActivity {
   description: string;
   minutes: number;
   to: string;
+  /** A lesson they have opened before and not finished. */
+  begun?: boolean;
 }
 
 /** What the day was planned for. `pictures` starts with a listening game; `quiet` is for the same learner when that game can't be played. */
@@ -135,6 +137,7 @@ export function buildTodayPlan({
       description: pictures
         ? 'Listen to each card, reveal its meaning, then try a short quiz.' : topic.description,
       minutes: topic.estimated_minutes, to: withTodayContext(appRoutes.lesson(topic.id), topic),
+      ...(recommended?.recommendation_type === 'continue' && { begun: true }),
     });
     const practice = canonicalTopic && !pictures ? getLessonPractice(canonicalTopic, { source: 'today' }) : null;
     if (practice) activities.push({

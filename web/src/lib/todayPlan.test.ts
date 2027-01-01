@@ -22,6 +22,11 @@ describe('Today session planner', () => {
     expect(plan.totalMinutes).toBe(10);
     expect(buildTodayPlan(input)).toEqual(plan);
   });
+  it('marks a lesson that has been opened before, and no other', () => {
+    expect(buildTodayPlan(input).activities.map(activity => activity.begun)).toEqual([undefined, true, undefined]);
+    const fresh = buildTodayPlan({ ...input, recommended: { ...input.recommended!, recommendation_type: 'next' } });
+    expect(fresh.activities.some(activity => activity.begun)).toBe(false);
+  });
   it('treats time as an estimate rather than claiming daily completion', () => {
     const plan = buildTodayPlan({ ...input, xp: { total_xp: 40, level: 1, xp_for_current_level: 0, xp_for_next_level: 100, xp_progress: 40, daily_goal_minutes: 10, today_minutes: 10, daily_goal_complete: true } });
     expect(plan.goalComplete).toBe(false);

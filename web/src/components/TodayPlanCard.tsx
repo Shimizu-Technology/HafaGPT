@@ -24,13 +24,15 @@ export function TodayPlanCard({ plan, isLoading = false, gamesLeft = true, sound
   // Nor to a review with no cards in it.
   const canDo = ({ id, kind, to }: TodayActivity) => id === DUE_REVIEW ? due !== 0 : kind !== 'play' || (gamesLeft && (sound || !to.startsWith(SOUND_MATCH)));
   const next = open.find(canDo);
+  // The day's plan is kept from this morning. The lesson may have been opened since.
+  const begun = completed.length > 0 || Boolean(next && (plan?.activities.find(({ id }) => id === next.id) ?? next).begun);
   const finished = !next && current.activities.length > 0;
   const nextTopicId = next ? /^(?:lesson|use)-(.+)$/.exec(next.id)?.[1] : undefined;
   const spot = !next ? 'celebration' : nextTopicId && next.kind === 'lesson' ? topicSpot(nextTopicId) : SPOTS[next.kind];
   return (
     <section aria-labelledby="today-session-title" className="rounded-3xl bg-surface p-5 text-ink sm:p-6 lg:grid lg:grid-cols-[1.1fr_1fr] lg:gap-10">
       <div className="flex flex-col">
-        <h2 id="today-session-title" className="text-base font-semibold text-muted">{finished ? open.length ? 'Your session for today' : 'Your session is complete' : completed.length ? 'Pick up where you left off' : 'Your session for today'}</h2>
+        <h2 id="today-session-title" className="text-base font-semibold text-muted">{finished ? open.length ? 'Your session for today' : 'Your session is complete' : begun ? 'Pick up where you left off' : 'Your session for today'}</h2>
         {/* With large text the task and its button come first, and the drawing after them. */}
         <div className="mt-2 flex flex-wrap items-center gap-4 bigtext:contents">
           <Spot name={spot} className="!h-16 !w-16 bigtext:order-last bigtext:mt-4 sm:!h-20 sm:!w-20" />
@@ -42,7 +44,7 @@ export function TodayPlanCard({ plan, isLoading = false, gamesLeft = true, sound
           </div>
         </div>
         <div className="mt-5 lg:mt-auto lg:pt-5"><Link to={next ? contextualHref(next.to, activityStep(next)) : '/learning'} className="action-button action-primary min-h-[3.25rem] w-full text-[1.0625rem]">
-          {finished ? 'Choose another topic' : completed.length ? 'Continue today' : 'Start today'}<ArrowRight className="h-5 w-5" aria-hidden="true" />
+          {finished ? 'Choose another topic' : begun ? 'Continue today' : 'Start today'}<ArrowRight className="h-5 w-5" aria-hidden="true" />
         </Link></div>
       </div>
       <div className="mt-5 lg:mt-0">

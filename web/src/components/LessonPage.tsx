@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useClerk, useUser } from '@clerk/clerk-react';
 import { useParams, useNavigate, useNavigationType, Link, useLocation } from 'react-router-dom';
 import { AlertCircle, RefreshCw } from 'lucide-react';
-import { useUpdateProgress, useAllProgress } from '../hooks/useLearningPath';
+import { useUpdateProgress, useAllProgress, useSendCardsSeen } from '../hooks/useLearningPath';
 import { useUserPreferences } from '../hooks/useUserPreferences';
 import { useAwardXP } from '../hooks/useXP';
 import { wantsPictures } from '../data/learningPreferences';
@@ -88,6 +88,7 @@ function LessonPageSession() {
   const { preferences } = useUserPreferences();
   const updateProgress = useUpdateProgress();
   const startProgress = updateProgress.mutate;
+  const sendCount = useSendCardsSeen();
   const recordLessonExposure = useRecordLessonExposure();
   const awardXP = useAwardXP();
 
@@ -166,6 +167,27 @@ function LessonPageSession() {
       ? previous : { ...previous, cardIndex: index, viewed });
   }, []);
 
+  /** The most cards sent from this page. The server keeps the highest number, so it never goes down. */
+  const cardsSent = useRef(0);
+  const sendCardsSeen = () => {
+    const seen = currentStep === 'intro' ? 0 : Math.min(resume.viewed.length, cardCount);
+    if (!topicId || !ownerId || seen <= cardsSent.current) return;
+    cardsSent.current = seen;
+    sendCount(ownerId, topicId, seen)
+      .catch(() => { cardsSent.current = 0; }); // Sent again at the next step, on leaving, or when the lesson is opened again
+  };
+  const latestSend = useRef(sendCardsSeen);
+  useEffect(() => { latestSend.current = sendCardsSeen; });
+  // The cards count however they end: on to the quiz, skipped, or left halfway.
+  useEffect(() => { if (currentStep === 'quiz' || currentStep === 'complete') latestSend.current(); }, [currentStep]);
+  useEffect(() => {
+    const leave = () => { if (document.visibilityState === 'hidden') latestSend.current(); };
+    const send = () => latestSend.current();
+    document.addEventListener('visibilitychange', leave);
+    window.addEventListener('pagehide', send);
+    return () => { document.removeEventListener('visibilitychange', leave); window.removeEventListener('pagehide', send); send(); };
+  }, []);
+
   // Start is a recoverable orientation event, not lesson completion.
   useEffect(() => {
     if (topicId && ownerId) startProgress({ topicId, action: 'start' });
@@ -200,6 +222,7 @@ function LessonPageSession() {
     setPendingLessonExposure(payload);
     setLessonExposureSaveFailed(false);
     browserStorage.set(getLessonExposureQueueKey(ownerId, payload.topicId), JSON.stringify(payload));
+    cardsSent.current = Math.max(cardsSent.current, payload.conceptIds.length);
     try {
       await recordLessonExposure.mutateAsync(payload);
       if (lessonExposureScopeRef.current !== requestScope || lessonExposureRequestRef.current !== requestId) return;
@@ -210,6 +233,7 @@ function LessonPageSession() {
       browserStorage.remove(getLessonExposureQueueKey(ownerId, payload.topicId));
       setPendingLessonExposure(null);
     } catch {
+      cardsSent.current = 0;
       if (lessonExposureScopeRef.current === requestScope && lessonExposureRequestRef.current === requestId) setLessonExposureSaveFailed(true);
     }
   };

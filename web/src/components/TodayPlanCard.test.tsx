@@ -30,6 +30,20 @@ describe('stable Today checklist', () => {
     expect(screen.getByRole('heading', { name: 'Your session is complete' })).toBeInTheDocument();
     expect(screen.getByText('2 of 2 steps complete')).toBeInTheDocument();
   });
+  it('says to continue once the lesson has been opened, also in a day planned before that', () => {
+    const lesson = plan.activities[1];
+    const opened: TodayPlan = { ...plan, activities: [{ ...lesson, begun: true }] };
+    const card = (now: TodayPlan) => <MemoryRouter><TodayPlanCard plan={now} /></MemoryRouter>;
+    const { rerender } = render(card({ ...plan, activities: [lesson] }));
+    expect(screen.getByRole('link', { name: 'Start today' })).toBeInTheDocument();
+    rerender(card(opened));
+    expect(screen.getByRole('link', { name: 'Continue today' })).toHaveAttribute('href', expect.stringContaining('/learn/greetings'));
+    expect(screen.getByRole('heading', { name: 'Pick up where you left off' })).toBeInTheDocument();
+  });
+  it('still says start when something else comes before the lesson', () => {
+    render(<MemoryRouter><TodayPlanCard plan={{ ...plan, activities: [plan.activities[0], { ...plan.activities[1], begun: true }] }} /></MemoryRouter>);
+    expect(screen.getByRole('link', { name: 'Start today' })).toHaveAttribute('href', expect.stringContaining('/flashcards/review'));
+  });
   it('counts the due cards of now, not of when the day was planned', () => {
     const due: TodayPlan = { ...plan, activities: [{ ...plan.activities[0], id: 'due-review', title: 'Review 13 due cards' }, plan.activities[1]] };
     const card = (count: number) => <MemoryRouter><TodayPlanCard plan={due} due={count} /></MemoryRouter>;

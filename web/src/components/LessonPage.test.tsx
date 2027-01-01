@@ -1,23 +1,23 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
 import { LessonPage } from './LessonPage';
-const mocks = vi.hoisted(() => ({ mutate: vi.fn(), update: vi.fn(), exposure: vi.fn(), xp: vi.fn(), completeStep: vi.fn(), owner: 'lesson-learner', mode: 'self' }));
+const mocks = vi.hoisted(() => ({ mutate: vi.fn(), update: vi.fn(), exposure: vi.fn(), xp: vi.fn(), completeStep: vi.fn(), owner: 'lesson-learner', mode: 'self', seen: [] as number[], count: vi.fn() }));
 vi.mock('@clerk/clerk-react', () => ({ useClerk: () => ({ openSignUp: vi.fn() }), useUser: () => ({ user: mocks.owner ? { id: mocks.owner } : null }) }));
-vi.mock('../hooks/useLearningPath', () => ({ useUpdateProgress: () => ({ mutate: mocks.mutate, mutateAsync: mocks.update }), useAllProgress: () => ({ data: { topics: [] } }) }));
+vi.mock('../hooks/useLearningPath', () => ({ useUpdateProgress: () => ({ mutate: mocks.mutate, mutateAsync: mocks.update }), useSendCardsSeen: () => mocks.count, useAllProgress: () => ({ data: { topics: [] } }) }));
 vi.mock('../hooks/useConceptEvidence', () => ({ useRecordLessonExposure: () => ({ mutateAsync: mocks.exposure, isPending: false }) }));
 vi.mock('../hooks/useXP', () => ({ useAwardXP: () => ({ mutateAsync: mocks.xp }) }));
 vi.mock('../hooks/useTodaySession', () => ({ useTodaySessionProgress: () => ({ completeStep: mocks.completeStep }) }));
 vi.mock('../hooks/useUserPreferences', () => ({ useUserPreferences: () => ({ preferences: { learner_mode: mocks.mode, reading_support: 'independent' } }) }));
 vi.mock('./LessonIntro', () => ({ LessonIntro: ({ onComplete }: { onComplete: () => void }) => <button onClick={onComplete}>Start cards</button> }));
-vi.mock('./LessonFlashcards', () => ({ LessonFlashcards: ({ onComplete, onProgress }: { onComplete: (count: number, concepts: string[]) => void; onProgress: (index: number, viewed: number[]) => void }) => <><button onClick={() => onProgress(1, [0, 1])}>See two cards</button><button onClick={() => onComplete(1, ['fixture-concept'])}>Finish cards</button></> }));
+vi.mock('./LessonFlashcards', () => ({ LessonFlashcards: ({ onComplete, onSkip, onProgress }: { onComplete: (count: number, concepts: string[]) => void; onSkip: () => void; onProgress: (index: number, viewed: number[]) => void }) => <><button onClick={() => onProgress(1, [0, 1])}>See two cards</button><button onClick={() => onComplete(1, mocks.seen.length ? mocks.seen.map(String) : ['fixture-concept'])}>Finish cards</button><button onClick={() => onProgress(mocks.seen[mocks.seen.length - 1], mocks.seen)}>See cards</button><button onClick={onSkip}>Skip</button></> }));
 vi.mock('./LessonQuiz', () => ({ LessonQuiz: ({ onComplete, onProgress }: { onComplete: (score: number) => void; onProgress: (done: number) => void }) => <><button onClick={() => onProgress(0.5)}>Answer half</button><button onClick={() => onComplete(80)}>Finish quiz</button><button onClick={() => onComplete(0)}>Fail quiz</button></> }));
 const tree = () => (<MemoryRouter initialEntries={['/learn/greetings?topic=greetings&category=greetings&source=today&return_to=%2F']}><Routes><Route path="/learn/:topicId" element={<LessonPage />} /></Routes></MemoryRouter>);
 const view = () => render(tree());
 beforeEach(() => {
-  localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks(); mocks.owner = 'lesson-learner'; mocks.mode = 'self';
+  localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks(); mocks.owner = 'lesson-learner'; mocks.mode = 'self'; mocks.seen = []; mocks.count.mockResolvedValue(undefined);
   mocks.update.mockResolvedValue({}); mocks.exposure.mockResolvedValue({}); mocks.xp.mockResolvedValue({ xp_earned: 10 });
 });
 describe('lesson continuity and save recovery', () => {
@@ -81,6 +81,54 @@ describe('lesson continuity and save recovery', () => {
     first.unmount(); mocks.mode = 'self'; localStorage.clear(); view();
     await user.click(screen.getByRole('button', { name: 'Start cards' })); await user.click(screen.getByRole('button', { name: 'Finish cards' })); await user.click(screen.getByRole('button', { name: 'Finish quiz' }));
     expect(screen.queryByRole('button', { name: /See the other/ })).toBeNull();
+  });
+  describe('the cards seen', () => {
+    const counts = () => mocks.count.mock.calls.map(call => call[2]);
+    const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+    const see = async (count: number) => { mocks.seen = Array.from({ length: count }, (_, index) => index); await press('See cards'); };
+
+    it('count when the rest is skipped, and give nothing for a finished deck', async () => {
+      const page = view(); await press('Start cards'); await see(5); await press('Skip');
+      expect(counts()).toEqual([5]);
+      expect(mocks.exposure).not.toHaveBeenCalled(); expect(mocks.xp).not.toHaveBeenCalled();
+      await press('Finish quiz'); page.unmount();
+      expect(counts()).toEqual([5]);
+    });
+    it('count when the lesson is left halfway, by a link or by closing the page', async () => {
+      const page = view(); expect(counts()).toEqual([]);
+      await press('Start cards'); await see(5); page.unmount();
+      expect(counts()).toEqual([5]);
+      view(); await see(8);
+      const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+      fireEvent(document, new Event('visibilitychange')); fireEvent(window, new Event('pagehide')); hidden.mockRestore();
+      expect(counts()).toEqual([5, 8]);
+    });
+    it('send no smaller number when the lesson is done again', async () => {
+      const page = view(); await press('Start cards'); await see(5); await press('Skip'); await press('Fail quiz');
+      await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+      await press('Start cards'); await see(2); await press('Skip');
+      expect(counts()).toEqual([5]);
+      page.unmount(); expect(counts()).toEqual([5]);
+    });
+    it('add up over a child’s two sets', async () => {
+      mocks.mode = 'with_child';
+      view(); await press('Start cards'); await see(7); await press('Finish cards'); await press('Finish quiz');
+      await userEvent.click(await screen.findByRole('button', { name: 'See the other 7 words' }));
+      await see(14); await press('Finish cards');
+      const saved = () => mocks.update.mock.calls.filter(([sent]) => sent.action === 'flashcard_viewed').map(([sent]) => sent.flashcardsCount);
+      await waitFor(() => expect(saved()).toEqual([7, 14]));
+      expect(counts()).toEqual([]);
+    });
+    it('are sent again when that failed', async () => {
+      mocks.count.mockRejectedValueOnce(new Error('offline'));
+      const page = view(); await press('Start cards'); await see(5); await press('Skip'); page.unmount();
+      expect(counts()).toEqual([5, 5]);
+    });
+    it('stay with the person who saw them when somebody else signs in', async () => {
+      const page = view(); await press('Start cards'); await see(5);
+      mocks.owner = 'another-learner'; page.rerender(tree());
+      expect(mocks.count.mock.calls).toEqual([['lesson-learner', 'greetings', 5]]);
+    });
   });
   it('resumes the actual stage instead of repeating the introduction', async () => {
     const user = userEvent.setup();
