@@ -147,7 +147,7 @@ def member(monkeypatch):
         try:
             yield member
         finally:
-            for table in ('card_ratings', 'user_flashcard_progress', 'spaced_repetition'):
+            for table in ('card_ratings', 'user_flashcard_progress', 'spaced_repetition', 'practice_days'):
                 connection.execute(f'DELETE FROM {table} WHERE user_id = %s', (member.id,))
             connection.execute('DELETE FROM flashcards WHERE id::text = ANY(%s)', (member.cards,))
             connection.execute('DELETE FROM flashcard_decks WHERE user_id = %s', (member.id,))

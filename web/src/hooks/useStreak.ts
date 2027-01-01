@@ -14,6 +14,8 @@ export interface StreakData {
     quizzes: number;
   };
   last_activity_date: string | null;
+  /** Today takes something finished and saved. Before one fixed day, starting a game or a lesson was enough. */
+  saved_work_counts?: boolean;
 }
 
 export function useStreak() {

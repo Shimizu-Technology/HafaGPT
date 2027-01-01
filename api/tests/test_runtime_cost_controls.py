@@ -118,7 +118,6 @@ def test_homepage_uses_one_database_connection_and_one_progress_query():
     assert len(connect_calls) == 1
 
     section_helpers = {
-        "_fetch_streak_data",
         "_fetch_xp_data",
         "_fetch_quiz_stats",
         "_fetch_game_stats",

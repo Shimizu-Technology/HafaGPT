@@ -130,6 +130,7 @@ from .conversation_records import create_conversation_records_router
 from .activity_results import create_activity_results_router
 from .concept_evidence import create_concept_evidence_router
 from .vocabulary_records import create_vocabulary_records_router, vocabulary_service
+from .streaks import read_streak, record_practice_day
 from .quiz_evidence import persist_quiz_result, validate_quiz_result_request
 from .conversation_practice_models import (
     ConversationPracticeRequest,
@@ -4043,150 +4044,27 @@ async def get_user_streak(
     authorization: Optional[str] = Header(None)
 ):
     """
-    Get the current user's learning streak.
-    
-    A streak is the number of consecutive days with at least one activity
-    (chat message, game, or quiz). Uses Guam timezone for day boundaries.
-    
+    Get the current user's learning streak, in Guam days.
+
+    `streaks.py` has the rule for what makes a day count. My day reads the same function.
+
     Returns:
-    - current_streak: Number of consecutive days (including today if active)
+    - current_streak: Number of days in a row (including today if active)
     - longest_streak: User's all-time best streak
-    - is_today_active: Whether the user has done any activity today
+    - is_today_active: Whether today counts already
     - today_activities: Breakdown of today's activities
-    - last_activity_date: The most recent day with activity
+    - last_activity_date: The latest day of the current streak
+    - saved_work_counts: Whether today needs something finished and saved
     """
     try:
         user_id = await verify_user(authorization)
-        
-        db_url = os.getenv("DATABASE_URL")
+
         import psycopg2
-        conn = psycopg2.connect(db_url)
-        cursor = conn.cursor()
-        
-        today = get_guam_date()
-        
-        # Get all activity days for this user (ordered newest first)
-        # Includes: chat, games, quizzes, AND learning activities (lessons/flashcards)
-        cursor.execute("""
-            SELECT DISTINCT activity_date FROM (
-                -- Chat, games, quizzes from daily usage
-                SELECT usage_date as activity_date
-            FROM user_daily_usage
-            WHERE user_id = %s
-            AND (chat_count > 0 OR game_count > 0 OR quiz_count > 0)
-                
-                UNION
-                
-                -- Learning activities (lesson started or completed)
-                SELECT DATE(started_at AT TIME ZONE 'Pacific/Guam') as activity_date
-                FROM user_topic_progress
-                WHERE user_id = %s AND started_at IS NOT NULL
-                
-                UNION
-                
-                -- Learning activities (lesson completed)
-                SELECT DATE(completed_at AT TIME ZONE 'Pacific/Guam') as activity_date
-                FROM user_topic_progress
-                WHERE user_id = %s AND completed_at IS NOT NULL
-            ) combined_activities
-            ORDER BY activity_date DESC
-        """, (user_id, user_id, user_id))
-        
-        activity_days = [(row[0],) for row in cursor.fetchall()]  # Convert to same format
-        
-        # Calculate current streak
-        current_streak = 0
-        last_activity_date = None
-        
-        if activity_days:
-            # Check if there's activity today or yesterday to have an active streak
-            check_date = today
-            
-            for row in activity_days:
-                activity_date = row[0]
-                
-                if activity_date == check_date:
-                    current_streak += 1
-                    check_date = check_date - timedelta(days=1)
-                    if last_activity_date is None:
-                        last_activity_date = activity_date
-                elif activity_date == check_date - timedelta(days=1):
-                    # Allow for yesterday to start a streak (if today not yet active)
-                    if current_streak == 0:
-                        check_date = activity_date
-                        current_streak = 1
-                        last_activity_date = activity_date
-                        check_date = check_date - timedelta(days=1)
-                    else:
-                        break
-                else:
-                    break
-        
-        # Calculate longest streak (scan through all activity days)
-        longest_streak = current_streak
-        if activity_days:
-            temp_streak = 1
-            prev_date = activity_days[0][0]
-            
-            for row in activity_days[1:]:
-                activity_date = row[0]
-                if prev_date - activity_date == timedelta(days=1):
-                    temp_streak += 1
-                    longest_streak = max(longest_streak, temp_streak)
-                else:
-                    temp_streak = 1
-                prev_date = activity_date
-        
-        # Get today's activity breakdown
-        today_chat = 0
-        today_games = 0
-        today_quizzes = 0
-        today_learning = 0
-        is_today_active = False
-        
-        cursor.execute("""
-            SELECT chat_count, game_count, quiz_count
-            FROM user_daily_usage
-            WHERE user_id = %s AND usage_date = %s
-        """, (user_id, today))
-        
-        today_row = cursor.fetchone()
-        if today_row:
-            today_chat = today_row[0] or 0
-            today_games = today_row[1] or 0
-            today_quizzes = today_row[2] or 0
-        
-        # Check for learning activities today
-        cursor.execute("""
-            SELECT COUNT(*) FROM user_topic_progress
-            WHERE user_id = %s 
-            AND (
-                DATE(started_at AT TIME ZONE 'Pacific/Guam') = %s
-                OR DATE(completed_at AT TIME ZONE 'Pacific/Guam') = %s
-            )
-        """, (user_id, today, today))
-        
-        learning_row = cursor.fetchone()
-        if learning_row:
-            today_learning = learning_row[0] or 0
-        
-        is_today_active = (today_chat + today_games + today_quizzes + today_learning) > 0
-        
-        conn.close()
-        
-        return {
-            "current_streak": current_streak,
-            "longest_streak": longest_streak,
-            "is_today_active": is_today_active,
-            "today_activities": {
-                "chat": today_chat,
-                "games": today_games,
-                "quizzes": today_quizzes,
-                "learning": today_learning
-            },
-            "last_activity_date": str(last_activity_date) if last_activity_date else None
-        }
-        
+        from contextlib import closing
+
+        with closing(psycopg2.connect(os.getenv("DATABASE_URL"))) as conn, conn.cursor() as cursor:
+            return read_streak(cursor, user_id)
+
     except HTTPException:
         raise
     except Exception as e:
@@ -4200,87 +4078,6 @@ async def get_user_streak(
 # ==========================================
 # Unified Homepage Data Endpoint
 # ==========================================
-
-def _fetch_streak_data(user_id: str, cursor):
-    """Fetch streak data using the homepage request's shared cursor."""
-    today = get_guam_date()
-    
-    # Get all activity days for this user
-    cursor.execute("""
-        SELECT DISTINCT activity_date FROM (
-            SELECT usage_date as activity_date
-            FROM user_daily_usage
-            WHERE user_id = %s
-            AND (chat_count > 0 OR game_count > 0 OR quiz_count > 0)
-            UNION
-            SELECT DATE(started_at AT TIME ZONE 'Pacific/Guam') as activity_date
-            FROM user_topic_progress
-            WHERE user_id = %s AND started_at IS NOT NULL
-            UNION
-            SELECT DATE(completed_at AT TIME ZONE 'Pacific/Guam') as activity_date
-            FROM user_topic_progress
-            WHERE user_id = %s AND completed_at IS NOT NULL
-        ) combined_activities
-        ORDER BY activity_date DESC
-    """, (user_id, user_id, user_id))
-    
-    activity_days = [(row[0],) for row in cursor.fetchall()]
-    
-    current_streak = 0
-    last_activity_date = None
-    
-    if activity_days:
-        check_date = today
-        for row in activity_days:
-            activity_date = row[0]
-            if activity_date == check_date:
-                current_streak += 1
-                check_date = check_date - timedelta(days=1)
-            elif activity_date == check_date - timedelta(days=1):
-                current_streak += 1
-                check_date = activity_date - timedelta(days=1)
-            else:
-                break
-            last_activity_date = activity_date
-    
-    # Get today's activity breakdown
-    cursor.execute("""
-        SELECT chat_count, game_count, quiz_count
-        FROM user_daily_usage
-        WHERE user_id = %s AND usage_date = %s
-    """, (user_id, today))
-    
-    today_row = cursor.fetchone()
-    today_chat = today_row[0] or 0 if today_row else 0
-    today_games = today_row[1] or 0 if today_row else 0
-    today_quizzes = today_row[2] or 0 if today_row else 0
-    
-    cursor.execute("""
-        SELECT COUNT(*) FROM user_topic_progress
-        WHERE user_id = %s 
-        AND (
-            DATE(started_at AT TIME ZONE 'Pacific/Guam') = %s
-            OR DATE(completed_at AT TIME ZONE 'Pacific/Guam') = %s
-        )
-    """, (user_id, today, today))
-    
-    learning_row = cursor.fetchone()
-    today_learning = learning_row[0] or 0 if learning_row else 0
-    is_today_active = (today_chat + today_games + today_quizzes + today_learning) > 0
-    
-    return {
-        "current_streak": current_streak,
-        "longest_streak": current_streak,  # Simplified for homepage
-        "is_today_active": is_today_active,
-        "today_activities": {
-            "chat": today_chat,
-            "games": today_games,
-            "quizzes": today_quizzes,
-            "learning": today_learning
-        },
-        "last_activity_date": str(last_activity_date) if last_activity_date else None
-    }
-
 
 def _fetch_xp_data(user_id: str, cursor):
     """Fetch XP data using the homepage request's shared cursor."""
@@ -4541,7 +4338,7 @@ def _fetch_homepage_data(user_id: str, db_url: str) -> dict:
     with closing(psycopg2.connect(db_url)) as conn:
         with closing(conn.cursor()) as cursor:
             sections = (
-                ("streak", _fetch_streak_data),
+                ("streak", lambda user_id, cursor: read_streak(cursor, user_id)),
                 ("xp", _fetch_xp_data),
                 ("quiz_stats", _fetch_quiz_stats),
                 ("game_stats", _fetch_game_stats),
@@ -7839,6 +7636,10 @@ async def update_topic_progress(
         else:
             raise HTTPException(status_code=400, detail=f"Invalid action: {action}")
         
+        # Opening a lesson isn't practice yet.
+        if action != "start":
+            record_practice_day(cursor, user_id)
+
         conn.commit()
         
         # Fetch updated progress

@@ -7,6 +7,7 @@ The routes are the real ones. RATING_TEST_DATABASE_URL names a disposable local 
 import ast
 import logging
 import os
+import re
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -110,11 +111,11 @@ def db(monkeypatch):
     connection = psycopg2.connect(dsn)
     connection.autocommit = True
     assert connection.info.host in ('localhost', '127.0.0.1', '/tmp')
-    assert connection.info.dbname == 'hafagpt_ratings_test'
+    assert re.fullmatch(r'hafagpt_ratings_test\w*', connection.info.dbname), 'Disposable database only'
     monkeypatch.setenv('DATABASE_URL', dsn)
     used = Database(connection.cursor())
     yield used
-    for table in ('spaced_repetition', 'quiz_results'):
+    for table in ('spaced_repetition', 'quiz_results', 'practice_days'):
         used.cursor.execute(f'DELETE FROM {table} WHERE user_id IN (%s, %s)', (used.member, used.other))
     connection.close()
 
