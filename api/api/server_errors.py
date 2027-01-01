@@ -91,4 +91,5 @@ class ReplyCutOff(Exception):
 
 
 def plain_answer(failure: HTTPException) -> JSONResponse:
-    return JSONResponse(ErrorResponse(error=failure.detail, detail=None).model_dump(), failure.status_code)
+    """Under both names, because the site reads the reason from `detail` and the admin pages from `error`."""
+    return JSONResponse(ErrorResponse(error=failure.detail, detail=failure.detail).model_dump(), failure.status_code)

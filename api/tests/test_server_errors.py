@@ -98,7 +98,7 @@ def test_a_shared_chat_that_is_not_there_still_says_so(caplog):
         execute=lambda *_: None, fetchone=lambda: None, close=lambda: None), close=lambda: None)
     app = site('get_shared_conversation', conversations=SimpleNamespace(get_db_connection_with_retry=lambda: connection))
     answer = ask(app, f'/api/share/{SHARE}')
-    assert answer.status_code == 404 and answer.json()['error'] == 'Share not found'
+    assert answer.status_code == 404 and answer.json() == {'error': 'Share not found', 'detail': 'Share not found'}
     assert not caplog.records
 
 
