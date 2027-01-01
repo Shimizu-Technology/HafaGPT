@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { browserTextSize, mockLongLists } from './pageHeight';
+import { MAC_FONT, browserTextSize, mockLongLists } from './pageHeight';
 
 /** An iPhone turned sideways, with Safari's bars. */
 const SIDEWAYS = { width: 750, height: 342 };
@@ -86,6 +86,8 @@ test('on a computer at 200%, the dishes follow the word directly', async ({ page
 });
 
 test('the part of the day fits the smallest phones, with its button above the menu', async ({ page }) => {
+  // With letters as wide as a phone's the page title takes one line. Linux's own are wider.
+  await page.addInitScript(font => document.addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: `body { font-family: ${font} !important; }` }))), MAC_FONT);
   for (const [width, size] of [[320, '30px'], [339, '30px'], [340, '34px'], [379, '34px'], [380, '40px']] as const) {
     await page.setViewportSize({ width, height: 640 });
     await page.goto('/');
@@ -120,10 +122,11 @@ for (const [width, height, text] of [[568, 320, 16], [568, 320, 32], [750, 342, 
     expect((await page.getByTestId('chat-messages').boundingBox())!.height, 'room for the messages').toBeGreaterThanOrEqual(64);
     for (const part of [page.getByLabel('Message input'), page.getByRole('button', { name: 'Send message' })]) {
       // A low computer window scrolls to its box.
-      if (width > 1024) await part.scrollIntoViewIfNeeded();
-      const box = (await part.boundingBox())!;
-      expect(box.y).toBeGreaterThanOrEqual(0);
-      expect(box.y + box.height).toBeLessThanOrEqual(height);
+      await expect.poll(async () => {
+        if (width > 1024) await part.scrollIntoViewIfNeeded();
+        const box = (await part.boundingBox())!;
+        return box.y >= 0 && box.y + box.height <= height;
+      }).toBe(true);
     }
   });
 }
@@ -142,12 +145,11 @@ test('pages know the room the menu takes, also when the text size changes while 
   }
 });
 
-test('in a low computer window with text at 200%, the next step is not docked over a card', async ({ page }) => {
+test('in a low computer window with text at 200%, a story\'s buttons are not docked over its words', async ({ page }) => {
   await browserTextSize(page, 32);
-  await page.setViewportSize({ width: 1280, height: 500 });
-  await page.goto('/learn/greetings');
-  await page.getByRole('button', { name: 'Start the cards' }).click();
-  await expect(page.locator('.lesson-dock')).toHaveCSS('position', 'static');
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await expect(page.locator('.lesson-dock')).toHaveCSS('position', 'sticky');
+  for (const [height, place] of [[500, 'static'], [800, 'sticky']] as const) {
+    await page.setViewportSize({ width: 1280, height });
+    await page.goto('/stories/hafa-adai-maria');
+    await expect(page.locator('.lesson-dock')).toHaveCSS('position', place);
+  }
 });

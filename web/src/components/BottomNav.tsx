@@ -4,8 +4,9 @@ import { BookOpen, GraduationCap, MessageCircle, Moon, Settings, Sun, SunMedium 
 import { useUser } from '@clerk/clerk-react';
 import { useChatViewport } from '../hooks/useChatViewport';
 import { usePromoStatus } from '../hooks/useSubscription';
-import { useTopMenu } from '../hooks/useMediaQuery';
+import { useMediaQuery, useTopMenu } from '../hooks/useMediaQuery';
 import { useTheme } from '../hooks/useTheme';
+import { SIDEWAYS_PHONE } from '../lib/layoutWidths';
 import { isImmersiveRoute, pageArea, routeHasAppBar, type PageArea } from '../lib/routes';
 import { AccountSlot } from './AccountSlot';
 import { BrandMark } from './BrandMark';
@@ -27,6 +28,7 @@ export function BottomNav() {
   const { user } = useUser();
   const { theme, toggleTheme } = useTheme();
   const atTop = useTopMenu();
+  const sideways = useMediaQuery(SIDEWAYS_PHONE);
   const shown = routeHasAppBar(pathname);
   const immersive = isImmersiveRoute(pathname);
   const seasonal = promo?.theme === 'christmas' ? 'christmas' : promo?.theme === 'newyear' ? 'newyear' : null;
@@ -43,7 +45,7 @@ export function BottomNav() {
     const watcher = new ResizeObserver(measure);
     watcher.observe(bar.current, { box: 'border-box' });
     return () => watcher.disconnect();
-  }, [atTop, shown, immersive]);
+  }, [atTop, shown, immersive, keyboardHidden]);
   if (!shown) return null;
   const area = pageArea(pathname);
   // Bedtime is dark whatever the theme, and so is the bar above it.
@@ -84,7 +86,7 @@ export function BottomNav() {
           <button type="button" onClick={toggleTheme} aria-label="Toggle theme" className="flex h-11 w-11 short:!h-[48px] short:!w-[min(48px,8.4vw)] items-center justify-center rounded-xl text-brown-600 hover:bg-cream-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral-500 dark:text-brown-100 dark:hover:bg-brown-900">
             {theme === 'light' ? <Moon className="h-5 w-5 short:!h-[22px] short:!w-[22px]" aria-hidden="true" /> : <Sun className="h-5 w-5 short:!h-[22px] short:!w-[22px]" aria-hidden="true" />}
           </button>
-          {atTop ? <AccountSlot /> : <div data-slot="account" className="h-11 w-24 flex-none short:!h-[48px] short:!w-[min(6rem,14.5vw)]" />}
+          {atTop && !(immersive && sideways) ? <AccountSlot /> : <div data-slot="account" className="h-11 w-24 flex-none short:!h-[48px] short:!w-[min(6rem,14.5vw)]" />}
         </div>
       </div>
     </div>

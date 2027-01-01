@@ -225,7 +225,7 @@
   /* What PronunciationButton says about the voice. Only a problem is shown, over the page, so nothing moves. */
   .sound-note:not([data-note='error'], [data-note='device']) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .sound-note[data-note='error'], .sound-note[data-note='device'] {
-    position: fixed; inset: auto 1rem calc(5rem + env(safe-area-inset-bottom)); z-index: 40; max-width: 30rem; margin-inline: auto;
+    position: fixed; inset: auto 1rem calc(1rem + max(var(--tab-bar), env(safe-area-inset-bottom, 0px))); z-index: 40; max-width: 30rem; margin-inline: auto;
     padding: .875rem 1rem; border-radius: .875rem; background: rgb(var(--ink)); color: rgb(var(--surface)); font-size: 1rem; font-weight: 400; line-height: 1.4; text-align: left;
     pointer-events: none; animation: sound-note 6s linear forwards;
   }

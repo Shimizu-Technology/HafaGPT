@@ -14,6 +14,7 @@ import {
   Volume2,
   History
 } from 'lucide-react';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useTheme } from '../../hooks/useTheme';
 import { BrandMark } from '../BrandMark';
 
@@ -63,12 +64,8 @@ export function AdminLayout({ children }: AdminLayoutProps) {
     mainContentRef.current?.focus({ preventScroll: true });
   }, [location.pathname]);
 
-  useEffect(() => {
-    const desktop = window.matchMedia('(min-width: 64rem)');
-    const closeOnDesktop = () => { if (desktop.matches) setSidebarOpen(false); };
-    desktop.addEventListener('change', closeOnDesktop);
-    return () => desktop.removeEventListener('change', closeOnDesktop);
-  }, []);
+  const isDesktop = useMediaQuery('(min-width: 64rem)');
+  useEffect(() => { if (isDesktop) setSidebarOpen(false); }, [isDesktop]);
 
   const sidebarContent = (
     <>

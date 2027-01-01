@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { TEXT_SIZE_CHANGED } from '../lib/largeText';
 import { ConversationSidebar } from './ConversationSidebar';
 
 vi.mock('../hooks/useSubscription', () => ({ useSubscription: () => ({ isChristmasTheme: false, isNewYearTheme: false }) }));
@@ -34,6 +35,16 @@ describe('ConversationSidebar', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(value.onToggle).toHaveBeenCalledOnce();
+  });
+
+  it('becomes a dialog when larger text takes the room for a rail, without a resize', () => {
+    viewport(true);
+    show();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // Browsers don't always tell matchMedia about the text size. The app's own ruler does.
+    viewport(false);
+    act(() => { window.dispatchEvent(new Event(TEXT_SIZE_CHANGED)); });
+    expect(screen.getByRole('dialog', { name: 'Conversations' })).toHaveAttribute('aria-modal', 'true');
   });
 
   it('uses a nonmodal desktop rail and preserves selection, sharing and rename', async () => {

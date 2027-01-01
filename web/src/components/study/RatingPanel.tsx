@@ -57,7 +57,7 @@ export function RatingPanel({ turned, days, saving, saved = false, error, resend
         </p>
         {moves && <button type="button" aria-label={moves.last ? 'Finish this deck' : 'Next card'} aria-disabled={!moves.onNext} onClick={moves.onNext} className={`${arrow} short:order-3`}>{moves.last ? <Check className="h-5 w-5" aria-hidden="true" /> : <ArrowRight className="h-5 w-5" aria-hidden="true" />}</button>}
       </div>
-      <div role="group" aria-labelledby={questionId} className="mt-3 grid grid-cols-4 gap-2 bigtext:grid-cols-2 lg:grid-cols-1 short:order-2 short:!mt-0 short:min-w-0 short:flex-1">
+      <div role="group" aria-labelledby={questionId} className="mt-3 grid grid-cols-4 gap-2 bigtext:grid-cols-2 short:[@media(max-width:28rem)]:!grid-cols-2 lg:grid-cols-1 short:order-2 short:!mt-0 short:min-w-0 short:flex-1">
         {RATINGS.map(({ quality, label, hint, short, petals }) => (
           <div key={quality} className="relative flex min-w-0">
           {/* Before the turn a small box with its flower on top, in the place the whole button takes: the bar never moves. */}
@@ -73,9 +73,10 @@ export function RatingPanel({ turned, days, saving, saved = false, error, resend
             // Still in reach while it saves, so a keyboard keeps its place.
             aria-disabled={busy || undefined}
             onClick={() => { if (!busy) onRate(quality); }}
-            className={`group flex min-h-[4.75rem] w-full min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border px-1 py-2 text-ink disabled:border-cream-300 disabled:text-muted dark:disabled:border-brown-700 lg:min-h-16 lg:flex-row lg:justify-start lg:gap-4 lg:px-4 lg:text-left short:!grid short:!min-h-[3.125rem] short:grid-cols-[auto_auto] short:!content-center short:!items-center short:!gap-x-2 short:!gap-y-0 short:!py-1 short:text-left [@media(hover:hover)]:hover:enabled:border-coral-600 [@media(hover:hover)]:hover:enabled:bg-coral-50 ${turned ? '' : 'opacity-0 lg:opacity-100 short:opacity-100'} ${saving === quality ? 'border-coral-600 bg-coral-100' : 'border-brown-300 bg-surface-subtle dark:border-brown-500'}`}
+            className={`group flex min-h-[4.75rem] w-full min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border px-1 py-2 text-ink disabled:border-cream-300 disabled:text-muted dark:disabled:border-brown-700 lg:min-h-16 lg:flex-row lg:justify-start lg:gap-4 lg:px-4 lg:text-left short:!grid short:!min-h-[3.125rem] short:grid-cols-[auto_auto] short:[@media(max-width:36rem)]:!grid-cols-[auto] short:!content-center short:!items-center short:!gap-x-2 short:!gap-y-0 short:!py-1 short:text-left [@media(hover:hover)]:hover:enabled:border-coral-600 [@media(hover:hover)]:hover:enabled:bg-coral-50 ${turned ? '' : 'opacity-0 lg:opacity-100 short:opacity-100'} ${saving === quality ? 'border-coral-600 bg-coral-100' : 'border-brown-300 bg-surface-subtle dark:border-brown-500'}`}
           >
-            <span aria-hidden="true" className="flex-none group-disabled:opacity-45 dark:group-disabled:opacity-70 tiny:hidden short:row-span-2"><Bloom petals={petals} className="h-7 w-7 lg:h-9 lg:w-9" /></span>
+            {/* Sideways with larger text the words need the flower's room. */}
+            <span aria-hidden="true" className="flex-none group-disabled:opacity-45 dark:group-disabled:opacity-70 tiny:hidden short:row-span-2 short:[@media(max-width:36rem)]:!hidden"><Bloom petals={petals} className="h-7 w-7 lg:h-9 lg:w-9" /></span>
             <span className={`min-w-0 lg:flex-1 ${turned && days ? '' : 'short:row-span-2'}`}>
               <span className="block text-base font-bold leading-tight">{label}</span>{' '}
               {/* A phone has room for a word or two, and none held sideways. Their place is there before the card is turned, so nothing moves. */}

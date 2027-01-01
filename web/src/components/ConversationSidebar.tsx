@@ -5,6 +5,7 @@ import { BrandMark } from './BrandMark';
 import { Button } from './Button';
 import { Conversation } from '../hooks/useConversationsQuery';
 import { useSubscription } from '../hooks/useSubscription';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useModalAccessibility } from '../hooks/useModalAccessibility';
 
 interface ConversationSidebarProps {
@@ -25,7 +26,7 @@ export function ConversationSidebar({ conversations, activeConversationId, onSel
   onNewConversation, onDeleteConversation, onRenameConversation, onShareConversation,
   isOpen, onToggle, isLoading = false, onModalChange }: ConversationSidebarProps) {
   const { isChristmasTheme, isNewYearTheme } = useSubscription();
-  const [isDesktop, setIsDesktop] = useState(() => window.matchMedia?.('(min-width: 64rem)').matches ?? false);
+  const isDesktop = useMediaQuery('(min-width: 64rem)');
   const [search, setSearch] = useState('');
   const visibleConversations = conversations.filter(item => item.title.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -48,15 +49,6 @@ export function ConversationSidebar({ conversations, activeConversationId, onSel
   const newChatRef = useRef<HTMLButtonElement>(null);
   const actionButtonRefs = useRef(new Map<string, HTMLButtonElement>());
   const restoreFocusRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    const query = window.matchMedia?.('(min-width: 64rem)');
-    if (!query) return;
-    const update = () => setIsDesktop(query.matches);
-    update();
-    query.addEventListener('change', update);
-    return () => query.removeEventListener('change', update);
-  }, []);
 
   useLayoutEffect(() => {
     onModalChange?.(isOpen && !isDesktop);

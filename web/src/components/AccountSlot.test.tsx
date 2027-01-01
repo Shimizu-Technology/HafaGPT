@@ -106,4 +106,19 @@ describe('app bar account slot', () => {
     expect(slotWidths()).toEqual(loading);
     expect(document.querySelector('[data-slot="settings"]')).toContainElement(screen.getByRole('link', { name: 'Learning settings' }));
   });
+
+  it('does not load the account control for a bar that is not shown, in a lesson on a phone held sideways', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    const control = vi.fn(() => null);
+    vi.resetModules();
+    vi.doMock('./AuthButton', () => ({ AuthButton: control }));
+    const { BottomNav } = await import('./BottomNav');
+    const at = (path: string) => render(<MemoryRouter initialEntries={[path]}><BottomNav /></MemoryRouter>);
+    const lesson = at('/learn/greetings');
+    await vi.dynamicImportSettled();
+    expect(control).not.toHaveBeenCalled();
+    lesson.unmount();
+    at('/vocabulary');
+    await waitFor(() => expect(control).toHaveBeenCalled());
+  });
 });
