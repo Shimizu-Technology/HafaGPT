@@ -14,7 +14,7 @@ export default {
     // In rem, so a computer with large text gets the layout of a window that is narrow for its text, instead of
     // columns too thin for a word. At the usual text size these are 640, 768, 1024, 1280 and 1536 pixels.
     screens: { sm: '40rem', md: '48rem', lg: '64rem', xl: '80rem', '2xl': '96rem' },
-    media: { short: SIDEWAYS_PHONE, topmenu: TOP_MENU, lowWindow: LOW_WINDOW },
+    media: { short: SIDEWAYS_PHONE, topmenu: TOP_MENU, lowWindow: LOW_WINDOW, lowComputer: LOW_COMPUTER },
     extend: {
       // Nothing on the site is smaller than 14px. The two small names keep
       // working on every page, at sizes a parent can read on a phone.
