@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './quiet';
+import { expect, test, withoutVoice, type Page } from './quiet';
 import { browserTextSize, MAC_FONT, WIDE_FONT, mockLongLists, useWideFont } from './pageHeight';
 
 /** Text at 200%: twice the browser's normal size, the same screen. */
@@ -158,7 +158,7 @@ for (const [part, names] of [['morning', ['Water', 'Mango', 'Coffee', 'Egg']], [
 
 test('the note that sound cannot play is readable at 200%', async ({ page }) => {
   // A computer with no voice, and no recording to be had: the longest note there is.
-  await page.addInitScript(() => { SpeechSynthesis.prototype.speak = utterance => { setTimeout(() => utterance.dispatchEvent(new Event('error'))); }; });
+  await withoutVoice(page);
   await page.route('**/*.mp3', route => route.abort());
   await openLarge(page, '/day/dinner');
   // It fades after six seconds; here it stays.

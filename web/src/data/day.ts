@@ -106,7 +106,7 @@ export const DAY_MOMENTS: (DayMoment | SceneMoment)[] = [
 export const CLOSE_UP: Record<SceneId, [number, number, number, number]> = {
   morning: [40, 53, 320, 240],
   dinner: [40, 52, 320, 240],
-  bedtime: [40, 55, 318, 238.5],
+  bedtime: [44, 55, 320, 240],
 };
 
 /**

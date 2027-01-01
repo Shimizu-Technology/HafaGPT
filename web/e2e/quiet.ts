@@ -19,6 +19,7 @@ function silentVoice() {
     cancel() { clearTimeout(ending); voice.speaking = false; },
     speak(line: SpeechSynthesisUtterance) {
       said.push({ text: line.text, lang: line.lang });
+      if ((window as { noVoice?: boolean }).noVoice) { setTimeout(() => line.dispatchEvent(new Event('error'))); return; }
       voice.speaking = true;
       line.dispatchEvent(new Event('start'));
       ending = setTimeout(() => { voice.speaking = false; line.dispatchEvent(new Event('end')); }, 50);
@@ -37,3 +38,6 @@ export const test = base.extend({
 
 /** Everything the device's voice was asked for on this page, in order. */
 export const spoken = (page: Page): Promise<Spoken[]> => page.evaluate(() => (window as unknown as { said: Spoken[] }).said);
+
+/** A computer with no voice: every line asked for on this page's next load fails. */
+export const withoutVoice = (page: Page) => page.addInitScript(() => { Object.assign(window, { noVoice: true }); });
