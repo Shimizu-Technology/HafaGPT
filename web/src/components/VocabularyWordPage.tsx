@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useUser } from '@clerk/clerk-react';
 import { PageLoading } from './PageState';
 import { ArrowRight, ExternalLink } from 'lucide-react';
@@ -24,7 +24,13 @@ export function VocabularyWordPage() {
   const opened = word?.word_id ?? wordId, chamorro = word?.chamorro;
   const { user, isLoaded } = useUser();
   const owner = user?.id;
-  useEffect(() => { if (isLoaded && opened && chamorro) keepRecentWord({ id: opened, chamorro }, owner); }, [isLoaded, opened, chamorro, owner]);
+  // Kept once, for the person who opened it. Signing out or changing accounts on this page opens nothing.
+  const kept = useRef<string>();
+  useEffect(() => {
+    if (!isLoaded || !opened || !chamorro || kept.current === opened) return;
+    kept.current = opened;
+    keepRecentWord({ id: opened, chamorro }, owner);
+  }, [isLoaded, opened, chamorro, owner]);
   const requestedReturnTo = searchParams.get('return_to');
   const safeRequestedReturnTo = safeInternalReturnPath(requestedReturnTo, '');
   const returnTo = safeRequestedReturnTo || appRoutes.vocabulary;
