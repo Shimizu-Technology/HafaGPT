@@ -6,7 +6,7 @@ Each test uses a made-up member of its own and removes them afterwards.
 """
 import ast
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 import itertools
 import logging
 import os
@@ -28,8 +28,15 @@ from api import learning_attempts, quiz_evidence, spaced_repetition, streaks
 from api.server_errors import server_error
 from scripts import compare_streaks
 
-START = streaks.SAVED_WORK_FROM
+#: A date of the tests' own, so that they give the same result before, on and after the day of the release.
+#: It is long past because a lesson is stamped with the real time, and a start before START counts as a day.
+START = date(2026, 1, 12)
 GUAM = ZoneInfo('Pacific/Guam')
+
+
+@pytest.fixture(autouse=True)
+def the_new_rule_starts(monkeypatch):
+    monkeypatch.setattr(streaks, 'SAVED_WORK_FROM', START)
 
 
 def ago(today, *numbers):

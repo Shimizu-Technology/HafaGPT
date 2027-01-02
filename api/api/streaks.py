@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 #: The first Guam day of the new rule. It has to be later than the day of the release: a day that has
 #: begun keeps the old rule. `scripts/compare_streaks.py` refuses a date that isn't.
-SAVED_WORK_FROM = date(2027, 1, 11)
+SAVED_WORK_FROM = date(2027, 1, 3)
 
 #: The steps of a lesson that make a day: its deck gone through to the end, and its quiz saved. No other
 #: step does, also not one that is added later.

@@ -8,7 +8,7 @@ export default function PrivacyPolicy() {
           
           {/* Last Updated */}
           <p className="mb-6 text-base text-muted">
-            Last updated: August 18, 2026
+            Last updated: January 2, 2027
           </p>
 
           {/* Introduction */}
