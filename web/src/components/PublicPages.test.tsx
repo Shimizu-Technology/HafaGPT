@@ -72,7 +72,7 @@ describe('public information pages', () => {
     expect(screen.getByRole('link', { name: /email support/i })).toHaveAttribute('href', 'mailto:support@shimizu-technology.com');
 
     rerender(<MemoryRouter><PrivacyPolicy /></MemoryRouter>);
-    expect(screen.getByText(/last updated: august 18, 2026/i)).toBeInTheDocument();
+    expect(screen.getByText(/last updated: january 2, 2027/i)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /children's privacy/i })).toBeInTheDocument();
 
     rerender(<MemoryRouter><PricingPage /></MemoryRouter>);
