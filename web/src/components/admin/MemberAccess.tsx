@@ -10,14 +10,17 @@ export interface Note { text: string; problem?: boolean }
 
 /** Says how a change went, over the page, so nothing under the finger moves. */
 export function ResultNote({ note, onDismiss }: { note: Note | null; onDismiss: () => void }) {
+  const shown = note && (
+    <div className={`pointer-events-auto flex items-center gap-3 rounded-xl py-2 pl-4 pr-2 text-base text-white shadow-xl ${note.problem ? 'bg-red-800' : 'bg-teal-900'}`}>
+      <p className="min-w-0 flex-1 [overflow-wrap:anywhere]">{note.text}</p>
+      <button type="button" onClick={onDismiss} aria-label="Dismiss" className="grid h-11 w-11 flex-none place-items-center rounded-lg [@media(hover:hover)]:hover:bg-white/15"><X className="h-5 w-5" aria-hidden="true" /></button>
+    </div>
+  );
+  // A screen reader hears news in a status that was there before, and a problem as a new alert. One element can't be both.
   return (
-    <div role={note?.problem ? 'alert' : 'status'} className="pointer-events-none fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-lg lg:left-72">
-      {note && (
-        <div className={`pointer-events-auto flex items-center gap-3 rounded-xl py-2 pl-4 pr-2 text-base text-white shadow-xl ${note.problem ? 'bg-red-800' : 'bg-teal-900'}`}>
-          <p className="min-w-0 flex-1 [overflow-wrap:anywhere]">{note.text}</p>
-          <button type="button" onClick={onDismiss} aria-label="Dismiss" className="grid h-11 w-11 flex-none place-items-center rounded-lg [@media(hover:hover)]:hover:bg-white/15"><X className="h-5 w-5" aria-hidden="true" /></button>
-        </div>
-      )}
+    <div className="pointer-events-none fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-lg lg:left-72">
+      <div role="status">{!note?.problem && shown}</div>
+      {note?.problem && <div role="alert">{shown}</div>}
     </div>
   );
 }
@@ -38,7 +41,7 @@ export function ConfirmSheet({ action, pending, onCancel, onConfirm }: {
     onConfirm();
   };
   return (
-    <ResponsiveSheet open={!!action} onClose={() => { if (!pending) onCancel(); }} title={shown?.title ?? ''} titleId="member-action-title" closeLabel="Close without changing anything" viewport={viewport} restoreFallback>
+    <ResponsiveSheet open={!!action} onClose={() => { if (!pending) onCancel(); }} title={shown?.title ?? ''} titleId="member-action-title" closeLabel="Close without changing anything" viewport={viewport} busy={pending} restoreFallback>
       <div className="space-y-3 text-base text-brown-800 dark:text-cream-100">
         {shown?.says.map(line => <p key={line}>{line}</p>)}
       </div>

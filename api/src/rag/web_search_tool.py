@@ -87,13 +87,13 @@ def web_search(query, search_type="general", max_results=5):
     except requests.exceptions.RequestException as e:
         return {
             "success": False,
-            "error": f"Search failed: {str(e)}",
+            "error": f"Search failed: {type(e).__name__}",
             "results": []
         }
     except Exception as e:
         return {
             "success": False,
-            "error": f"Unexpected error: {str(e)}",
+            "error": f"Unexpected error: {type(e).__name__}",
             "results": []
         }
 

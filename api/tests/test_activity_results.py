@@ -143,4 +143,4 @@ def test_result_router_hides_storage_failures():
     )
 
     assert response.status_code == 503
-    assert response.json() == {"detail": "Game result is temporarily unavailable"}
+    assert response.json()["detail"].startswith("Game result is temporarily unavailable. If it happens again")

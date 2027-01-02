@@ -27,6 +27,7 @@ from .answer_meanings import (
     overlaps,
 )
 from .source_citations import HAFAGPT_LIST_NAME, REVISED_DICTIONARY_NAME
+from .server_errors import error_label
 from .time_utils import get_guam_date
 from .dictionary_glosses import definition_gloss_segments, format_definition
 from .dictionary_example_validation import supported_example_pair
@@ -971,7 +972,7 @@ class DictionaryService:
             
         except Exception as error:
             # An empty dictionary would answer "nothing found" to everyone until a restart.
-            logger.error(f"Failed to load dictionary: {error}")
+            logger.error(f"Failed to load dictionary: {error_label(error)}")
             raise DictionaryUnavailable("The dictionary could not be read") from error
     
     @staticmethod
@@ -1457,7 +1458,7 @@ class DictionaryService:
                 manifest_words = manifest.get("words", {})
                 logger.info(f"📢 [WOTD] Loaded {len(manifest_words)} pre-generated audio words")
             except Exception as e:
-                logger.warning(f"⚠️ [WOTD] Failed to load audio manifest: {e}")
+                logger.warning(f"⚠️ [WOTD] Failed to load audio manifest: {error_label(e)}")
         
         # BLOCKLIST - Words that shouldn't be word of the day
         blocklist = {

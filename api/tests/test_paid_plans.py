@@ -20,6 +20,7 @@ from starlette.concurrency import run_in_threadpool
 
 from api import own_threads, paid_plans
 from api.models import UsageResponse
+from api.server_errors import server_error
 
 MAIN = Path(__file__).resolve().parents[1] / 'api' / 'main.py'
 DAY = 24 * 60 * 60 * 1000
@@ -165,7 +166,7 @@ def send(clerk):
         run_in_threadpool=run_in_threadpool, own_threads=own_threads, verify_user=verify, paid_plans=paid_plans, clerk=clerk,
         tutor_reservations=SimpleNamespace(from_page=lambda value: True, reserve_usage=reserve_usage),
         get_guam_date=lambda: site.today, UsageResponse=UsageResponse, conversations=SimpleNamespace(get_db_connection_with_retry=Connection), datetime=datetime, is_promo_active=lambda: False,
-        get_site_setting=lambda key, default=None: site.settings.get(key, default), logger=logging.getLogger(__name__))
+        get_site_setting=lambda key, default=None: site.settings.get(key, default), server_error=server_error, logger=logging.getLogger(__name__))
     for node in ast.parse(MAIN.read_text()).body:
         if (getattr(node, 'name', None) in ('increment_usage', 'reserve_use', 'only_free_limit_said_no', 'reserve_member_use_for_page', 'get_today_usage', 'is_promo_active_from_db')
                 or isinstance(node, ast.Assign) and getattr(node.targets[0], 'id', None) == 'FREE_TIER_LIMITS'):

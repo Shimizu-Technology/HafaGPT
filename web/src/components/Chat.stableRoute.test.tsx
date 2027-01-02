@@ -408,6 +408,15 @@ describe('Chat stable conversation route', () => {
     expect(screen.getByText('Test message')).toBe(userMessage);
   });
 
+  it('asks for the days in a row again once a question is answered', async () => {
+    state.createConversation.mockResolvedValue({ id: 'conv-created' });
+    renderChat('/chat');
+    state.queryClient!.setQueryData(['streak', 'learner'], { is_today_active: false });
+    fireEvent.click(screen.getByRole('button', { name: 'Chat input' }));
+    await waitFor(() => expect(state.queryClient!.getQueryState(['streak', 'learner'])?.isInvalidated).toBe(true));
+    expect(state.sendMessageStream).toHaveBeenCalledTimes(1);
+  });
+
   it('preserves the selected task when creating a saved conversation', async () => {
     state.createConversation.mockResolvedValue({ id: 'conv-practice', learning_topic_id: 'greetings' });
     renderChat('/chat?intent=practice&topic=greetings');

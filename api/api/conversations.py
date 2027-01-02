@@ -24,6 +24,7 @@ from .models import (
     SourceInfo
 )
 from .provider_errors import STORED_FAILURE_PLACEHOLDER, is_stored_failure_marker
+from .server_errors import error_label
 from .source_citations import format_source_citations
 from .upload_storage import resolve_private_upload_reference
 
@@ -59,7 +60,7 @@ def conversation_belongs_to_user(
                 cursor.execute(query, (conversation_id, user_id))
                 return cursor.fetchone() is not None
     except Exception as e:
-        logger.error(f"Failed to verify conversation ownership: {e}")
+        logger.error(f"Failed to verify conversation ownership: {error_label(e)}")
         raise
 
 
@@ -107,7 +108,7 @@ def create_conversation(
         logger.info(f"✅ Created conversation: {result.id} for user: {result.user_id}")
         return result
     except Exception as e:
-        logger.error(f"Failed to create conversation: {e}")
+        logger.error(f"Failed to create conversation: {error_label(e)}")
         raise
 
 
@@ -178,7 +179,7 @@ def get_conversations(
         logger.info(f"✅ Returning {len(conversations)} conversations")
         return ConversationListResponse(conversations=conversations)
     except Exception as e:
-        logger.error(f"Failed to get conversations: {e}")
+        logger.error(f"Failed to get conversations: {error_label(e)}")
         raise
 
 
@@ -211,7 +212,7 @@ def get_conversation(conversation_id: str, user_id: str) -> Optional[Conversatio
             learning_topic_id=row[5],
         )
     except Exception as e:
-        logger.error(f"Failed to get conversation: {e}")
+        logger.error(f"Failed to get conversation: {error_label(e)}")
         raise
 
 
@@ -541,7 +542,7 @@ def get_conversation_messages(conversation_id: str, user_id: Optional[str] = Non
             messages=messages
         )
     except Exception as e:
-        logger.error(f"Failed to get messages: {e}")
+        logger.error(f"Failed to get messages: {error_label(e)}")
         raise
 
 
@@ -601,7 +602,7 @@ def delete_conversation(conversation_id: str, user_id: Optional[str] = None) -> 
     except Exception as e:
         if conn is not None:
             conn.rollback()
-        logger.error(f"Failed to delete conversation: {e}")
+        logger.error(f"Failed to delete conversation: {error_label(e)}")
         raise
     finally:
         if cursor is not None:
@@ -646,7 +647,7 @@ def update_conversation_title(conversation_id: str, title: str, user_id: Optiona
         
         return updated
     except Exception as e:
-        logger.error(f"Failed to update conversation: {e}")
+        logger.error(f"Failed to update conversation: {error_label(e)}")
         raise
 
 
@@ -711,10 +712,10 @@ def delete_messages_from(conversation_id: str, message_id: int, user_id: str) ->
         conn.commit()
         remove_unused_uploads(uploads, user_id)
         return deleted_count
-    except Exception:
+    except Exception as error:
         if conn is not None:
             conn.rollback()
-        logger.exception("Failed to delete messages from persisted boundary")
+        logger.error("Failed to delete messages from persisted boundary: %s", error_label(error))
         raise
     finally:
         if cursor is not None:
@@ -772,7 +773,7 @@ def delete_messages_after(conversation_id: str, timestamp: int, user_id: Optiona
         logger.info(f"🗑️ Deleted {deleted_count} messages after {dt} in conversation {conversation_id} (Edit & Regenerate)")
         return deleted_count
     except Exception as e:
-        logger.error(f"Failed to delete messages after timestamp: {e}")
+        logger.error(f"Failed to delete messages after timestamp: {error_label(e)}")
         raise
 
 
@@ -834,5 +835,5 @@ def create_system_message(
         logger.info(f"✅ Created system message in conversation {conversation_id}: {content}")
         return True
     except Exception as e:
-        logger.error(f"Failed to create system message: {e}")
+        logger.error(f"Failed to create system message: {error_label(e)}")
         raise

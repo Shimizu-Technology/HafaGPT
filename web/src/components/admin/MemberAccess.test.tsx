@@ -249,6 +249,21 @@ it('claims to show what is saved only after reading it again', async () => {
   expect(await screen.findByText('We couldn’t confirm whether this was saved. Reload this person to check.')).toBeInTheDocument();
 });
 
+it('keeps one place for good news and a new one for each problem, so a screen reader hears both', async () => {
+  const user = open();
+  const said = await screen.findByRole('status');
+  answer = () => Response.json({ error: 'Nothing was changed. Please try again.' }, { status: 503 });
+  await user.click(screen.getByRole('button', { name: 'Ban: Banned' }));
+  await user.click(within(await sheet()).getByRole('button', { name: 'Ban' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Nothing was changed. Please try again.');
+  expect(screen.getByRole('status')).toBe(said);
+  expect(said).toBeEmptyDOMElement();
+  await user.click(await screen.findByRole('button', { name: 'Show again' }));
+  await user.click(within(await sheet()).getByRole('button', { name: 'Show again' }));
+  await waitFor(() => expect(said).toHaveTextContent('The welcome steps will show again.'));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
 it('sends once for a double tap', async () => {
   const user = open();
   await user.click(await screen.findByRole('button', { name: 'Ban: Banned' }));

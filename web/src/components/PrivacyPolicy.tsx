@@ -8,7 +8,7 @@ export default function PrivacyPolicy() {
           
           {/* Last Updated */}
           <p className="mb-6 text-base text-muted">
-            Last updated: August 18, 2026
+            Last updated: January 2, 2027
           </p>
 
           {/* Introduction */}
@@ -39,7 +39,7 @@ export default function PrivacyPolicy() {
               <div>
                 <h3 className="mb-1 text-lg font-semibold sm:text-xl">Learning Data</h3>
                 <p>
-                  We store your quiz results, game scores, conversation history, and learning preferences 
+                  We store your quiz results, game scores, the days you practice, conversation history, and learning preferences 
                   to personalize your experience and track your progress.
                 </p>
               </div>

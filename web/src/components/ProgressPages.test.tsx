@@ -215,6 +215,11 @@ describe('progress pages', () => {
     [{ current_streak: 1, is_today_active: true }, 'You practiced today', 'You practiced today'],
     [{ current_streak: 1, is_today_active: false }, 'You practiced yesterday', 'A chat, a game or a quiz today keeps it going.'],
     [{ current_streak: 0, is_today_active: false }, 'Welcome back', 'A chat, a game or a quiz starts a new run of days.'],
+    // From the day on which the server counts what is finished and saved, and not before.
+    [{ current_streak: 1, is_today_active: false, saved_work_counts: false }, 'You practiced yesterday', 'A chat, a game or a quiz today keeps it going.'],
+    [{ current_streak: 4, is_today_active: false, saved_work_counts: true }, '4 days in a row', 'Finish a game, quiz or lesson, rate a card, or ask the tutor to keep it going.'],
+    [{ current_streak: 0, is_today_active: false, saved_work_counts: true }, 'Welcome back', 'Finish a game, quiz or lesson, rate a card, or ask the tutor to start a new run.'],
+    [{ current_streak: 2, is_today_active: true, saved_work_counts: true }, '2 days in a row', 'You practiced today.'],
   ])('%o reads as "%s"', (streak, title, line) => {
     mocks.streak.mockReturnValue({ streak: { longest_streak: 0, today_activities: { chat: 0, games: 0, quizzes: 0 }, last_activity_date: null, ...streak } });
     open();

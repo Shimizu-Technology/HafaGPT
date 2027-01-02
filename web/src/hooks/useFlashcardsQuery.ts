@@ -213,7 +213,7 @@ export function useReviewCard(deckId: string) {
       });
 
       // The review page's list has the card's new date too
-      for (const key of ['dueCards', 'srSummary', 'homepageData']) queryClient.invalidateQueries({ queryKey: [key] });
+      for (const key of ['dueCards', 'srSummary', 'homepageData', 'streak']) queryClient.invalidateQueries({ queryKey: [key] });
     },
   });
 }

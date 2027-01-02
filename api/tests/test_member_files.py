@@ -14,6 +14,7 @@ import pytest
 
 from api import conversations, member_files, upload_storage
 from api.member_files import addresses, remove_unused
+from api.server_errors import error_label
 from test_account_deletion import Kept, Storage, database  # noqa: F401
 from test_atomic_regeneration import TransactionConnection, endpoint_namespace, load_endpoint, request_body, snapshot
 
@@ -145,7 +146,7 @@ def upload_for(message, **changes):
     """The real background upload of one file for the message with this pending ID, without its waiting."""
     tree = ast.parse((API / 'main.py').read_text())
     names = {'Optional': Optional, 'conversations': conversations, 'datetime': datetime, 'uuid4': uuid4, 'time': time,
-        'logger': logging.getLogger('uploads'), 'safe_upload_filename': lambda name: name, 's3_client': Mock(),
+        'logger': logging.getLogger('uploads'), 'error_label': error_label, 'safe_upload_filename': lambda name: name, 's3_client': Mock(),
         'PRIVATE_UPLOADS_BUCKET': 'private-test', 'make_private_upload_reference': lambda bucket, key: file('new'),
         'FILE_URL_APPEND_RETRY_WINDOW_SECONDS': 0, 'FILE_URL_APPEND_RETRY_INTERVAL_SECONDS': 0} | changes
     wanted = ('append_file_url_to_conversation_log', 'upload_file_to_s3_background')

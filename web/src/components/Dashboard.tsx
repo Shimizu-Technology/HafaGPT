@@ -30,6 +30,12 @@ function headline({ current_streak: days, is_today_active: today }: StreakData) 
   return 'Welcome back';
 }
 
+/** What today needs, as exactly as the server counts it. */
+function whatCounts({ current_streak: days, saved_work_counts: saved }: StreakData) {
+  if (saved) return `Finish a game, quiz or lesson, rate a card, or ask the tutor to ${days > 0 ? 'keep it going' : 'start a new run'}.`;
+  return days > 0 ? 'A chat, a game or a quiz today keeps it going.' : 'A chat, a game or a quiz starts a new run of days.';
+}
+
 function Section({ id, title, line, lineClass = 'min-h-6', to, more, children }: { id: string; title: string; line?: ReactNode; lineClass?: string; to: string; more: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="min-w-0">
@@ -104,7 +110,7 @@ export function Dashboard() {
             </h2>
             <div className="mt-1 min-h-[3.75rem] space-y-0.5 text-lg leading-snug">
               {nothingYet ? <p>Finish a quiz or a game, or rate a few cards, and it shows here.</p> : <>
-                {streak && (today || !streak.is_today_active || streak.current_streak > 1) && <p>{today ? `Today: ${today}.` : streak.is_today_active ? 'You practiced today.' : streak.current_streak > 0 ? 'A chat, a game or a quiz today keeps it going.' : 'A chat, a game or a quiz starts a new run of days.'}</p>}
+                {streak && (today || !streak.is_today_active || streak.current_streak > 1) && <p>{today ? `Today: ${today}.` : streak.is_today_active ? 'You practiced today.' : whatCounts(streak)}</p>}
                 {week && <p>{week}</p>}
                 {streak && streak.longest_streak > streak.current_streak && streak.longest_streak > 1 && <p className="text-base text-muted">Your longest run is {streak.longest_streak.toLocaleString()} days.</p>}
               </>}
