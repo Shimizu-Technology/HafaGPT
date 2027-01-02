@@ -53,7 +53,8 @@ it('opens the player in the tap on a card, because a lesson starts the game with
   expect(sound.openPlayer.mock.invocationCallOrder[0]).toBeLessThan(sound.speakRecorded.mock.invocationCallOrder[0]);
   // A card asks for its recording only. Any other voice can cost money, so it takes a tap on the word.
   expect(sound.speak).not.toHaveBeenCalled();
-  while (!screen.queryByRole('button', { name: /^Hear / })) fireEvent.click(screen.getAllByRole('button', { name: /face down/ })[0]);
+  // Every card in turn, because the first three can all be English.
+  for (const tile of tiles) if (!screen.queryByRole('button', { name: /^Hear / })) fireEvent.click(tile);
   fireEvent.click(screen.getByRole('button', { name: /^Hear / }));
   expect(sound.speak).toHaveBeenCalledOnce();
 });
