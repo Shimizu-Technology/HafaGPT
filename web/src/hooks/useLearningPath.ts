@@ -1,3 +1,4 @@
+import { useClerk } from '@clerk/clerk-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLearnerAuth } from './useLearnerAuth';
 import { failsWhenOffline } from '../lib/readState';
@@ -201,4 +202,27 @@ export function useUpdateProgress() {
       queryClient.invalidateQueries({ queryKey: ['streak'] });
     },
   });
+}
+
+/**
+ * Sends how many cards of a lesson were seen, also while its page is closing. The other saves
+ * stop with their page, so that none lands in the next person's account. Here the token comes
+ * from the session of the person who saw the cards, so it can only ever be theirs.
+ * `cards_seen` never makes a day in a row: only a finished deck (`flashcard_viewed`) or a saved quiz does.
+ */
+export function useSendCardsSeen() {
+  const clerk = useClerk();
+  const queryClient = useQueryClient();
+  return async (ownerId: string, topicId: string, count: number) => {
+    const session = clerk.session;
+    if (session?.user?.id !== ownerId) throw new Error('Learning account changed');
+    const token = await session.getToken();
+    if (!token) throw new Error('Authentication required');
+    const params = new URLSearchParams({ action: 'cards_seen', flashcards_count: String(count) });
+    const response = await fetch(`${API_URL}/api/learning/progress/${topicId}?${params}`, {
+      method: 'POST', headers: { Authorization: `Bearer ${token}` }, keepalive: true,
+    });
+    if (!response.ok) throw new Error('Failed to update progress');
+    for (const queryKey of [['learning', 'progress'], ['learning', 'workspace'], ['homepageData'], ['streak']]) void queryClient.invalidateQueries({ queryKey });
+  };
 }

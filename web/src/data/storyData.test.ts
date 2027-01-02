@@ -31,7 +31,8 @@ describe('story text', () => {
     const taps = (paragraph: ReturnType<typeof page>) => Object.fromEntries(paragraph.words.map(({ chamorro, english }) => [chamorro, english]));
     for (const [story, id, line, meanings] of [
       ['i-familia-hu', 'p1', "I na'ån-hu si Juan. Guåhu ginen Guåhan.", { I: 'the', "na'ån-hu": 'my name' }],
-      ['i-fiesta', 'p2', 'Kada songsong gai patron santos-ña. Kada såkkan, ma silebra i fiestas.', { ma: 'they', silebra: 'celebrate' }],
+      ['i-fiesta', 'p2', 'Kada songsong gai patron santos-ña. Kada såkkan, ma silebra i fiesta.', { ma: 'they', silebra: 'celebrate' }],
+      ['i-fiesta', 'p1', 'I fiesta un impottånte na tradision.', { fiesta: 'fiesta/celebration' }],
       ['i-latte-stones', 'p1', "I Latte siha un antigu na estruktura gi Islas Mariånas. Manmafa'tinas ni' i mañainå-ta.", { estruktura: 'structure' }],
       ['i-latte-stones', 'p2', 'Dos påtte gi Latte: i haligi yan i tasa. I tasa i ulu.', {}],
       ['i-latte-stones', 'p4', 'I Latte un simbolo para i Chamorro siha. Ta rispeta i kutturå-ta.', { Ta: 'we (all of us)', rispeta: 'respect' }],
@@ -43,6 +44,12 @@ describe('story text', () => {
     const phrases = conversationScenarios.flatMap((scenario) => scenario.usefulPhrases.map(({ chamorro, english }) => `${chamorro} = ${english}`));
     expect(phrases).toContain('Kao guaha? = Is there? / Do you have?');
     expect(phrases).toContain("agapa' = right");
+    const opening = (id: string) => conversationScenarios.find((scenario) => scenario.id === id)!.openingLine.chamorro;
+    expect(opening('ordering-food')).toMatch(/^Håfa Adai! Buen binidu gi /);
+    expect(opening('phone-call')).toBe('Håfa Adai! Hågu guihi? Este si Tiha Rosa. Håfa tatatmånu hao, neni?');
+    expect(phrases.filter((phrase) => phrase === 'Håfa tatatmånu hao? = How are you?')).toHaveLength(2);
+    expect(phrases).toContain('Kuånto bali-ña este? = How much is this?');
+    expect(conversationScenarios.filter((scenario) => !scenario.titleChamorro).map((scenario) => scenario.id)).toEqual(['meeting-someone', 'market-shopping']);
   });
 
   it('shows the old forms nowhere in the app', () => {

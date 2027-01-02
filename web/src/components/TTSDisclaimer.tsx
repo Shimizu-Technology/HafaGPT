@@ -1,60 +1,22 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { Info, X, Volume2 } from 'lucide-react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { Info, Volume2 } from 'lucide-react';
 import { VOICE_NOTE } from '../lib/voiceNote';
 
-interface TTSDisclaimerProps {
-  variant?: 'tooltip' | 'banner' | 'inline' | 'compact';
-  className?: string;
+const GAP = 8;
+
+/** Where a note of up to 20rem fits on the screen, from its button: under it, or above it when there is more room there. */
+function placeNote(button: DOMRect, screen: { width: number; height: number }, rem: number): CSSProperties {
+  const width = Math.min(20 * rem, screen.width - 2 * GAP);
+  const left = Math.min(Math.max(button.left + button.width / 2 - width / 2, GAP), screen.width - GAP - width) - button.left;
+  const below = screen.height - button.bottom - 2 * GAP;
+  const above = button.top - 2 * GAP;
+  return above > below
+    ? { left, width, maxHeight: above, bottom: button.height + GAP }
+    : { left, width, maxHeight: below, top: button.height + GAP };
 }
 
-/**
- * Reusable TTS quality disclaimer component
- * 
- * Variants:
- * - tooltip: Small info icon that shows tooltip on hover/click
- * - banner: Full info box (for setup screens)
- * - inline: Compact text with icon (for headers)
- * - compact: Minimal icon-only for tight spaces (games)
- */
-export function TTSDisclaimer({ variant = 'tooltip', className = '' }: TTSDisclaimerProps) {
-  const [showTooltip, setShowTooltip] = useState(false);
-  const disclosureId = useId();
-  const triggerRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!showTooltip) return;
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setShowTooltip(false);
-        triggerRef.current?.focus();
-      }
-    };
-    document.addEventListener('keydown', handleEscape);
-    return () => document.removeEventListener('keydown', handleEscape);
-  }, [showTooltip]);
-
-  const disclosure = "The sound on HåfaGPT is made by AI, and no fluent Chamorro speaker has checked it yet. Use it to get an idea, and trust a fluent speaker over the recording.";
-  
-  if (variant === 'banner') {
-    return (
-      <div className={`bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl p-4 ${className}`}>
-        <div className="flex items-start gap-3">
-          <div className="p-2 bg-amber-100 dark:bg-amber-900/40 rounded-lg">
-            <Volume2 className="w-5 h-5 text-amber-700 dark:text-amber-400" />
-          </div>
-          <div className="flex-1">
-            <h4 className="text-sm font-semibold text-amber-800 dark:text-amber-300 mb-1">
-              About the voice
-            </h4>
-            <p className="text-xs text-amber-700 dark:text-amber-400 leading-relaxed mb-2">
-              {disclosure}
-            </p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
+/** What a page with sound says about its voice: one line in the page, or behind an "i" where there is no room for it. */
+export function TTSDisclaimer({ variant = 'tooltip', className = '' }: { variant?: 'tooltip' | 'inline'; className?: string }) {
   if (variant === 'inline') {
     return (
       <div className={`flex items-start gap-2 text-base leading-snug text-muted ${className}`}>
@@ -63,111 +25,55 @@ export function TTSDisclaimer({ variant = 'tooltip', className = '' }: TTSDiscla
       </div>
     );
   }
+  return <VoiceInfo className={className} />;
+}
 
-  if (variant === 'compact') {
-    return (
-      <div className={`relative inline-flex ${className}`}>
-        <button
-          ref={triggerRef}
-          onClick={() => setShowTooltip(!showTooltip)}
-          className="p-1.5 rounded-lg bg-amber-100/80 dark:bg-amber-900/30 hover:bg-amber-200 dark:hover:bg-amber-800/40 transition-colors"
-          aria-label="Audio pronunciation note"
-          title="Audio pronunciation note"
-          aria-expanded={showTooltip}
-          aria-controls={showTooltip ? disclosureId : undefined}
-        >
-          <Volume2 className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
-        </button>
-        
-        {showTooltip && (
-          <>
-            {/* Backdrop for mobile */}
-            <div 
-              className="fixed inset-0 z-40 sm:hidden" 
-              onClick={() => setShowTooltip(false)} 
-            />
-            <div id={disclosureId} role="note" className="absolute z-50 bottom-full right-0 mb-2 w-72 p-3 bg-white dark:bg-brown-900 border border-amber-200 dark:border-amber-700 rounded-lg shadow-xl">
-              {/* Arrow */}
-              <div className="absolute -bottom-1.5 right-4 w-3 h-3 bg-white dark:bg-brown-900 border-b border-r border-amber-200 dark:border-amber-700 rotate-45" />
-              
-              <div className="relative">
-                <div className="flex items-start justify-between gap-2 mb-2">
-                  <div className="flex items-center gap-2">
-                    <Volume2 className="w-4 h-4 text-amber-500" />
-                    <span className="text-sm font-medium text-amber-700 dark:text-amber-300">About the voice</span>
-                  </div>
-                  <button 
-                    onClick={() => setShowTooltip(false)}
-                    aria-label="Close audio pronunciation note"
-                    className="p-1 hover:bg-cream-100 dark:hover:bg-brown-700 rounded"
-                  >
-                    <X className="w-4 h-4 text-brown-500" />
-                  </button>
-                </div>
-                <div className="text-xs text-brown-600 dark:text-brown-300 space-y-2">
-                  <p className="font-medium text-amber-700 dark:text-amber-400">{VOICE_NOTE}</p>
-                  <p>{disclosure}</p>
-                </div>
-              </div>
-            </div>
-          </>
-        )}
-      </div>
-    );
-  }
+function VoiceInfo({ className }: { className: string }) {
+  const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState<CSSProperties>({});
+  const id = useId();
+  const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
 
-  // Default: tooltip
+  useLayoutEffect(() => {
+    if (!open) return;
+    const fit = () => {
+      if (!button.current) return;
+      const { clientWidth: width, clientHeight: height } = document.documentElement;
+      setPlace(placeNote(button.current.getBoundingClientRect(), { width, height }, parseFloat(getComputedStyle(document.documentElement).fontSize) || 16));
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    const onPress = (event: PointerEvent) => { if (!box.current?.contains(event.target as Node)) setOpen(false); };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPress);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPress);
+    };
+  }, [open]);
+
   return (
-    <div className={`relative inline-flex ${className}`}>
-      <button
-        ref={triggerRef}
-        onClick={() => setShowTooltip(!showTooltip)}
-        onMouseEnter={() => setShowTooltip(true)}
-        onMouseLeave={() => setShowTooltip(false)}
-        className="flex items-center justify-center p-1 rounded-full hover:bg-amber-100 dark:hover:bg-amber-900/30 transition-colors group"
-        aria-label="Audio quality note"
-        aria-expanded={showTooltip}
-        aria-controls={showTooltip ? disclosureId : undefined}
-      >
-        <Info className="w-4 h-4 text-amber-500 dark:text-amber-400 group-hover:text-amber-600 dark:group-hover:text-amber-300" />
+    <div ref={box} className={`relative inline-flex ${className}`}>
+      <button ref={button} type="button" aria-label="About the voice" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(now => !now)}
+        className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-surface text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-role bigtext:h-[60px] bigtext:w-[60px]">
+        <Info className="h-5 w-5" aria-hidden="true" />
       </button>
-      
-      {showTooltip && (
-        <>
-          {/* Backdrop for mobile */}
-          <div 
-            className="fixed inset-0 z-40 sm:hidden" 
-            onClick={() => setShowTooltip(false)} 
-          />
-          <div id={disclosureId} role="note" className="absolute z-50 bottom-full left-1/2 -translate-x-1/2 mb-2 w-80 p-4 bg-white dark:bg-brown-900 border border-amber-200 dark:border-amber-700 rounded-xl shadow-xl">
-            {/* Arrow */}
-            <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-white dark:bg-brown-900 border-b border-r border-amber-200 dark:border-amber-700 rotate-45" />
-            
-            <div className="relative">
-              <div className="flex items-start justify-between gap-2 mb-3">
-                <div className="flex items-center gap-2">
-                  <div className="p-1.5 bg-amber-100 dark:bg-amber-900/40 rounded-lg">
-                    <Volume2 className="w-4 h-4 text-amber-700 dark:text-amber-400" />
-                  </div>
-                  <span className="text-sm font-semibold text-amber-800 dark:text-amber-300">About the voice</span>
-                </div>
-                <button 
-                  onClick={(e) => { e.stopPropagation(); setShowTooltip(false); }}
-                  aria-label="Close audio quality note"
-                  className="p-1 hover:bg-cream-100 dark:hover:bg-brown-700 rounded sm:hidden"
-                >
-                  <X className="w-4 h-4 text-brown-500" />
-                </button>
-              </div>
-              
-              <div className="space-y-3">
-                <p className="text-xs text-brown-600 dark:text-brown-300 leading-relaxed">
-                  {disclosure}
-                </p>
-              </div>
-            </div>
-          </div>
-        </>
+      {open && (
+        <div id={id} role="note" style={place} className="absolute z-50 overflow-y-auto rounded-2xl border border-cream-300 bg-surface p-4 text-left text-base leading-snug text-ink shadow-xl dark:border-brown-700">
+          <p className="font-bold">About the voice</p>
+          <p className="mt-1">{VOICE_NOTE} Use it to get an idea, and trust a fluent speaker over the recording.</p>
+        </div>
       )}
     </div>
   );

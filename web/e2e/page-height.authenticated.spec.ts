@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { test } from './quiet';
 import { checkLessonInProgress, expectNoBlankSpace, mockLongLists, openPages } from './pageHeight';
 
 test.beforeEach(({ page }) => mockLongLists(page));

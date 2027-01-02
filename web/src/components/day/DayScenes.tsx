@@ -182,7 +182,7 @@ function BedtimeArt({ lit, lampOff }: { lit?: number[]; lampOff: boolean }) {
     <>
       <rect x="30" y="50" width="340" height="216" fill="#4F7486" />
       <rect x="18" y="38" width="364" height="16" rx="3" fill="#C9CBD0" /><rect x="18" y="50" width="364" height="5" fill="#8F97A1" />
-      <rect x="30" y="54" width="9" height="212" fill="#B4BBC4" /><rect x="361" y="54" width="9" height="212" fill="#B4BBC4" />
+      <rect x="30" y="54" width="6" height="212" fill="#B4BBC4" /><rect x="364" y="54" width="6" height="212" fill="#B4BBC4" />
       <rect x="30" y="256" width="340" height="12" fill="#6F5540" />
       <ellipse className="day-lamplight" cx="336" cy="196" rx="120" ry="92" fill="url(#day-lamp)" opacity={lampOff ? 0 : 1} />
       <rect x="66" y="66" width="268" height="78" rx="3" fill="#D5D3CF" /><rect x="72" y="72" width="256" height="66" fill="#122530" />
@@ -208,7 +208,7 @@ function BedtimeArt({ lit, lampOff }: { lit?: number[]; lampOff: boolean }) {
       <rect x="312" y="232" width="46" height="34" rx="3" fill="#6F4A30" /><rect x="318" y="240" width="34" height="10" rx="2" fill={WOOD} />
       <path d="M322 230 h12 M328 230 v-20" stroke="#C9A883" strokeWidth="4" strokeLinecap="round" /><path d="M320 190 h16 l6 20 h-28 Z" fill={lampOff ? '#7E8790' : '#FFE08A'} />
       <Obj name="nightwater"><path d="M340 211 h16 l-2 21 h-12 Z" fill="#EAF7F7" /><path d="M341 217 h14 l-1.5 14 h-11 Z" fill="#6BC3C4" /></Obj>
-      <rect className="day-dark" x="39" y="55" width="322" height="211" fill="#0E1C26" opacity={lampOff ? .62 : 0} />
+      <rect className="day-dark" x="36" y="55" width="328" height="211" fill="#0E1C26" opacity={lampOff ? .62 : 0} />
       {DAY_STARS.map(({ x, y }, index) => {
         const order = lit?.indexOf(index) ?? -1;
         const on = !lit || order >= 0;

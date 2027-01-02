@@ -60,9 +60,15 @@ const numeral = (count: number) => (
   </>
 );
 
-/** The picture of a word in a game. Every word has one (ListenGame.test). */
-export function WordArt({ word: { english, card = english }, className }: { word: HeardWord; className?: string }) {
-  const count = /\((\d+)\)$/.exec(card)?.[1];
-  const extra = count ? numeral(Number(count)) : EXTRA[english];
-  return extra ? <Sticker className={className}>{extra}</Sticker> : <>{cardArt({ front: '', back: card, colors: true }, className)}</>;
+const count = (card: string) => /\((\d+)\)$/.exec(card)?.[1];
+const onCard = ({ chamorro, english, card = english }: HeardWord, className?: string) => cardArt({ front: chamorro, back: card, colors: true }, className);
+
+/** Whether a word has a picture. Every word of a listening game does (ListenGame.test), and not every word of a deck. */
+export const hasArt = (word: HeardWord): boolean => Boolean(count(word.card ?? word.english) || EXTRA[word.english] || onCard(word));
+
+/** The picture of a word in a game. */
+export function WordArt({ word, className }: { word: HeardWord; className?: string }) {
+  const many = count(word.card ?? word.english);
+  const extra = many ? numeral(Number(many)) : EXTRA[word.english];
+  return extra ? <Sticker className={className}>{extra}</Sticker> : <>{onCard(word, className)}</>;
 }

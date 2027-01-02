@@ -12,8 +12,10 @@ export interface GuessGame {
   right: number;
   score: number;
   hints: number;
+  /** The words that weren't found. */
+  missed: PlayWord[];
 }
-export const NO_GUESSES: GuessGame = { words: [], at: 0, tried: [], right: 0, score: 0, hints: 0 };
+export const NO_GUESSES: GuessGame = { words: [], at: 0, tried: [], right: 0, score: 0, hints: 0, missed: [] };
 
 export type GuessMove = { words: PlayWord[] } | { letter: string; hint?: boolean } | 'next';
 
@@ -28,7 +30,8 @@ export function guess(game: GuessGame, move: GuessMove): GuessGame {
   if ('words' in move) return { ...NO_GUESSES, words: move.words };
   if (isOver(game) || game.tried.includes(move.letter)) return game;
   const after = { ...game, tried: [...game.tried, move.letter], hints: game.hints + (move.hint ? 1 : 0) };
-  return hidden(after).length ? after
+  return !triesLeft(after) ? { ...after, missed: [...game.missed, game.words[game.at]] }
+    : hidden(after).length ? after
     : { ...after, right: game.right + 1, score: game.score + Math.max(50, (triesLeft(after) + 1) * 100 - after.hints * 25) };
 }
 

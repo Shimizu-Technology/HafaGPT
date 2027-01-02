@@ -38,7 +38,7 @@ import { UpgradePrompt } from './UpgradePrompt';
 import { ResponsiveSheet } from './ResponsiveSheet';
 import { ShareWindow } from './tutor/ShareWindow';
 import { useLargeText } from '../lib/largeText';
-import { forgetConversationIntent, getChatIntentPlaceholder, normalizeChatIntent, rememberConversationIntent, rememberedConversationIntent, type ChatIntent } from '../lib/chatIntent';
+import { forgetConversationIntent, getChatIntentPlaceholder, getShortChatIntentPlaceholder, normalizeChatIntent, rememberConversationIntent, rememberedConversationIntent, type ChatIntent } from '../lib/chatIntent';
 import { useChatAutoScroll } from '../hooks/useChatAutoScroll';
 import { useChatViewport } from '../hooks/useChatViewport';
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -195,7 +195,7 @@ function ChatSession() {
   const clerk = useClerk();
   const editOwner = useAccountRequest();
   const queryClient = useQueryClient();
-  const { canUse, tryUse, reserveUse, getCount, getLimit } = useSubscription();
+  const { canUse, tryUse, reserveUse, getLimit } = useSubscription();
   const { preferences } = useUserPreferences();
   const requestedTopic = getTopic(searchParams.get('topic') || '');
   const requestedReturnPath = safeInternalReturnPath(
@@ -1600,19 +1600,19 @@ End of Export
           hidden={compactKeyboard}
           className={`${compactKeyboard ? 'hidden' : ''} page-bar relative z-40 flex-shrink-0 pt-[env(safe-area-inset-top)]`}
         >
-          <div className="mx-auto flex min-h-[3.75rem] w-full max-w-[50rem] items-center gap-2 px-4 py-2 short:!min-h-[52px] short:!py-[4px] short:!flex-nowrap bigtext:min-h-0 bigtext:flex-wrap bigtext:gap-y-[2px] bigtext:py-[8px]">
-            <div className="flex min-w-0 flex-1 basis-0 items-center gap-2 bigtext:contents">
+          <div className="mx-auto flex min-h-[3.75rem] w-full max-w-[50rem] items-center gap-2 px-4 py-2 short:!min-h-[52px] short:!py-[4px] short:!flex-nowrap upto-[359px]:flex-wrap upto-[359px]:gap-y-0.5 bigtext:min-h-0 bigtext:flex-wrap bigtext:gap-y-[2px] bigtext:py-[8px]">
+            <div className="flex min-w-0 flex-1 basis-0 items-center gap-2 upto-[359px]:contents bigtext:contents">
               {linkedTopic && <Link replace to={topicReturnPath} aria-label={`Back to ${linkedTopic.title}`} title={`Back to ${linkedTopic.title}`} className="flex h-11 w-11 bigtext:h-[52px] bigtext:w-[52px] shrink-0 items-center justify-center rounded-full bg-surface text-ink short:!h-[44px] short:!w-[44px]"><ArrowLeft className="h-5 w-5" aria-hidden="true" /></Link>}
               {isSignedIn && <button type="button" onClick={() => setSidebarOpen(!sidebarOpen)} aria-expanded={sidebarOpen}
                 aria-label={sidebarOpen ? 'Close sidebar' : 'Open sidebar'} title="View conversations"
                 className="flex h-11 min-w-11 bigtext:h-[52px] bigtext:min-w-[52px] shrink-0 items-center justify-center gap-2 rounded-full bg-surface px-3 text-ink short:!h-[44px] short:!min-w-[44px] sm:px-4">
                 <Menu className="h-5 w-5" aria-hidden="true" /><span className="hidden text-base font-semibold sm:inline">Chats</span>
               </button>}
-              <h1 className={`min-w-0 flex-1 truncate px-1 text-lg font-bold leading-tight sm:text-xl short:!text-[min(1.25rem,3vw)] ${activeConversationId || linkedTopic ? 'bigtext:order-last bigtext:basis-full short:!order-none short:!basis-0' : 'bigtext:sr-only'}`} title={headerTitle}>
+              <h1 className={`min-w-0 flex-1 break-words px-1 font-bold leading-tight line-clamp-2 sm:text-xl short:!text-[min(1.25rem,3vw)] ${headerTitle.length > 14 ? 'text-base' : 'text-lg'} ${activeConversationId || linkedTopic ? 'upto-[359px]:order-last upto-[359px]:basis-full bigtext:order-last bigtext:basis-full short:!order-none short:!basis-0' : 'bigtext:sr-only'}`} title={headerTitle}>
                 {headerTitle}
               </h1>
             </div>
-            <div className="flex shrink-0 items-center justify-end gap-1.5 bigtext:ml-auto bigtext:gap-[4px]">
+            <div className="flex shrink-0 items-center justify-end gap-1.5 upto-[359px]:ml-auto bigtext:ml-auto bigtext:gap-[4px]">
               {isSignedIn && activeConversationId && <button type="button" onClick={() => void handleNewConversation()} aria-label="New chat" title="New chat"
                 className="flex h-11 w-11 bigtext:h-[52px] bigtext:w-[52px] shrink-0 items-center justify-center rounded-full bg-surface text-ink short:!h-[44px] short:!w-[44px]">
                 <Plus className="h-5 w-5" aria-hidden="true" />
@@ -1637,7 +1637,7 @@ End of Export
           data-testid="chat-messages"
           tabIndex={0}
           aria-label="Conversation messages"
-          className="h-full min-h-0 overflow-y-auto overscroll-y-contain overflow-x-hidden px-4 pb-3 sm:pb-5 custom-scrollbar"
+          className="h-full min-h-0 overflow-y-auto overscroll-y-contain overflow-x-hidden px-4 pb-3 sm:pb-5 short:!pb-[4px] custom-scrollbar"
         >
           <div className="mx-auto w-full max-w-3xl">
           {/* Loading skeleton while initializing */}
@@ -1777,6 +1777,7 @@ End of Export
           disabled={loading || replyPending || preparingSend || failedAttempt?.reservationPending || savedConversationRequiresSignIn || conversationUnavailable}
           inputRef={messageInputRef}
           placeholder={intentPlaceholder}
+          shortPlaceholder={getShortChatIntentPlaceholder(chatIntent)}
           prefill={composerPrefill}
           requireAccount={!isSignedIn ? handleSignInClick : undefined}
           taskControl={activeConversationId || routeConversationId || messages.length > 0
@@ -1893,7 +1894,6 @@ End of Export
         <UpgradePrompt
           feature="chat"
           onClose={() => setShowUpgradePrompt(false)}
-          usageCount={getCount('chat')}
           usageLimit={getLimit('chat')}
         />
       )}

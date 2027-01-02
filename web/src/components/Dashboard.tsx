@@ -6,10 +6,13 @@ import { GUIDED_DECKS } from '../data/guidedDecks';
 import { QUIZ_CATEGORIES } from '../data/quizData';
 import { useInitUserData } from '../hooks/useConversationsQuery';
 import { useGameStats } from '../hooks/useGamesQuery';
-import { useQuizStats } from '../hooks/useQuizQuery';
+import { useQuizResultDetail, useQuizStats } from '../hooks/useQuizQuery';
+import { useAllProgress } from '../hooks/useLearningPath';
 import { useDueCards } from '../hooks/useSpacedRepetition';
 import { useStreak, type StreakData } from '../hooks/useStreak';
 import { useDeckRecord } from '../hooks/useStudyProgress';
+import { missedWords } from '../lib/missedWords';
+import { nextLesson } from '../lib/nextLesson';
 import { dayWhen } from '../lib/quizWhen';
 import { appRoutes } from '../lib/routes';
 import { chatCount, gameCount, listInWords, quizCount, weekInWords } from '../lib/weekInWords';
@@ -78,13 +81,17 @@ export function Dashboard() {
   const known = (topic: string) => decks?.[`curated:${topic}`]?.remembered ?? 0;
   // The ones with the most remembered cards, then the next ones to start.
   const shown = [...GUIDED_DECKS].sort((a, b) => known(b.topic) - known(a.topic)).slice(0, 4);
-  const next = decks && GUIDED_DECKS.find(deck => !decks[`curated:${deck.topic}`]?.rated);
 
+  const progress = useAllProgress();
+  const lesson = progress.data && nextLesson(progress.data);
+  const lastQuiz = lesson?.started ? quizStats?.recent_results.find(result => result.category_id === lesson.topic.quizCategory) : undefined;
+  const { data: lastAnswers } = useQuizResultDetail(lastQuiz && lastQuiz.score < lastQuiz.total ? lastQuiz.id : undefined);
+  const missed = lesson && lastAnswers ? missedWords(lastAnswers.answers, lesson.topic.flashcardCategory) : [];
   const dueCount = due?.total_due ?? 0;
+  // The same steps as My day: cards that are due, then the lesson.
+  const learn = lesson && { to: appRoutes.lesson(lesson.topic.id), label: `${lesson.started ? 'Continue' : 'Start'} ${lesson.topic.title}` };
   const step = dueCount > 0 ? { to: '/flashcards/review', label: `Review ${dueCount} due ${dueCount === 1 ? 'card' : 'cards'}` }
-    : nothingYet ? { to: '/flashcards/greetings?type=curated', label: 'Start with Greetings' }
-      : next ? { to: `/flashcards/${next.topic}?type=curated`, label: `Start ${next.title}` }
-        : { to: '/quiz', label: 'Take a quiz' };
+    : learn ?? (nothingYet ? { to: appRoutes.lesson('greetings'), label: 'Start with Greetings' } : { to: '/quiz', label: 'Take a quiz' });
 
   // A dictionary quiz isn't among ours, so the server's title comes first.
   const best = quizStats?.best_category_title || QUIZ_CATEGORIES.find(category => category.id === quizStats?.best_category)?.title;
@@ -109,7 +116,14 @@ export function Dashboard() {
               </>}
             </div>
           </div>
-          <Link to={step.to} className="action-button action-primary mt-4 min-h-[3.25rem] w-full px-6 text-[1.0625rem] sm:w-auto lg:mt-0 lg:flex-none">{step.label} <ArrowRight className="h-5 w-5 flex-none" aria-hidden="true" /></Link>
+          <div className="mt-4 sm:max-w-md lg:mt-0 lg:flex-none">
+            <Link to={step.to} className="action-button action-primary min-h-[3.25rem] w-full px-6 text-[1.0625rem]">{step.label} <ArrowRight className="h-5 w-5 flex-none" aria-hidden="true" /></Link>
+            {/* Two lines are kept, so the page stays still when the words arrive. */}
+            {!nothingYet && <div className="mt-2 min-h-[5.75rem] text-base">
+              {learn && learn.to !== step.to && <Link to={learn.to} className="inline-flex min-h-11 items-center font-semibold text-coral-700 underline underline-offset-4">Then: {learn.label}</Link>}
+              {lastQuiz && missed.length > 0 && <p>Missed in your last quiz there: {missed.slice(0, 3).map((word, at) => <span key={word}>{at > 0 && ', '}<span lang="ch" className="font-chamorro font-semibold">{word}</span></span>)}{missed.length > 3 && ` and ${missed.length - 3} more`}. <Link to={appRoutes.quizReview(lastQuiz.id, { returnTo: '/dashboard' })} className="text-link">See them</Link></p>}
+            </div>}
+          </div>
         </section>
 
         {([
@@ -147,7 +161,7 @@ export function Dashboard() {
           </Section>
 
           <Section id="games" lineClass={beside} title="Last games" to={gameStats?.total_games === 0 ? appRoutes.games : appRoutes.gameHistory} more={gameStats?.total_games === 0 ? 'Play a game' : 'Game history'}
-            line={gameStats && (gameStats.total_games === 0 ? 'No games yet.' : `${gameCount(gameStats.total_games)} so far, ${gameStats.average_stars.toFixed(1)} of 3 stars on average.`)}>
+            line={gameStats && (gameStats.total_games === 0 ? 'No games yet.' : `${gameCount(gameStats.total_games)} so far.`)}>
             {games.isError && <div className="mt-3"><RecordsError title="Game progress is unavailable" hasData={Boolean(gameStats)} retrying={games.isFetching} onRetry={() => void games.refetch()} /></div>}
             {games.isLoading && <PageLoading label="Loading your games…" className="min-h-80" />}
             <ul className="mt-1">{gameStats?.recent_results.slice(0, 4).map(result => <GameRow key={result.id} game={result} when={dayWhen(result.created_at)} returnTo="/dashboard" />)}</ul>

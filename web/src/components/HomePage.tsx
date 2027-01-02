@@ -6,12 +6,13 @@ import { useInitUserData } from '../hooks/useConversationsQuery';
 import { useHomepageData } from '../hooks/useHomepageData';
 import { useSubscription } from '../hooks/useSubscription';
 import { useTheme } from '../hooks/useTheme';
+import { useCanListen } from '../hooks/useCanListen';
 import { useAuthLoadTimeout } from '../hooks/useAuthLoadTimeout';
 import { useUserPreferences } from '../hooks/useUserPreferences';
 import { RETURNING_ACCOUNT_TIMEOUT_MS, mayHaveClerkSession } from '../lib/clerkSessionHint';
 import { buildTodayPlan } from '../lib/todayPlan';
 import { getHomepageSectionAvailability } from '../lib/homepageAvailability';
-import { DEFAULT_DAILY_SESSION_MINUTES } from '../data/learningPreferences';
+import { DEFAULT_DAILY_SESSION_MINUTES, wantsPictures } from '../data/learningPreferences';
 import { OPEN_LESSON_CARDS } from '../lib/openLesson';
 import { getTopic } from '../data/learningPath';
 import { appRoutes } from '../lib/routes';
@@ -40,7 +41,7 @@ function HomeHeader({ signedIn }: { signedIn: boolean }) {
         <BrandMark className="h-9 w-9" seasonal={isChristmasTheme ? 'christmas' : isNewYearTheme ? 'newyear' : null} />
         <span className="text-lg font-bold text-ink">HåfaGPT</span>
       </Link>
-      <div className="flex items-center">
+      <div className="flex items-center gap-2 bigtext:gap-[4px]">
         {signedIn && <Link to="/settings" aria-label="Learning settings" className={headerControl}><Settings className="h-5 w-5" aria-hidden="true" /></Link>}
         <button type="button" onClick={toggleTheme} aria-label="Toggle theme" className={headerControl}>
           {theme === 'light' ? <Moon className="h-5 w-5" aria-hidden="true" /> : <Sun className="h-5 w-5" aria-hidden="true" />}
@@ -277,16 +278,23 @@ export function HomePage() {
     return () => window.clearTimeout(timer);
   }, [needsOnboarding, user?.id]);
 
+  const pictures = isSignedIn && wantsPictures(preferences);
+  const { gamesLeft, sound, isLoading: countingGames } = useCanListen(pictures);
+  const canListen = gamesLeft && sound;
+  const planning = isLoading || (pictures && countingGames);
+
   const todayPlan = useMemo(() => {
-    if (isLoading || todayUnavailable) return null;
+    if (planning || todayUnavailable) return null;
     return buildTodayPlan({
       preferences,
       recommended,
+      allProgress,
       srSummary,
       weakAreas,
       xp,
+      canListen,
     });
-  }, [isLoading, preferences, recommended, srSummary, todayUnavailable, weakAreas, xp]);
+  }, [allProgress, canListen, planning, preferences, recommended, srSummary, todayUnavailable, weakAreas, xp]);
 
   // A guest sees real Home right away. Only a possible returning account waits
   // for Clerk, so it never sees guest Home first.
@@ -332,7 +340,7 @@ export function HomePage() {
                 )}
               </div>
               <div className="mt-4">
-                {todayUnavailable ? <TodayDataError onRetry={() => void refetchHomepage()} /> : <TodayPlanCard plan={todayPlan} isLoading={isLoading} />}
+                {todayUnavailable ? <TodayDataError onRetry={() => void refetchHomepage()} /> : <TodayPlanCard plan={todayPlan} isLoading={planning} gamesLeft={gamesLeft} sound={sound} due={srSummary?.due_today} />}
               </div>
             </div>
           </div>

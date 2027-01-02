@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './quiet';
 
 test('dictionary outage keeps the query and retries to genuine results', async ({ page }) => {
   let unavailable = true;

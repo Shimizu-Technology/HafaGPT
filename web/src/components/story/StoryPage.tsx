@@ -25,6 +25,7 @@ export function StoryPage({ title, chamorroTitle = true, subtitle, focus = false
   english: string;
   /** What our sources don't settle on this page. */
   doubt?: ReactNode;
+  /** About the whole story, so it stands on the first page only. */
   culture?: string;
   notices: ReactNode;
   /** Above the buttons. */
@@ -68,7 +69,7 @@ export function StoryPage({ title, chamorroTitle = true, subtitle, focus = false
           {doubt}
         </article>
 
-        {culture && (
+        {culture && page === 0 && (
           <section aria-label="Cultural note" className="mt-4 max-w-prose text-base [grid-area:culture] lg:mt-6">
             <h2 className="hidden font-bold lg:block">Cultural note</h2>
             <button type="button" aria-expanded={note} aria-controls="story-cultural-note" onClick={() => setNote(now => !now)}

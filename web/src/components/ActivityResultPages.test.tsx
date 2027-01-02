@@ -1,8 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getCuratedConceptId } from '../data/conceptEvidence';
 import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
+import { TRIVIA_QUESTIONS } from '../data/triviaQuestions';
+import { keepGameMisses, keepMissedQuestions } from '../lib/gameMisses';
 import { GameHistory } from './GameHistory';
 import { GameResultDetail } from './GameResultDetail';
 
@@ -31,6 +33,7 @@ const mocks = vi.hoisted(() => ({
   refetch: vi.fn(),
 }));
 
+vi.mock('@clerk/clerk-react', () => ({ useAuth: () => ({ userId: 'learner' }) }));
 vi.mock('../hooks/useGamesQuery', () => ({
   useGameHistory: (...args: unknown[]) => mocks.useGameHistory(...args),
 }));
@@ -179,9 +182,50 @@ describe('activity result pages', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText(/The words of this round were not saved/)).toBeInTheDocument();
+    expect(screen.getByText(/The words of this round were not saved here/)).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Words in this round' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^Go to/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the words missed in a round that was played in this browser, to this member only', () => {
+    mocks.useGameResultRecord.mockReturnValue({ data: { ...gameResult, game_type: 'color_touch', category_id: 'colors', learning_topic_id: null, concept_ids: [] }, isLoading: false, error: null, refetch: mocks.refetch });
+    keepGameMisses('someone-else', RESULT_ID, [{ chamorro: 'Katu', english: 'Cat' }]);
+    keepGameMisses('learner', RESULT_ID, [{ chamorro: 'Betde', english: 'Green' }]);
+    render(<MemoryRouter initialEntries={[`/games/results/${RESULT_ID}`]}><Routes><Route path="/games/results/:resultId" element={<GameResultDetail />} /></Routes></MemoryRouter>);
+    expect(screen.getByRole('region', { name: 'The word you missed' })).toHaveTextContent('Betde Green');
+    expect(screen.queryByText('Katu')).toBeNull();
+    expect(screen.queryByText(/were not saved here/)).toBeNull();
+    localStorage.clear();
+  });
+
+  describe('a round of Cultural Trivia', () => {
+    const [first, second] = TRIVIA_QUESTIONS;
+    const open = (pairs: number) => {
+      mocks.useGameResultRecord.mockReturnValue({ data: { ...gameResult, game_type: 'cultural_trivia', category_id: 'all', learning_topic_id: null, concept_ids: [], moves: 10, pairs }, isLoading: false, error: null, refetch: mocks.refetch });
+      render(<MemoryRouter initialEntries={[`/games/results/${RESULT_ID}`]}><Routes><Route path="/games/results/:resultId" element={<GameResultDetail />} /></Routes></MemoryRouter>);
+    };
+    afterEach(() => localStorage.clear());
+
+    it('shows the missed questions with what they said and the answer, to this member only', () => {
+      keepMissedQuestions('someone-else', RESULT_ID, [{ question: TRIVIA_QUESTIONS[2].question, said: 'x' }]);
+      keepMissedQuestions('learner', RESULT_ID, [{ question: first.question, said: 'Aloha' }, { question: second.question, said: '' }, { question: 'Not asked any more?', said: 'x' }]);
+      open(7);
+      const [one, two, ...more] = within(screen.getByRole('region', { name: 'Questions you missed' })).getAllByRole('listitem');
+      expect(one).toHaveTextContent(first.options[first.correctIndex]);
+      expect(one).toHaveTextContent('You said: Aloha');
+      expect(two).toHaveTextContent('Time ran out');
+      expect(more).toEqual([]);
+      expect(screen.getByText('They are kept in this browser only.')).toBeInTheDocument();
+      expect(screen.queryByText(/were not saved here/)).toBeNull();
+    });
+
+    it('says when they were not kept, and nothing when there were none', () => {
+      open(7);
+      expect(screen.getByText(/The questions of this round were not saved here/)).toBeInTheDocument();
+      cleanup();
+      open(10);
+      expect(screen.queryByText(/were not saved here/)).toBeNull();
+    });
   });
 
   it('says which game has no results yet, and leads to it', () => {

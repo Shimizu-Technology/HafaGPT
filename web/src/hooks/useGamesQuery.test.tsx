@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getCuratedConceptId } from '../data/conceptEvidence';
 import { useGameHistory, useGameStats, useSaveGameResult } from './useGamesQuery';
+import { gameMisses, missedQuestions } from '../lib/gameMisses';
 import { guamDay, loadTodaySession, saveTodaySession, withTodayStep } from '../lib/todaySession';
 import type { TodayPlan } from '../lib/todayPlan';
 
@@ -69,6 +70,31 @@ describe('useSaveGameResult concept context', () => {
     saveTodaySession('user_1', { version: 1, day: guamDay(), plan, completed: [] });
     window.history.pushState({}, '', withTodayStep(to, 'use'));
   }
+
+  it('asks for the days in a row again once a result is saved, and not when it failed', async () => {
+    const days = [['homepageData', 'user_1'], ['streak', 'user_1']];
+    for (const key of days) queryClient.setQueryData(key, { current_streak: 0 });
+    const stale = () => days.map(key => queryClient.getQueryState(key)?.isInvalidated);
+    const { result } = renderHook(() => useSaveGameResult(), { wrapper });
+    vi.mocked(fetch).mockResolvedValueOnce({ ok: false } as Response);
+    await act(async () => { await expect(result.current.mutateAsync({ game_type: 'sound_match', category_id: 'animals', score: 850 })).rejects.toThrow(); });
+    expect(stale()).toEqual([false, false]);
+    await act(async () => { await result.current.mutateAsync({ game_type: 'sound_match', category_id: 'animals', score: 850 }); });
+    expect(stale()).toEqual([true, true]);
+  });
+
+  it('keeps what was missed in this browser once the round is saved, and sends none of it', async () => {
+    const missed = [{ chamorro: 'Betde', english: 'Green' }], missed_questions = [{ question: 'Which ocean?', said: 'Atlantic' }];
+    const { result } = renderHook(() => useSaveGameResult(), { wrapper });
+    const save = () => result.current.mutateAsync({ game_type: 'cultural_trivia', category_id: 'all', score: 100, missed, missed_questions });
+    vi.mocked(fetch).mockResolvedValueOnce({ ok: false } as Response);
+    await act(async () => { await expect(save()).rejects.toThrow(); });
+    expect(missedQuestions('user_1', 'result-1')).toEqual([]);
+    await act(async () => { await save(); });
+    expect([gameMisses('user_1', 'result-1'), missedQuestions('user_1', 'result-1')]).toEqual([missed, missed_questions]);
+    expect(missedQuestions('user_2', 'result-1')).toEqual([]);
+    for (const [, sent] of vi.mocked(fetch).mock.calls) expect(String(sent?.body)).not.toMatch(/missed|Betde|Atlantic/);
+  });
 
   it('finishes the planned Today game only after its result saves', async () => {
     startTodayGame();

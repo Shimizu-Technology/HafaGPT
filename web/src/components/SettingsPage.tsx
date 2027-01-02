@@ -19,6 +19,7 @@ import { Button } from './Button';
 import { LearnerPageHeader, LearnerPageShell } from './LearnerPage';
 import { CONFIDENCE_ICONS, GOAL_ICONS, MODE_ICONS, READING_ICONS, SESSION_ICON } from './preferences/icons';
 import { PreferenceRow } from './preferences/PreferenceRow';
+import { YourPlan } from './YourPlan';
 
 const LOOKS = [
   { value: 'system', title: 'System', icon: Monitor },
@@ -206,6 +207,8 @@ export function SettingsPage() {
           </div>
         </section>
 
+        <YourPlan />
+
         <section aria-labelledby="settings-help">
           <h2 id="settings-help" className={heading}>Help and privacy</h2>
           <ul className="mt-1 divide-y divide-cream-300 dark:divide-brown-700">
@@ -221,7 +224,7 @@ export function SettingsPage() {
           {/* With large text the buttons come first, so Save is in sight without scrolling. Only what went wrong comes before them. */}
           <div className="mx-auto flex max-w-3xl flex-col short:!flex-row short:flex-wrap short:items-center short:gap-x-[12px]">
             {saveError && <p role="alert" className="mb-2 text-base font-semibold text-red-700 short:basis-full bigtext:-order-2 dark:text-red-300">{saveError}</p>}
-            <p role="status" className="mb-2 text-base leading-snug short:!mb-0 short:min-w-0 short:flex-1 short:!text-[min(1rem,2.2vw)]">Unsaved choices stay here as you move around the app. Save before closing or reloading.</p>
+            {!saveError && <p role="status" className="mb-2 text-base leading-snug short:!mb-0 short:min-w-0 short:flex-1 short:!text-[min(1rem,2.2vw)]">Unsaved choices stay here as you move around the app. Save before closing or reloading.</p>}
             <div className="flex gap-2 bigtext:-order-1 bigtext:mb-3 bigtext:flex-col-reverse short:!order-none short:!mb-0 short:!flex-row">
               <Button variant="secondary" size="large" onClick={handleReset} disabled={isSaving} className="flex-1 sm:flex-none">Discard changes</Button>
               <Button size="large" onClick={handleSave} disabled={isSaving || isLoadingXP || hasUnloadedGoalDraft} className="flex-1">{isSaving ? 'Saving…' : 'Save changes'}</Button>

@@ -9,7 +9,8 @@ export interface UsefulPhrase {
 export interface ConversationScenario {
   id: string;
   title: string;
-  titleChamorro: string;
+  /** Not every scene has one. */
+  titleChamorro?: string;
   description: string;
   difficulty: 'beginner' | 'intermediate' | 'advanced';
   icon: string;
@@ -30,7 +31,6 @@ export const conversationScenarios: ConversationScenario[] = [
   {
     id: 'meeting-someone',
     title: 'Meeting Someone New',
-    titleChamorro: 'Ineyak Taotao',
     description: 'Practice introductions and basic greetings at a fiesta',
     difficulty: 'beginner',
     icon: '👋',
@@ -46,7 +46,7 @@ export const conversationScenarios: ConversationScenario[] = [
     usefulPhrases: [
       { chamorro: 'Håfa Adai!', english: 'Hello!', pronunciation: 'HAH-fah ah-DYE' },
       { chamorro: 'I na\'ån-hu si...', english: 'My name is...', pronunciation: 'ee nah-AHN-hoo see' },
-      { chamorro: 'Kao maolek hao?', english: 'How are you?', pronunciation: 'kow mow-LECK how' },
+      { chamorro: 'Håfa tatatmånu hao?', english: 'How are you?', pronunciation: 'HAH-fah tah-taht-MAH-noo how' },
       { chamorro: 'Maolek yu\'', english: 'I am fine', pronunciation: 'MOW-lek dzoo' },
       { chamorro: 'Ginen månu hao?', english: 'Where are you from?', pronunciation: 'GEE-nen MAH-noo how' },
     ],
@@ -74,7 +74,8 @@ export const conversationScenarios: ConversationScenario[] = [
       'Say thank you'
     ],
     usefulPhrases: [
-      { chamorro: 'Kao guaha?', english: 'Is there? / Do you have?' },
+      { chamorro: 'Håfa Adai!', english: 'Hello!', pronunciation: 'HAH-fah ah-DYE' },
+      { chamorro: 'Kao guaha?', english: 'Is there? / Do you have?', pronunciation: 'kah-oh GWAH-hah' },
       { chamorro: 'Malago\' yu\'...', english: 'I want...', pronunciation: 'mah-LAH-go dzoo' },
       { chamorro: 'kelaguen', english: 'kelaguen (meat dish)', pronunciation: 'KEH-lah-gwen' },
       { chamorro: 'hineksa\' agaga\'', english: 'red rice', pronunciation: 'hee-NECK-sah ah-GAH-gah' },
@@ -82,7 +83,7 @@ export const conversationScenarios: ConversationScenario[] = [
       { chamorro: 'Si Yu\'os Ma\'åse\'', english: 'Thank you', pronunciation: 'see DZOOS mah-AH-seh' },
     ],
     openingLine: {
-      chamorro: 'Håfa Adai! Bienbenidu gi restorån-måmi. Håfa malago\'-mu på\'go?',
+      chamorro: 'Håfa Adai! Buen binidu gi restorån-måmi. Håfa malago\'-mu på\'go?',
       english: 'Hello! Welcome to our restaurant. What would you like today?'
     },
     estimatedTurns: 6
@@ -90,7 +91,6 @@ export const conversationScenarios: ConversationScenario[] = [
   {
     id: 'market-shopping',
     title: 'Shopping at the Market',
-    titleChamorro: 'Mamåhan gi Merkådu',
     description: 'Buy fruits and vegetables at a local market',
     difficulty: 'beginner',
     icon: '🛒',
@@ -105,7 +105,7 @@ export const conversationScenarios: ConversationScenario[] = [
       'Pay and say goodbye'
     ],
     usefulPhrases: [
-      { chamorro: 'Kuånto este?', english: 'How much is this?', pronunciation: 'KWAN-toh ES-teh' },
+      { chamorro: 'Kuånto bali-ña este?', english: 'How much is this?', pronunciation: 'KWAN-toh bah-LEE-nyah ES-teh' },
       { chamorro: 'Dos', english: 'Two', pronunciation: 'dohs' },
       { chamorro: 'Tres', english: 'Three', pronunciation: 'trehs' },
       { chamorro: 'mångga', english: 'mango', pronunciation: 'MAHNG-gah' },
@@ -139,7 +139,7 @@ export const conversationScenarios: ConversationScenario[] = [
     ],
     usefulPhrases: [
       { chamorro: 'Buenas tåtdes, Biha', english: 'Good afternoon, Grandmother', pronunciation: 'BWEH-nahs TAHT-dehs BEE-hah' },
-      { chamorro: 'Kao maolek hamyo?', english: 'Are you well? (respectful)', pronunciation: 'kow mow-LECK HAM-dzoh' },
+      { chamorro: 'Håfa tatatmånu hao?', english: 'How are you?', pronunciation: 'HAH-fah tah-taht-MAH-noo how' },
       { chamorro: 'Hunggan', english: 'Yes', pronunciation: 'HOONG-gahn' },
       { chamorro: 'Åhe\'', english: 'No', pronunciation: 'AH-heh' },
       { chamorro: 'Gof månnge\'!', english: 'Very delicious!', pronunciation: 'gof MAHNG-eh' },
@@ -230,7 +230,7 @@ export const conversationScenarios: ConversationScenario[] = [
       'End the call politely'
     ],
     usefulPhrases: [
-      { chamorro: 'Hålu', english: 'Hello (on phone)', pronunciation: 'HAH-loo' },
+      { chamorro: 'Håfa Adai!', english: 'Hello!', pronunciation: 'HAH-fah ah-DYE' },
       { chamorro: 'Håyi este?', english: 'Who is this?', pronunciation: 'HAH-yee ES-teh' },
       { chamorro: 'Kao siña hao måtto?', english: 'Can you come?', pronunciation: 'kow SEE-nyah how MAHT-toh' },
       { chamorro: 'Hunggan, bai hu hanao', english: 'Yes, I will go', pronunciation: 'HOONG-gahn, bye hoo HAH-now' },
@@ -238,8 +238,8 @@ export const conversationScenarios: ConversationScenario[] = [
       { chamorro: 'Adios', english: 'Goodbye', pronunciation: 'ah-DYOHS' },
     ],
     openingLine: {
-      chamorro: 'Hålu? Hågu guihi? Este si Tiha Rosa. Kao maolek hao, neni?',
-      english: 'Hello? Is that you? This is Aunt Rosa. Are you well, dear?'
+      chamorro: 'Håfa Adai! Hågu guihi? Este si Tiha Rosa. Håfa tatatmånu hao, neni?',
+      english: 'Hello! Is that you? This is Aunt Rosa. How are you, dear?'
     },
     estimatedTurns: 7
   }

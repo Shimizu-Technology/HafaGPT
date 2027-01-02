@@ -62,7 +62,16 @@ const PHRASES: Record<string, SpotName | ReactNode> = {
     </>
   ),
   "Asta agupa'": 'calendar',
-  "Håyi na'ån-mu?": nameTag(<><path d="M41 58 C41 49 55 49 55 58 C55 64 48 63 48 69" fill="none" strokeWidth="4" /><circle cx="48" cy="76" r="2.5" fill={INK} stroke="none" /></>),
+  "Håyi na'ån-mu?": (
+    // Somebody with a name tag that is still empty.
+    <>
+      <path d="M8 92 V84 C8 66 24 58 48 58 C72 58 88 66 88 84 V92 Z" fill={TEAL} />
+      <path d="M26 38 C22 12 36 4 50 4 C66 4 76 16 71 40 Z" fill={HAIR} /><path d="M40 52 V62 Q48 70 56 62 V52 Z" fill={SKIN} /><circle cx="48" cy="36" r="21" fill={SKIN} />
+      <path d="M28 32 C30 18 42 14 48 14 C58 14 66 20 68 32 C58 30 52 26 48 22 C44 28 36 32 28 32 Z" fill={HAIR} stroke="none" />
+      <circle cx="40" cy="38" r="3" fill={INK} stroke="none" /><circle cx="56" cy="38" r="3" fill={INK} stroke="none" /><path d="M41 46 Q48 52 55 46" fill="none" />
+      <rect x="50" y="70" width="30" height="20" rx="4" fill={PAPER} /><path d="M50 77 V74 a4 4 0 0 1 4 -4 H76 a4 4 0 0 1 4 4 V77 Z" fill={CORAL} />
+    </>
+  ),
   "I na'ån-hu si...": nameTag(<path d="M24 64 c5 -12 10 -10 9 0 c4 -10 10 -8 9 0 c5 -10 10 -8 10 0 c5 -6 9 -4 12 0 M24 75 H72" fill="none" />),
   "Kao siña un ayuda yu'?": (
     <>
@@ -299,6 +308,34 @@ const colorOf = (card: Pictured) => (card.colors ? colorSample(card.back) : unde
 interface Pictured { front: string; back: string; /** From a deck about colors, where "orange" is never the fruit. */ colors?: boolean }
 
 const own = <T,>(record: Record<string, T>, key: string): T | undefined => (Object.prototype.hasOwnProperty.call(record, key) ? record[key] : undefined);
+
+/** What a meaning says, without its notes: "A dessert" and "Dessert" are one, and so are "Goodbye" and "Bye / Goodbye". */
+const meant = (english: string) => {
+  const words = english.toLowerCase().replace(/\(.*?\)/g, '').split('/').map(word => word.trim().replace(/^an? |[.?!]+$|s$/g, ''));
+  // "Good evening/night" says "good night" too.
+  const [first, last] = words[0].split(' ');
+  return last && words.length === 2 && !words[1].includes(' ') ? [...words, `${first} ${words[1]}`] : words;
+};
+const BY_MEANING = new Map(Object.keys(MEANINGS).flatMap(key => meant(key).map(word => [word, key] as const)));
+
+/** The card of the same lesson that an English answer is about. */
+const cardOf = (answer: string, deck: Pictured[]) => deck.find(card => card.back === answer) ?? deck.find(card => meant(card.back)[0] === meant(answer)[0])
+  ?? deck.find(card => meant(card.back).some(word => meant(answer).includes(word)));
+
+/** A drawing for one English answer. */
+export function meaningArt(answer: string, deck: Pictured[], colors: boolean, className?: string): ReactNode {
+  if (/^([1-9]|10)$/.test(answer)) return <Sticker className={className}>{dots(Number(answer))}</Sticker>;
+  const card = cardOf(answer, deck);
+  return (card && cardArt({ ...card, colors }, className))
+    ?? cardArt({ front: '', back: colors ? answer : meant(answer).map(word => BY_MEANING.get(word)).find(Boolean) ?? answer, colors }, className);
+}
+
+/** A drawing for every answer, or none: one answer without its picture would stand out. And no drawing twice. */
+export function answerArt(answers: string[], deck: Pictured[], colors: boolean, className?: string): ReactNode[] | null {
+  const cards = answers.flatMap(answer => cardOf(answer, deck) ?? []);
+  const drawn = answers.map(answer => meaningArt(answer, deck, colors, className));
+  return drawn.every(Boolean) && new Set(cards).size === cards.length ? drawn : null;
+}
 
 /** The picture on a card, or null for a word nobody could draw. */
 export function cardArt(card: Pictured, className?: string): ReactNode {

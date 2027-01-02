@@ -1,12 +1,16 @@
 import type { ReactNode } from 'react';
-import { ArrowRight, Check, Star } from 'lucide-react';
+import { ArrowRight, Check } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { SignUpButton, useUser } from '@clerk/clerk-react';
 import { ADVANCED_PATH, ALL_TOPICS, BEGINNER_PATH, getTopic, INTERMEDIATE_PATH, type LearningTopic } from '../data/learningPath';
 import { useAllProgress, type TopicProgress } from '../hooks/useLearningPath';
 import { useStreak } from '../hooks/useStreak';
+import { petalsFor } from '../lib/deckRatings';
 import { isOpenLesson, OPEN_LESSON_ID } from '../lib/openLesson';
+import { nextLesson } from '../lib/nextLesson';
 import { appRoutes } from '../lib/routes';
+import { Bloom } from './day/DayScenes';
+import './day/day.css';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
 import { RecordsError } from './RecordsError';
 import { Spot, topicSpot } from './SpotArt';
@@ -21,20 +25,8 @@ const LEVELS = [
 
 const heading = 'text-2xl bigtext:text-[min(1.5rem,10.7vw)] font-bold tracking-tight';
 
-function starsFor(score: number | null | undefined): number {
-  if (score === null || score === undefined) return 0;
-  return score >= 90 ? 3 : score >= 70 ? 2 : 1;
-}
-
-function Stars({ progress }: { progress: TopicProgress }) {
-  const count = starsFor(progress.best_quiz_score);
-  return (
-    <span className="inline-flex items-center gap-0.5">
-      {[1, 2, 3].map(star => <Star key={star} className={`h-4 w-4 ${star <= count ? 'fill-amber-400 text-amber-600' : 'text-brown-400'}`} aria-hidden="true" />)}
-      <span className="sr-only">{count} of 3 stars</span>
-    </span>
-  );
-}
+/** The petals of a lesson that is done, by its best quiz score. */
+const lessonPetals = ({ progress }: { progress: TopicProgress }) => (progress.completed_at ? petalsFor(progress.best_quiz_score ?? 0, 100) : 0);
 
 function TopicRow({ topic, progress, guest }: { topic: LearningTopic; progress?: TopicProgress; guest: boolean }) {
   const done = Boolean(progress?.completed_at);
@@ -49,7 +41,7 @@ function TopicRow({ topic, progress, guest }: { topic: LearningTopic; progress?:
           <span className="block text-lg bigtext:text-[min(1.125rem,8.2vw)] font-semibold leading-snug">{topic.title.split(/(\d+-\d+)/).map((part, at) => at % 2 ? <span key={at} className="whitespace-nowrap">{part}</span> : part)}</span>
           <span className="flex flex-wrap items-center gap-x-2 text-base leading-snug text-muted">
             {guest ? `${topic.estimatedMinutes} min · ${accessNote(isOpenLesson(topic.id))}`
-              : done && progress ? <><span>Done</span><Stars progress={progress} />{progress.best_quiz_score != null && <span>{progress.best_quiz_score}%</span>}</>
+              : done && progress ? <><span>Done</span><Bloom petals={lessonPetals({ progress })} className="h-6 w-6" />{progress.best_quiz_score != null && <span>{progress.best_quiz_score}%</span>}</>
               : progress?.started_at ? <span className="font-semibold text-coral-700">Started</span>
               : `${topic.estimatedMinutes} min`}
           </span>
@@ -68,8 +60,8 @@ export function LearningPathPage() {
   const { data: progress, isError, isFetching, refetch } = useAllProgress();
   const { streak } = useStreak();
   const byTopic = new Map(progress?.topics.map(item => [item.topic.id, item.progress]) ?? []);
-  const next = guest ? getTopic(OPEN_LESSON_ID) : progress && nextTopic(byTopic);
-  const started = next && !guest && byTopic.get(next.id)?.started_at && !byTopic.get(next.id)?.completed_at;
+  const lesson = guest || !progress ? undefined : nextLesson(progress);
+  const next = guest ? getTopic(OPEN_LESSON_ID) : lesson?.topic;
 
   return (
     <LearnerPageShell>
@@ -80,7 +72,7 @@ export function LearningPathPage() {
         maxWidthClassName={WIDE}
         below={(
           <div className="flex min-h-[3.25rem] flex-wrap items-center gap-x-4 gap-y-2">
-            {next && <Link to={appRoutes.lesson(next.id)} className="action-button action-primary min-h-[3.25rem] px-6 text-[1.0625rem]">{started ? 'Continue' : 'Start'} {next.title} <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>}
+            {next && <Link to={appRoutes.lesson(next.id)} className="action-button action-primary min-h-[3.25rem] px-6 text-[1.0625rem]">{lesson?.started ? 'Continue' : 'Start'} {next.title} <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>}
           </div>
         )}
       />
@@ -100,7 +92,7 @@ export function LearningPathPage() {
               </section>
             );
           })}
-          {!guest && <p className="text-base text-muted">Two stars for a quiz score of 70% or more, three for 90% or more.</p>}
+          {!guest && <p className="text-base text-muted">Every 20% of a lesson’s quiz opens a petal.</p>}
         </div>
 
         <aside className="space-y-10">
@@ -109,8 +101,8 @@ export function LearningPathPage() {
               <h2 id="stats-heading" className={heading}>Your progress</h2>
               <dl className="mt-3 grid grid-cols-2 gap-2 bigtext:grid-cols-1">
                 {([
-                  ['Stars', `${progress.topics.reduce((sum, item) => sum + (item.progress.completed_at ? starsFor(item.progress.best_quiz_score) : 0), 0)}/${progress.topics.length * 3}`],
-                  ['Average score', averageScore(progress.topics.map(item => item.progress))],
+                  ['Petals', `${progress.topics.reduce((sum, item) => sum + lessonPetals(item), 0)}/${progress.topics.length * 5}`],
+                  ['Average best score, finished lessons', averageBest(progress.topics.map(item => item.progress))],
                   ['Cards viewed', progress.topics.reduce((sum, item) => sum + (item.progress.flashcards_viewed || 0), 0).toLocaleString()],
                   ['Day streak', streak ? streak.current_streak.toLocaleString() : <><span aria-hidden="true">—</span><span className="sr-only">Not available</span></>],
                 ] as [string, ReactNode][]).map(([label, value]) => (
@@ -142,14 +134,7 @@ export function LearningPathPage() {
   );
 }
 
-/** The lesson they were last in, or the first one not done yet. */
-function nextTopic(byTopic: Map<string, TopicProgress>): LearningTopic | undefined {
-  const open = ALL_TOPICS.filter(topic => !byTopic.get(topic.id)?.completed_at);
-  const lastSeen = (topic: LearningTopic) => byTopic.get(topic.id)?.started_at ? byTopic.get(topic.id)?.last_activity_at ?? '0' : '';
-  return open.reduce<LearningTopic | undefined>((best, topic) => !best || lastSeen(topic) > lastSeen(best) ? topic : best, undefined);
-}
-
-function averageScore(all: TopicProgress[]): string {
+function averageBest(all: TopicProgress[]): string {
   const scores = all.filter(item => item.completed_at && item.best_quiz_score !== null).map(item => item.best_quiz_score as number);
   return scores.length ? `${Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length)}%` : '—';
 }

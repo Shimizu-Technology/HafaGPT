@@ -19,7 +19,11 @@ const settingsMocks = vi.hoisted(() => ({
   reminder: false,
   dismissReminder: vi.fn(),
   setTheme: vi.fn(),
+  plan: {} as { isPremium?: boolean; premiumUnknown?: boolean; isLoading?: boolean },
+  openUserProfile: vi.fn(),
 }));
+
+vi.mock('@clerk/clerk-react', () => ({ useClerk: () => ({ openUserProfile: settingsMocks.openUserProfile }) }));
 
 vi.mock('../hooks/useUserPreferences', () => ({
   useUserPreferences: () => ({
@@ -43,7 +47,7 @@ vi.mock('../hooks/useTheme', () => ({
 }));
 
 vi.mock('../hooks/useSubscription', () => ({
-  useSubscription: () => ({ isChristmasTheme: false, isNewYearTheme: false }),
+  useSubscription: () => ({ isChristmasTheme: false, isNewYearTheme: false, ...settingsMocks.plan }),
 }));
 
 vi.mock('../hooks/useXP', () => ({
@@ -83,6 +87,28 @@ describe('learning preference settings', () => {
       daily_goal_minutes: 10,
     };
     settingsMocks.xpError = false;
+  });
+
+  it('says which plan a member has, and how to change or cancel one', () => {
+    settingsMocks.plan = {};
+    const free = render(<MemoryRouter><SettingsPage /></MemoryRouter>);
+    expect(screen.getByRole('region', { name: 'Your plan' })).toHaveTextContent('Free8 AI chat messages, 10 learning games and 5 quizzes per day.');
+    expect(screen.getByRole('link', { name: 'See Premium and prices' })).toHaveAttribute('href', '/pricing');
+    expect(screen.queryByRole('button', { name: 'Manage Subscription' })).toBeNull();
+    free.unmount();
+
+    settingsMocks.plan = { isPremium: true };
+    const paid = render(<MemoryRouter><SettingsPage /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Manage Subscription' }));
+    expect(settingsMocks.openUserProfile).toHaveBeenCalledTimes(1);
+    paid.unmount();
+
+    // Neither Free nor Premium is claimed when it can't be told.
+    settingsMocks.plan = { premiumUnknown: true };
+    render(<MemoryRouter><SettingsPage /></MemoryRouter>);
+    expect(screen.getByRole('region', { name: 'Your plan' })).toHaveTextContent('We can’t check your plan right now');
+    expect(screen.getByRole('button', { name: 'Manage Subscription' })).toBeInTheDocument();
+    settingsMocks.plan = {};
   });
 
   it('keeps every capability preference editable and saves the allowlisted values', async () => {

@@ -2,12 +2,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useUpdateProgress } from './useLearningPath';
+import { useSendCardsSeen, useUpdateProgress } from './useLearningPath';
 import { useAwardXP } from './useXP';
 import { useRecordLessonExposure } from './useConceptEvidence';
 import { useSaveQuizResult } from './useQuizQuery';
 const auth = vi.hoisted(() => ({ userId: 'a' as string | null, isSignedIn: true, getToken: vi.fn<() => Promise<string | null>>() }));
-vi.mock('@clerk/clerk-react', () => ({ useAuth: () => auth }));
+const clerk = vi.hoisted(() => ({ session: null as null | { user: { id: string }; getToken: () => Promise<string | null> } }));
+vi.mock('@clerk/clerk-react', () => ({ useAuth: () => auth, useClerk: () => clerk }));
 function makeWrapper() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
@@ -43,5 +44,30 @@ describe('learning token ownership across pending writes', () => {
     unmount();
     await act(async () => { finishToken('token-a'); await expect(pending).rejects.toThrow('Learning account changed'); });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  describe('the cards seen, sent as their page closes', () => {
+    const closing = (owner: string) => {
+      const fetchMock = vi.fn().mockResolvedValue(new Response('{}')); vi.stubGlobal('fetch', fetchMock);
+      const { result, unmount } = renderHook(() => useSendCardsSeen(), { wrapper: makeWrapper() });
+      const pending = result.current(owner, 'greetings', 5); unmount();
+      return { pending, fetchMock };
+    };
+    it('arrive with the token of the person who saw them, also when they sign out meanwhile', async () => {
+      clerk.session = { user: { id: 'a' }, getToken: async () => 'token-a' };
+      const { pending, fetchMock } = closing('a');
+      clerk.session = { user: { id: 'b' }, getToken: async () => 'token-b' };
+      await pending;
+      expect(fetchMock).toHaveBeenCalledOnce();
+      const [address, sent] = fetchMock.mock.calls[0];
+      expect(address).toContain('/api/learning/progress/greetings?action=cards_seen&flashcards_count=5');
+      expect(sent).toMatchObject({ method: 'POST', headers: { Authorization: 'Bearer token-a' }, keepalive: true });
+    });
+    it.each([['somebody else', { user: { id: 'b' }, getToken: async () => 'token-b' }], ['nobody', null]])('are not sent when %s is signed in', async (_who, session) => {
+      clerk.session = session;
+      const { pending, fetchMock } = closing('a');
+      await expect(pending).rejects.toThrow('Learning account changed');
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
   });
 });

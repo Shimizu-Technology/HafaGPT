@@ -7,11 +7,12 @@ import { MyDecks } from './MyDecks';
 const mocks = vi.hoisted(() => ({
   search: {} as Record<string, unknown>, categories: {} as Record<string, unknown>,
   chats: {} as Record<string, unknown>, quizzes: {} as Record<string, unknown>, games: {} as Record<string, unknown>,
-  streak: {} as Record<string, unknown>, cards: {} as Record<string, unknown>, decks: {} as Record<string, unknown>, retry: vi.fn(),
+  streak: {} as Record<string, unknown>, cards: {} as Record<string, unknown>, decks: {} as Record<string, unknown>, retry: vi.fn(), progress: {} as Record<string, unknown>,
 }));
+vi.mock('../hooks/useLearningPath', () => ({ useAllProgress: () => mocks.progress }));
 vi.mock('../hooks/useVocabularyQuery', () => ({ useWordOfTheDay: () => ({ isPending: true, refetch: vi.fn() }), useVocabularySearch: () => mocks.search, useVocabularyCategories: () => mocks.categories }));
 vi.mock('../hooks/useConversationsQuery', () => ({ useInitUserData: () => mocks.chats }));
-vi.mock('../hooks/useQuizQuery', () => ({ useQuizStats: () => mocks.quizzes }));
+vi.mock('../hooks/useQuizQuery', () => ({ useQuizStats: () => mocks.quizzes, useQuizResultDetail: () => ({}) }));
 vi.mock('../hooks/useGamesQuery', () => ({ useGameStats: () => mocks.games }));
 vi.mock('../hooks/useSpacedRepetition', () => ({ useDueCards: () => ({ data: undefined }) }));
 vi.mock('../hooks/useFlashcardsQuery', () => ({ useUserDecks: () => mocks.decks }));

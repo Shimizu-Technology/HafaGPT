@@ -1,9 +1,12 @@
+import { useEffect, useRef } from 'react';
+import { useUser } from '@clerk/clerk-react';
 import { PageLoading } from './PageState';
 import { ArrowRight, ExternalLink } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { DICTIONARY_CONTENT_TRUST } from '../data/contentTrust';
 import { useCategoryWordPages, useVocabularyWordById } from '../hooks/useVocabularyQuery';
 import { NotFoundError } from '../lib/readState';
+import { keepRecentWord } from '../lib/recentWords';
 import { appRoutes, safeInternalReturnPath } from '../lib/routes';
 import { ContentTrustNote } from './ContentTrustNote';
 import { LearnerPageHeader, LearnerPageShell, WIDE } from './LearnerPage';
@@ -18,6 +21,16 @@ export function VocabularyWordPage() {
   const { wordId } = useParams<{ wordId: string }>();
   const [searchParams] = useSearchParams();
   const { data: word, isLoading, isFetching, error, refetch } = useVocabularyWordById(wordId);
+  const opened = word?.word_id ?? wordId, chamorro = word?.chamorro;
+  const { user, isLoaded } = useUser();
+  const owner = user?.id;
+  // Kept once, for the person who opened it. Signing out or changing accounts on this page opens nothing.
+  const kept = useRef<string>();
+  useEffect(() => {
+    if (!isLoaded || !opened || !chamorro || kept.current === opened) return;
+    kept.current = opened;
+    keepRecentWord({ id: opened, chamorro }, owner);
+  }, [isLoaded, opened, chamorro, owner]);
   const requestedReturnTo = searchParams.get('return_to');
   const safeRequestedReturnTo = safeInternalReturnPath(requestedReturnTo, '');
   const returnTo = safeRequestedReturnTo || appRoutes.vocabulary;

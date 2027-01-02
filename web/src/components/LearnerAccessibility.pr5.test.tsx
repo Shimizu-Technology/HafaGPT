@@ -78,7 +78,7 @@ describe('PR5 lesson accessibility regressions', () => {
     const view = render(<MemoryRouter><main><h1>Quiz</h1><button>Start quiz</button></main></MemoryRouter>);
     screen.getByRole('button', { name: 'Start quiz' }).focus();
     view.rerender(<MemoryRouter><main><h1>Quiz</h1></main><UpgradePrompt feature="quiz" onClose={close} /></MemoryRouter>);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Close upgrade offer' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus());
     await user.keyboard('{Escape}'); expect(close).toHaveBeenCalledOnce();
     view.rerender(<MemoryRouter><main><h1>Quiz</h1></main></MemoryRouter>);
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)); });

@@ -80,7 +80,7 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
   const { completeStep } = useTodaySessionProgress();
   const saveQuizResultMutation = useSaveQuizResult();
   const clientAttemptIdRef = useRef(createClientAttemptId());
-  const { canUse, reserveUse, hasOwnPremium, getCount, getLimit, isLoading: subscriptionLoading } = useSubscription();
+  const { canUse, reserveUse, hasOwnPremium, getLimit, isLoading: subscriptionLoading } = useSubscription();
   const [showUpgradePrompt, setShowUpgradePrompt] = useState(false);
   const [usageChecked, setUsageChecked] = useState(false);
   const [quizError, setQuizError] = useState<string | null>(null);
@@ -351,7 +351,6 @@ function QuizViewerSession({ onJoinSaved }: { onJoinSaved: () => void }) {
             setShowUpgradePrompt(false);
             navigate(quizReturnTo, { replace: true });
           }}
-          usageCount={getCount('quiz')}
           usageLimit={getLimit('quiz')}
         />
       </div>

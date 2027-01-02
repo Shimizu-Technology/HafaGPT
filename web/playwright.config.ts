@@ -51,6 +51,8 @@ export default defineConfig({
   use: {
     baseURL,
     serviceWorkers: 'block',
+    // Recordings too, also with --headed. The browser's own voice is silent in e2e/quiet.ts.
+    launchOptions: { args: ['--mute-audio'] },
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',

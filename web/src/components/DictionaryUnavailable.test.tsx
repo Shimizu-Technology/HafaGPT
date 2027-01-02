@@ -6,6 +6,7 @@ import { VocabularyCategory } from './VocabularyCategory';
 import { VocabularyList } from './VocabularyList';
 import { VocabularyWordPage } from './VocabularyWordPage';
 
+vi.mock('@clerk/clerk-react', () => ({ useUser: () => ({ isLoaded: true, user: null }) }));
 vi.mock('../hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }) }));
 vi.mock('./PublicWordOfTheDay', () => ({ PublicWordOfTheDay: () => null }));
 vi.mock('./PronunciationButton', () => ({ PronunciationButton: () => null }));

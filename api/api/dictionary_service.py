@@ -1547,7 +1547,7 @@ class DictionaryService:
                 "english": "Hello; a common Chamorro greeting",
                 "part_of_speech": "interjection",
                 "example": {
-                    "chamorro": "Håfa Adai! Kao maolek hao?",
+                    "chamorro": "Håfa Adai! Håfa tatatmånu hao?",
                     "english": "Hello! How are you?"
                 },
                 "category": "Greetings & Basics",

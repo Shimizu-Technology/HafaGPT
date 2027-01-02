@@ -6,6 +6,8 @@ interface PronunciationButtonProps {
   text: string;
   label?: string;
   showLabel?: boolean;
+  /** Its recording, or nothing: never a voice that is made for it now. */
+  recordedOnly?: boolean;
   className?: string;
 }
 
@@ -17,9 +19,10 @@ function PronunciationPlayback({
   text,
   label = 'Listen',
   showLabel = false,
+  recordedOnly = false,
   className = '',
 }: PronunciationButtonProps) {
-  const { speak, stop, isSpeaking, playbackSource, speechError } = useSpeech();
+  const { speak, speakRecorded, stop, isSpeaking, playbackSource, speechError } = useSpeech();
   const [requesting, setRequesting] = useState(false);
   const isBusy = requesting || isSpeaking;
   const requestId = useRef(0);
@@ -27,7 +30,7 @@ function PronunciationPlayback({
     if (isSpeaking || requesting) { requestId.current += 1; stop(); setRequesting(false); return; }
     const id = ++requestId.current;
     setRequesting(true);
-    try { await speak(text); } finally { if (id === requestId.current) setRequesting(false); }
+    try { await (recordedOnly ? speakRecorded : speak)(text); } finally { if (id === requestId.current) setRequesting(false); }
   };
 
   return (

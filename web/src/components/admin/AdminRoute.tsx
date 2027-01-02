@@ -67,7 +67,7 @@ export function AdminRoute({ children }: AdminRouteProps) {
             href="/"
             className="pressable inline-flex min-h-11 items-center gap-2 px-6 py-3 bg-action text-white rounded-xl font-medium [@media(hover:hover)]:hover:opacity-90 transition-opacity"
           >
-            Return to Home
+            Return to My day
           </a>
         </div>
       </div>

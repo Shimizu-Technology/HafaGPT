@@ -93,3 +93,18 @@ it('says what the marking really forgives, and ends an answer once', () => {
   render(<Quiz question={{ ...typed, id: 'e', question: 'What does "Ti siña" mean?', type: 'type_answer', correctAnswer: 'Cannot' }} />);
   expect(screen.getByText('Type your answer.')).toBeInTheDocument();
 });
+
+it('takes a tap on Next as soon as it is no double tap on Check', () => {
+  const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+  go.mockClear();
+  render(<Quiz question={english} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Hello' }));
+  fireEvent.click(check(), { detail: 1 });
+  now.mockReturnValue(1200);
+  fireEvent.click(screen.getByRole('button', { name: 'Next question' }), { detail: 2 });
+  expect(go).not.toHaveBeenCalled();
+  now.mockReturnValue(1350);
+  fireEvent.click(screen.getByRole('button', { name: 'Next question' }), { detail: 1 });
+  expect(go).toHaveBeenCalledOnce();
+  now.mockRestore();
+});

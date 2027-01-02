@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './quiet';
 
 // One primary bar on wide screens, and one real h1 per route. Public, no accounts.
 test.beforeEach(async ({ page }) => {

@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_TOPICS, getTopic } from '../data/learningPath';
+import { PICTURE_PAIRS_TOPICS, SOUND_MATCH_TOPICS } from '../data/listeningWords';
 import {
   getLearningGameReturn,
   getLessonPractice,
+  getPicturePractice,
+  PICTURE_TOPICS,
   readLearningGameContext,
   withLearningContext,
 } from './lessonPractice';
@@ -20,6 +23,22 @@ describe('lesson practice handoff', () => {
         source: 'lesson',
         returnTo: '/learning',
       });
+    }
+  });
+
+  it('gives a learner who starts with pictures a game without reading, at a topic that it has', () => {
+    for (const topic of ALL_TOPICS) {
+      for (const source of ['lesson', 'today', 'topic'] as const) {
+        const practice = getPicturePractice(topic, { source });
+        const url = new URL(practice.href, 'https://hafagpt.local');
+        const has = { '/games/sound-match': SOUND_MATCH_TOPICS, '/games/picture-pairs': PICTURE_PAIRS_TOPICS }[url.pathname];
+        expect(has?.map(one => one.id), practice.href).toContain(url.searchParams.get('play'));
+        expect(practice.otherWords).toBe(!PICTURE_TOPICS.includes(topic.id));
+        expect(getLearningGameReturn(readLearningGameContext(url.search))).toEqual(
+          source === 'today' ? { to: '/', label: 'Back to My day' }
+            : source === 'topic' && !practice.otherWords ? { to: `/learning/${topic.id}`, label: 'Back to topic' }
+            : { to: '/learning', label: 'Back to lessons' });
+      }
     }
   });
 

@@ -16,6 +16,7 @@ vi.mock('@clerk/clerk-react', () => ({
 vi.mock('./hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }) }));
 vi.mock('./hooks/useLearningPath', () => ({
   useUpdateProgress: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(async () => ({})) }),
+  useSendCardsSeen: () => vi.fn(async () => {}),
   useAllProgress: () => ({ data: undefined }),
 }));
 

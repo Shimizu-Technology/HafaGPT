@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './quiet';
 
 test('Saved decks is readable on phones and practice keeps its source on return', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });

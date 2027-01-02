@@ -59,3 +59,40 @@ describe('Today completion after a delayed save', () => {
   });
 
 });
+
+describe('A setting changed during the day', () => {
+  const pictures: TodayPlan = { ...plan, shape: 'pictures', activities: [
+    { id: 'listen-animals', kind: 'play', title: 'Sound Match: Animals', description: '', minutes: 3, to: '/games/sound-match?play=animals&topic=animals&category=animals&source=today' },
+    { id: 'lesson-greetings', kind: 'lesson', title: 'Learn Greetings', description: '', minutes: 5, to: '/learn/greetings?topic=greetings&category=greetings&source=today' },
+  ] };
+  const standard: TodayPlan = { ...plan, shape: 'standard' };
+  beforeEach(() => localStorage.clear());
+  const open = (first: TodayPlan, path = '/') => renderHook(({ current }: { current: TodayPlan }) => useTodaySessionProgress(current), {
+    initialProps: { current: first }, wrapper: ({ children }: { children: ReactNode }) => <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>,
+  });
+
+  it('plans the day again while no step is done, both ways', () => {
+    const { result, rerender } = open(standard);
+    rerender({ current: pictures });
+    expect(result.current.session?.plan.activities[0].id).toBe('listen-animals');
+    expect(loadTodaySession('learner')?.plan.shape).toBe('pictures');
+    rerender({ current: standard });
+    expect(loadTodaySession('learner')?.plan.activities[0].id).toBe('use-greetings');
+  });
+
+  it('keeps the plan as it is once a step is done, also after a reload', () => {
+    const { result, rerender, unmount } = open(pictures, withTodayStep(pictures.activities[0].to, 'use'));
+    act(() => result.current.completeStep('use'));
+    expect(result.current.session?.completed).toEqual(['listen-animals']);
+    rerender({ current: standard });
+    expect(result.current.session?.plan.activities[0].id).toBe('listen-animals');
+    unmount();
+    expect(open(standard).result.current.session).toMatchObject({ completed: ['listen-animals'], plan: { shape: 'pictures' } });
+  });
+
+  it('does not plan again for a new lesson or count of the same kind of day', () => {
+    const { result, rerender } = open(standard);
+    rerender({ current: { ...standard, activities: [{ ...plan.activities[0], id: 'use-numbers' }] } });
+    expect(result.current.session?.plan.activities[0].id).toBe('use-greetings');
+  });
+});

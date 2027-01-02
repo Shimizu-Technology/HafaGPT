@@ -21,13 +21,14 @@ const count = (many: number, one: string, more = `${one}s`) => `${many} ${many =
 export function roundInWords({ game_type, moves, pairs }: { game_type: string; moves?: number | null; pairs?: number | null }): string {
   switch (game_type) {
     case 'memory_match': return moves && pairs ? `${count(pairs, 'pair')} in ${count(moves, 'turn')}` : '';
-    case 'picture_pairs': return moves ? `Done in ${count(moves, 'turn')}` : '';
+    case 'picture_pairs': return !moves ? '' : pairs ? `${count(pairs, 'pair')} in ${count(moves, 'turn')}` : `Done in ${count(moves, 'turn')}`;
     case 'chamorro_wordle': return pairs === 0 ? 'Not found this time' : pairs && moves ? `Found in ${count(moves, 'try', 'tries')}` : '';
     case 'word_scramble': case 'hangman': return pairs != null ? `${count(pairs, 'word')} right` : '';
     case 'falling_words': return moves != null ? `${count(moves, 'word')} right${pairs ? `, up to level ${pairs}` : ''}` : '';
     case 'word_catch': return moves != null ? `${count(moves, 'word')} caught${pairs && pairs > 1 ? `, ${pairs} in a row at best` : ''}` : '';
     case 'cultural_trivia': return pairs != null ? `${count(pairs, 'answer')} right` : '';
-    default: return '';
+    // The listening games.
+    default: return pairs != null && moves ? `${pairs} of ${moves} right` : '';
   }
 }
 

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
 import { GUESS_LETTERS } from '../lib/wordGuess';
@@ -28,7 +28,7 @@ const wordNow = () => {
   return DEFAULT_FLASHCARD_DECKS.numbers.cards.find(card => card.back === meaning)!.front;
 };
 
-it('finds a word by keyboard, loses the next one kindly, and saves the game once as before', async () => {
+it('finds a word by keyboard, goes on after one that isn’t found, and saves the game once as before', async () => {
   render(<GameTestRouter><Hangman /></GameTestRouter>);
   fireEvent.click(screen.getByRole('button', { name: 'Play' }));
   await screen.findByText(/^Word 1 of/);
@@ -46,12 +46,19 @@ it('finds a word by keyboard, loses the next one kindly, and saves the game once
   for (const letter of GUESS_LETTERS.filter(sign => !second.toUpperCase().includes(sign)).slice(0, 6)) fireEvent.click(screen.getByRole('button', { name: letter === "'" ? /^Glottal stop/ : letter }));
   expect(screen.getByText('Not this time. The word is')).toBeInTheDocument();
   expect(mocks.save).not.toHaveBeenCalled();
-  const finish = screen.getByRole('button', { name: 'Finish' });
-  fireEvent.click(finish);
-  expect(screen.getByRole('heading', { name: '1 word found' })).toHaveFocus();
+  fireEvent.click(screen.getByRole('button', { name: 'Next word' }));
+  for (let at = 3; at <= 10; at += 1) {
+    expect(screen.getByText(`Word ${at} of 10`)).toBeInTheDocument();
+    for (const letter of new Set(wordNow().toLowerCase())) key(letter);
+    fireEvent.click(screen.getByRole('button', { name: at < 10 ? 'Next word' : 'Finish' }));
+  }
+  expect(screen.getByRole('heading', { name: '9 of 10 words found' })).toHaveFocus();
+  expect(screen.getByText('Every 2 right answers open a petal.')).toBeInTheDocument();
+  // The one that wasn't found comes first among the words to hear again.
+  expect(within(screen.getByRole('region', { name: 'Words to hear again' })).getAllByRole('listitem')[0]).toHaveTextContent(second);
   expect(mocks.save).toHaveBeenCalledOnce();
   expect(mocks.save.mock.calls[0][0]).toEqual({
-    client_attempt_id: expect.any(String), game_type: 'hangman', mode: 'beginner', category_id: 'numbers', category_title: 'Numbers', difficulty: 'medium', score: 700, pairs: 1, stars: 1,
+    client_attempt_id: expect.any(String), game_type: 'hangman', mode: 'beginner', category_id: 'numbers', category_title: 'Numbers', difficulty: 'medium', score: 6300, moves: 10, pairs: 9, stars: 3, missed: [expect.objectContaining({ chamorro: second })],
   });
 });
 

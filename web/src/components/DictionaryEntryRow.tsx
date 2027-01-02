@@ -39,7 +39,7 @@ function EntryText({ word, clampMeaning }: { word: VocabularyWord; clampMeaning:
  * One dictionary entry. A linked row opens the entry page, which lists the examples.
  * Only a row with no entry page to open shows its examples in a disclosure.
  */
-export function DictionaryEntryRow({ word, returnTo, showAudio = true, swatch }: { word: VocabularyWord; returnTo: string; showAudio?: boolean; swatch?: string }) {
+export function DictionaryEntryRow({ word, returnTo, showAudio = true, recordedOnly, swatch }: { word: VocabularyWord; returnTo: string; showAudio?: boolean; /** Plays a recording, and no other voice. */ recordedOnly?: boolean; swatch?: string }) {
   const [expanded, setExpanded] = useState(false);
   const examplesId = useId();
   const examples = word.examples ?? [];
@@ -73,7 +73,7 @@ export function DictionaryEntryRow({ word, returnTo, showAudio = true, swatch }:
         )}
         {showAudio && (
           <div className="flex-none pr-1.5">
-            <PronunciationButton text={word.chamorro} />
+            <PronunciationButton text={word.chamorro} recordedOnly={recordedOnly} />
           </div>
         )}
       </div>

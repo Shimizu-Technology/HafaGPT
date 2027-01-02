@@ -1,6 +1,10 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useUser } from '@clerk/clerk-react';
 import { LearningTopic } from '../data/learningPath';
+import { DEFAULT_FLASHCARD_DECKS } from '../data/defaultFlashcards';
+import { answersInChamorro, askedMeaning } from '../lib/quizWords';
+import { asTap, cardQuestion, tapQuiz } from '../lib/tapQuestions';
+import { answerArt, meaningArt } from './CardArt';
 import { QUIZ_CATEGORIES, judgeAnswer, type QuizQuestion } from '../data/quizData';
 import { HISTORICAL_QUIZ_QUESTIONS, isRetiredQuizQuestion, getHistoricalQuestionConceptId } from '../data/historicalQuizQuestions';
 import { getQuestionConceptId } from '../data/conceptEvidence';
@@ -9,13 +13,17 @@ import { browserStorage, tabStorage } from '../lib/browserStorage';
 import { createClientAttemptId } from '../lib/clientAttemptId';
 import { Button } from './Button';
 import { LessonDock } from './LessonDock';
+import type { Answered } from './study/AnswerList';
 import { QuestionPanel } from './study/QuestionPanel';
 import { inSeconds, useOpenTime } from '../hooks/useOpenTime';
 import { useSaveQuizResult } from '../hooks/useQuizQuery';
 
 interface LessonQuizProps {
   topic: LearningTopic;
-  onComplete: (score: number) => void;
+  onComplete: (score: number, answers: Answered[]) => void;
+  /** Every answer to tap, drawings on them, and only the set of cards with `cardIndex` asked about. */
+  picturesFirst?: boolean;
+  cardIndex?: number;
   /** How much of the quiz is answered, from 0 to 1. */
   onProgress?: (done: number) => void;
 }
@@ -149,7 +157,7 @@ function clearQuizState(topicId: string, ownerId: string) {
   }
 }
 
-export function LessonQuiz({ topic, onComplete, onProgress }: LessonQuizProps) {
+export function LessonQuiz({ topic, onComplete, onProgress, picturesFirst, cardIndex }: LessonQuizProps) {
   const { isSignedIn, user } = useUser();
   const [generation, setGeneration] = useState(0);
   const ownerId = user?.id ?? GUEST;
@@ -160,6 +168,8 @@ export function LessonQuiz({ topic, onComplete, onProgress }: LessonQuizProps) {
       topic={topic}
       onComplete={onComplete}
       onProgress={onProgress}
+      picturesFirst={picturesFirst}
+      cardIndex={cardIndex}
       isSignedIn={Boolean(isSignedIn)}
       ownerId={ownerId}
     />
@@ -176,6 +186,8 @@ function LessonQuizSession({
   topic,
   onComplete,
   onProgress,
+  picturesFirst = false,
+  cardIndex = 0,
   isSignedIn,
   onStartFresh,
   ownerId,
@@ -202,7 +214,7 @@ function LessonQuizSession({
     const expectedQuestionCount = Math.min(QUESTIONS_PER_QUIZ, validQuestionIds.size);
     if (
       (topic.quizCategory !== 'verbs' && state.questionIds.length !== expectedQuestionCount)
-      || !state.questionIds.every((questionId) => validQuestionIds.has(questionId)
+      || !state.questionIds.every((questionId) => validQuestionIds.has(questionId) || cardQuestion(questionId, topic)
         || (topic.quizCategory === 'verbs' && isRetiredQuizQuestion(questionId) && Object.prototype.hasOwnProperty.call(state.answeredQuestions, questionId)))
     ) {
       clearQuizState(topic.id, ownerId);
@@ -210,7 +222,7 @@ function LessonQuizSession({
     }
 
     return state;
-  }, [topic.id, topic.quizCategory, ownerId]);
+  }, [topic, ownerId]);
   const attemptIdRef = useRef(savedState?.attemptId ?? createClientAttemptId());
   const startedAtRef = useRef(savedState?.startedAt ?? Date.now());
   const askedToResume = savedState !== null && savedState.currentIndex > 0;
@@ -230,17 +242,26 @@ function LessonQuizSession({
     if (savedState?.questionIds) {
       const questionMap = new Map([...HISTORICAL_QUIZ_QUESTIONS, ...category.questions].map(q => [q.id, q]));
       const restoredQuestions = savedState.questionIds
-        .map(id => questionMap.get(id))
-        .filter((q): q is QuizQuestion => q !== undefined);
+        .map(id => cardQuestion(id, topic) ?? questionMap.get(id))
+        .filter((q): q is QuizQuestion => q !== undefined)
+        .map(question => {
+          const given = savedState.answeredQuestions[question.id]?.userAnswer;
+          const tap = picturesFirst ? asTap(question, topic) : question;
+          // An answer that was typed before the setting changed stays as it was typed.
+          return given === undefined || tap.options?.includes(given) ? tap : question;
+        });
       
       if (restoredQuestions.length === savedState.questionIds.length) {
         return restoredQuestions;
       }
     }
     
+    if (picturesFirst) return tapQuiz(topic, cardIndex);
     // Otherwise, shuffle and take first N questions
     const shuffled = [...category.questions].sort(() => Math.random() - 0.5);
     return shuffled.slice(0, QUESTIONS_PER_QUIZ);
+    // The quiz stays as it was dealt when the setting changes in another tab.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [topic.quizCategory, savedState]);
 
   const restoredCurrentQuestion = savedState
@@ -311,6 +332,13 @@ function LessonQuizSession({
   }, [currentIndex, isAnswered, isSignedIn]);
 
   const currentQuestion = allQuestions[currentIndex];
+  // Chamorro answers have their sound: a picture there would give their meaning away, so the word that is asked for has it instead.
+  const deck = DEFAULT_FLASHCARD_DECKS[topic.flashcardCategory]?.cards ?? [];
+  const colors = topic.flashcardCategory === 'colors';
+  const pictures = picturesFirst && currentQuestion?.options && !answersInChamorro(currentQuestion.question)
+    ? answerArt(currentQuestion.options, deck, colors, '!h-14 !w-14 flex-none') : null;
+  const asked = picturesFirst && currentQuestion ? askedMeaning(currentQuestion.question) : undefined;
+  const askedArt = asked && meaningArt(asked, deck, colors, 'mb-3 !h-20 !w-20 short:!hidden');
   const done = allQuestions.length ? (currentIndex + (isAnswered ? 1 : 0)) / allQuestions.length : 0;
   useEffect(() => { onProgress?.(done); }, [onProgress, done]);
   const isLastQuestion = currentIndex === allQuestions.length - 1;
@@ -328,7 +356,7 @@ function LessonQuizSession({
     return (
       <>
         <p className="py-8 text-lg">No quiz questions available for this topic.</p>
-        <LessonDock><Button size="large" onClick={() => onComplete(100)} className="w-full">Continue anyway</Button></LessonDock>
+        <LessonDock><Button size="large" onClick={() => onComplete(100, [])} className="w-full">Continue anyway</Button></LessonDock>
       </>
     );
   }
@@ -430,7 +458,10 @@ function LessonQuizSession({
       if (!active.current) return;
       clearQuizState(topic.id, ownerId);
       setIsSavingResult(false);
-      onComplete(score);
+      onComplete(score, allQuestions.flatMap(question => {
+        const answer = answeredQuestions[question.id];
+        return answer ? [{ question: question.question, said: answer.userAnswer, answer: question.correctAnswer, verdict: verdictOf(answer) }] : [];
+      }));
     } else {
       setCurrentIndex(currentIndex + 1);
       setSelectedAnswer(null);
@@ -446,7 +477,7 @@ function LessonQuizSession({
         <span>{correctCount} correct</span>
       </div>
       <QuestionPanel
-        id="lesson-quiz" question={currentQuestion} focusFirst={askedToResume}
+        id="lesson-quiz" question={currentQuestion} pictures={pictures} above={askedArt} focusFirst={askedToResume}
         answer={isChoice ? selectedAnswer ?? '' : typedAnswer} verdict={verdict}
         onAnswer={isChoice ? setSelectedAnswer : setTypedAnswer} onCheck={checkAnswer}
         next={{

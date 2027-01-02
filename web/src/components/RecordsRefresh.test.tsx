@@ -41,7 +41,7 @@ it('keeps real cached dashboard data and healthy panels when one refetch fails',
     ok: !(unavailable && url.endsWith('/quiz/stats')),
     json: async () => url.endsWith('/quiz/stats')
       ? { total_quizzes: 7, average_score: 80, recent_results: [] }
-      : url.endsWith('/games/stats') ? { total_games: 3, average_stars: 2, recent_results: [] } : { conversations: [] },
+      : url.endsWith('/games/stats') ? { total_games: 3, average_stars: 2, recent_results: [] } : { conversations: [], topics: [] },
   })));
   const client = renderPage(<Dashboard />);
   await screen.findByText(/^7 quizzes so far/);
