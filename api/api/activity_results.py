@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import logging
 import os
 from collections.abc import Awaitable, Callable, Sequence
 from datetime import datetime
@@ -13,7 +12,8 @@ from uuid import UUID
 from fastapi import APIRouter, Header, HTTPException, Query
 from pydantic import BaseModel
 
-logger = logging.getLogger(__name__)
+from .server_errors import server_error
+
 
 VerifyUser = Callable[[str | None], Awaitable[str]]
 
@@ -253,12 +253,8 @@ def create_activity_results_router(
             )
         except HTTPException:
             raise
-        except Exception:
-            logger.exception("Failed to load game result record %s", normalized_result_id)
-            raise HTTPException(
-                status_code=503,
-                detail="Game result is temporarily unavailable",
-            ) from None
+        except Exception as error:
+            raise server_error(error, "Failed to load game result record", "Game result is temporarily unavailable.", 503) from None
         if result is None:
             raise HTTPException(status_code=404, detail="Game result not found")
         return result
@@ -284,11 +280,7 @@ def create_activity_results_router(
             )
         except HTTPException:
             raise
-        except Exception:
-            logger.exception("Failed to list activity results for topic %s", topic_id)
-            raise HTTPException(
-                status_code=503,
-                detail="Activity results are temporarily unavailable",
-            ) from None
+        except Exception as error:
+            raise server_error(error, "Failed to list activity results", "Activity results are temporarily unavailable.", 503) from None
 
     return router

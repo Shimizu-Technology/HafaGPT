@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import logging
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
@@ -11,8 +10,8 @@ from fastapi import APIRouter, Header, HTTPException, Query
 
 from . import conversations
 from .models import ConversationListResponse, ConversationResponse
+from .server_errors import server_error
 
-logger = logging.getLogger(__name__)
 
 Topic = dict[str, Any]
 VerifyUser = Callable[[str | None], Awaitable[str]]
@@ -49,12 +48,8 @@ def create_conversation_records_router(
             )
         except HTTPException:
             raise
-        except Exception:
-            logger.exception("Failed to list conversation records for topic %s", topic_id)
-            raise HTTPException(
-                status_code=503,
-                detail="Conversation records are temporarily unavailable",
-            ) from None
+        except Exception as error:
+            raise server_error(error, "Failed to list conversation records", "Conversation records are temporarily unavailable.", 503) from None
 
     @router.get("/{conversation_id}", response_model=ConversationResponse)
     async def get_conversation_record(
@@ -70,12 +65,8 @@ def create_conversation_records_router(
             )
         except HTTPException:
             raise
-        except Exception:
-            logger.exception("Failed to load conversation record %s", conversation_id)
-            raise HTTPException(
-                status_code=503,
-                detail="Conversation record is temporarily unavailable",
-            ) from None
+        except Exception as error:
+            raise server_error(error, "Failed to load conversation record", "Conversation record is temporarily unavailable.", 503) from None
         if conversation is None:
             raise HTTPException(status_code=404, detail="Conversation not found")
         return conversation

@@ -143,9 +143,7 @@ def test_lesson_exposure_route_requires_auth_and_hides_storage_failures():
         json={"concept_ids": [concept]},
     )
     assert response.status_code == 503
-    assert response.json() == {
-        "detail": "Lesson evidence is temporarily unavailable"
-    }
+    assert response.json()["detail"].startswith("Lesson evidence is temporarily unavailable. If it happens again")
 
 
 def test_sync_writer_closes_the_connection_after_query_failure():

@@ -781,7 +781,7 @@ class RecommendedTopicResponse(BaseModel):
 
 class TopicProgressUpdate(BaseModel):
     """Request to update progress on a topic"""
-    action: str = Field(..., description="'start', 'flashcard_viewed', 'quiz_completed'")
+    action: str = Field(..., description="'start', 'cards_seen', 'flashcard_viewed', 'quiz_completed'")
     quiz_score: Optional[int] = Field(None, description="Quiz score if action is 'quiz_completed'")
 
 

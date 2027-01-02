@@ -47,4 +47,5 @@ def test_stable_word_route_uses_safe_not_found_and_failure_responses():
 
     failed = make_client(FailedService()).get("/api/vocabulary/words/failed")
     assert failed.status_code == 500
-    assert failed.json() == {"detail": "Dictionary lookup failed"}
+    assert failed.json()["detail"].startswith("Something went wrong on our side. Please try again.")
+    assert "private storage detail" not in failed.text
